@@ -22,12 +22,13 @@ define(['cbj'], function (cbj) {
 			languageTag: '',
 			decimalSymbol: '',
 			thousandsSeparator: '',
-			cbVersion: '',
 			cacheVar: '',
 			urlXhr: '',
 			useMinifiedJs: true,
 			useMinifiedCss: true,
-			useAssetsCacheBuster: true
+			useAssetsCacheBuster: true,
+			requireCustomJs: true,
+			requireCustomQuestionJs: true
 		},
 
 		/**
@@ -53,7 +54,7 @@ define(['cbj'], function (cbj) {
 				if (callback) {
 					callback();
 				}
-			})
+			});
 		},
 
 		/**
