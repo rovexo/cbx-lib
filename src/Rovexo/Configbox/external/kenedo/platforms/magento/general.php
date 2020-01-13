@@ -586,7 +586,7 @@ class KenedoPlatformMagento implements InterfaceKenedoPlatform {
 			parse_str($parsed['query'],$params);
 		}
 
-		$params['form_key'] = Mage::getSingleton('core/session')->getFormKey();
+		$params['form_key'] = $this->getCsrfTokenValue();;
 
 		if ($secure === NULL) {
 			$params['_forced_secure'] = Mage::app()->getRequest()->isSecure();
@@ -736,6 +736,20 @@ class KenedoPlatformMagento implements InterfaceKenedoPlatform {
 	 */
 	public function registerShutdownFunction($callback) {
 
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function getCsrfTokenName() {
+		return 'form_key';
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function getCsrfTokenValue() {
+		return Mage::getSingleton('core/session')->getFormKey();
 	}
 
 }

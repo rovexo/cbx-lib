@@ -1239,4 +1239,18 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
 		register_shutdown_function($callback);
 	}
 
+	/**
+	 * @inheritDoc
+	 */
+	public function getCsrfTokenName() {
+		return JSession::getFormToken();
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function getCsrfTokenValue() {
+		return '1';
+	}
+
 }

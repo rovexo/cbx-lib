@@ -238,4 +238,16 @@ interface InterfaceKenedoPlatform {
 	 */
 	public function registerShutdownFunction($callback);
 
+	/**
+	 * Returns the POST/GET param name for the Anti-CSRF Token
+	 * @return string
+	 */
+	public function getCsrfTokenName();
+
+	/**
+	 * Returns the POST/GET param value for the Anti-CSRF Token
+	 * @return string
+	 */
+	public function getCsrfTokenValue();
+
 }

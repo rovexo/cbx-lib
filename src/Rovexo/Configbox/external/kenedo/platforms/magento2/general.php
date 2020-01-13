@@ -793,4 +793,20 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 
 	}
 
+	/**
+	 * @inheritDoc
+	 */
+	public function getCsrfTokenName() {
+		return 'form_key';
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function getCsrfTokenValue() {
+		$objectManager = \Magento\Framework\App\ObjectManager::getInstance();
+		$formKey = $objectManager->get('Magento\Framework\Data\Form\FormKey');
+		return $formKey->getFormKey();
+	}
+
 }

@@ -95,18 +95,22 @@ defined('CB_VALID_ENTRY') or die();
 				<p class="no-update-available"><span class="fa fa-check-square fa-lg"></span><?php echo KText::sprintf('You are using the latest version of ConfigBox');?> (<?php echo hsc($this->configboxVersion);?>).</p>
 			</div>
 
-			<div class="license box">
-				<h2><?php echo KText::_('DASHBOARD_LICENSE_HEADING');?></h2>
-				<div class="license-key">
-					<span class="key"><?php echo KText::_('DASHBOARD_LICENSE_LICENSE_KEY');?></span>
-					<span class="value"><?php echo hsc($this->licenseKey);?></span>
+			<?php if ($this->licenseKey) { ?>
+
+				<div class="license box">
+					<h2><?php echo KText::_('DASHBOARD_LICENSE_HEADING');?></h2>
+					<div class="license-key">
+						<span class="key"><?php echo KText::_('DASHBOARD_LICENSE_LICENSE_KEY');?></span>
+						<span class="value"><?php echo hsc($this->licenseKey);?></span>
+					</div>
+
+					<div class="wrapper-license-data">
+						<i class="fa fa-spinner fa-spin fa-fw"></i>
+						<?php echo KText::_('DASHBOARD_LOADING_LICENSE_DATA');?>
+					</div>
 				</div>
 
-				<div class="wrapper-license-data">
-					<i class="fa fa-spinner fa-spin fa-fw"></i>
-					<?php echo KText::_('DASHBOARD_LOADING_LICENSE_DATA');?>
-				</div>
-			</div>
+			<?php } ?>
 
 			<div class="manual box">
 				<h2><?php echo KText::_('ConfigBox Manual');?></h2>

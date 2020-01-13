@@ -537,4 +537,20 @@ class KenedoPlatformStandalone implements InterfaceKenedoPlatform {
 		register_shutdown_function($callback);
 	}
 
+	/**
+	 * @inheritDoc
+	 */
+	public function getCsrfTokenName() {
+		//Note: Not being used on this platform
+		return 'cb_form_key';
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function getCsrfTokenValue() {
+		//Note: Not being used on this platform
+		return '';
+	}
+
 }
