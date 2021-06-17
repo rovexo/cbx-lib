@@ -1,32 +1,34 @@
 {
-  "name": "rovexo/configbox-php",
-  "description": "Configbox is a web-based product configurator and ecommerce application.",
-  "type": "library",
-  "license": "proprietary",
-  "authors": [
-	{
-	  "name": "Rovexo SIA",
-	  "email": "office@rovexo.com"
-	}
-  ],
-  "version": "1.2.8",
-  "require": {
-	"php": "7.1 - 7.4",
-	"ext-gd": "*",
-	"ext-json": "*",
-	"ext-mbstring": "*",
-	"ext-mysqli": "*",
-	"ext-soap": "*",
-	"ext-xml": "*",
-	"ext-zip": "*",
-	"ext-openssl": "*",
-	"ext-Reflection": "*"
-  },
-  "extra": {
-	"internal-commit-hash": "b728412c6a3f54a78f110d558dd3f09a3e7ce475",
-	"internal-branch": "master"
-  },
-  "autoload": {
-	"classmap": ["src/"]
-  }
+    "name": "rovexo/cbx-lib",
+    "description": "Configbox is a web-based product configurator and ecommerce application.",
+    "type": "library",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Rovexo SIA",
+            "email": "office@rovexo.com"
+        }
+    ],
+    "version": "1.2.8",
+    "require": {
+        "php": "7.1 - 7.4",
+        "ext-gd": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-mysqli": "*",
+        "ext-soap": "*",
+        "ext-xml": "*",
+        "ext-zip": "*",
+        "ext-openssl": "*",
+        "ext-Reflection": "*"
+    },
+    "extra": {
+        "internal-commit-hash": "b728412c6a3f54a78f110d558dd3f09a3e7ce475",
+        "internal-branch": "master"
+    },
+    "autoload": {
+        "classmap": [
+            "src/"
+        ]
+    }
 }
