@@ -302,7 +302,7 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 		return $this->memoGetApplicationVersion;
 	}
 
-	public function authenticate($username, $passwordClear) {
+	public function authenticate($username, $passwordClear, $secretKey = '') {
 		return false;
 	}
 
@@ -355,8 +355,25 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
     public function getLanguageTag() {
 		$objectManager = $this->getM2ObjectManager();
 		$store = $objectManager->get('Magento\Store\Api\Data\StoreInterface');
-		$locale = str_replace('_', '-', $store->getLocaleCode());
-		return $locale;
+		$locale = $store->getLocaleCode();
+
+		if (!$locale) {
+			$store = $objectManager->get('Magento\Framework\Locale\Resolver');
+			$locale = $store->getLocale();
+		}
+
+		if (!$locale) {
+			$store = $objectManager->get('Magento\Framework\Locale\Resolver');
+			$locale = $store->getDefaultLocale();
+		}
+
+		if ($locale) {
+			$locale = str_replace('_', '-', $locale);
+			return $locale;
+		}
+		else {
+			return null;
+		}
     }
 	
 	public function getLanguageUrlCode($languageTag = NULL) {
@@ -624,6 +641,17 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
             require(__DIR__.'/tmpl/raw.php');
 	    }
 
+	}
+
+	/**
+	 * M2 discourages ob_start, we love it though. Moving call to lib
+	 * @param string $output
+	 * @return string
+	 */
+	public function getRenderedOutput(&$output) {
+		ob_start();
+		$this->renderOutput($output);
+		return ob_get_clean();
 	}
 
 	public function getPasswordResetLink() {
