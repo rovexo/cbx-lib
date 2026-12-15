@@ -9,6 +9,21 @@ shimmed, some need manual edits) · 🔴 manual (must edit your customization).
 
 ---
 
+## 2026-12-15 — Release packages leave out the sample data and the test-automation controller (4.0.1) 🔴
+
+From 4.0.1 on, the Joomla, WordPress and Magento packages no longer carry the component's
+`sampledata/` folder (the Fjordholm demo store, about 7 MB) or `controllers/testautomation.php` (the
+E2E suite's fixture seam). Both stay in the component repository for development, demo and test sites.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A deploy or provisioning script runs `configbox:sampledata:seed` (`wp configbox sampledata-seed`) on a store installed from a package | it prints "Sample data isn't part of release packages; it's available in development checkouts" and exits with 1; nothing is written | seed from a development checkout, or drop the step |
+| A customization or script calls `controller=testautomation` (or `ConfigboxControllerTestautomation`) | 404 `NOT_FOUND` ("The requested controller does not exist"); `configbox:run-task testautomation …` fails | it was never an API; use the entity API, the CLI or `configbox:custom` |
+| Reads files under `sampledata/` (pictures, the definition) | they are not on a fresh install from a package | copy what you need into `data/customization/` |
+
+A store upgraded from an earlier package keeps the files that package put there: the installer deletes
+only what `helpers/retired_files.txt` names, and neither path is on it.
+
 ## 2026-12-15 — Magento: the packages are rovexo/cbx-lib and rovexo/cbx-magento, the module is Rovexo_Cbx 🔴
 
 CBX 4 starts over on Magento under its own names (Martin's decision). Nothing changes for Joomla or WordPress.

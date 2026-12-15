@@ -1,18 +1,25 @@
 ---
 sidebar_label: Fill a demo store
 sidebar_position: 9
-description: Fill a test or demo store with the example data that ships with CBX - products, sales partners, customers, quotes and orders - and what the data contains.
+description: Fill a test or demo store with the CBX example data - products, sales partners, customers, quotes and orders - and what the data contains. Development checkouts only; release packages do not include it.
 ---
 
 # Fill a demo store with example data
 
-> **Audience:** whoever sets up a test, training or demo store · **Scope:** the example data that
-> ships with CBX · **Last reviewed:** 2026-12-13
+> **Audience:** whoever sets up a test, training or demo store · **Scope:** the CBX example data
+> (development checkouts only) · **Last reviewed:** 2026-12-15
 
-CBX ships with a complete example store, **Fjordholm** - a made-up maker of workshop furniture in
+CBX has a complete example store, **Fjordholm** - a made-up maker of workshop furniture in
 Linz, Austria. One command fills an empty test store with it, so you can try every screen with
 realistic records instead of building them first. The same example store exists on Joomla,
 WordPress and Magento.
+
+:::info Not in the release packages
+The example data is part of the CBX development checkout (the component's source repository), not
+of the installation packages you download: from version 4.0.1 on they leave it out. On a store
+installed from a package the command below answers "Sample data isn't part of release packages;
+it's available in development checkouts" and changes nothing.
+:::
 
 :::warning Never on your live store
 The example data is hundreds of made-up quotes, orders and customers. CBX refuses to load it unless

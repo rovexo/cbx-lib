@@ -2590,7 +2590,11 @@ public function autoload($className, $classPath) {
 			$asset = $this->getM2AssetsRepository()->createAsset($fileId, $params);
 			$url = $asset->getUrl();
 
-			$this->memoUrlAssets = str_replace('/main.js', '', $url);
+			// Cut the anchor file off the END only. With Magento's JS minification on (Stores >
+			// Configuration > Advanced > Developer, a common production setting) the asset comes back
+			// as main.min.js - a plain str_replace('/main.js') then removed nothing, and every CBX asset
+			// URL was built on top of the file name (lib-assets/main.min.js/css/...: all 404).
+			$this->memoUrlAssets = preg_replace('#/main(?:\.min)?\.js$#', '', $url);
 		}
 
 		return $this->memoUrlAssets;
@@ -2621,7 +2625,7 @@ public function autoload($className, $classPath) {
 			$asset = $this->getM2AssetsRepository()->createAsset($fileId, $params);
 			$url = $asset->getUrl();
 
-			$this->memoUrlAdminGuide = str_replace('/README.md', '', $url);
+			$this->memoUrlAdminGuide = preg_replace('#/README\.md$#', '', $url);
 		}
 
 		return $this->memoUrlAdminGuide;

@@ -1376,8 +1376,15 @@ does not know is reported and skipped.
 `CB_TESTAUTOMATION_CLI=1`) is in the command's environment, the platform says it is a demo site
 (`sampleDataIsDemoSite()`), or `--force` is given.
 
-Exit codes: `0` done; `1` refused, a wrong layer or section, or a failure; `2` done, but something
-was skipped (the lines say what).
+**Development checkouts only.** Release packages (4.0.1 and later, every platform) leave
+`sampledata/` out. On such an install the command answers "Sample data isn't part of release
+packages; it's available in development checkouts" and exits with `1`, before the guard or the
+option checks (`ConfigboxSampleDataHelper::isAvailable()`; the report carries `unavailable: true`,
+and `describeSampleDataResult()` prints the reason on its own). The command stays registered, so
+`list` shows it everywhere.
+
+Exit codes: `0` done; `1` refused, a wrong layer or section, a failure, or no sample data on this
+install; `2` done, but something was skipped (the lines say what).
 
 ## 2. Architecture — where the code lives
 
@@ -1578,7 +1585,7 @@ every `1`, which is true of every command.
 | `configbox:product:import` | imported, a `--dry-run` without blockers, or you answered no at the prompt | no such file, an unknown `--mode`, a blocker, warnings in a non-interactive run without `--force`, or the import failed | — |
 | `configbox:punchout:account` | the account is set up or has a new secret (id and secret printed last), the list is printed, or the account is turned off | there is no such account that is still on, it belongs to a system access, the account could not be set up | the add-on is not in the licence (`addon_required`) |
 | `configbox:run-task` | the task ran; its output is printed | a parameter is not key=value, `--user` names nobody, or the task failed (also an unknown controller or task) | — |
-| `configbox:sampledata:seed` | done, also when nothing had to change | refused (the site is not marked as dev or demo), an unknown layer or section, a section failed | done, but something was skipped (an account the host does not know) |
+| `configbox:sampledata:seed` | done, also when nothing had to change | refused (the site is not marked as dev or demo), an unknown layer or section, a section failed, no sample data on this install (a release package) | done, but something was skipped (an account the host does not know) |
 | `configbox:strings:purge` | done, also when there was nothing to remove and with `--status` (which only reports) | only a wrong command line | — |
 | `configbox:sysvar:get` | the value is printed | there is no such system variable | — |
 | `configbox:sysvar:list` | the list is printed | only a wrong command line | — |

@@ -95,6 +95,14 @@ What is deliberately **not** in it:
 - **API base.** It is `${baseUrl}/cbx-api` everywhere since 2026-08-31.
 - **Tokens.** Minted through `cli('token:mint', …)`, so `api-token.ts` becomes shared as is.
 
+## The suite needs a development checkout
+
+`controllers/testautomation.php` (the seam below) and `sampledata/` (the fixtures the specs expect)
+are in the component repository only: release packages leave both out from 4.0.1 on. Run the E2E
+suite against a site whose component is a checkout (a dev site or a worktree slot), never against an
+install from a release package - there every testautomation call answers 404 and
+`configbox:sampledata:seed` says the data is not part of the package.
+
 ## Decided: how the suite seeds data on Magento (option B, Martin, 2026-12-12)
 
 **Done:** `ConfigboxControllerTestautomation::isOptedInConsoleCaller()`, pinned by cbx-magento's

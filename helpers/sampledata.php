@@ -79,6 +79,20 @@ class ConfigboxSampleDataHelper {
 		return dirname(__DIR__).'/sampledata';
 	}
 
+	/** What seed() answers where the sampledata folder is not there. */
+	const UNAVAILABLE_MESSAGE = 'Sample data isn\'t part of release packages; it\'s available in development checkouts (the component repository).';
+
+	/**
+	 * Whether the sample data is on this install. Release packages leave the sampledata folder out
+	 * (since 4.0.1); development checkouts have it. This file ships either way so the command can say
+	 * so instead of failing on the require of a missing definition.
+	 *
+	 * @return bool
+	 */
+	public static function isAvailable() {
+		return is_file(self::getDataDir().'/definition.php');
+	}
+
 	/** @return array The definition, as sampledata/definition.php returns it. */
 	public static function getDefinition() {
 		return require self::getDataDir().'/definition.php';
@@ -211,6 +225,24 @@ class ConfigboxSampleDataHelper {
 		$layer = isset($options['layer']) ? (string) $options['layer'] : self::LAYER_DEMO;
 		$layers = ($layer === 'all') ? array_keys(self::getLayers()) : array($layer);
 		$sections = !empty($options['sections']) ? array_values((array) $options['sections']) : array_keys(self::getSections());
+
+		// A release install: no folder, nothing to seed. Answered before the guard and the option checks,
+		// so the reason is the first thing said - and before anything requires the missing definition
+		// (a fatal no wrapper's catch would see).
+		if (!self::isAvailable()) {
+			return array(
+				'ok'          => false,
+				'unavailable' => true,
+				'dryRun'      => !empty($options['dryRun']),
+				'layers'      => $layers,
+				'sections'    => $sections,
+				'lines'       => array(),
+				'counts'      => array(),
+				'errors'      => array(self::UNAVAILABLE_MESSAGE),
+				'languages'   => array(),
+				'totals'      => self::getTotals(array()),
+			);
+		}
 
 		self::$run = array(
 			'dryRun'  => !empty($options['dryRun']),

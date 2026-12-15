@@ -8,7 +8,8 @@
 
 A demo, a bug report or a spec that names "the workbench", "Alpenland Vertrieb" or "E2E-Group
 Hidden" means the same record on Joomla, WordPress and Magento. The data is declared once, in the
-component, and written by one seeder that every platform's console exposes.
+component, and written by one seeder that every platform's console exposes. It lives in development
+checkouts only: release packages leave it out (see below).
 
 ```
 sampledata/definition.php        WHAT there is - both layers, as one PHP array
@@ -24,10 +25,17 @@ build/sampledata-package.py      turns an exported product into a committable pa
 **Why in the component, and why `sampledata/`.** The component is the one repository every platform
 mounts, so it is the only place where "the same on all platforms" is true by construction. Not
 `data/` (the install's own writable, gitignored store), not `build/` (the packagers drop it, and the
-seeder has to run on an installed site), not `docs/`. It ships with a release at about 0.5 MB; the
-seeder refuses on a store that is not marked as a dev or demo site, so shipping it is harmless and
-lets a trial store be filled. Excluding it from a package is one `--exclude=/sampledata` in each
-packager, should the vendor prefer that.
+seeder has to run on an installed site), not `docs/`.
+
+**Development checkouts only - not in release packages.** From 4.0.1 on every platform's packager
+leaves `sampledata/` (about 7 MB) out of the release zip, together with the E2E suite's
+`controllers/testautomation.php` (decided 2026-12-15). Dev, demo and E2E sites run from a
+checkout of the component repository and keep both. `helpers/sampledata.php` still ships: on a
+release install `configbox:sampledata:seed` (every platform's wrapper) answers "Sample data isn't
+part of release packages; it's available in development checkouts" and exits with 1 -
+`ConfigboxSampleDataHelper::isAvailable()` checks for `sampledata/definition.php` before anything
+requires it. A site upgraded from an earlier package still has the folder an older release put
+there (a package install removes only what `helpers/retired_files.txt` names).
 
 ## Running it
 

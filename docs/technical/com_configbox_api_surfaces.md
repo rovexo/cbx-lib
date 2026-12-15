@@ -29,7 +29,8 @@ and share nothing else.
 
 > Deliberately off this map: `controllers/testautomation.php`, the E2E suite's fixture-seeding
 > surface. It authenticates per request with superuser credentials and exists only for test
-> automation — not a way in that anything besides the suite may use.
+> automation — not a way in that anything besides the suite may use. Release packages (4.0.1 and
+> later) leave it out; on such an install `controller=testautomation` answers 404.
 
 ### Which to reach for
 

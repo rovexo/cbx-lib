@@ -30,6 +30,8 @@ php cli/joomla.php configbox:sampledata:seed [--layer=<layer>] [--section=<secti
 
 The `configbox:sampledata:seed` command makes this site hold the sample data every CBX dev and demo site shares - the same on Joomla, WordPress and Magento. The data is declared in the component (sampledata/definition.php); the reference is docs/testing/sample-data.md.
 
+The sample data is in development checkouts only: release packages (4.0.1 and later) leave the sampledata folder out, and on such an install the command says so and exits with 1.
+
 Two layers:
 
 ```
@@ -62,5 +64,5 @@ Pass the global `--live-site=https://www.example.com` (or set a real `$live_site
 | Code | Meaning |
 |---|---|
 | `0` | done, also when nothing had to change |
-| `1` | refused (the site is not marked as dev or demo), an unknown layer or section, a section failed, or a mistyped option or a missing argument |
+| `1` | refused (the site is not marked as dev or demo), an unknown layer or section, a section failed, no sample data on this install (a release package), or a mistyped option or a missing argument |
 | `2` | done, but something was skipped (an account the host does not know) |

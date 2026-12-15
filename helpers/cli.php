@@ -1717,6 +1717,11 @@ class ConfigboxCliHelper {
 	 */
 	public static function describeSampleDataResult(array $report) {
 
+		// A release install has no sampledata folder: the reason, on its own.
+		if (!empty($report['unavailable'])) {
+			return implode(' / ', (array) $report['errors']);
+		}
+
 		if (empty($report['ok'])) {
 			return 'Not done: '.implode(' / ', (array) $report['errors']);
 		}

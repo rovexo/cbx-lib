@@ -35,7 +35,8 @@ working on a customized site can (and should) be pointed straight at this direct
   commerce subsystems, migrations, the CLI. Its index is `technical/README.md`.
 - **`testing/`** — the cross-platform test material: the shared dev-site accounts, the sample data
   every platform seeds, the feature checklist each platform's E2E suite must prove, the CLI/MCP
-  parity inventory and the per-platform E2E adapter proposal.
+  parity inventory and the per-platform E2E adapter proposal. The sample data and the
+  test-automation controller are in development checkouts only, not in release packages.
 - **`customization/`** — **task-centric**: how-to guides for extending CBX through its
   upgrade-safe customization layer (`data/customization/`) without modifying core files.
   **Start with `customization/com_configbox_customization_overview.md`.**

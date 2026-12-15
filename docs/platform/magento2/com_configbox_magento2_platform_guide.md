@@ -73,8 +73,11 @@ flowchart TD
   scripts — there is no separate CBX installer or update button. After a
   `composer update` of the CBX packages, run `bin/magento setup:upgrade` as you
   would for any module.
-- **PHP requirement:** the pricing/rule engine ships ionCube-encoded; the server needs the
-  **ionCube Loader** matching your PHP version.
+- **Requirements:** Magento 2.4.4 or later (tested on 2.4.9), **PHP 8.1 – 8.4** (Composer refuses other versions), and the
+  PHP extensions gd, json, mbstring, mysqli, openssl, soap, xml and zip. The pricing/rule engine ships
+  ionCube-encoded, so the server needs the **ionCube Loader** for its PHP version: loader 13 covers PHP
+  8.1 – 8.2, loader 14 PHP 8.1 – 8.3, loader 15 PHP 8.1 – 8.4. Without it the CBX admin says so, and a
+  storefront page that needs the engine stops with the loader's message.
 - **License:** CBX licenses are **domain-bound**. If the license is missing or expired,
   a notice dialog appears in the Magento backend with a link to enter a new key (license
   management lives in the CBX dashboard). Staging/dev hostnames need to be whitelisted

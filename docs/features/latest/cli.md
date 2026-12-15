@@ -70,7 +70,7 @@ verified on Joomla only.
 | **API** | `configbox:token:mint` / `list` / `revoke` / `scopes`, `configbox:api:export` |
 | **Buying by software** | `configbox:client:create` (a machine client that orders for one customer), `configbox:punchout:account` (an OCI or cXML account for a purchasing system) |
 | **Types** | `configbox:generate-types` (`--check`, `--schema-drift`) |
-| **Content** | `configbox:strings:purge`, `configbox:uploads:sweep`, `configbox:sampledata:seed` (demo catalog and data; refuses on a live store) |
+| **Content** | `configbox:strings:purge`, `configbox:uploads:sweep`, `configbox:sampledata:seed` (demo catalog and data; refuses on a live store; development checkouts only - release packages leave the sample data out) |
 | **Materials** | `configbox:materials:sync`, `configbox:materials:verify` |
 | **Webhooks** | `configbox:webhooks:deliver` |
 | **Engine** | `configbox:engine:status` |

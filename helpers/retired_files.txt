@@ -124,3 +124,7 @@ assets/javascript/productlisting.min.js
 # The manifest's old location. (language/nl-NL/ was listed here while Dutch was not shipped; it is
 # again since the December 2026 language wave - listing it would delete the Dutch pack on install.)
 configbox.xml
+
+# PHPExcel, unused since the calculation-matrix import moved to PhpSpreadsheet (external/libraries/vendor);
+# it does not parse on PHP 8 (string offsets in braces). Removed 2026-12-15.
+external/phpexcel/
