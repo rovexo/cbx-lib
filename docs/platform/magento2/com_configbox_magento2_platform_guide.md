@@ -50,7 +50,7 @@ flowchart LR
 ## 2. Installing and updating
 
 CBX ships as two Composer packages: `rovexo/cbx-magento` (the Magento module,
-`Rovexo_Cbx`) and `rovexo/cbx` (the platform-independent engine it depends on).
+`Rovexo_Cbx`) and `rovexo/cbx-lib` (the platform-independent engine it depends on).
 
 ```bash
 composer require rovexo/cbx-magento
@@ -64,7 +64,7 @@ is platform-independent, and `setup:upgrade` is what touches the database:
 ```mermaid
 flowchart TD
     CR["composer require rovexo/cbx-magento"] --> MOD["Rovexo_Cbx<br>Magento 2 module"]
-    MOD -->|"depends on"| ENG["rovexo/cbx<br>platform-independent engine"]
+    MOD -->|"depends on"| ENG["rovexo/cbx-lib<br>platform-independent engine"]
     SU["bin/magento setup:upgrade"] -->|"recurring setup step<br>applies CBX migrations"| DB[("CBX tables in<br>Magento's database")]
 ```
 

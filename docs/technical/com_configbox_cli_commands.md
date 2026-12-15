@@ -1167,8 +1167,12 @@ HTTP_HOST=cbx-joomla.ddev.site php cli/joomla.php configbox:licence:dev-install 
   Exit 0.
 - **`licence:refresh`** is the day's check (scheduled job `licence_refresh`, needed where PHP does
   not run under PHP-FPM): nothing when today's check succeeded or the last failure is less than an
-  hour ago, else one call to the licence server; `--force` checks now. Exit 0 checked or not due,
-  1 the check failed (the stored entitlement keeps applying).
+  hour ago, else one call to the licence server; `--force` checks now. A site with nothing to check
+  with yet - no address recorded (a fresh install set up from the console, before its first web
+  request) or no licence key - is not checked: it prints `NOT_READY` and what is missing, sends
+  nothing and records no failure; `--live-site` supplies the address for the run while none is
+  recorded. `licence:status` then shows a `Next check : NOT_READY - …` line. Exit 0 checked, not due
+  or not ready, 1 the check failed (the stored entitlement keeps applying).
 - **`licence:dev-install`** (development hosts only) points the site at its own licence mock in
   `build/licence-mock/`, switches the development mode on and installs every add-on, complimentary
   (`--addons` for fewer, `--remove` to switch it off). Exit 0, 1 when it is not a development host,

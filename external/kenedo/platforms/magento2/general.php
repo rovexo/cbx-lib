@@ -2572,10 +2572,10 @@ public function autoload($className, $classPath) {
 			return rtrim($override, '/');
 		}
 
-		// Installed as a composer package: vendor/rovexo/cbx, this repo's tree as it is (flat). The
+		// Installed as a composer package: vendor/rovexo/cbx-lib, this repo's tree as it is (flat). The
 		// older wrapper package that nested the sources under src/ was rovexo/configbox-php and is not
-		// supported since the rename to rovexo/cbx (2026-12-15).
-		return $this->getM2DirectoryList()->getRoot() . "/vendor/rovexo/cbx";
+		// supported since CBX 4 (package rovexo/cbx-lib, 2026-12-15).
+		return $this->getM2DirectoryList()->getRoot() . "/vendor/rovexo/cbx-lib";
 	}
 
 	private $memoUrlAssets;

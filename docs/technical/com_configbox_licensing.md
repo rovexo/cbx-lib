@@ -90,6 +90,14 @@ proof is `sha256('cbx-licence-proof|v1|' . key)`; the identity `cbx-` + 40 hex o
 leaves the install. The answer's token must verify with this request's `nonce`; then it is stored.
 A failure records `licence_last_error` and logs a warning - nothing else changes.
 
+**Not ready** (`ConfigboxLicense::getNotReady()`): a site with no address (a console without HTTP_HOST,
+`--live-site`, a recorded `licence_site_url` or a shop website - the Joomla console's `joomla.invalid`
+placeholder counts as none) or without a licence key (except on the development mock, which needs none) has
+nothing the server could answer. `refresh()` / `checkNow()` then return `NOT_READY` with what is missing,
+without a request: no `licence_last_attempt`, no error, no lock, `isDue()` false. The CLI exits 0 with a
+warning, the `licence_refresh` job records `done`, Check now answers 409, `licence:status` prints
+`Next check : NOT_READY - …`.
+
 **The site URL identifies the installation** (`ConfigboxLicense::getSiteUrl()`), and where it comes from
 depends on who asks:
 

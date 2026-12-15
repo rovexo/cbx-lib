@@ -650,7 +650,8 @@ class ConfigboxScheduledJobsHelper {
 			case self::JOB_LICENCE_REFRESH:
 				$startedAt = self::recordStart(self::JOB_LICENCE_REFRESH, $trigger);
 				$result = ConfigboxCliHelper::refreshLicence(false);
-				self::recordFinish(self::JOB_LICENCE_REFRESH, $trigger, $startedAt, $result['ok'] ? 'done' : 'failed');
+				// Not ready (no site address or key yet) is no failed run: nothing was sent.
+				self::recordFinish(self::JOB_LICENCE_REFRESH, $trigger, $startedAt, ($result['ok'] || $result['code'] === 'NOT_READY') ? 'done' : 'failed');
 				return $result;
 
 			// The relay keeps no record of its own runs, so the record is written around it here.

@@ -2295,7 +2295,7 @@ class ConfigboxCliHelper {
 		$lines[] = sprintf('%-14s: %s', 'State', ConfigboxLicense::getState());
 		$lines[] = sprintf('%-14s: %s', 'Enforced', ConfigboxLicense::isEnforced() ? 'yes' : 'no - no licence server configured, every add-on available');
 		$lines[] = sprintf('%-14s: %s', 'Server', ConfigboxLicense::getServerUrl() !== '' ? ConfigboxLicense::getServerUrl() : '-');
-		$lines[] = sprintf('%-14s: %s', 'Site', $identity['siteUrl']);
+		$lines[] = sprintf('%-14s: %s', 'Site', ((string) parse_url($identity['siteUrl'], PHP_URL_HOST) !== '') ? $identity['siteUrl'] : '- (none recorded yet)');
 		$lines[] = sprintf('%-14s: %s', 'Identity', $identity['identity']);
 		$lines[] = sprintf('%-14s: %s', 'Domain role', ConfigboxLicense::getDomainRole());
 		$lines[] = sprintf('%-14s: %s', 'Dev mode', ConfigboxLicense::isDevModeOn() ? 'on (test key accepted)' : 'off');
@@ -2330,17 +2330,34 @@ class ConfigboxCliHelper {
 			$lines[] = sprintf('%-14s: %s', 'Last error', $error);
 		}
 
+		$notReady = (ConfigboxLicense::getServerUrl() !== '') ? ConfigboxLicense::getNotReady() : null;
+		if ($notReady !== null) {
+			$lines[] = sprintf('%-14s: %s', 'Next check', 'NOT_READY - '.$notReady['message']);
+		}
+
 		return $lines;
 	}
 
 	/**
 	 * `configbox:licence:refresh` (and the scheduled job licence_refresh): the day's check when it is
-	 * due, or with $force a check now.
+	 * due, or with $force a check now. NOT_READY (ok true, nothing failed) when there is nothing to check with yet -
+	 * no site address recorded or no licence key (ConfigboxLicense::getNotReady()): not a failure,
+	 * nothing is sent or recorded.
 	 *
 	 * @param bool $force
 	 * @return array{ok: bool, code: string, message: string}
 	 */
 	public static function refreshLicence($force = false) {
+
+		// Not ready (no site address, no key): said so, and nothing is sent - before isDue(), which
+		// would only answer "not due". ok true: no failed check, so every platform's wrapper (WP-CLI,
+		// Magento) exits 0 on an hourly cron of a fresh install; the code says what happened.
+		if (ConfigboxLicense::getServerUrl() !== '') {
+			$notReady = ConfigboxLicense::getNotReady();
+			if ($notReady !== null) {
+				return array('ok' => true) + $notReady;
+			}
+		}
 
 		if (!$force && !ConfigboxLicense::isDue()) {
 			return array('ok' => true, 'code' => 'NOT_DUE', 'message' => 'The licence was already checked today, or no licence server is configured.');

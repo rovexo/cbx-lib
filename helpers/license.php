@@ -1192,6 +1192,9 @@ class ConfigboxLicense {
 
 			$isConsole = true;
 
+			// The placeholder is no address: without a fallback the site has none (getNotReady()).
+			$siteUrl = '';
+
 			$envHost = (string) getenv('HTTP_HOST');
 
 			if ($envHost !== '') {
@@ -1313,7 +1316,8 @@ class ConfigboxLicense {
 	// ---------------------------------------------------------------------------------------------
 
 	/**
-	 * Whether a request may check now: a server is configured and the day's check is due (another UTC
+	 * Whether a request may check now: a server is configured, the installation has what a check sends
+	 * (getNotReady()), and the day's check is due (another UTC
 	 * day than the last success, a nudge's hint or another identity), and the last attempt is long
 	 * enough ago (an hour after a failure, a minute after a hint).
 	 *
@@ -1321,7 +1325,7 @@ class ConfigboxLicense {
 	 */
 	public static function isDue() {
 
-		if (self::getServerUrl() === '') {
+		if (self::getServerUrl() === '' || self::getNotReady() !== null) {
 			return false;
 		}
 
@@ -1414,6 +1418,12 @@ class ConfigboxLicense {
 			return self::result(false, 'NO_SERVER', 'No licence server is configured.');
 		}
 
+		// Nothing the server could answer - no request, no failure recorded, the schedule unchanged.
+		$notReady = self::getNotReady();
+		if ($notReady !== null) {
+			return $notReady;
+		}
+
 		if (!self::acquireLock()) {
 			return self::result(false, 'BUSY', 'Another request is checking the licence right now.');
 		}
@@ -1433,6 +1443,33 @@ class ConfigboxLicense {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Whether this installation has what a check sends: a site address with a host, and (for any
+	 * server but the development mock, which needs no key) the proof of a licence key. A fresh
+	 * install set up from the console has neither until a web request recorded its address and a key
+	 * was entered; a check then would only earn the server's BAD_REQUEST and log it as a failure.
+	 *
+	 * Not ready is not a failure: refresh() returns this result without a request, and nothing of
+	 * the stored licence or the daily schedule changes.
+	 *
+	 * @return array{ok: bool, code: string, message: string}|null NOT_READY, or null when a check can run
+	 */
+	public static function getNotReady() {
+
+		$identity = self::getIdentity();
+		$reasons = array();
+
+		if ((string) parse_url($identity['siteUrl'], PHP_URL_HOST) === '') {
+			$reasons[] = KText::_('LICENCE_NOT_READY_NO_SITE_URL', 'No site address recorded yet: open the site once in a browser, or run the command with --live-site (WP-CLI: --url).');
+		}
+
+		if ($identity['proof'] === '' && trim((string) self::getVar(self::VAR_SERVER_URL)) !== self::SERVER_SELF) {
+			$reasons[] = KText::_('LICENCE_NOT_READY_NO_KEY', 'No licence key entered: enter it on the Licence screen in the back office.');
+		}
+
+		return $reasons ? self::result(false, 'NOT_READY', implode(' ', $reasons)) : null;
 	}
 
 	/**
@@ -1549,6 +1586,14 @@ class ConfigboxLicense {
 	 * @return array{ok: bool, code: string, message: string}
 	 */
 	public static function checkNow($trigger = 'manual') {
+
+		// Not ready changes nothing - not even the lock (refresh() answers the same).
+		if (self::getServerUrl() !== '') {
+			$notReady = self::getNotReady();
+			if ($notReady !== null) {
+				return $notReady;
+			}
+		}
 
 		$since = time() - (int) self::getVar(self::VAR_LAST_ATTEMPT);
 

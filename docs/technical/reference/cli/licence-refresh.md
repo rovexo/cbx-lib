@@ -25,7 +25,7 @@ php cli/joomla.php configbox:licence:refresh [--force]
 
 The `configbox:licence:refresh` command runs the day's licence check: it asks the licence server for this site's entitlement and stores it when its signature verifies. Without `--force` it does nothing when today's check already succeeded (one check per UTC day), or when the last failed attempt is less than an hour ago.
 
-A failed check changes nothing: the stored entitlement keeps applying, and the failure is logged. Schedule it hourly so a shop without visitors is checked too. The entitlement is bound to the site's address, which the console takes from what the site's web requests recorded - no host needs passing, and an address given on the command line (live site, HTTP_HOST) never binds the licence to another one:
+A failed check changes nothing: the stored entitlement keeps applying, and the failure is logged. A site that has nothing to check with yet - no address recorded (a fresh install set up from the console, before its first web request) or no licence key entered - is not checked at all: the command says NOT_READY and what is missing, sends nothing and records no failure. Schedule it hourly so a shop without visitors is checked too. The entitlement is bound to the site's address, which the console takes from what the site's web requests recorded - no host needs passing, and an address given on the command line (live site, HTTP_HOST) never binds the licence to another one:
 
 ```
 php cli/joomla.php configbox:licence:refresh
@@ -36,5 +36,5 @@ php cli/joomla.php configbox:licence:refresh --force
 
 | Code | Meaning |
 |---|---|
-| `0` | checked, or not due |
+| `0` | checked, not due, or not ready yet (NOT_READY - nothing was sent) |
 | `1` | the check failed (the stored entitlement keeps applying) |

@@ -9,25 +9,26 @@ shimmed, some need manual edits) · 🔴 manual (must edit your customization).
 
 ---
 
-## 2026-12-15 — Magento: the packages are rovexo/cbx and rovexo/cbx-magento, the module is Rovexo_Cbx 🔴
+## 2026-12-15 — Magento: the packages are rovexo/cbx-lib and rovexo/cbx-magento, the module is Rovexo_Cbx 🔴
 
 CBX 4 starts over on Magento under its own names (Martin's decision). Nothing changes for Joomla or WordPress.
 The URL route (`/configbox/…`), the custom option type `configbox`, the product attribute
 `configbox_product_id`, the shared `Configbox*` classes and the database tables keep their names.
 `bin/magento setup:upgrade` carries a database over: the data patches carry their old names as aliases (none
 runs twice), and the patch `Rovexo\Cbx\Setup\Patch\Data\MoveFromRovexoConfigbox` renames the admin roles'
-ACL rules, the `cbx_permissions` attribute's source model and drops the old `setup_module` rows.
+ACL rules, the `cbx_permissions` attribute's source model and drops the old `setup_module` rows. (4.0.0 named the engine package `rovexo/cbx`; from 4.0.1 it is
+`rovexo/cbx-lib`, the name of its public repo. Require `rovexo/cbx-magento ^4.0.1`.)
 
 | Your code | What happens now | Do |
 |---|---|---|
-| `composer.json` requires `rovexo/configbox-magento2` / `rovexo/configbox-php` | those names get no CBX 4 release | require `rovexo/cbx-magento` (it pulls `rovexo/cbx ^4.0`) |
+| `composer.json` requires `rovexo/configbox-magento2` / `rovexo/configbox-php` | those names get no CBX 4 release | require `rovexo/cbx-magento` (it pulls `rovexo/cbx-lib ^4.0`) |
 | PHP or XML naming `Rovexo\Configbox\…` (a plugin, a preference, a `type` in di.xml, an observer) | the class does not exist | `Rovexo\Cbx\…` - same class names after the namespace |
 | A module that declares `<sequence><module name="Rovexo_Configbox"/></sequence>`, or a template / asset id `Rovexo_Configbox::…` | the module does not exist; the file is not found | `Rovexo_Cbx`, `Rovexo_Cbx::…` |
 | The customization module `Rovexo_ConfigboxCustomizations` in `app/code/Rovexo/ConfigboxCustomizations/` | the lib no longer looks there: custom CLI commands, observers, properties, overrides and the release number are not found | rename it `Rovexo_CbxCustomizations` in `app/code/Rovexo/CbxCustomizations/` (registration.php, module.xml with `<sequence>Rovexo_Cbx</sequence>`, its namespace) |
 | An ACL check or a role export with `Rovexo_Configbox::settings` (or any `Rovexo_Configbox::…`) | `setup:upgrade` renamed the stored rules; a hard-coded old id matches nothing | `Rovexo_Cbx::…` |
 | Code that instantiates `Rovexo_Configbox_KenedoLoader` | still works (a deprecated subclass, kept while the dev checkouts move) | `Rovexo_Cbx_KenedoLoader` |
 | CSS or a test that targets the admin menu entry `#menu-rovexo-configbox-configbox` | Magento derives the id from the menu item: `#menu-rovexo-cbx-configbox` | the new id |
-| An install from the vendor path `vendor/rovexo/configbox-php` (flat or `src/Rovexo/Configbox`) | the lib is looked for in `vendor/rovexo/cbx` only | install `rovexo/cbx` |
+| An install from the vendor path `vendor/rovexo/configbox-php` (flat or `src/Rovexo/Configbox`) | the lib is looked for in `vendor/rovexo/cbx-lib` only | install `rovexo/cbx-lib` |
 
 ## 2026-12-15 — API identifiers move to cbx-configurator.com: problem `type` URIs and schema `$id`s 🔴
 

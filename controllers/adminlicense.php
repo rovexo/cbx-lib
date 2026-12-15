@@ -108,7 +108,7 @@ class ConfigboxControllerAdminlicense extends KenedoController {
 
 		$response = $result['ok']
 			? ConfigboxApiResponse::ok(array('state' => ConfigboxLicense::getState()))
-			: ConfigboxApiResponse::problem(($result['code'] === 'RATE_LIMITED') ? 429 : 502, preg_replace('/[^A-Z0-9_]/', '_', strtoupper($result['code'])), $result['message']);
+			: ConfigboxApiResponse::problem(($result['code'] === 'RATE_LIMITED') ? 429 : (($result['code'] === 'NOT_READY') ? 409 : 502), preg_replace('/[^A-Z0-9_]/', '_', strtoupper($result['code'])), $result['message']);
 
 		$response->addMeta('feedback', $result['message'])->send();
 	}
