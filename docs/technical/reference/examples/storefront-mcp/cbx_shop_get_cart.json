@@ -1,0 +1,91 @@
+{
+    "arguments": {},
+    "answer": {
+        "cartId": 5857,
+        "positions": [
+            {
+                "cartPositionId": 6193,
+                "productId": 1,
+                "title": "Workbench",
+                "quantity": 1,
+                "isConfigurable": true,
+                "selections": [
+                    {
+                        "questionId": 1,
+                        "questionTitle": "Base model",
+                        "selection": "1",
+                        "outputValue": "Workbench, two drawers"
+                    },
+                    {
+                        "questionId": 2,
+                        "questionTitle": "Frame",
+                        "selection": "3",
+                        "outputValue": "Steel, 40 mm"
+                    },
+                    {
+                        "questionId": 3,
+                        "questionTitle": "Surface",
+                        "selection": "5",
+                        "outputValue": "Oiled beech"
+                    },
+                    {
+                        "questionId": 4,
+                        "questionTitle": "Width",
+                        "selection": "9",
+                        "outputValue": "1,400 mm"
+                    },
+                    {
+                        "questionId": 5,
+                        "questionTitle": "Delivery",
+                        "selection": "11",
+                        "outputValue": "Flat-packed"
+                    }
+                ],
+                "lineTotal": {
+                    "net": "1330.00",
+                    "gross": "1582.70",
+                    "tax": "252.70",
+                    "currency": "EUR",
+                    "formatted": "€ 1,330.00"
+                },
+                "taxRate": "19.00"
+            }
+        ],
+        "itemCount": 1,
+        "url": "https://shop.example.com/en/cart/5857.html",
+        "totals": {
+            "items": {
+                "net": "1330.00",
+                "gross": "1582.70",
+                "tax": "252.70",
+                "currency": "EUR",
+                "formatted": "€ 1,330.00"
+            },
+            "taxes": [
+                {
+                    "rate": "19.00",
+                    "amount": "252.70",
+                    "currency": "EUR",
+                    "formatted": "€ 252.70"
+                }
+            ],
+            "discount": {
+                "net": "70.00",
+                "gross": "83.30",
+                "tax": "13.30",
+                "currency": "EUR",
+                "formatted": "€ 70.00"
+            },
+            "taxBasis": {
+                "addressId": 0,
+                "place": "",
+                "countryCode": "",
+                "assumed": true,
+                "treatment": "domestic",
+                "exempt": false,
+                "note": "",
+                "text": "Tax as for the country in your customer account. It is worked out again for the address you choose at checkout."
+            }
+        }
+    }
+}

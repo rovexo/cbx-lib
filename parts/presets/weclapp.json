@@ -1,0 +1,27 @@
+{
+  "title": "weclapp",
+  "untested": true,
+  "notes": "API token from the user settings, sent as AuthenticationToken without a prefix. Timestamps are epoch milliseconds. weclapp queues requests up to 30 seconds and then answers 429 - keep the requests per minute modest.",
+  "settings": {
+    "url": "https://{tenant}.weclapp.com/webapp/api/v1/article",
+    "method": "GET",
+    "query_template": "pageSize={limit}&page={page}&{since_filter}",
+    "auth_type": "header",
+    "auth_header_name": "AuthenticationToken",
+    "auth_header_prefix": "",
+    "pagination": "page",
+    "offset_base": "1",
+    "page_size": "100",
+    "since_filter": "lastModifiedDate-ge={since}",
+    "since_format": "epoch_ms",
+    "list_path": "result",
+    "map_part_number": "articleNumber",
+    "map_title": "name",
+    "map_external_id": "id",
+    "map_description": "description",
+    "map_unit": "unitName",
+    "status_mode": "flag",
+    "status_path": "active",
+    "requests_per_minute": "30"
+  }
+}

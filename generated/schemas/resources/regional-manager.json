@@ -1,0 +1,96 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/regional-manager.json",
+    "title": "Regional sales manager",
+    "description": "One of the store's own staff who looks after sales partners. A company names one in regionalManagerId.",
+    "type": "object",
+    "required": [
+        "id",
+        "platformUserId",
+        "firstName",
+        "lastName",
+        "displayName",
+        "email",
+        "phone",
+        "notes",
+        "active",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The manager's id."
+        },
+        "platformUserId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The back-office login, when the manager has one."
+        },
+        "firstName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "First name."
+        },
+        "lastName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Last name."
+        },
+        "displayName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The name shown to partners."
+        },
+        "email": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "E-mail address."
+        },
+        "phone": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Phone number."
+        },
+        "notes": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Internal notes."
+        },
+        "active": {
+            "type": "boolean",
+            "description": "Whether the manager is active."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the record was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

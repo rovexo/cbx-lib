@@ -1,0 +1,259 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/chat-recommendation.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one chat-recommendation record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "assigned_to_id": {
+            "description": "Assigned to (user id) — Platform user id of the account working on it - NULL while unassigned. Writing it hands the recommendation over like the back office does: the assignee is e-mailed and sees it in their dashboard, and the history gets a row. The assignee may set it in progress, ready for review and add notes.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "assigned_to_name": {
+            "default": "",
+            "description": "Assignee name — Display name of the assignee, denormalized so it survives account deletion.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "blocks_purchase": {
+            "default": "0",
+            "description": "Blocks purchases — Whether the evidence shows a visitor failing to buy because of this.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "body": {
+            "description": "Body — What is wrong or missing, why it matters, and what acting on it looks like.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "created_at": {
+            "description": "Created at — When the recommendation was opened.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "created_by_id": {
+            "description": "Created by (user id) — The platform user id of the person who wrote it by hand; NULL for one the conversation analysis wrote. Either kind behaves the same in the workflow.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "created_by_name": {
+            "default": "",
+            "description": "Created by (name) — The display name of who wrote it by hand, kept when the account is deleted. Empty for the analysis.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "customer_question": {
+            "description": "Customer question — A representative visitor ask, near-verbatim.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "deadline": {
+            "description": "Deadline — The day it should be done by (YYYY-MM-DD, the store's calendar), NULL for none. Past it while still open, in progress or ready for review, it is overdue: the assignee and the supervisor get a daily reminder.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "dev_brief": {
+            "description": "Developer brief — Self-contained brief for a developer or AI coding agent, where the recommendation is a defect.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "effect": {
+            "default": 0,
+            "description": "Effect — How much fixing this helps visitors, 1-5.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "effort": {
+            "default": 0,
+            "description": "Effort — How much work it looks like, 1-5.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "evidence_notes": {
+            "description": "Evidence notes — For one written by hand: what it is based on, in the author's words (a phone call, a support ticket). The analysis' evidence - the visitors' quotes - is the chat-recommendation-evidence entity.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "first_seen_at": {
+            "description": "First seen at — When evidence first raised this recommendation.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "fix_complexity": {
+            "description": "Fix complexity — What fixing takes: config, catalog-content, prompt, tool, api or major.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "last_evidenced_at": {
+            "description": "Last evidenced at — When evidence last arrived - fresh evidence on a completed recommendation reopens it (see reopened_at).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "last_reminded_at": {
+            "description": "Last reminded at — When the assignee was last reminded of the passed deadline (at most once a day). Read-only in practice; written by the reminders.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "occurrences": {
+            "default": 1,
+            "description": "Occurrences — How many conversations evidence this recommendation.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "ratio": {
+            "default": 0,
+            "description": "Payoff — Effect divided by effort - the ranking key. Higher = do first.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "reopened_at": {
+            "description": "Reopened at — When visitors hit it again after it was completed, which put it back to open. NULL when that never happened.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "root_cause": {
+            "description": "Root cause — Slug shared by recommendations that stem from the same underlying cause.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "severity": {
+            "description": "Severity — low, medium or high - set for defects.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "stakeholder": {
+            "description": "Stakeholder — Who can act on this recommendation - each value maps to a configured contact.",
+            "enum": [
+                "catalog",
+                "developers",
+                "product-owner",
+                "team",
+                "vendor"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "status": {
+            "default": "open",
+            "description": "Status — The workflow (3.8.290): open, in_progress, ready_for_review, completed, dismissed. Writing it runs the workflow like the back office does: who may set which status is checked against the token's user (assignee, supervisor, audience recipients), dismissing needs a `status_note`, the history gets a row, the people concerned are e-mailed and the webhook recommendation.status_changed fires. Before 3.8.290: done (now completed), sent and regressed (now open).",
+            "enum": [
+                "completed",
+                "dismissed",
+                "in_progress",
+                "open",
+                "ready_for_review"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "status_changed_at": {
+            "description": "Status changed at — When the status last changed.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "status_note": {
+            "description": "Status note — Why the status changed - the resolution or dismissal reason.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "status_source": {
+            "description": "Status source — Who changed the status last: admin, agent or reconciler.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tag": {
+            "description": "Area — Subsystem the fix lands in: prompt, tools, api, ui or catalog.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "title": {
+            "description": "Title — One actionable line naming the problem or opportunity.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "updated_at": {
+            "description": "Updated at — When the row last changed.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "vendor_review": {
+            "description": "Vendor review — For the software vendor's recommendations while the automatic relay (`ai_vendor_relay`) is off: pending (waits for the supervisor or the vendor reviewer to read, edit and send it), sent (sent by hand after review), dismissed (kept from the vendor). NULL: not reviewed - sent by the automatic relay, or not addressed to the vendor. Sending is the back office's task, not an API write.",
+            "enum": [
+                "",
+                "dismissed",
+                "pending",
+                "sent"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "vendor_reviewed_at": {
+            "description": "Vendor reviewed at — When it was sent to the software vendor or kept from them (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "vendor_reviewed_by_name": {
+            "default": "",
+            "description": "Vendor reviewed by — Who sent it to the software vendor or kept it from them, by name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "stakeholder",
+        "title"
+    ],
+    "title": "chat-recommendation (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-recommendation",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/chat-recommendation.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

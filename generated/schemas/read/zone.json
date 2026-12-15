@@ -1,0 +1,52 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/zone.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one zone record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "countries": {
+            "description": "Countries — The countries in this zone, as `country` ids. Shipping methods and tax rates refer to zones.",
+            "items": {
+                "type": "string"
+            },
+            "type": "array",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "multiselect",
+            "x-configbox-references": {
+                "entity": "country",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+            },
+            "x-configbox-storage": "derived"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "label": {
+            "description": "Name — Identifies the zone where delivery and tax settings select one. A zone groups countries, states or counties.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "countries",
+        "id",
+        "label"
+    ],
+    "title": "zone",
+    "type": "object",
+    "x-configbox": {
+        "entity": "zone",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

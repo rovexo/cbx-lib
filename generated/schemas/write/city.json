@@ -1,0 +1,87 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/city.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one city record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "city_name": {
+            "description": "Name — The city or town name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "county_id": {
+            "description": "County — The county this city belongs to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "county",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/county.json"
+            }
+        },
+        "custom_1": {
+            "description": "Custom field 1 — Free-text slot for integrations. Not interpreted by ConfigBox.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_2": {
+            "description": "Custom field 2 — Free-text slot for integrations. Not interpreted by ConfigBox.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_3": {
+            "description": "Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_4": {
+            "description": "Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "city_name",
+        "county_id"
+    ],
+    "title": "city (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "city",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": {
+            "tax_class_rates": "taxclassrates — harvests `tax_rate_tcr_<taxClassId>` and `tax_code_tcr_<taxClassId>` from the request"
+        },
+        "readSchema": "https://rovexo.com/configbox/schemas/read/city.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<layout title="Approvals">
+		<message><![CDATA[Everything that waits for the signed-in person's decision: account requests, company changes, AI agent requests and orders, prices to release - for those who may decide approvals - and orders above a limit for a company's approvers. Set its access level to "Approvers" so only they see the menu item. A visitor is sent to the sign-in first.]]></message>
+	</layout>
+</metadata>

@@ -1,0 +1,136 @@
+---
+sidebar_position: 4
+sidebar_label: Languages on WordPress
+description: What a WordPress store needs to run in several languages - the add-on CBX Languages or the plugin WPML - what each does, and what it does not do.
+---
+
+# Understand what several languages need on WordPress
+
+> **Audience:** store admins on WordPress-hosted stores · **Scope:** what multilingual support needs, can and cannot do on WordPress · **Last reviewed:** 2026-12-15
+
+**What this does** — Explains why a WordPress store needs a multilingual plugin to run in more than one
+language, and the two that CBX works with: the add-on **CBX Languages**, which comes with CBX, and the
+commercial plugin **WPML**. Read this before you decide how to make your site multilingual. To install the
+add-on and add a language, see [Install CBX Languages and add a language](install-cbx-languages.md).
+
+## Why WordPress needs an add-on
+
+CBX itself speaks several languages on every platform: each product, page, question and answer has a field
+per language (see **Settings → Store basics → Languages**). On Joomla and Magento the host website has
+languages too, so a visitor's language reaches CBX on its own.
+
+**WordPress has only one language.** It has no addresses per language, no translated pages and no language
+picker of its own. Without help, a WordPress store shows CBX in that one language, however many languages
+you filled in.
+
+**Two ways to fill that gap:**
+
+- **CBX Languages** — comes with CBX, free, made for stores that mainly need their shop in several
+  languages. Most of this article is about it.
+- **WPML** — a full multilingual plugin, bought separately from wpml.org. CBX works with it directly; see
+  [Use WPML instead](#use-wpml-instead).
+
+CBX notices by itself which of the two is active and follows it. There is nothing to set up in CBX.
+
+**CBX Languages fills exactly that gap.** It gives WordPress what CBX needs to show your shop in the
+visitor's language: an address per language, a translation per page and a language picker. It is meant to
+bridge the time until WordPress can handle several languages itself; that work is planned for WordPress's
+own core. **It is not meant to be a full multilingual plugin for WordPress.** If you need translation
+memory, machine translation, translation agencies or translated e-mails, use a dedicated multilingual
+plugin instead, such as WPML (see [Use WPML instead](#use-wpml-instead)).
+
+## What CBX Languages needs
+
+- A CBX store on **WordPress 6.4 or later**, with **PHP 8.1 or later**.
+- **Readable addresses** switched on (**Settings → Permalinks** in WordPress, any structure but
+  *Plain*) — see [Switch on URL rewriting](../switch-on-url-rewriting.md).
+- **No other multilingual plugin** active: not WPML, Polylang, TranslatePress or Weglot.
+- In CBX, the languages under **Settings → Store basics → Languages**, and the texts of your products,
+  questions and answers filled in for each of them.
+- Someone who writes the translations. **Nothing is translated automatically.**
+
+## What CBX Languages does
+
+- **Addresses per language.** Every page has its own address in each language, for example `/en/about`
+  and `/de/ueber-uns`. Old addresses lead to the new ones.
+- **The shop follows the page.** Products, the configurator, the cart, checkout and the customer areas
+  are shown in the language of the page the visitor is on.
+- **Pages and posts** get one translation each. A translation starts as a copy, so the layout is already
+  there and only the words have to change. This works with page builders such as Elementor too.
+- **Header, footer, menus, widgets, templates and the site title** exist once and are translated on one
+  screen, text by text (**Settings → Languages → Site texts** in WordPress).
+- **Categories and tags** get a name and an address in each language.
+- **A language picker** in the main menu, or wherever you place its block or the shortcode
+  `[cbx_language_picker]`. It leads to the same page in the other language.
+- **Search engines** are told which page is which language (hreflang links), and lists, archives and the
+  site search do not mix languages.
+- **Prepare in peace.** A new language is visible only to you and other editors until you switch it on
+  for visitors.
+- **Texts of other plugins** (a page builder's header and footer, popups, forms, cookie banners) can be
+  translated too, once you switch that on and let it look for them.
+
+## What it does not do
+
+- **It does not translate.** You or your translator write every text.
+- **Menus are the same in every language.** Only the names and links change; an entry cannot be shown in
+  one language only.
+- **A text missing in CBX shows in the main language.** A product, question or answer without a
+  translation is shown in the store's main language. Lists and drop-downs in the back office are not
+  filled that way, and a product's address in a language is never borrowed from another language.
+- **Some texts stay in one language:**
+  - Texts that appear only after the page has loaded, such as a form's "Thank you" message.
+  - Everything that leaves the website: e-mails and PDFs.
+  - A date format you typed in yourself. WordPress's own date formats do follow the language.
+- **Other plugins' records** — events, courses and the like — get a language only if they are ordinary
+  WordPress content.
+- **It does not work next to WPML, Polylang, TranslatePress or Weglot.** If one of them is active, CBX
+  Languages pauses itself and says so in the WordPress admin. It does not take over translations made with
+  those plugins. With WPML, CBX then follows WPML instead (see below).
+- **WordPress Multisite** has not been tested.
+
+## Use WPML instead
+
+If your site already uses **WPML**, or you need what a full multilingual plugin offers, keep WPML and leave
+CBX Languages out. CBX works with WPML without any add-on:
+
+- **CBX takes WPML's languages.** The languages you set up in WPML become CBX's languages for the website,
+  with WPML's main language as the main one. The first time an administrator opens the WordPress admin
+  after a change, CBX makes its product, list and configurator pages in each language.
+- **Addresses per language.** Each product and configurator page has its own address in each language,
+  in WPML's address format, for example `/de/lastenrad/`. An address in the wrong language leads to the
+  right one.
+- **The shop follows the page.** Products, the configurator, the cart, checkout and the customer areas are
+  shown in the language of the page the visitor is on.
+- **WPML's language switcher** leads from a product, the cart or the customer area to the same page in the
+  other language.
+- **Search engines** are told which CBX page is which language (hreflang links), and the site search finds
+  CBX's pages in the language searched in.
+
+What to know before you choose WPML:
+
+- **Product texts are written in CBX, not in WPML.** Names, descriptions, questions and answers are
+  translated in the CBX edit screens, as on every platform — WPML's translation editor does not show them.
+  WPML translates your WordPress pages, menus and the rest of the site.
+- **Tried with WPML 4.6 and 5.4,** with each language in its own directory (`/de/…`). WPML's other address
+  formats — a language parameter (`?lang=de`) or a domain per language — have not been tried yet.
+- **CBX's pages are not WPML translations.** WPML lists them as not translatable, and that is intended: CBX
+  makes and names them itself, one per language.
+- **WPML is bought separately** and is not part of CBX. Its own documentation covers setting it up.
+
+**Switching from one to the other:** if both are active, CBX Languages pauses itself and CBX follows WPML.
+Deactivate WPML, and CBX Languages takes over again with its own addresses. Deactivate both, and the
+store has one language again. In every case CBX rebuilds its pages for the new languages the next time an
+administrator opens the WordPress admin.
+
+## Good to know
+
+- **Already using Polylang, TranslatePress or Weglot?** Keep it and do not install CBX Languages: two
+  multilingual plugins would give your pages conflicting addresses. CBX then shows its own texts in your
+  site's language, but CBX's pages do not get addresses per language — that works only with CBX Languages
+  or WPML.
+- **Deactivating CBX Languages** brings back the addresses you had before. Translated pages are ordinary
+  pages and stay; unpublish the ones you do not want to show.
+- **Deleting** the add-on in the WordPress plugin list also deletes its settings and the Site texts
+  translations. Pages and posts stay.
+- **Products need their texts in each language** — the add-on decides which language is shown, but the
+  words come from the fields you fill in for products, pages, questions and answers.

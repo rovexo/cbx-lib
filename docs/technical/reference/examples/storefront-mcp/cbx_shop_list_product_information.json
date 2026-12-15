@@ -1,0 +1,10 @@
+{
+    "arguments": {
+        "product_id": 1
+    },
+    "answer": {
+        "productId": 1,
+        "sources": [],
+        "note": "This store publishes no extra product information. Answer from the product structure, and say what you do not know rather than filling it in."
+    }
+}

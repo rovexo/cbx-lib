@@ -1,0 +1,158 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/product-detail-pane.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one product-detail-pane record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^content_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `content`. Present for every ACTIVE language; the plain `content` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "content"
+        },
+        "^heading_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `heading`. Present for every ACTIVE language; the plain `heading` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "heading"
+        }
+    },
+    "properties": {
+        "content": {
+            "description": "Content — Rich text shown in the pane. Accepts HTML.",
+            "type": "string",
+            "x-configbox-langtype": 94,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "css_classes": {
+            "description": "CSS classes — Space-separated classes added to the pane's wrapper element. Presentation only.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "heading": {
+            "description": "Heading — The pane's title, shown as its tab or accordion label.",
+            "type": "string",
+            "x-configbox-langtype": 93,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "heading_icon_filename": {
+            "description": "Heading Icon — The symbol is decorative and will be displayed next to the heading.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image"
+        },
+        "heading_icon_filename_href": {
+            "description": "Derived; URL of `heading_icon_filename`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "heading_icon_filename",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "heading_icon_filename_path": {
+            "description": "Derived; filesystem path of `heading_icon_filename`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "heading_icon_filename",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product whose detail page this pane appears on.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "product_id_display_value": {
+            "description": "Display name of the product record that `product_id` points at. Read-only and joined; NULL when the reference is unset. Write `product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "product_published": {
+            "description": "Column carried onto the record by the `product_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "product_title": {
+            "description": "Column carried onto the record by the `product_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        }
+    },
+    "required": [
+        "content",
+        "css_classes",
+        "heading",
+        "heading_icon_filename",
+        "heading_icon_filename_href",
+        "heading_icon_filename_path",
+        "id",
+        "ordering",
+        "product_id",
+        "product_id_display_value",
+        "product_published",
+        "product_title"
+    ],
+    "title": "product-detail-pane",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-detail-pane",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

@@ -1,0 +1,67 @@
+/**
+ * Host adaptation — Magento 2 backend (Magento/backend theme).
+ *
+ * Loaded only when ConfigBox renders inside the Magento 2 admin (see
+ * KenedoPlatformMagento2::getHostStyleSheetUrls() and
+ * docs/technical/com_configbox_host_stylesheets.md).
+ */
+
+/* Re-anchor ConfigBox's rem unit.
+ *
+ * The Magento backend sets `html { font-size: 62.5% }` (theme-adminhtml-backend's _typography.less)
+ * so 1rem = 10px, the base its own rem-driven admin UI is built on. ConfigBox's Bootstrap assumes
+ * the 16px default, so every one of its rem lengths rendered at 62.5% — .form-control came out
+ * 10px/3.75px instead of 16px/6px. Namespacing under .cb-content cannot fix this: rem always
+ * resolves against :root, however deeply a rule is scoped.
+ *
+ * So the bundle's lengths are compiled as calc(n * var(--cbx-rem, 1rem)) by
+ * build/scope-bootstrap-rem.sh, and what that unit is worth is declared here, once, as an
+ * absolute 16px. Against the backend's 10px root a relative 1.6rem computes to the same thing,
+ * but px is right regardless of what the host sets the root to — see magento2-site.css, where
+ * a Hyvä storefront leaves the root at 16px and 1.6rem would land at 25.6px.
+ *
+ * The deliberate trade-off: an absolute unit no longer tracks the reader's browser font-size
+ * setting. ConfigBox stays at its designed scale while the host's own chrome still scales.
+ *
+ * On :root, NOT .cb-content — modals, tooltips and popovers are imported outside the .cb-content
+ * block in bootstrap-namespaced.scss and get appended to <body>, so a container-scoped property
+ * would never reach them. Only ConfigBox's own CSS reads --cbx-rem, so :root is harmless here.
+ *
+ * Hosts that leave the root font-size alone (Joomla, WordPress) declare nothing and the `1rem`
+ * fallback makes the bundle behave exactly like stock Bootstrap. */
+:root {
+	--cbx-rem: 16px;
+}
+
+/* The admin page background beneath the ConfigBox panels. --cb-body-bg is defined on
+ * .configbox-admin-index (the admin body) by admin-theme.css. */
+.configbox-admin-index .page-wrapper {
+	background: none var(--cb-body-bg);
+}
+
+/* Hide the host page title — CB brings its own heading. */
+.configbox-admin-index .page-header .page-title-wrapper {
+	display:none;
+}
+
+.configbox-admin-index #anchor-content.page-content {
+	position:relative;
+	top:-70px;
+}
+
+.configbox-admin-index .view-admin {
+	margin-top:-25px;
+}
+
+.configbox-admin-index .view-admin .configbox-heading .configbox-logo {
+	width:250px;
+}
+
+/* On Magento 2, maintenance mode and the price module come from the host, so ConfigBox's own
+ * settings groups for them stay hidden. Referenced from AdminconfigModel / AdminproductsModel
+ * getPropertyDefinitions(). */
+.platform-magento2 .view-adminconfig .property-name-maintenance_start,
+.platform-magento2 .view-adminproduct .property-name-price_module_start,
+.platform-magento2 .view-adminconfig .property-name-price_module_start {
+	display:none!important;
+}

@@ -1,0 +1,68 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/sales-partner-territory.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one sales-partner-territory record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "country_code": {
+            "default": "",
+            "description": "Country — The country of the territory, as an ISO 3166-1 alpha-2 code (AT, DE, US).",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "created_at": {
+            "description": "Created at — When the record was created (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "region_code": {
+            "default": "",
+            "description": "Region — The state or province, as an ISO 3166-2 code (AT-4, US-CA). Empty = the whole country.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "sales_partner_id": {
+            "description": "Sales partner — The sales partner the territory is assigned to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "company",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/company.json"
+            }
+        },
+        "updated_at": {
+            "description": "Updated at — When the record was last changed (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "country_code",
+        "sales_partner_id"
+    ],
+    "title": "sales-partner-territory (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "sales-partner-territory",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/sales-partner-territory.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

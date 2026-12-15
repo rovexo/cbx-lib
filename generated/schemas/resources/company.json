@@ -1,0 +1,356 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/company.json",
+    "title": "Company",
+    "description": "A company the store deals with: a sales partner (sells on to customers of its own) or a direct customer (buys for itself), with its details, terms, its regional sales manager and, for a partner, its territories and rates.",
+    "type": "object",
+    "required": [
+        "id",
+        "partyId",
+        "type",
+        "status",
+        "name",
+        "partnerCode",
+        "email",
+        "phone",
+        "website",
+        "taxId",
+        "registrationNumber",
+        "address",
+        "contact",
+        "salesRegion",
+        "customerGroupId",
+        "regionalManagerId",
+        "pricingMode",
+        "mayPlaceOrders",
+        "customerDisclosure",
+        "employeeVisibility",
+        "preferredCurrencyId",
+        "preferredCurrency",
+        "commission",
+        "overage",
+        "territoryIds",
+        "memberCount",
+        "applicationNote",
+        "decisionNote",
+        "appliedAt",
+        "decidedAt",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The company's id."
+        },
+        "partyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The organization party behind it - what members name as companyPartyId."
+        },
+        "type": {
+            "type": "string",
+            "enum": [
+                "sales_partner",
+                "direct_customer"
+            ],
+            "description": "sales_partner (sells on to customers of its own) or direct_customer (buys for itself)."
+        },
+        "status": {
+            "type": "string",
+            "enum": [
+                "approved",
+                "suspended"
+            ],
+            "description": "approved (active) or suspended."
+        },
+        "name": {
+            "type": "string",
+            "description": "Company name."
+        },
+        "partnerCode": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The partner code (sales partners)."
+        },
+        "email": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Company e-mail."
+        },
+        "phone": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Company phone."
+        },
+        "website": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Website."
+        },
+        "taxId": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Tax / VAT number."
+        },
+        "registrationNumber": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Company registration number."
+        },
+        "address": {
+            "type": "object",
+            "description": "The company's address.",
+            "required": [
+                "line1",
+                "line2",
+                "postalCode",
+                "city",
+                "countryCode"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "line1": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Street and number."
+                },
+                "line2": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Second line."
+                },
+                "postalCode": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Postal code."
+                },
+                "city": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "City."
+                },
+                "countryCode": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "ISO 3166-1 alpha-2."
+                }
+            }
+        },
+        "contact": {
+            "type": "object",
+            "description": "The contact person.",
+            "required": [
+                "firstName",
+                "lastName",
+                "role"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "firstName": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "First name."
+                },
+                "lastName": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Last name."
+                },
+                "role": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Their role in the company."
+                }
+            }
+        },
+        "salesRegion": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Where the partner says it sells (free text; the territories are the store's record)."
+        },
+        "customerGroupId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The customer group the company's people get."
+        },
+        "regionalManagerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The regional sales manager who looks after it."
+        },
+        "pricingMode": {
+            "type": "string",
+            "description": "inherit (the store's), auto or on_request - how its quotes are priced."
+        },
+        "mayPlaceOrders": {
+            "type": "boolean",
+            "description": "Whether its people may order, not only quote."
+        },
+        "customerDisclosure": {
+            "type": "string",
+            "description": "inherit, optional or required - whether its documents must name the customer."
+        },
+        "employeeVisibility": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "A sales partner: what its employees (not its supervisors) see - own (the quotes and orders they raised or bought themselves), all (every document of the partner) or inherit (the store setting partner_employee_visibility). Null for other companies."
+        },
+        "preferredCurrencyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The currency (GET /currencies) its people see prices and new quotes in; null for the store's default. Writable as an id or as the ISO code in preferredCurrency; only an enabled currency is taken (else 422)."
+        },
+        "preferredCurrency": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "ISO 4217 code of preferredCurrencyId."
+        },
+        "commission": {
+            "type": "object",
+            "description": "The company's own commission terms.",
+            "required": [
+                "override",
+                "percent"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "override": {
+                    "type": "boolean",
+                    "description": "Whether percent replaces the store's and the products' commission."
+                },
+                "percent": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^-?[0-9]+\\.[0-9]+$",
+                    "description": "Commission percentage. A decimal string."
+                }
+            }
+        },
+        "overage": {
+            "type": "object",
+            "description": "The company's own overage terms.",
+            "required": [
+                "override",
+                "percent"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "override": {
+                    "type": "boolean",
+                    "description": "Whether percent replaces the store's overage share."
+                },
+                "percent": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^-?[0-9]+\\.[0-9]+$",
+                    "description": "Overage share percentage. A decimal string."
+                }
+            }
+        },
+        "territoryIds": {
+            "type": "array",
+            "description": "The partner's territories (GET /commerce/territories/{id}); empty for a direct customer.",
+            "items": {
+                "type": "integer"
+            }
+        },
+        "memberCount": {
+            "type": "integer",
+            "description": "How many people belong to it."
+        },
+        "applicationNote": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "What the company wrote when it applied."
+        },
+        "decisionNote": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "What the store wrote with its last decision (e.g. why it is suspended)."
+        },
+        "appliedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it applied or was added. ISO 8601, UTC."
+        },
+        "decidedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When its status was last decided. ISO 8601, UTC."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the record was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

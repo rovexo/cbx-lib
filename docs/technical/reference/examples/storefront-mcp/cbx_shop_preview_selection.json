@@ -1,0 +1,61 @@
+{
+    "arguments": {
+        "cart_position_id": 6193,
+        "question_id": 1,
+        "selection": "2"
+    },
+    "answer": {
+        "cartPositionId": 6193,
+        "questionId": 1,
+        "selection": "2",
+        "outputValue": "Workbench, four drawers",
+        "committed": false,
+        "wouldBeAccepted": true,
+        "effects": {
+            "appear": [],
+            "disappear": [],
+            "wouldClear": [],
+            "wouldReplace": []
+        },
+        "openQuestions": {
+            "before": [],
+            "after": []
+        },
+        "price": {
+            "before": {
+                "quantity": 1,
+                "perItem": {
+                    "net": "1400.00",
+                    "gross": "1666.00",
+                    "tax": "266.00",
+                    "currency": "EUR",
+                    "formatted": "€ 1,400.00"
+                },
+                "total": {
+                    "net": "1400.00",
+                    "gross": "1666.00",
+                    "tax": "266.00",
+                    "currency": "EUR",
+                    "formatted": "€ 1,400.00"
+                }
+            },
+            "after": {
+                "quantity": 1,
+                "perItem": {
+                    "net": "1660.00",
+                    "gross": "1975.40",
+                    "tax": "315.40",
+                    "currency": "EUR",
+                    "formatted": "€ 1,660.00"
+                },
+                "total": {
+                    "net": "1660.00",
+                    "gross": "1975.40",
+                    "tax": "315.40",
+                    "currency": "EUR",
+                    "formatted": "€ 1,660.00"
+                }
+            }
+        }
+    }
+}

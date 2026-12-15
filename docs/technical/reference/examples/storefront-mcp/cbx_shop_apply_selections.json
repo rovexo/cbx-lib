@@ -1,0 +1,50 @@
+{
+    "arguments": {
+        "cart_position_id": 6193,
+        "selections": [
+            {
+                "question_id": 1,
+                "selection": "1"
+            }
+        ]
+    },
+    "answer": {
+        "cartPositionId": 6193,
+        "allAccepted": true,
+        "counts": {
+            "accepted": 1,
+            "refused": 0,
+            "changed_later": 0,
+            "skipped": 0
+        },
+        "results": [
+            {
+                "questionId": 1,
+                "requested": "1",
+                "outcome": "accepted",
+                "text": "Workbench, two drawers"
+            }
+        ],
+        "otherChanges": [],
+        "complete": true,
+        "openQuestions": [],
+        "price": {
+            "quantity": 1,
+            "perItem": {
+                "net": "1400.00",
+                "gross": "1666.00",
+                "tax": "266.00",
+                "currency": "EUR",
+                "formatted": "€ 1,400.00"
+            },
+            "total": {
+                "net": "1400.00",
+                "gross": "1666.00",
+                "tax": "266.00",
+                "currency": "EUR",
+                "formatted": "€ 1,400.00"
+            }
+        },
+        "next": "Everything was taken and nothing is open: cbx_shop_add_to_cart."
+    }
+}

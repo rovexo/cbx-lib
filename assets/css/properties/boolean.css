@@ -1,0 +1,71 @@
+/*
+ * Property-specific CSS for the Kenedo "boolean" AND "published" property types (identical two-button radio toggle).
+ * Declared by KenedoPropertyBoolean::getStyleSheetUrls() and KenedoPropertyPublished::getStyleSheetUrls() (both load
+ * this file). Scoped under .cb-content (anti-bleed).
+ *
+ * NOTE: the .radio-button-label class is emitted by the shared KenedoHtml::getRadioButtonField() helper (also used on
+ * the frontend), so it is intentionally NOT renamed to cb-*; only these backend toggle rules were relocated here.
+ */
+
+.cb-content .property-type-published .radio-button-label,
+.cb-content .property-type-boolean .radio-button-label {
+	display: inline-block;
+	border: var(--bs-border-width) solid var(--bs-border-color);
+	border-radius: var(--bs-border-radius);
+	width: calc(50% - 5px);
+	margin:0 5px 0 0;
+	line-height: 29px;
+	padding: 2px 5px 1px;
+	text-align: center;
+	color:var(--cb-input-text);
+	font-size:14px;
+}
+
+.cb-content .property-type-published .radio-button-label:last-child,
+.cb-content .property-type-boolean .radio-button-label:last-child {
+	margin-right:0;
+}
+
+.cb-content .property-type-published .radio-button-label:before,
+.cb-content .property-type-boolean .radio-button-label:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: normal;
+	content:'\f0c8';
+	margin-right:5px;
+	width:15px;
+	display:inline-block;
+	position:relative;
+}
+
+/* The radios are hidden from sight but not from the keyboard: display:none took them out of the tab
+ * order, so Tab jumped over every Yes/No. Focus shows on the chosen label instead. */
+.cb-content .property-type-published .property-body,
+.cb-content .property-type-boolean .property-body {
+	position:relative;
+}
+
+.cb-content .property-type-published .property-body input,
+.cb-content .property-type-boolean .property-body input {
+	position:absolute;
+	top:0;
+	left:0;
+	width:1px;
+	height:1px;
+	margin:0;
+	padding:0;
+	opacity:0;
+	pointer-events:none;
+}
+
+.cb-content .property-type-published .property-body input:focus-visible+label,
+.cb-content .property-type-boolean .property-body input:focus-visible+label {
+	position:relative;
+	z-index:1;
+	outline:2px solid var(--cb-focus-ring, var(--cb-link, #2a69b8));
+	outline-offset:2px;
+}
+
+.cb-content .property-type-published .property-body input:checked+label:before,
+.cb-content .property-type-boolean .property-body input:checked+label:before {
+	content:'\f14a';
+}

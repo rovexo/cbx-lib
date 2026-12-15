@@ -1,0 +1,126 @@
+# Files and directories of earlier ConfigBox versions that this version no longer ships.
+#
+# WHY THIS LIST EXISTS. A Joomla package install copies what the new manifest names and deletes
+# nothing, so an upgrade leaves every file of the old version in place that the new one does not
+# overwrite. Most of that is dead weight, but ConfigBox discovers some of its parts by scanning
+# directories: classes/rule_condition_types, classes/calc_term_types, the payment providers. On a
+# 3.4.4 site upgraded to 3.8.28, the retired ConfigboxConditionElementAttribute.php was still in
+# rule_condition_types and the rule editor listed it as an extra "Answers to questions" category
+# with the old question picker under it. The Joomla installer script (administrator/components/
+# com_configbox/installer_file.php) removes every entry below after the files are copied, best
+# effort; the packager refuses to build a package that ships any of them.
+#
+# One path per line, relative to the site component directory (components/com_configbox).
+# A trailing slash marks a directory to remove whole. Lines starting with # are comments.
+# Only name what this version does NOT ship - the removal runs AFTER the new files are copied.
+
+# The pre-CB4 rule condition and calc term on the element/option vocabulary, and the example
+# condition that shipped beside them. Discovered by directory scan.
+classes/rule_condition_types/ConfigboxConditionElementAttribute.php
+classes/rule_condition_types/CustomConditionExample.php
+classes/calc_term_types/ConfigboxCalcTermElementAttribute.php
+classes/datahelpers/ConfigboxListingData.php
+
+# The engine used to ship encoded at the helpers root; it lives in helpers/encoded/ now.
+helpers/addon.php
+helpers/calculation.php
+helpers/configurator.php
+helpers/rules.php
+helpers/shapediver.php
+helpers/updates/complete/3.3.3.10_ddl.sql
+helpers/updates/complete/3.3.3.10_dml.php
+helpers/updates/complete/3.3.3.10_files.php
+
+# Controllers, models and views of the element/option/listing vocabulary, and the admin-prefixed
+# model files (model classes carry no Admin prefix any more; a shim resolves the old names).
+controllers/adminelements.php
+controllers/adminlistings.php
+controllers/adminoptionassignments.php
+controllers/adminoptions.php
+controllers/adminproductlistingassignments.php
+controllers/adminxrefelementoptions.php
+controllers/productlisting.php
+models/admincalccodes.php
+models/admincalcformulas.php
+models/admincalcmatrices.php
+models/admincalculations.php
+models/admincities.php
+models/adminconfig.php
+models/adminconnectors.php
+models/admincounties.php
+models/admincountries.php
+models/admincurrencies.php
+models/admincustomergroups.php
+models/admincustomers.php
+models/admindashboard.php
+models/adminelements.php
+models/adminexamples.php
+models/adminlanguages.php
+models/adminlistings.php
+models/adminmvcmaker.php
+models/adminnotifications.php
+models/adminoptionassignments.php
+models/adminoptions.php
+models/adminorders.php
+models/adminorderslip.php
+models/adminpages.php
+models/adminpaymentmethods.php
+models/adminplatformgroups.php
+models/adminpostinstall.php
+models/adminproductdetailpanes.php
+models/adminproductlistingassignments.php
+models/adminproducts.php
+models/adminproducttree.php
+models/adminralcolors.php
+models/adminreviews.php
+models/adminsalutations.php
+models/adminshippers.php
+models/adminshippingmethods.php
+models/adminshopdata.php
+models/adminstates.php
+models/admintaxclasses.php
+models/admintemplates.php
+models/adminuserfields.php
+models/adminxrefelementoptions.php
+models/adminzones.php
+models/confirmation.php
+models/productlisting.php
+views/admincalcformula_elementattribute/
+views/adminelement/
+views/adminelements/
+views/adminlisting/
+views/adminlistings/
+views/adminoption/
+views/adminoptionassignment/
+views/adminoptionassignments/
+views/adminoptions/
+views/adminproductlistingassignments/
+views/adminruleeditor_elementattribute/
+views/adminruleeditor_example/
+views/adminxrefelementoption/
+views/adminxrefelementoptions/
+views/productlisting/
+views/configuratorpage/tmpl/woocommerce.php
+
+# Kenedo files of a retired host and layout set.
+external/kenedo/platforms/joomla/elements/listing.php
+external/kenedo/platforms/magento/
+external/kenedo/tmpl/default-editform.php
+external/kenedo/tmpl/default-listing.php
+
+# Vendored libraries at versions this component no longer ships (the current ones sit next to them).
+external/geoip2-2.13.0/
+assets/kenedo/external/jquery-3.4.1/
+assets/kenedo/external/jquery-3.6.1/
+assets/kenedo/external/jquery.spectrum-1.8.0/
+assets/kenedo/external/tinymce-5.7.1/
+assets/kenedo/assets/javascript/kenedo.js
+assets/kenedo/assets/javascript/kenedo.min.js
+assets/css/productlisting.css
+assets/css/productlisting.min.css
+assets/javascript/productlisting.js
+assets/javascript/productlisting.min.js
+
+# The manifest's old location. (language/nl-NL/ was listed here while Dutch was not shipped; it is
+# again since the December 2026 language wave - listing it would delete the Dutch pack on install.)
+configbox.xml

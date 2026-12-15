@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<layout title="Quotes (pricing)">
+		<message><![CDATA[All quotes - automatic and manual pricing - for the people who price them (the permission "Price quotes"), with filters; each opens on a page with everything needed to release its prices, or to decline or return the request. Regional sales managers see their own sales partners' quotes. Set its access level to "Quote pricing". A visitor is sent to the sign-in first.]]></message>
+	</layout>
+</metadata>

@@ -1,0 +1,52 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/tax-class.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one tax-class record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "default_tax_rate": {
+            "description": "Default rate — Rate applied where no zone-specific rate matches, as a percentage.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(4,2) unsigned NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "id_external": {
+            "description": "External id — Identifier used by an external tax or accounting system for this class.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "title": {
+            "description": "Name — Identifies the tax class where products and methods select one.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "default_tax_rate",
+        "id",
+        "id_external",
+        "title"
+    ],
+    "title": "tax-class",
+    "type": "object",
+    "x-configbox": {
+        "entity": "tax-class",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

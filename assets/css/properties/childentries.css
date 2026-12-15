@@ -1,0 +1,10 @@
+/*
+ * Property-specific CSS for the Kenedo "childentries" property type.
+ * Declared by KenedoPropertyChildentries::getStyleSheetUrls(); loaded only for views with a childentries property.
+ * Scoped under .cb-content (anti-bleed).
+ */
+
+.cb-content .cb-field.property-type-childentries {
+	width:auto;
+	margin:20px 0;
+}

@@ -1,0 +1,59 @@
+{
+    "arguments": {
+        "limit": 3
+    },
+    "answer": {
+        "orders": [
+            {
+                "orderId": 4053,
+                "orderNumber": "DEMO-O-18",
+                "status": "confirmed",
+                "paid": false,
+                "createdAt": "2026-11-26 13:17:40",
+                "updatedAt": "2026-11-26 13:17:40",
+                "customer": {
+                    "partyId": 946,
+                    "name": "Sabine Eder"
+                },
+                "customerReference": null,
+                "totalNet": "17001.60",
+                "totalGross": "20231.90",
+                "currency": "EUR"
+            },
+            {
+                "orderId": 4052,
+                "orderNumber": "DEMO-O-17",
+                "status": "shipped",
+                "paid": true,
+                "createdAt": "2026-11-11 13:24:40",
+                "updatedAt": "2026-11-11 14:24:40",
+                "customer": {
+                    "partyId": 945,
+                    "name": "Markus Hager"
+                },
+                "customerReference": "Control cabinets, export order 4711",
+                "totalNet": "33848.64",
+                "totalGross": "40279.88",
+                "currency": "EUR"
+            },
+            {
+                "orderId": 4054,
+                "orderNumber": "DEMO-O-19",
+                "status": "completed",
+                "paid": true,
+                "createdAt": "2026-10-11 11:39:40",
+                "updatedAt": "2026-10-11 12:39:40",
+                "customer": {
+                    "partyId": 945,
+                    "name": "Markus Hager"
+                },
+                "customerReference": null,
+                "totalNet": "8390.40",
+                "totalGross": "9984.58",
+                "currency": "EUR"
+            }
+        ],
+        "total": 3,
+        "returned": 3
+    }
+}

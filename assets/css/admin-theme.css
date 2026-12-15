@@ -1,0 +1,649 @@
+/**
+ * ConfigBox admin theme tokens — light / dark / auto.
+ *
+ * This is the single source of colour for the ConfigBox backend. Every admin stylesheet
+ * (admin.css, general.css, the calc/rule/matrix editors and the per-property CSS) references the
+ * `--cb-*` custom properties defined here instead of hardcoding hex values, so the whole admin flips
+ * between light and dark by re-defining these tokens.
+ *
+ * How the scheme is decided (the anchor):
+ *   ConfigBox's namespaced Bootstrap 5.3 uses the standard `data-bs-theme="light|dark"` colour-mode
+ *   attribute, and defines the `--bs-*` variables per scheme. We hang the `--cb-*` tokens off the same
+ *   attribute so ConfigBox colours and Bootstrap colours flip together:
+ *     - Every platform: KenedoPlatform::getAdminColorScheme() resolves the host preference and
+ *       KenedoView stamps an explicit light/dark as `data-bs-theme` on ConfigBox's own admin wrapper.
+ *       On Joomla the Atum template also stamps <html> from its light/dark/auto setting and the two
+ *       agree - EXCEPT when Atum's colour-scheme parameter is empty (a style configured before the
+ *       parameter existed): Atum then stamps nothing and renders light whatever the OS prefers, and
+ *       only the wrapper stamp keeps the OS fallback below from darkening ConfigBox alone.
+ *     - "auto": no explicit attribute is set; the @media (prefers-color-scheme: dark) block below
+ *       applies the dark tokens from the OS preference. This is the pure-standards fallback and is what
+ *       Bootstrap's own colour-mode "media-query" strategy uses too.
+ *
+ * Editing: change a value here, not in the consuming files. The `.min.css` twins are regenerated with
+ * csso (see the CSS build note in docs/technical).
+ */
+
+/* ---------------------------------------------------------------------------------------------------
+ * LIGHT (default) — applies whenever dark is not explicitly requested.
+ * Scoped to .cb-content (every ConfigBox view wrapper; the namespaced Bootstrap is scoped here too),
+ * plus the host page wrappers that admin.css paints with --cb-body-bg: the Joomla admin body and the
+ * Magento admin body — those sit ABOVE .cb-content, so they need the tokens defined on themselves.
+ *
+ * .kenedo-popup is a token root of its own: KenedoPopup.open() clones the popup OUT of the view
+ * wrapper and appends it to <body>, so it cannot rely on .cb-content for its tokens — and on hosts
+ * where the body itself carries tokens (the Magento admin), it would otherwise inherit the body's
+ * scheme instead of the one its origin resolved to. kenedo.js stamps the origin's effective
+ * data-bs-theme onto the clone; unstamped means 'auto' and the media block below takes over.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content,
+body.admin.com_configbox,
+.configbox-admin-index,
+.kenedo-popup {
+
+	/* Surfaces */
+	/* The admin page background (beneath the panels). Tracks Joomla Atum's grey (:root
+	 * --template-bg-light) when rendered inside the Joomla admin; the fallback is Atum's
+	 * stock value for the other platforms. */
+	--cb-body-bg:            var(--template-bg-light, #f0f4fb);
+	--cb-surface:           #ffffff;   /* panels, cards, menu, popups, table body */
+	--cb-surface-2:         #f6f6f7;   /* subtly raised/inset areas, striped rows */
+	--cb-surface-3:         #efefef;   /* headers, hover fills, disabled */
+	--cb-overlay:           rgba(0, 0, 0, 0.5);   /* modal backdrop */
+
+	/* Text */
+	--cb-text:              #212529;   /* primary text (matches --bs-body-color) */
+	--cb-text-strong:       #111111;   /* labels / emphasised text */
+	--cb-text-muted:        #6c757d;   /* secondary/help text */
+	--cb-text-faint:        #999999;   /* placeholders, disabled, faint icons */
+	--cb-text-inverse:      #ffffff;   /* text on strong/coloured fills */
+
+	/* Borders */
+	--cb-border:            #dddddd;   /* panel / fieldset borders */
+	--cb-border-strong:     #cccccc;   /* input borders, dividers */
+	--cb-border-subtle:     #efefef;   /* hairline separators */
+
+	/* Tom Select's single-select caret. It is a background-image SVG with the stroke colour baked
+	   into the data URI, so it cannot read a colour token - the whole image is the token instead.
+	   Stroke mirrors --cb-text-muted; keep the two in step. */
+	--cb-select-caret:      url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236c757d' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+
+	/* Brand (ConfigBox blue) */
+	--cb-brand:             #025a8d;
+	--cb-brand-contrast:    #ffffff;
+
+	/* Links / interactive accent */
+	--cb-link:              var(--bs-link-color, #025a8d);
+	--cb-link-hover:        var(--bs-link-hover-color, #014a74);
+	--cb-accent:            #1861ff;   /* action blue (matrix links etc.) */
+
+	/* Semantic states */
+	--cb-success:           #5cb85c;
+	--cb-success-bg:        #dff0d8;
+	/* Warning: a warm amber, not Bootstrap's lemon. --cb-warning is the accent (icons, rules, meters;
+	   4.6:1 on white, so it may carry text too), --cb-warning-text the text on the soft fill (7:1). */
+	--cb-warning:           #b45f06;
+	--cb-warning-text:      #7a4a00;
+	--cb-warning-bg:        #fdf6e8;
+	--cb-warning-border:    #efd3a1;
+	/* Bootstrap's warning palette follows (.alert-warning, the bg-subtle/text-emphasis utilities). */
+	--bs-warning-text-emphasis: var(--cb-warning-text);
+	--bs-warning-bg-subtle:     var(--cb-warning-bg);
+	--bs-warning-border-subtle: var(--cb-warning-border);
+	/* Solid warning fills (.bg-warning badges, .text-bg-warning): the amber, with dark text on it (7.6:1). */
+	--bs-warning:               #eea83f;
+	--bs-warning-rgb:           238, 168, 63;
+	--cb-danger:            #d9534f;
+	--cb-danger-bg:         #f7e4e3;
+	--cb-required:          #ce4844;   /* required-field indicator */
+	--cb-info:              #428bca;
+	--cb-info-bg:           #e7f1f8;
+
+	/* Form fields */
+	--cb-input-bg:          #ffffff;
+	--cb-input-text:        #495057;
+	--cb-input-border:      #cccccc;
+	--cb-input-focus-border: var(--bs-primary, #025a8d);
+
+	/* The customer form (customerform.css). The storefront loads that stylesheet too, but not this
+	   one - so its rules name these with the light value as the var() fallback, and the storefront
+	   form, light by design, renders exactly that whatever the OS or the site template says. */
+	--cb-customerform-required-mark:        #666666;   /* the star on a required field's label */
+
+	/* Primary button (the CB .btn-primary override in general.css; shared with the frontend) */
+	--cb-primary:           #337ab7;
+	--cb-primary-border:    #245580;
+	--cb-primary-hover:     #265a88;
+	--cb-primary-hover-border: #204d74;
+
+	/* Buttons (secondary/default) */
+	--cb-btn-bg:            #ffffff;
+	--cb-btn-text:          #333333;
+	--cb-btn-border:        #cccccc;
+	--cb-btn-hover-bg:      #e9ecef;
+	--cb-btn-hover-border:  #adb5bd;
+
+	/* Elevation */
+	--cb-shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.075);
+	--cb-shadow:            0 2px 8px rgba(0, 0, 0, 0.15);
+	--cb-inset-shadow:      inset 0 1px 1px rgba(0, 0, 0, 0.075);
+
+	/* --- Editor palette (calc / rule / matrix editors) ---------------------------------------- */
+	/* Node/token fills used by the visual editors; tuned to stay legible on either scheme. */
+	--cb-node-blue:         #4da6ff;
+	--cb-node-blue-soft:    #b3d9ff;
+	--cb-node-condition:      #3f6fc4;   /* rule conditions: a cornflower blue, the chip's edge and its selected fill */
+	--cb-node-condition-soft: #dbe6fb;   /* the chip's fill */
+	--cb-node-yellow:       #fcd34d;   /* amber: brackets and functions (was a lemon #fdfe4c) */
+	--cb-node-yellow-soft:  #fef3c7;
+	--cb-node-yellow-edge:  #eab308;
+	--cb-node-orange:       #f97316;   /* operators, combinators, quotations (was a peach #ffa54c) */
+	--cb-node-orange-soft:  #ffedd5;
+	--cb-node-red:          #ff4d4d;
+	--cb-node-red-soft:     #ffb3b3;
+	--cb-node-green:        #70bc52;
+	--cb-node-green-soft:   #dff0d8;
+	--cb-node-selected:     #000000;   /* selected-token outline */
+	--cb-node-picked:       #000000;   /* the picked subject in the editors' subject list (editor-picker.css) */
+	--cb-dropzone-border:   #aaaaaa;   /* dashed drop-zone outline */
+	--cb-editor-error:      #ff0000;
+
+	/* Charts (the dashboard's Commerce panel). Categorical slots in fixed order, validated for colour
+	 * blindness against this surface (dataviz validator: CVD dE >= 12.6, normal-vision >= 28); the
+	 * light steps of 2 and 3 sit under 3:1 on white, so every chart has a legend, tooltips and a table
+	 * view. Muted = the de-emphasised remainder of a split, a grey on purpose. */
+	--cb-chart-1:           #257de0;
+	--cb-chart-2:           #f47230;
+	--cb-chart-3:           #00b894;
+	--cb-chart-muted:       #c4c9ce;
+	--cb-chart-grid:        #e7e7e7;
+	--cb-chart-axis:        #c2c2c2;
+	--cb-chart-hover:       rgba(11, 11, 11, 0.05);
+
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * DARK — applied when the host (or ConfigBox) sets data-bs-theme="dark" on any ancestor.
+ * Values are chosen so ConfigBox chrome matches Bootstrap 5.3's own dark surfaces
+ * (--bs-body-bg #212529 / --bs-body-color #dee2e6) and stays WCAG-legible.
+ * ------------------------------------------------------------------------------------------------- */
+[data-bs-theme="dark"] .cb-content,
+.cb-content[data-bs-theme="dark"],
+[data-bs-theme="dark"] body.admin.com_configbox,
+[data-bs-theme="dark"] .configbox-admin-index,
+.configbox-admin-index[data-bs-theme="dark"],
+[data-bs-theme="dark"] .kenedo-popup,
+.kenedo-popup[data-bs-theme="dark"] {
+
+	/* Surfaces — layered greys, lighter as they come "forward" */
+	--cb-body-bg:            #1a1d20;
+	--cb-surface:           #212529;
+	--cb-surface-2:         #2b3035;
+	--cb-surface-3:         #343a40;
+	--cb-overlay:           rgba(0, 0, 0, 0.7);
+
+	/* Text */
+	--cb-text:              #dee2e6;
+	--cb-text-strong:       #f8f9fa;
+	--cb-text-muted:        #adb5bd;
+	--cb-text-faint:        #6c757d;
+	--cb-text-inverse:      #1a1d20;
+
+	/* Borders */
+	--cb-border:            #495057;
+	--cb-border-strong:     #5c636a;
+	--cb-border-subtle:     #343a40;
+
+	/* Caret — the vendor's #343a40 is the dark theme's own --cb-surface-3, i.e. invisible here */
+	--cb-select-caret:      url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23adb5bd' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+
+	/* Brand — lighten so it reads on dark surfaces (mirrors Atum lightening its link colour) */
+	--cb-brand:             #4dabf7;
+	--cb-brand-contrast:    #10233a;
+
+	/* Links / accent */
+	--cb-link:              var(--bs-link-color, #6ea8fe);
+	--cb-link-hover:        var(--bs-link-hover-color, #8bb9fe);
+	--cb-accent:            #6ea8fe;
+
+	/* Semantic states — deepen the tinted backgrounds, keep the accent hues */
+	--cb-success:           #75b798;
+	--cb-success-bg:        #1c3329;
+	/* Warning: the same amber, lifted for the dark surface; the soft fill is the amber at low alpha
+	   over whatever surface it sits on - a hint of warmth, not a yellow block. Text 7.9:1 on it. */
+	--cb-warning:           #e8a33d;
+	--cb-warning-text:      #f2c47e;
+	--cb-warning-bg:        rgba(232, 163, 61, 0.10);
+	--cb-warning-border:    rgba(232, 163, 61, 0.35);
+	--bs-warning-text-emphasis: var(--cb-warning-text);
+	--bs-warning-bg-subtle:     var(--cb-warning-bg);
+	--bs-warning-border-subtle: var(--cb-warning-border);
+	/* Solid warning fills (.bg-warning badges, .text-bg-warning): the amber, with dark text on it (7.6:1). */
+	--bs-warning:               #eea83f;
+	--bs-warning-rgb:           238, 168, 63;
+	--cb-danger:            #ea868f;
+	--cb-danger-bg:         #341b1c;
+	--cb-required:          #ea868f;
+	--cb-info:              #6edff6;
+	--cb-info-bg:           #032830;
+
+	/* Form fields */
+	--cb-input-bg:          #2b3035;
+	--cb-input-text:        #dee2e6;
+	--cb-input-border:      #5c636a;
+	--cb-input-focus-border: var(--bs-primary, #4dabf7);
+
+	/* Customer form: the light star (#666) was 2.7:1 on the dark field. */
+	--cb-customerform-required-mark:        #adb5bd;   /* = --cb-text-muted */
+
+	/* Primary button — a lighter, legible blue on dark surfaces */
+	--cb-primary:           #3d8bfd;
+	--cb-primary-border:    #3d8bfd;
+	--cb-primary-hover:     #5a9cfd;
+	--cb-primary-hover-border: #5a9cfd;
+
+	/* Buttons (secondary/default) */
+	--cb-btn-bg:            #2b3035;
+	--cb-btn-text:          #dee2e6;
+	--cb-btn-border:        #5c636a;
+	--cb-btn-hover-bg:      #3b4149;
+	--cb-btn-hover-border:  #6c757d;
+
+	/* Elevation — shadows are subtler on dark; add a faint light border feel */
+	--cb-shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.4);
+	--cb-shadow:            0 2px 8px rgba(0, 0, 0, 0.6);
+	--cb-inset-shadow:      inset 0 1px 1px rgba(0, 0, 0, 0.3);
+
+	/* Editor palette — slightly darkened fills so bright tokens don't glare on dark canvas */
+	--cb-node-blue:         #3d86d6;
+	--cb-node-blue-soft:    #24425f;
+	--cb-node-condition:      #7aa2f0;
+	--cb-node-condition-soft: #263a5e;
+	--cb-node-yellow:       #e3b341;
+	--cb-node-yellow-soft:  #3d3112;
+	--cb-node-yellow-edge:  #b8901f;
+	--cb-node-orange:       #f0883e;
+	--cb-node-orange-soft:  #47260e;
+	--cb-node-red:          #d64545;
+	--cb-node-red-soft:     #4a2121;
+	--cb-node-green:        #4f8f3a;
+	--cb-node-green-soft:   #1c3329;
+	--cb-node-selected:     #f8f9fa;   /* selected-token outline — light on dark */
+	--cb-node-picked:       #3d8bfd;   /* = --cb-primary. Not --cb-node-selected: a light outline, but a glaring white chip as a fill */
+	--cb-dropzone-border:   #8d97a1;   /* brighter than the mid greys: the dashed target has to read against surface-2 */
+	--cb-editor-error:      #ff6b6b;
+
+	/* Charts: the same hues stepped for the dark surface #212529 (validated there, all >= 3:1) */
+	--cb-chart-1:           #338ced;
+	--cb-chart-2:           #e76624;
+	--cb-chart-3:           #00a888;
+	--cb-chart-muted:       #5c636a;
+	--cb-chart-grid:        #343a40;
+	--cb-chart-axis:        #495057;
+	--cb-chart-hover:       rgba(255, 255, 255, 0.06);
+
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * AUTO — follow the OS when NO explicit scheme was requested on an ancestor.
+ * The :not([data-bs-theme]) guards make an explicit light choice win over the OS preference; an
+ * explicit dark choice is already handled by the block above. This mirrors Bootstrap's media-query
+ * colour-mode strategy and needs no JavaScript.
+ * ------------------------------------------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+
+	/* The Joomla admin body sits ABOVE the view wrapper, so the wrapper's explicit stamp cannot reach
+	 * it; it follows the OS only when Atum itself does - Atum marks that with data-color-scheme-os on
+	 * <html>. An Atum style with an empty colour-scheme parameter marks nothing and renders light,
+	 * and painting the body dark around light panels was the first thing wrong on such a site. */
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]),
+	:root[data-color-scheme-os]:not([data-bs-theme="light"]) body.admin.com_configbox,
+	:root:not([data-bs-theme="light"]) .configbox-admin-index:not([data-bs-theme="light"]),
+	:root:not([data-bs-theme="light"]) .kenedo-popup:not([data-bs-theme="light"]) {
+		--cb-body-bg:            #1a1d20;
+		--cb-surface:           #212529;
+		--cb-surface-2:         #2b3035;
+		--cb-surface-3:         #343a40;
+		--cb-overlay:           rgba(0, 0, 0, 0.7);
+
+		--cb-text:              #dee2e6;
+		--cb-text-strong:       #f8f9fa;
+		--cb-text-muted:        #adb5bd;
+		--cb-text-faint:        #6c757d;
+		--cb-text-inverse:      #1a1d20;
+
+		--cb-border:            #495057;
+		--cb-border-strong:     #5c636a;
+		--cb-border-subtle:     #343a40;
+
+		--cb-select-caret:      url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23adb5bd' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+
+		--cb-brand:             #4dabf7;
+		--cb-brand-contrast:    #10233a;
+
+		--cb-link:              var(--bs-link-color, #6ea8fe);
+		--cb-link-hover:        var(--bs-link-hover-color, #8bb9fe);
+		--cb-accent:            #6ea8fe;
+
+		--cb-success:           #75b798;
+		--cb-success-bg:        #1c3329;
+		--cb-warning:           #e8a33d;
+		--cb-warning-text:      #f2c47e;
+		--cb-warning-bg:        rgba(232, 163, 61, 0.10);
+		--cb-warning-border:    rgba(232, 163, 61, 0.35);
+		--bs-warning-text-emphasis: var(--cb-warning-text);
+		--bs-warning-bg-subtle:     var(--cb-warning-bg);
+		--bs-warning-border-subtle: var(--cb-warning-border);
+		--bs-warning:               #eea83f;
+		--bs-warning-rgb:           238, 168, 63;
+		--cb-danger:            #ea868f;
+		--cb-danger-bg:         #341b1c;
+		--cb-required:          #ea868f;
+		--cb-info:              #6edff6;
+		--cb-info-bg:           #032830;
+
+		--cb-input-bg:          #2b3035;
+		--cb-input-text:        #dee2e6;
+		--cb-input-border:      #5c636a;
+		--cb-input-focus-border: var(--bs-primary, #4dabf7);
+
+		--cb-customerform-required-mark:        #adb5bd;
+
+		--cb-primary:           #3d8bfd;
+		--cb-primary-border:    #3d8bfd;
+		--cb-primary-hover:     #5a9cfd;
+		--cb-primary-hover-border: #5a9cfd;
+
+		--cb-btn-bg:            #2b3035;
+		--cb-btn-text:          #dee2e6;
+		--cb-btn-border:        #5c636a;
+		--cb-btn-hover-bg:      #3b4149;
+		--cb-btn-hover-border:  #6c757d;
+
+		--cb-shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.4);
+		--cb-shadow:            0 2px 8px rgba(0, 0, 0, 0.6);
+		--cb-inset-shadow:      inset 0 1px 1px rgba(0, 0, 0, 0.3);
+
+		--cb-node-blue:         #3d86d6;
+		--cb-node-blue-soft:    #24425f;
+		--cb-node-condition:      #7aa2f0;
+		--cb-node-condition-soft: #263a5e;
+		--cb-node-yellow:       #e3b341;
+		--cb-node-yellow-soft:  #3d3112;
+		--cb-node-yellow-edge:  #b8901f;
+		--cb-node-orange:       #f0883e;
+		--cb-node-orange-soft:  #47260e;
+		--cb-node-red:          #d64545;
+		--cb-node-red-soft:     #4a2121;
+		--cb-node-green:        #4f8f3a;
+		--cb-node-green-soft:   #1c3329;
+		--cb-node-selected:     #f8f9fa;
+		--cb-node-picked:       #3d8bfd;
+		--cb-dropzone-border:   #8d97a1;   /* brighter than the mid greys: the dashed target has to read against surface-2 */
+		--cb-editor-error:      #ff6b6b;
+
+		--cb-chart-1:           #338ced;
+		--cb-chart-2:           #e76624;
+		--cb-chart-3:           #00a888;
+		--cb-chart-muted:       #5c636a;
+		--cb-chart-grid:        #343a40;
+		--cb-chart-axis:        #495057;
+		--cb-chart-hover:       rgba(255, 255, 255, 0.06);
+	}
+
+}
+
+
+/* ===================================================================================================
+ * Third-party admin widget dark overrides.
+ *
+ * The vendor stylesheets we load on admin (Tom Select, jQuery UI) hardcode light colours that do not
+ * flip on dark. We must not edit those files (they get replaced on upgrade), so we re-colour their
+ * specific selectors here with the theme tokens. Only the hardcoded, non-flipping bits need touching —
+ * Tom Select already reads most of its colours from Bootstrap's --bs-* variables, which flip already.
+ *
+ * The same overrides apply whether dark was requested explicitly (data-bs-theme="dark") or via the OS
+ * (prefers-color-scheme). The two blocks below are identical apart from their trigger.
+ * =================================================================================================== */
+
+/* --- Explicit dark ------------------------------------------------------------------------------- */
+[data-bs-theme="dark"] .cb-content .ts-dropdown,
+[data-bs-theme="dark"] .cb-content .ts-control,
+[data-bs-theme="dark"] .cb-content .ts-control input,
+.cb-content[data-bs-theme="dark"] .ts-dropdown,
+.cb-content[data-bs-theme="dark"] .ts-control,
+.cb-content[data-bs-theme="dark"] .ts-control input {
+	color: var(--cb-input-text);
+}
+[data-bs-theme="dark"] .cb-content .ts-dropdown,
+.cb-content[data-bs-theme="dark"] .ts-dropdown {
+	background: var(--cb-surface);
+	border-color: var(--cb-border-strong);
+}
+[data-bs-theme="dark"] .cb-content .ts-dropdown .option,
+[data-bs-theme="dark"] .cb-content .ts-dropdown .create,
+.cb-content[data-bs-theme="dark"] .ts-dropdown .option,
+.cb-content[data-bs-theme="dark"] .ts-dropdown .create {
+	color: var(--cb-text);
+}
+[data-bs-theme="dark"] .cb-content .ts-dropdown .active,
+.cb-content[data-bs-theme="dark"] .ts-dropdown .active {
+	background: var(--cb-surface-3);
+	color: var(--cb-text);
+}
+[data-bs-theme="dark"] .cb-content .ts-dropdown .optgroup-header,
+[data-bs-theme="dark"] .cb-content .ts-dropdown .no-results,
+.cb-content[data-bs-theme="dark"] .ts-dropdown .optgroup-header,
+.cb-content[data-bs-theme="dark"] .ts-dropdown .no-results {
+	color: var(--cb-text-muted);
+}
+[data-bs-theme="dark"] .cb-content .ts-wrapper.multi .ts-control > div,
+.cb-content[data-bs-theme="dark"] .ts-wrapper.multi .ts-control > div {
+	background: var(--cb-surface-3);
+	color: var(--cb-text);
+	border-color: var(--cb-border-strong);
+}
+[data-bs-theme="dark"] .cb-content .ts-wrapper.multi .ts-control > div.active,
+.cb-content[data-bs-theme="dark"] .ts-wrapper.multi .ts-control > div.active {
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+}
+[data-bs-theme="dark"] .cb-content .ts-wrapper .item .remove,
+.cb-content[data-bs-theme="dark"] .ts-wrapper .item .remove {
+	border-color: var(--cb-border-strong);
+}
+/* The single-select caret is not here: it is a background image, not a :after triangle, and it is
+   set for both schemes from --cb-select-caret. See the block at the bottom of this file. */
+
+/* jQuery UI (the availability datepicker, and any sortable/dialog chrome) */
+[data-bs-theme="dark"] .cb-content .ui-widget-content,
+[data-bs-theme="dark"] .cb-content .ui-datepicker,
+.cb-content[data-bs-theme="dark"] .ui-widget-content,
+.cb-content[data-bs-theme="dark"] .ui-datepicker {
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	border-color: var(--cb-border);
+}
+[data-bs-theme="dark"] .cb-content .ui-widget-header,
+[data-bs-theme="dark"] .cb-content .ui-datepicker .ui-datepicker-header,
+.cb-content[data-bs-theme="dark"] .ui-widget-header,
+.cb-content[data-bs-theme="dark"] .ui-datepicker .ui-datepicker-header {
+	background: var(--cb-surface-3);
+	color: var(--cb-text);
+	border-color: var(--cb-border);
+}
+[data-bs-theme="dark"] .cb-content .ui-datepicker td a,
+[data-bs-theme="dark"] .cb-content .ui-datepicker th,
+[data-bs-theme="dark"] .cb-content .ui-datepicker-title,
+.cb-content[data-bs-theme="dark"] .ui-datepicker td a,
+.cb-content[data-bs-theme="dark"] .ui-datepicker th,
+.cb-content[data-bs-theme="dark"] .ui-datepicker-title {
+	color: var(--cb-text);
+}
+[data-bs-theme="dark"] .cb-content .ui-state-default,
+[data-bs-theme="dark"] .cb-content .ui-datepicker td span,
+[data-bs-theme="dark"] .cb-content .ui-datepicker td a,
+.cb-content[data-bs-theme="dark"] .ui-state-default,
+.cb-content[data-bs-theme="dark"] .ui-datepicker td span,
+.cb-content[data-bs-theme="dark"] .ui-datepicker td a {
+	background: var(--cb-surface-2);
+	border-color: var(--cb-border);
+}
+[data-bs-theme="dark"] .cb-content .ui-state-hover,
+[data-bs-theme="dark"] .cb-content .ui-state-active,
+.cb-content[data-bs-theme="dark"] .ui-state-hover,
+.cb-content[data-bs-theme="dark"] .ui-state-active {
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+	border-color: var(--cb-primary-border);
+}
+
+/* --- Auto (OS) dark: same vendor overrides when the OS is dark and no explicit light was set ------ */
+@media (prefers-color-scheme: dark) {
+
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-dropdown,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-control,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-control input {
+		color: var(--cb-input-text);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-dropdown {
+		background: var(--cb-surface);
+		border-color: var(--cb-border-strong);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-dropdown .option,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-dropdown .create {
+		color: var(--cb-text);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-dropdown .active {
+		background: var(--cb-surface-3);
+		color: var(--cb-text);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-dropdown .optgroup-header,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-dropdown .no-results {
+		color: var(--cb-text-muted);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-wrapper.multi .ts-control > div {
+		background: var(--cb-surface-3);
+		color: var(--cb-text);
+		border-color: var(--cb-border-strong);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-wrapper.multi .ts-control > div.active {
+		background: var(--cb-primary);
+		color: var(--cb-text-inverse);
+	}
+
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-widget-content,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-datepicker {
+		background: var(--cb-surface);
+		color: var(--cb-text);
+		border-color: var(--cb-border);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-widget-header,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-datepicker .ui-datepicker-header {
+		background: var(--cb-surface-3);
+		color: var(--cb-text);
+		border-color: var(--cb-border);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-datepicker td a,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-datepicker th,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-datepicker-title,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-state-default {
+		color: var(--cb-text);
+		background: var(--cb-surface-2);
+		border-color: var(--cb-border);
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-state-hover,
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ui-state-active {
+		background: var(--cb-primary);
+		color: var(--cb-text-inverse);
+		border-color: var(--cb-primary-border);
+	}
+
+}
+
+/* --- ConfigBox logo: the heading logo PNG is dark artwork; make it legible on dark surfaces ------- */
+[data-bs-theme="dark"] .cb-content .configbox-heading .configbox-logo,
+[data-bs-theme="dark"] .view-admin .configbox-heading .configbox-logo,
+.cb-content[data-bs-theme="dark"] .configbox-heading .configbox-logo {
+	filter: invert(1) hue-rotate(180deg);
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .configbox-heading .configbox-logo {
+		filter: invert(1) hue-rotate(180deg);
+	}
+}
+
+/* --- Tom Select's single-select caret ------------------------------------------------------------
+ * The Bootstrap 5 Tom Select theme paints the caret as a background-image SVG whose stroke colour is
+ * baked into the data URI (#343a40) - not as the :after triangle the plain theme uses. That colour is
+ * the dark theme's own --cb-surface-3, so in dark mode the caret was drawn in the surface colour and
+ * effectively invisible. (The old override here targeted :after, which this theme never renders, so it
+ * was a no-op - which is why the problem survived.)
+ *
+ * Both modes therefore take the whole image from --cb-select-caret. The selector mirrors the vendor's
+ * own :not(.form-control, .form-select) - those wrappers get their caret from Bootstrap's .form-select
+ * instead - and carries one class more than the vendor rule, because admin-theme.css loads *before*
+ * tom-select.bootstrap5.css and so cannot win on order.
+ * ------------------------------------------------------------------------------------------------ */
+.cb-content .ts-wrapper:not(.form-control, .form-select).single .ts-control {
+	background-image: var(--cb-select-caret);
+}
+
+/*
+ * ...and the same again for the wrappers the rule above deliberately skips.
+ *
+ * Excluding .form-control / .form-select was meant to leave those to Bootstrap, on the assumption
+ * that Bootstrap's own caret follows the colour scheme. It does not here: those wrappers keep a
+ * chevron with #343a40 baked into the data URI in BOTH schemes. That is the near-black the dark
+ * theme uses for --cb-surface-3, so the caret sits invisible on its own background.
+ *
+ * It matters far more than the count of rules suggests, because every Kenedo dropdown and join
+ * property renders its <select> with class="form-select" (see properties/tmpl/dropdown.php and
+ * join.php) - so this is what almost every dropdown in the admin actually is. Measured on the
+ * configuration screen: 12 of the 13 Tom Select controls took the unadaptive caret, and only the
+ * one plain wrapper followed the scheme.
+ *
+ * The caret is painted on the WRAPPER for these (the inner .ts-control is transparent), which is
+ * why this targets the wrapper rather than the control.
+ */
+.cb-content .ts-wrapper.form-select,
+.cb-content .ts-wrapper.form-control {
+	background-image: var(--cb-select-caret);
+}
+
+/* --- Tom Select search field (dropdown_input) in dark ---------------------------------------------
+ *
+ * general.css gives the field its magnifier; on a dark surface that grey stroke disappears and the
+ * vendor's light border has to go. Two blocks again, one per trigger, like the overrides above. The
+ * wrapper class is repeated so these beat tom-select.bootstrap5.css, which loads after this file.
+ *
+ * The placeholder ("Type to search") is the browser's own: Chrome paints it #757575 whatever the
+ * color-scheme, 3.4:1 on the dark dropdown. Neither the vendor theme nor Bootstrap styles this
+ * field's placeholder, so it takes the muted text token like the magnifier beside it.
+ * ------------------------------------------------------------------------------------------------ */
+
+[data-bs-theme="dark"] .cb-content .ts-wrapper.plugin-dropdown_input .dropdown-input,
+.cb-content[data-bs-theme="dark"] .ts-wrapper.plugin-dropdown_input .dropdown-input {
+	color: var(--cb-input-text);
+	border-bottom-color: var(--cb-border-strong);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23adb5bd' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.6 10.6 14 14' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+[data-bs-theme="dark"] .cb-content .ts-wrapper.plugin-dropdown_input .dropdown-input::placeholder,
+.cb-content[data-bs-theme="dark"] .ts-wrapper.plugin-dropdown_input .dropdown-input::placeholder {
+	color: var(--cb-text-muted);
+	opacity: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-wrapper.plugin-dropdown_input .dropdown-input {
+		color: var(--cb-input-text);
+		border-bottom-color: var(--cb-border-strong);
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23adb5bd' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.6 10.6 14 14' stroke-linecap='round'/%3E%3C/svg%3E");
+	}
+	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .ts-wrapper.plugin-dropdown_input .dropdown-input::placeholder {
+		color: var(--cb-text-muted);
+		opacity: 1;
+	}
+
+}

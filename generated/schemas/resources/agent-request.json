@@ -1,0 +1,111 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/agent-request.json",
+    "title": "Agent request",
+    "description": "A customer's request to shop through an AI agent, where the store decides who may.",
+    "type": "object",
+    "required": [
+        "id",
+        "customerId",
+        "name",
+        "email",
+        "company",
+        "software",
+        "purpose",
+        "intent",
+        "status",
+        "language",
+        "decisionNote",
+        "decidedById",
+        "requestedAt",
+        "decidedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The request's id."
+        },
+        "customerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The customer account asking."
+        },
+        "name": {
+            "type": "string",
+            "description": "The customer's name."
+        },
+        "email": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The customer's e-mail."
+        },
+        "company": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The company they named."
+        },
+        "software": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Which AI software they want to use."
+        },
+        "purpose": {
+            "type": "string",
+            "description": "What they want it for."
+        },
+        "intent": {
+            "type": "string",
+            "description": "What the agent should be allowed: browse, quote or order."
+        },
+        "status": {
+            "type": "string",
+            "description": "pending, approved or declined."
+        },
+        "language": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The language they asked in."
+        },
+        "decisionNote": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "What the store wrote with its decision."
+        },
+        "decidedById": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The back-office user who decided."
+        },
+        "requestedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When they asked. ISO 8601, UTC."
+        },
+        "decidedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the store decided. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

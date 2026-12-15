@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<layout title="Customer area">
+		<message><![CDATA[The area of a customer who buys for themselves: their quotes, orders and addresses, and - with a company account - their colleagues, roles, order limits and approvals. For signed-in people only - a visitor is sent to the login first. A sales partner's people are taken to the sales partner area.]]></message>
+	</layout>
+</metadata>

@@ -1,0 +1,108 @@
+/**
+ * The back office's period picker (ConfigboxPeriodPickerHelper::render(), configbox/periodPicker):
+ * shortcut buttons and "Custom", which opens a small box for a first and a last day. Used by the
+ * sales territories map and the conversation journal. Colours are the admin's --cb-* tokens.
+ */
+
+.cb-period {
+	display: flex;
+	flex-direction: column;
+	gap: calc(0.2 * var(--cbx-rem, 1rem));
+	position: relative;
+}
+
+.cb-period .cb-period-label {
+	margin: 0;
+	line-height: 1.2;
+	font-size: calc(0.6875 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	color: var(--cb-text-muted, #6c757d);
+}
+
+/* The caption with an info icon beside it (the render option `help`). */
+.cb-period-head {
+	display: flex;
+	align-items: center;
+	gap: calc(0.35 * var(--cbx-rem, 1rem));
+	line-height: 1.2;
+	font-size: calc(0.75 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted, #6c757d);
+}
+
+.cb-period-row {
+	display: flex;
+	align-items: center;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-period .btn-group .btn {
+	white-space: nowrap;
+}
+
+/* The chosen option is filled in the accent colour, as the Yes / No fields of a form are - a grey
+   fill reads as "disabled" beside them. */
+.cb-period .btn-group .btn.active,
+.cb-period .btn-group .btn.active:hover {
+	background: var(--bs-primary);
+	border-color: var(--bs-primary);
+	color: var(--bs-white, #fff);
+}
+
+.cb-period-busy {
+	flex: none;
+	color: var(--cb-text-muted, #6c757d);
+}
+
+/* The days of one's own choosing: a small box right under the picker. */
+.cb-period-popover {
+	position: absolute;
+	top: calc(100% + calc(0.35 * var(--cbx-rem, 1rem)));
+	left: 0;
+	z-index: 5;
+	width: calc(21 * var(--cbx-rem, 1rem));
+	max-width: calc(100vw - calc(2 * var(--cbx-rem, 1rem)));
+	padding: calc(0.75 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--cb-border-strong, #cccccc);
+	border-radius: calc(0.5 * var(--cbx-rem, 1rem));
+	background: var(--cb-surface, #ffffff);
+	color: var(--cb-text, #212529);
+	box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
+	text-align: left;
+}
+
+.cb-period-popover[hidden] {
+	display: none;
+}
+
+.cb-period-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-period label.cb-period-field {
+	display: block;
+	margin: 0;
+	font-size: calc(0.75 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted, #6c757d);
+}
+
+.cb-period-problem {
+	margin-top: calc(0.5 * var(--cbx-rem, 1rem));
+	font-size: calc(0.8125 * var(--cbx-rem, 1rem));
+	color: var(--cb-danger, #d9534f);
+}
+
+.cb-period-actions {
+	display: flex;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+	margin-top: calc(0.6 * var(--cbx-rem, 1rem));
+}
+
+.cb-period-note {
+	margin: calc(0.5 * var(--cbx-rem, 1rem)) 0 0;
+	font-size: calc(0.75 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted, #6c757d);
+}

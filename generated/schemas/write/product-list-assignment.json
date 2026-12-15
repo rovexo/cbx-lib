@@ -1,0 +1,58 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/product-list-assignment.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one product-list-assignment record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "list_id": {
+            "description": "Product list — The list the product appears on.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product-list",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product-list.json"
+            }
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product being placed on the list.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "list_id",
+        "product_id"
+    ],
+    "title": "product-list-assignment (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-list-assignment",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/product-list-assignment.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

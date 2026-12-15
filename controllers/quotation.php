@@ -1,0 +1,266 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+class ConfigboxControllerQuotation extends KenedoController {
+
+	/**
+	 * @return NULL
+	 */
+	protected function getDefaultModel() {
+		return NULL;
+	}
+
+	/**
+	 * @return NULL
+	 */
+	protected function getDefaultView() {
+		return NULL;
+	}
+
+	/**
+	 * @return NULL
+	 */
+	protected function getDefaultViewList() {
+		return NULL;
+	}
+
+	/**
+	 * @return NULL
+	 */
+	protected function getDefaultViewForm() {
+		return NULL;
+	}
+
+	function display() {
+		
+		// Get user and group info
+		$userId = ConfigboxUserHelper::getUserId();
+
+		// Check if the user can actually request quotations
+		if (ConfigboxPermissionHelper::canRequestQuotation($userId) == false) {
+			KLog::log('Customer ID "'.$userId.'" tried to request a quotation, although his group permissions do not allow it.','permissions',KText::_('You cannot request quotations.'));
+			return false;
+		}
+
+		// The classic quotation prints the calculated prices - not for a customer whose prices come with a quote.
+		if (ConfigboxConfiguratorApiHelper::mayOrderWithoutQuote() == false) {
+			KLog::log('Customer ID "'.$userId.'" asked for a classic quotation, but their prices are on request.','permissions',KText::_('PRICES_ON_REQUEST_ORDER_REFUSED', 'Your prices come with a quote, so this cart cannot be ordered directly. Request a quote – once the store has released its prices, you can accept it.'));
+			return false;
+		}
+		
+		// When the quote is requested via cart
+		if (KRequest::getInt('from_cart')) {
+
+			// Get the models
+			$cartModel = KenedoModel::getModel('ConfigboxModelCart');
+			$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
+
+			// Get the cart ID from request
+			$cartId = KRequest::getInt('cart_id');
+			
+			// Check if the cart actually belongs to the user
+			$cartBelongs = $cartModel->cartBelongsToUser($cartId);
+			if (!$cartBelongs) {
+				KLog::log('Customer ID "'.$userId.'" tried to request another customer\'s (customer with ID "'.ConfigboxUserHelper::getUserId().'") quotation.','permissions',KText::_('Quotation not found.'));
+				return false;
+			}
+
+			// Get the Cart details
+			$cartDetails = $cartModel->getCartDetails($cartId);
+
+			// Create the order record
+			$checkoutRecordId = $orderModel->createOrderRecord($cartDetails, 11);
+			
+		}
+		// When the quote is requested via configurator page
+		elseif (KRequest::getInt('from_configurator')) {
+			
+			// Get params
+			$cartId = KRequest::getInt('cart_id');
+			$cartPositionId = KRequest::getInt('cart_position_id');
+			
+			// Get models
+			$cartModel = KenedoModel::getModel('ConfigboxModelCart');
+			$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
+			$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
+			
+			// Check if the cart actually belongs to the user
+			$cartBelongs = $cartModel->cartBelongsToUser($cartId);
+			if (!$cartBelongs) {
+				$platformUserId = KenedoPlatform::p()->getUserId();
+				KLog::log('Platform user ID "'.$platformUserId.'" tried to request another customer\'s (customer with ID "'.ConfigboxUserHelper::getUserId().'") quotation.','permissions',KText::_('Quotation not found.'));
+				return false;
+			}
+			
+			// Set the position to finished (so that it gets included in order record creation)
+			$db = KenedoPlatform::getDb();
+			$query = "UPDATE `#__configbox_cart_positions` SET `finished` = '1' WHERE `id` = ".intval($cartPositionId)." AND `cart_id` = ".intval($cartId);
+			$db->setQuery($query);
+			$db->query();
+			
+			// Reset the position and cart cache
+			$cartModel->forgetMemoizedData();
+			$positionModel->resetPositionDataCache();
+			
+			// Get the cart details to create the order record
+			$cartDetails = $cartModel->getCartDetails($cartId);
+			
+			// Create the order record
+			$checkoutRecordId = $orderModel->createOrderRecord($cartDetails, 11);
+			
+			// Change the finished flag back, to keep things normal on the configurator page
+			$query = "UPDATE `#__configbox_cart_positions` SET `finished` = '0' WHERE `id` = ".intval($cartPositionId)." AND `cart_id` = ".intval($cartId);
+			$db->setQuery($query);
+			$db->query();
+			
+			// Reset the position and cart cache
+			$cartModel->forgetMemoizedData();
+			$positionModel->resetPositionDataCache();
+			
+			// Set IDs of both cart and position model (in case they got changed somewhere during order creation)
+			$positionModel->setId($cartPositionId);
+			
+		}
+		// When it is requested from within the order management - or, far more often, through the
+		// download link on the quotation-request thank-you page, which carries the order id
+		else {
+			$checkoutRecordId = KRequest::getInt('order_id');
+
+			// The order id is a small integer taken from the request, and everything below acts on
+			// it: it writes the quotation file, hands it out as a download and sets the order's status,
+			// which emails the order's customer. The two branches above check that the cart is the
+			// caller's; this one checked nothing, so anybody allowed to request quotations could
+			// fetch any order's quotation and re-send its status mail. The customer's own order, or
+			// someone who may see orders (the permission the order management itself requires).
+			// orderBelongsToUser() compares loosely, so an unknown order would "belong" to a visitor
+			// without a user id (NULL == 0) - a missing id on either side is ruled out first.
+			$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
+			$isOwnOrder = ($checkoutRecordId && $userId && $orderModel->orderBelongsToUser($checkoutRecordId));
+
+			if ($isOwnOrder == false && ConfigboxPermissionHelper::canSeeOrders() !== true) {
+				KLog::log('Customer ID "'.$userId.'" requested the quotation of order ID "'.$checkoutRecordId.'", which is not theirs.', 'permissions', KText::_('Quotation not found.'));
+				return false;
+			}
+		}
+		
+		// Set the quote comment here, because it is such a clean way to do it
+		if (KSession::get('quote_comment')) {
+			$db = KenedoPlatform::getDb();
+			$query = "UPDATE `#__cbcheckout_order_records` SET `comment` = '".$db->getEscaped(KSession::get('quote_comment'))."' WHERE `id` = ".(int)$checkoutRecordId;
+			$db->setQuery($query);
+			$db->query();
+			KSession::delete('quote_comment');
+		}
+		
+		// Alright, finally do what the controller is actually supposed to do (more or less at least)
+		
+		// Try to get the existing quote
+		$quotationModel = KenedoModel::getModel('ConfigboxModelQuotation');
+		$quotation = $quotationModel->getQuotation($checkoutRecordId);
+		
+		// Create the quotation if not already there
+		if (!$quotation) {
+			$quotation = $quotationModel->createQuotation($checkoutRecordId);
+		}
+		
+		// If that did not work out, flee in panic
+		if (!$quotation) {
+			KLog::log('Could not create quotation for order ID "'.$checkoutRecordId.'".', 'error', KText::_('Could not create quotation.'));
+			return false;
+		}
+		
+		// Prepare the quotation path
+		$quotationPath = $quotationModel->getQuotationsDir().'/'.$quotation->file;
+		
+		// If somehow the file is gone, flee in panic
+		if(is_file($quotationPath) == false) {
+			KLog::log('Quotation file for order id "'.$checkoutRecordId.'" was not found, it should be stored in "'.$quotationPath.'".', 'error', KText::_('Could not create quotation.'));
+			return false;
+		}
+
+		$groupId = ConfigboxUserHelper::getGroupId();
+		$group = ConfigboxUserHelper::getGroupData($groupId);
+
+		// Send the quote though download
+		if ($group->quotation_download == true) {
+
+			// Anything sitting in the output buffers - a notice, a deprecation warning from the PDF
+			// library - would flush AHEAD of the PDF bytes and corrupt the download (seen live: the
+			// bundled dompdf's PHP 8.4 deprecation notices prefixed the file and PDF viewers refused
+			// it). The PDF is the whole response, so whatever is buffered by now is noise by
+			// definition.
+			while (ob_get_level()) {
+				ob_end_clean();
+			}
+
+			// Set cache control
+			header("Cache-Control: private",true);
+			
+			// Set content type
+			header("Content-Type: application/pdf");
+			
+			// Set disposition and filename
+			$fileNameDownload = KText::_('quotationfile').'.pdf';
+			header('Content-Disposition: inline; filename="'.$fileNameDownload.'"', true);
+			
+			// Spit out the file contents
+			readfile($quotationPath);
+			
+			// Say good bye
+			header('Connection: close');
+			header('Content-Length: '.filesize($quotationPath));
+			
+			// Trigger the status change event to send the email as well
+			KenedoObserver::triggerEvent('onConfigBoxSetStatus', array($checkoutRecordId, 11));
+			
+			// The PDF is the complete response - end the request rather than let the platform append
+			// its own output to it.
+			$this->finishResponse();
+
+		}
+		// Send the quote by email
+		elseif( $group->quotation_email) {
+			
+			// Set the order record status, triggers an email with the quotation attached
+			KenedoObserver::triggerEvent('onConfigBoxSetStatus', array($checkoutRecordId, 11));
+			
+			// Send feedback
+			KenedoPlatform::p()->sendSystemMessage( KText::_('Thank you for your quotation request. We sent you an email with your quotation attached.'));
+			
+			// Redirect to the right place
+			if (KRequest::getInt('from_cart')) {
+				$link = KLink::getRoute('index.php?option=com_configbox&view=cart',false);
+			}
+			else {
+				$link = KLink::getRoute('index.php?option=com_configbox&view=cart&task=editCartPosition&cart_position_id='.KRequest::getInt('cart_position_id'),false);
+			}
+			$this->setRedirect( $link );
+			$this->redirect();
+			
+		}
+		// Don't do anything, just set the status (shop managers get a notification with the pdf and deal with the RFQ manually)
+		else {
+			
+			// Set the order record status, triggers an email with the quotation attached (goes to the shop manager only, if configured as instructed)
+			KenedoObserver::triggerEvent('onConfigBoxSetStatus', array($checkoutRecordId, 14));
+			
+			// Send feedback
+			KenedoPlatform::p()->sendSystemMessage( KText::_('Thank you for your quotation request. We will process your request and get back to you.'));
+			
+			// Redirect to the right place
+			if (KRequest::getInt('from_cart')) {
+				$link = KLink::getRoute('index.php?option=com_configbox&view=cart',false);
+			}
+			else {
+				$link = KLink::getRoute('index.php?option=com_configbox&view=cart&task=editCartPosition&cart_position_id='.KRequest::getInt('cart_position_id'),false);
+			}
+			$this->setRedirect( $link );
+			$this->redirect();
+			
+		}
+
+		return true;
+
+	}
+	
+}

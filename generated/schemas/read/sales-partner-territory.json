@@ -1,0 +1,97 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/sales-partner-territory.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one sales-partner-territory record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "country_code": {
+            "default": "",
+            "description": "Country — The country of the territory, as an ISO 3166-1 alpha-2 code (AT, DE, US).",
+            "type": "string",
+            "x-configbox-datatype": "char(2) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "created_at": {
+            "description": "Created at — When the record was created (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "region_code": {
+            "default": "",
+            "description": "Region — The state or province, as an ISO 3166-2 code (AT-4, US-CA). Empty = the whole country.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(12) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "sales_partner_id": {
+            "description": "Sales partner — The sales partner the territory is assigned to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "company",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/company.json"
+            }
+        },
+        "sales_partner_id_display_value": {
+            "description": "Display name of the company record that `sales_partner_id` points at. Read-only and joined; NULL when the reference is unset. Write `sales_partner_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "sales_partner_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "updated_at": {
+            "description": "Updated at — When the record was last changed (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "required": [
+        "country_code",
+        "created_at",
+        "id",
+        "region_code",
+        "sales_partner_id",
+        "sales_partner_id_display_value",
+        "updated_at"
+    ],
+    "title": "sales-partner-territory",
+    "type": "object",
+    "x-configbox": {
+        "entity": "sales-partner-territory",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

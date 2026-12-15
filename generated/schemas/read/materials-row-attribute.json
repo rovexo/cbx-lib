@@ -1,0 +1,176 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/materials-row-attribute.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one materials-row-attribute record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "bom_item_id": {
+            "description": "Materials row — The row this attribute belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "materials-row",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/materials-row.json"
+            }
+        },
+        "bom_item_id_display_value": {
+            "description": "Display name of the materials-row record that `bom_item_id` points at. Read-only and joined; NULL when the reference is unset. Write `bom_item_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "bom_item_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "calculation_id": {
+            "description": "Calculation — The calculation evaluated, for source `calculation`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "source": {
+                    "in": [
+                        "calculation"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calculation_id_display_value": {
+            "description": "Display name of the calculation record that `calculation_id` points at. Read-only and joined; NULL when the reference is unset. Write `calculation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "calculation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — The attribute key as production or the ERP sees it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(60) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "question_id": {
+            "description": "Question — The question read, for sources `answer_code` and `entry`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "source": {
+                    "in": [
+                        "answer_code",
+                        "entry"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_display_value": {
+            "description": "Display name of the question record that `question_id` points at. Read-only and joined; NULL when the reference is unset. Write `question_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "source": {
+            "default": "text",
+            "description": "Source — `text`, `answer_code`, `entry` or `calculation`.",
+            "enum": [
+                "answer_code",
+                "calculation",
+                "entry",
+                "text"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "value": {
+            "description": "Fixed value — The value, for source `text`.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "source": {
+                    "in": [
+                        "text"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "bom_item_id",
+        "bom_item_id_display_value",
+        "calculation_id",
+        "calculation_id_display_value",
+        "id",
+        "name",
+        "ordering",
+        "question_id",
+        "question_id_display_value",
+        "source",
+        "value"
+    ],
+    "title": "materials-row-attribute",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-row-attribute",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

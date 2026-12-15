@@ -1,0 +1,277 @@
+<?php
+class ConfigboxWordpressHelper {
+
+	static function renewPages() {
+		$products = KenedoModel::getModel('ConfigboxModelProducts')->getRecords();
+		foreach ($products as $product) {
+			self::makePageForProduct($product);
+		}
+		$pages = KenedoModel::getModel('ConfigboxModelPages')->getRecords();
+		foreach ($pages as $page) {
+			self::makePageForConfiguratorPage($page);
+		}
+		$lists = KenedoModel::getModel('ConfigboxModelLists')->getRecords();
+		foreach ($lists as $list) {
+			self::makePageForList($list);
+		}
+		$config = KenedoModel::getModel('ConfigboxModelConfig')->getRecord(1);
+		self::makePageForAccount($config);
+		self::makePageForCart($config);
+	}
+
+	/**
+	 * The languages a record gets a hidden post in: the store's default language, then every language
+	 * that is active in ConfigBox and that the website has (one, unless a language plugin makes it more -
+	 * KenedoPlatformWordpress::getLanguages()).
+	 *
+	 * @return string[]
+	 */
+	static function getPostLanguageTags() {
+		$defaultTag = (string) CbSettings::getInstance()->get('language_tag');
+		return array_values(array_unique(array_merge(array($defaultTag), array_keys(KenedoLanguageHelper::getActiveLanguages()))));
+	}
+
+	/**
+	 * A translatable field's text in a language; where it is not translated, the default language's.
+	 *
+	 * @param object $record
+	 * @param string $field
+	 * @param string $languageTag
+	 * @return string
+	 */
+	protected static function getText($record, $field, $languageTag) {
+
+		foreach (array($languageTag, CbSettings::getInstance()->get('language_tag')) as $tag) {
+			$key = KenedoLanguageHelper::getTranslationKey($field, $tag);
+			if (isset($record->$key) && trim((string) $record->$key) !== '') {
+				return (string) $record->$key;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Replaces the hidden posts of a record: one per language.
+	 *
+	 * language_tag goes in with the post (meta_input), not after it: WordPress makes post_name unique
+	 * over all languages (desk, desk-2), and a language plugin whose addresses differ by more than the
+	 * post name (/en/desk, /de/desk) can only let the second one keep its name - on the filter
+	 * wp_insert_post_data - if it knows the post's language by then.
+	 *
+	 * @param string $postType
+	 * @param string $metaKey The meta key that names the record (cb_product_id, type ...)
+	 * @param string|int $metaValue
+	 * @param callable $getPost function(string $languageTag): array with post_title, post_status, post_name, post_content
+	 */
+	protected static function replacePosts($postType, $metaKey, $metaValue, $getPost) {
+
+		$db = KenedoPlatform::getDb();
+
+		$query = "
+		SELECT `post_id`
+		FROM `#__postmeta`
+		WHERE
+		      `meta_key` = '".$db->getEscaped($metaKey)."'
+		      AND
+		      `meta_value` = '".$db->getEscaped($metaValue)."'";
+		$postIds = self::loadPostIds($query);
+
+		foreach ($postIds as $id) {
+			wp_delete_post($id, true);
+		}
+
+		foreach (self::getPostLanguageTags() as $languageTag) {
+			$post = call_user_func($getPost, $languageTag);
+			$post['post_type'] = $postType;
+			$post['meta_input'] = array($metaKey => $metaValue, 'language_tag' => $languageTag);
+			wp_insert_post($post, true);
+		}
+
+	}
+
+	/**
+	 * @param ConfigboxRecordPage $record
+	 */
+	static function makePageForConfiguratorPage($record) {
+
+		$product = KenedoModel::getModel('ConfigboxModelProducts')->getRecord($record->product_id);
+
+		self::replacePosts('cb_page', 'cb_page_id', intval($record->id), function ($languageTag) use ($record, $product) {
+
+			// A page without a URL segment of its own would otherwise get just the product's segment as its
+			// slug - the product's own address - so its configurator page could never be reached by it.
+			// Fall back to the page title, then to the ID.
+			$pageSegment = self::getText($record, 'label', $languageTag);
+			if ($pageSegment === '') {
+				$pageSegment = sanitize_title(self::getText($record, 'title', $languageTag));
+			}
+			if ($pageSegment === '') {
+				$pageSegment = 'page-'.intval($record->id);
+			}
+
+			return array(
+				'post_title' => self::getText($record, 'title', $languageTag),
+				'post_status' => ($record->published == '1') ? 'publish' : 'draft',
+				'post_name' => self::getText($product, 'label', $languageTag).'/'.$pageSegment,
+				'post_content' => sprintf('[configbox view="configuratorpage" id="%d"]', $record->id),
+			);
+		});
+
+	}
+
+
+	/**
+	 * @param ConfigboxRecordProduct $record
+	 */
+	static function makePageForProduct($record) {
+
+		self::replacePosts('cb_product', 'cb_product_id', intval($record->id), function ($languageTag) use ($record) {
+			return array(
+				'post_title' => self::getText($record, 'title', $languageTag),
+				'post_status' => ($record->published == '1') ? 'publish' : 'draft',
+				'post_name' => self::getText($record, 'label', $languageTag),
+				'post_content' => sprintf('[configbox view="product" id="%d"]', $record->id),
+			);
+		});
+
+	}
+
+	/**
+	 * @param ConfigboxRecordProductList $record
+	 */
+	static function makePageForList($record) {
+
+		self::replacePosts('cb_product_list', 'cb_list_id', intval($record->id), function ($languageTag) use ($record) {
+			$title = self::getText($record, 'title', $languageTag);
+			return array(
+				'post_title' => $title,
+				'post_status' => ($record->published == '1') ? 'publish' : 'draft',
+				'post_name' => strtolower(str_replace(' ', '-', $title)),
+				'post_content' => sprintf('[configbox view="productlist" id="%d"]', $record->id),
+			);
+		});
+
+	}
+
+	/**
+	 * @param ConfigboxSettingsData $record The config record (ConfigboxModelConfig::getRecord())
+	 */
+	static function makePageForAccount($record) {
+		self::makeInternalPage($record, 'user');
+	}
+
+	/**
+	 * @param ConfigboxSettingsData $record The config record (ConfigboxModelConfig::getRecord())
+	 */
+	static function makePageForCart($record) {
+		self::makeInternalPage($record, 'cart');
+	}
+
+	/**
+	 * @param ConfigboxSettingsData $record The config record
+	 * @param string $view user|cart
+	 */
+	protected static function makeInternalPage($record, $view) {
+
+		$languageBefore = KText::getLanguageTag();
+
+		try {
+			self::replacePosts('cb_internal', 'type', $view, function ($languageTag) use ($record, $view) {
+				KText::setLanguage($languageTag);
+				return array(
+					'post_title' => ($view === 'user') ? KText::_('Account') : KText::_('Cart'),
+					'post_status' => 'publish',
+					'post_name' => strtolower(str_replace(' ', '-', self::getText($record, 'url_segment_'.$view, $languageTag))),
+					'post_content' => '[configbox view="'.$view.'"]',
+				);
+			});
+		}
+		finally {
+			KText::setLanguage($languageBefore);
+		}
+
+	}
+
+	/**
+	 * Deletes the hidden posts that back the record a meta key names (cb_product_id, cb_page_id,
+	 * cb_list_id).
+	 *
+	 * @param string $metaKey
+	 * @param int $recordId
+	 */
+	static function deletePostsByMeta($metaKey, $recordId) {
+
+		$db = KenedoPlatform::getDb();
+
+		$query = "
+		SELECT `post_id`
+		FROM `#__postmeta`
+		WHERE `meta_key` = '".$db->getEscaped($metaKey)."' AND `meta_value` = ".intval($recordId);
+		$postIds = self::loadPostIds($query);
+
+		foreach ($postIds as $postId) {
+			wp_delete_post($postId, true);
+		}
+
+	}
+
+	/**
+	 * Runs a lookup of post ids through WordPress's own connection ($wpdb), which also writes the posts
+	 * (wp_insert_post()). Kenedo's connection is another session: inside a transaction there (the sample
+	 * data seeder writes in transactions) its snapshot does not see a post $wpdb made a moment ago, so
+	 * "delete the record's old posts, insert one" missed the first post and left two.
+	 *
+	 * @param string $query With #__ for the table prefix
+	 * @return int[]
+	 */
+	protected static function loadPostIds($query) {
+		global $wpdb;
+		return array_map('intval', (array) $wpdb->get_col(str_replace('#__', $wpdb->prefix, $query)));
+	}
+
+	/**
+	 * The post a link in a language leads to: that language's, or the default language's where the
+	 * record has none (a language added to the website a moment ago).
+	 *
+	 * @param string $postType
+	 * @param string $recordKey
+	 * @param string|int $recordId
+	 * @param string $languageTag
+	 * @return int|null
+	 */
+	static function getPostIdForLink($postType, $recordKey, $recordId, $languageTag) {
+
+		$postId = self::getPostId($postType, $recordKey, $recordId, $languageTag);
+
+		if (!$postId) {
+			$defaultTag = CbSettings::getInstance()->get('language_tag');
+			$postId = ($defaultTag !== $languageTag) ? self::getPostId($postType, $recordKey, $recordId, $defaultTag) : $postId;
+		}
+
+		return $postId;
+	}
+
+	static function getPostId($postType, $recordKey, $recordId, $languageTag) {
+
+		$db = KenedoPlatform::getDb();
+		$query = "
+		SELECT `meta_record_key`.`post_id`
+		FROM `#__postmeta` AS `meta_record_key`
+		LEFT JOIN `#__postmeta` AS `meta_language` ON `meta_language`.`post_id` = `meta_record_key`.`post_id`
+		LEFT JOIN `#__posts` AS `posts` ON `posts`.`ID` = `meta_record_key`.`post_id`
+		
+		WHERE 
+			(`meta_record_key`.`meta_key` = '".$db->getEscaped($recordKey)."' and `meta_record_key`.`meta_value` = '".$db->getEscaped($recordId)."')
+			AND
+			(`meta_language`.`meta_key` = 'language_tag' and `meta_language`.`meta_value` = '".$db->getEscaped($languageTag)."')
+			AND
+			(`posts`.`post_type` = '".$db->getEscaped($postType)."')
+			
+		";
+		$db->setQuery($query);
+		return $db->loadResult();
+
+	}
+
+}

@@ -1,0 +1,186 @@
+/* The page (A4 and its margins), the type scale, the letterhead and the address/details blocks are the
+   ones every store PDF shares: views/pdfdocument/tmpl/styles.php, printed before this file. What
+   follows is particular to this document. */
+
+.view-quotation table {
+	border-collapse: collapse;
+}
+
+.view-quotation th {
+	text-align:left;
+}
+
+.view-quotation .layout-table {
+	width:100%;
+}
+
+.view-quotation .layout-table td {
+	border:none;
+}
+
+.view-quotation .customer-information {
+	margin-bottom:0;
+}
+
+.view-quotation .order-base-data .order-id {
+	margin-top:1em;
+}
+
+.view-quotation .wrapper-order-overview {
+	margin-top:0;
+	margin-bottom:18pt;
+}
+
+.view-quotation .wrapper-order-overview h2 {
+	margin-top:6mm;
+	margin-bottom:0;
+}
+
+.view-quotation .order-overview table {
+	width:100%;
+}
+
+.view-quotation .order-overview th {
+	padding:5.5pt 4pt;
+	border:none;
+	border-bottom:1.1pt solid #222;
+	font-size:8pt;
+	font-weight:bold;
+	text-transform:uppercase;
+	color:#666;
+	background:none;
+}
+
+.view-quotation .order-overview td {
+	padding:5pt 4pt;
+	border:none;
+	border-bottom:0.6pt solid #ccc;
+	vertical-align: bottom;
+	line-height:1.35;
+}
+
+.view-quotation .order-overview .item-price {
+	text-align:right;
+	white-space:nowrap;
+	width:18pt;
+}
+
+.view-quotation .order-overview .position-tax-rate {
+	color:#666;
+	font-size:9pt;
+}
+
+.view-quotation .order-overview .sub-total-merchandise,
+.view-quotation .order-overview .grand-total {
+	font-weight:bold;
+}
+
+.view-quotation .order-overview .delivery-title,
+.view-quotation .order-overview .payment-title {
+	font-weight:bold;
+}
+
+.view-quotation .order-overview a {
+	display:none;
+}
+
+.view-quotation .note-details-next-page {
+	page-break-after: always;
+}
+
+.view-quotation .products-overview {
+	margin-top:18pt;
+	margin-bottom:18pt;
+}
+
+.view-quotation .products-overview h2 {
+	margin-top:0;
+}
+
+.view-quotation .products-overview .position-image {
+	margin-bottom:10pt;
+}
+
+.view-quotation .products-overview .position-configuration {
+	width:100%!important;
+}
+
+.view-quotation .products-overview .position-record {
+	width:100%;
+}
+
+.view-quotation .products-overview .position-selection-table {
+	width:100%;
+}
+
+.view-quotation .products-overview .position-selection-table th {
+	padding:5.5pt 4pt;
+	border:none;
+	border-bottom:1.1pt solid #222;
+	font-size:8pt;
+	font-weight:bold;
+	text-transform:uppercase;
+	color:#666;
+	background:none;
+}
+
+.view-quotation .products-overview .position-selection-table td {
+	padding:5pt 4pt;
+	border:none;
+	border-bottom:0.6pt solid #ccc;
+	vertical-align: top;
+}
+
+.view-quotation .products-overview .position-details {
+	margin-bottom:18pt;
+	page-break-after: always;
+}
+
+.view-quotation .products-overview .position-details:last-of-type {
+	margin-bottom: 0;
+	page-break-after: avoid;
+}
+
+.view-quotation .products-overview .position-product-title {
+	font-weight:bold;
+	font-size:10pt;
+	margin-bottom:2pt;
+}
+
+.view-quotation .products-overview .position-product-sku {
+	color:#666;
+	font-size:8.5pt;
+	margin-top:0;
+	margin-bottom:4pt;
+}
+
+.view-quotation .products-overview .position-total {
+	font-weight:bold;
+}
+
+.view-quotation .products-overview .price-field {
+	text-align:right;
+	white-space:nowrap;
+	width:18pt;
+}
+
+.view-quotation .products-overview .product-total .key,
+.view-quotation .products-overview .element-title {
+	display:inline-block;
+	min-width:80pt;
+}
+
+.view-quotation .position-configuration-code {
+	color:#666;
+	font-size:8pt;
+}
+
+.view-quotation .order-overview .grand-total td {
+	border-top:1.1pt solid #222;
+	border-bottom:none;
+}
+
+/* A position - title, picture and selections - stays on one page */
+.view-quotation .products-overview .position-details {
+	page-break-inside: avoid;
+}

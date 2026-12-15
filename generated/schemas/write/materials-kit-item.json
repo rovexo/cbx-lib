@@ -1,0 +1,66 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/materials-kit-item.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one materials-kit-item record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "kit_id": {
+            "description": "Kit — The kit this part belongs to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "materials-kit",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/materials-kit.json"
+            }
+        },
+        "ordering": {
+            "description": "Ordering — Sort position within the kit.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "part_id": {
+            "description": "Part — The part, by its catalogue id.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "part",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/part.json"
+            }
+        },
+        "quantity": {
+            "default": 1,
+            "description": "Quantity per kit — How many of the part one kit holds, in the part's unit. Must be positive.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "kit_id",
+        "part_id",
+        "quantity"
+    ],
+    "title": "materials-kit-item (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-kit-item",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-kit-item.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

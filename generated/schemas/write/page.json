@@ -1,0 +1,110 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/page.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one page record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "css_classes": {
+            "description": "CSS classes — Space-separated classes added to the page's wrapper element in the storefront. Presentation only.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "description": {
+            "description": "Intro content — Rich text rendered above the page's questions. Accepts HTML. Write one language per key, in the flat form `description_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 13,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "label": {
+            "description": "URL segment — The page's slug in configurator URLs. Generated from the title when left empty; must be unique within the product. Write one language per key, in the flat form `label_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 18,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "layoutname": {
+            "default": "default",
+            "description": "Template — If you have custom templates for configurator pages set you can choose one here to display the page in a custom design.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product this page belongs to. Pages are the configurator's steps, in `ordering` sequence.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "published": {
+            "default": 1,
+            "description": "Should the page be displayed? — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Title — The page heading, and its label in the configurator's step navigation. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 3,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        }
+    },
+    "patternProperties": {
+        "^description_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `description`, in the flat form an admin form posts. Equivalent to a key inside `description`, and takes precedence over it.",
+            "x-configbox-derived-from": "description"
+        },
+        "^label_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `label`, in the flat form an admin form posts. Equivalent to a key inside `label`, and takes precedence over it.",
+            "x-configbox-derived-from": "label"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "required": [
+        "product_id",
+        "title"
+    ],
+    "title": "page (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "page",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/page.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

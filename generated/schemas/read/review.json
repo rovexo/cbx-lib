@@ -1,0 +1,114 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/review.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one review record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "comment": {
+            "description": "Comment — The review text.",
+            "type": "string",
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "date_created": {
+            "default": "",
+            "description": "Submitted — When the review was left.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "language_tag": {
+            "description": "Language — The language of the review. The language is automatically determined by the site language at the time of writing.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(5) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "name": {
+            "description": "Reviewer — Name shown with the review.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_id": {
+            "description": "Product — The product being reviewed.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "product_id_display_value": {
+            "description": "Display name of the product record that `product_id` points at. Read-only and joined; NULL when the reference is unset. Write `product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "rating": {
+            "default": "5.0",
+            "description": "Rating — Score given, on the store's review scale.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(2,1) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "comment",
+        "date_created",
+        "id",
+        "language_tag",
+        "name",
+        "product_id",
+        "product_id_display_value",
+        "published",
+        "rating"
+    ],
+    "title": "review",
+    "type": "object",
+    "x-configbox": {
+        "entity": "review",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

@@ -1,0 +1,181 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/chat-turn.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one chat-turn record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "conversation_id": {
+            "description": "Conversation — The conversation this exchange belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-conversation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json"
+            }
+        },
+        "conversation_id_display_value": {
+            "description": "Display name of the chat-conversation record that `conversation_id` points at. Read-only and joined; NULL when the reference is unset. Write `conversation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "conversation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "created_at": {
+            "description": "Time — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "duration_ms": {
+            "default": "0",
+            "description": "Duration — Time taken to answer, in milliseconds.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "error": {
+            "description": "Error — Failure raised while answering, when one was.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "default": "0",
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "prompt_note": {
+            "description": "State note — The state note the server put in front of the model for this turn.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "reply": {
+            "description": "Advisor reply — What the advisor answered.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "selections_after": {
+            "description": "Selections after — Configuration state after this exchange, as JSON.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "selections_before": {
+            "description": "Selections before — Configuration state before this exchange, as JSON.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "surface": {
+            "description": "Surface — Where the customer was: the configurator, or the cart.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tokens_in": {
+            "default": "0",
+            "description": "Input tokens — Tokens sent to the model for this exchange.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "tokens_out": {
+            "default": "0",
+            "description": "Output tokens — Tokens returned by the model for this exchange.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "visitor_message": {
+            "description": "Customer message — What the customer wrote.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "conversation_id",
+        "conversation_id_display_value",
+        "created_at",
+        "duration_ms",
+        "error",
+        "id",
+        "ordering",
+        "prompt_note",
+        "reply",
+        "selections_after",
+        "selections_before",
+        "surface",
+        "tokens_in",
+        "tokens_out",
+        "visitor_message"
+    ],
+    "title": "chat-turn",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-turn",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

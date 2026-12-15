@@ -1,0 +1,134 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/materials-change.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one materials-change record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "action": {
+            "description": "Action — `create`, `update` or `delete`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(10) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "changed_at": {
+            "description": "Changed at — When the change was saved.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "product_id": {
+            "description": "Product — The product whose materials list changed.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "product_id_display_value": {
+            "description": "Display name of the product record that `product_id` points at. Read-only and joined; NULL when the reference is unset. Write `product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "product_title": {
+            "description": "Column carried onto the record by the `product_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "record_id": {
+            "default": "0",
+            "description": "Record id — The changed record's id. Still recorded after the record is gone.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "record_type": {
+            "description": "Record type — `row`, `group`, `reference` or `product` (a change to the list's status or code pattern).",
+            "type": "string",
+            "x-configbox-datatype": "varchar(30) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "revision": {
+            "default": "0",
+            "description": "Revision — The product's materials-list revision after this change.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "summary": {
+            "description": "Summary — One line saying what changed, in the admin's words.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(500) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "user_id": {
+            "description": "User id — The platform user who saved the change, or empty for a change made by the system.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "action",
+        "changed_at",
+        "id",
+        "product_id",
+        "product_id_display_value",
+        "product_title",
+        "record_id",
+        "record_type",
+        "revision",
+        "summary",
+        "user_id"
+    ],
+    "title": "materials-change",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-change",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

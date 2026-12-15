@@ -1,0 +1,325 @@
+.view-adminruleeditor {
+	font-size:13px;
+}
+
+.view-adminruleeditor .cb-editor-heading {
+	margin-top:0;
+}
+
+/* Show/Hide the question if...: Bootstrap's form-select supplies the caret and its clearance from
+ * the right edge; the width follows the two option texts instead of a fixed figure. */
+.view-adminruleeditor .cb-editor-heading select {
+	display:inline-block;
+	width:auto;
+	min-width:340px;
+	border:1px solid var(--cb-border-strong);
+	box-shadow: none;
+	font-size:14px;
+}
+
+/* Sits flush with the question list below it, which starts at the picker's left edge. */
+.view-adminruleeditor .cb-editor-heading-conditions {
+	font-size: 16px;
+	margin:0 0 8px;
+}
+
+.view-adminruleeditor fieldset {
+	border:1px solid var(--cb-border-strong);
+	padding:5px;
+	margin-top:5px;
+	margin-bottom:5px;
+}
+
+.view-adminruleeditor .cb-editor-hidden-helpers {
+	visibility:hidden;
+}
+
+/* The rule canvas is the drag target — tinted, dashed and rounded so it visibly invites dropping
+ * conditions. While a drag is in progress, .cb-editor-drag-active (set by rule-editor.js)
+ * intensifies it. */
+.view-adminruleeditor .cb-rule-area {
+	clear:both;
+	margin:10px 0 6px;
+	padding:14px 12px;
+	min-height:64px;
+	background:var(--cb-surface-2);
+	border:2px solid var(--cb-dropzone-border);
+	border-radius:6px;
+}
+
+.view-adminruleeditor .cb-rule-area.cb-editor-drag-active {
+	border-color:var(--cb-node-selected);
+	background:var(--cb-surface-3);
+}
+
+.view-adminruleeditor #condition-picker {
+	padding:0;
+}
+
+/* The picker's two panels (.cb-editor-panel) are styled in editor-picker.css - the formula editor
+ * has the same two. */
+
+/* The combinators sit in ONE row right under the rule area: the two chips, then the hint as a
+ * muted aside. They used to float right on two stacked lines, which cost the height of both plus
+ * the margins around them between the rule and the conditions. */
+.view-adminruleeditor .cb-editor-combinators {
+	display:flex;
+	align-items:center;
+	flex-wrap:wrap;
+	gap:4px 10px;
+	margin:0 0 2px 2px;
+}
+
+.view-adminruleeditor #combinator-blueprints {
+	display:inline-flex;
+	gap:4px;
+}
+
+.view-adminruleeditor .cb-editor-hint-combinators {
+	color:var(--cb-text-muted);
+	font-size:12px;
+}
+
+@media (max-width:800px) {
+
+	.view-adminruleeditor .cb-editor-heading {
+		clear:both;
+	}
+}
+
+
+
+
+.view-adminruleeditor .item {
+	display:inline-block;
+}
+
+.view-adminruleeditor .condition {
+	border:1px solid var(--cb-node-condition);
+	background:var(--cb-node-condition-soft);
+	color:var(--cb-text);
+	border-radius:15px;
+	margin:2px 2px;
+	padding:6px 7px 3px;
+	cursor:pointer;
+	vertical-align: top;
+	min-height:30px;
+}
+
+/* The value entered into a chip. A plain field on the chip's tint: neutral border, a little
+ * padding, and never narrower than a short number - the editor grows it with its content
+ * (rule-editor.js adjustTextFieldWidth). */
+.view-adminruleeditor .condition input[type=text] {
+	float:none;
+	margin:0 0 0 2px;
+	padding:1px 6px;
+	min-width:90px;
+	width:90px;
+	border:1px solid var(--cb-border-strong);
+	border-radius:4px;
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	transition-property: width;
+	transition-duration: 0.1s;
+	position: relative;
+	top: -1px;
+	display: inline-block;
+	height: auto;
+	min-height: unset;
+	font-size: 1em;
+	line-height:1.3;
+}
+
+.view-adminruleeditor .condition input[type=text]:focus,
+.view-adminruleeditor .condition select.input:focus {
+	outline:none;
+	border-color:var(--cb-node-condition);
+	box-shadow:0 0 0 2px var(--cb-node-condition-soft);
+}
+
+/* A choice picked from a dropdown inside the chip (a long value list such as the RAL colours) */
+.view-adminruleeditor .condition select.input {
+	display:inline-block;
+	width:auto;
+	max-width:220px;
+	height:auto;
+	min-height:unset;
+	margin:0 0 0 2px;
+	padding:1px 6px;
+	font-size:1em;
+	line-height:1.3;
+	border:1px solid var(--cb-border-strong);
+	border-radius:4px;
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	vertical-align:baseline;
+}
+
+.view-adminruleeditor .cb-rule-area.squeeze .condition {
+	max-width:120px;
+	text-align:center;
+	overflow:hidden;
+}
+	
+.view-adminruleeditor .condition.selected {
+	background:var(--cb-node-condition);
+	color:var(--cb-text-inverse);
+}
+
+.view-adminruleeditor .bracket {
+	border:1px solid var(--cb-node-yellow-edge);
+	background:var(--cb-node-yellow-soft);
+	border-radius:10px;
+	padding:5px 10px;
+	cursor:pointer;
+	margin:-5px 2px 7px;
+	vertical-align: top;
+}
+
+.view-adminruleeditor .bracket.selected {
+	background:var(--cb-node-yellow);
+}
+
+.view-adminruleeditor .combinator {
+	border:1px solid var(--cb-node-orange);
+	background:var(--cb-node-orange-soft);
+	color:var(--cb-text);
+	border-radius:15px;
+	/* The condition chip's padding and min-height: AND/OR stand as tall as the conditions they join. */
+	padding:6px 7px 3px;
+	min-height:30px;
+	cursor:pointer;
+	margin:2px 2px;
+	text-transform:uppercase;
+	vertical-align:top;
+}
+
+.view-adminruleeditor .squeeze .combinator {
+	margin-top:12px;
+}
+
+.view-adminruleeditor .combinator.selected {
+	background:var(--cb-node-orange);
+	color:var(--cb-text-inverse);
+}
+
+.view-adminruleeditor .cb-editor-drop-area {
+	border: 2px dashed var(--cb-dropzone-border);
+	margin-left: 2px;
+	width: 25px;
+	height: 30px;
+	white-space: nowrap;
+	display: inline-block;
+	margin-top: 2px;
+}
+
+/* An empty rule: the hint IS the drop target, and it spans the canvas so there is nothing to aim
+ * for. The same shape stands in while a drag is in progress over an empty canvas (rule-editor.js
+ * swaps the hint for a .cb-editor-drop-area--empty). */
+.view-adminruleeditor .cb-editor-drop-area.initial,
+.view-adminruleeditor .cb-editor-drop-area--empty {
+	display:block;
+	width:auto;
+	min-height:52px;
+	height:auto;
+	margin:0;
+	padding:14px 10px;
+	border:2px dashed var(--cb-dropzone-border);
+	border-radius:6px;
+	text-align:center;
+	font-size:14px;
+	color:var(--cb-text-muted);
+	white-space:normal;
+}
+
+.view-adminruleeditor .cb-editor-drop-area.drag-over {
+	border-color:var(--cb-node-selected);
+}
+
+.view-adminruleeditor .cb-editor-drop-area.initial.drag-over,
+.view-adminruleeditor .cb-editor-drop-area--empty.drag-over {
+	background:var(--cb-surface);
+}
+
+/* The canvas - buttons, show/hide select, rule area, combinators - stays in view while the picker
+ * below scrolls: the editor sits in a modal that scrolls as a whole, and a long product's question
+ * list would otherwise push the rule off screen. */
+.view-adminruleeditor .cb-editor-canvas {
+	position:sticky;
+	top:0;
+	z-index:20;
+	display:flow-root;
+	background:var(--cb-surface);
+	padding-top:4px;
+	padding-bottom:6px;
+}
+
+/* The chip being dragged is jQuery UI's helper clone, positioned inside the picker column; without
+ * a z-index of its own it would slide UNDER the sticky canvas it is being dragged onto. */
+.view-adminruleeditor .ui-draggable-dragging {
+	z-index:1060;
+}
+
+.view-adminruleeditor #cb-editor-operator-picker-blueprint {
+	display:none;
+}
+
+.view-adminruleeditor .cb-editor-operator-picker {
+	color:var(--cb-text);
+	cursor:pointer;
+	margin:5px 2px;
+	display:inline-block;
+
+	position:absolute;
+	width:500px;
+	left:-50px;
+	top:10px;
+	z-index: 400;
+}
+
+.view-adminruleeditor .cb-editor-operator-picker .operator {
+	padding:5px 7px;
+	display:block;
+	float:left;
+	border:1px solid var(--cb-node-red);
+	border-left:none;
+	background:var(--cb-node-red-soft);
+	text-align:center;
+	white-space:nowrap;
+	margin:0;
+}
+
+.view-adminruleeditor .cb-editor-operator-picker .operator:first-child {
+	border-top-left-radius: 15px;
+	border-bottom-left-radius: 15px;
+	border-left:1px solid var(--cb-node-red);
+}
+
+.view-adminruleeditor .cb-editor-operator-picker .operator:last-child {
+	border-top-right-radius: 15px;
+	border-bottom-right-radius: 15px;
+}
+
+.view-adminruleeditor .cb-editor-operator-picker .operator.active {
+	background:var(--cb-node-red);
+	color:var(--cb-text-inverse);
+}
+
+.view-adminruleeditor .cb-editor-operator-picker .operator:hover {
+	background:var(--cb-node-red);
+}
+
+.view-adminruleeditor .condition .cb-rule-condition-operator {
+	position:relative;
+	font-weight:bold;
+}
+
+.view-adminruleeditor .condition .cb-rule-condition-operator * {
+	font-weight:normal;
+}
+
+/* A custom condition type's panel may carry a note above its chips */
+.view-adminruleeditor .cb-rule-custom-notes,
+.view-adminruleeditor .custom-conditions-notes {
+	margin-bottom:15px;
+}

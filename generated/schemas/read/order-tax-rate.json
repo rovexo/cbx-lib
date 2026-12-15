@@ -1,0 +1,129 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/order-tax-rate.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one order-tax-rate record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "jurisdiction": {
+            "description": "Jurisdiction — Taxing authority the rate belongs to, e.g. a country or state.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "line_id": {
+            "description": "Line — The line this rate applies to. Empty when it applies to the document as a whole.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "order-line",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/order-line.json"
+            }
+        },
+        "line_id_display_value": {
+            "description": "Display name of the order-line record that `line_id` points at. Read-only and joined; NULL when the reference is unset. Write `line_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "line_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "order_id": {
+            "description": "Order — The order (a `sales-order` id) this tax rate belongs to - one row per rate the order charges, frozen when it was placed.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "sales-order",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/sales-order.json"
+            }
+        },
+        "order_id_display_value": {
+            "description": "Display name of the sales-order record that `order_id` points at. Read-only and joined; NULL when the reference is unset. Write `order_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "order_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "rate": {
+            "default": "0",
+            "description": "Rate — The rate in percent, e.g. 20.0000 for 20 %.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(7,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "tax_amount": {
+            "default": "0",
+            "description": "Tax amount — Amount charged at this rate. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "tax_name": {
+            "description": "Tax name — Name of the tax as it appears on the document, e.g. `VAT`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "taxable_amount": {
+            "default": "0",
+            "description": "Taxable amount — Amount the rate was applied to. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "id",
+        "jurisdiction",
+        "line_id",
+        "line_id_display_value",
+        "order_id",
+        "order_id_display_value",
+        "rate",
+        "tax_amount",
+        "tax_name",
+        "taxable_amount"
+    ],
+    "title": "order-tax-rate",
+    "type": "object",
+    "x-configbox": {
+        "entity": "order-tax-rate",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

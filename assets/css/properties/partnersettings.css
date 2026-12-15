@@ -1,0 +1,75 @@
+/*
+ * Property-specific CSS for the two sales partner inputs of the Settings screen: the Kenedo types
+ * "partnerapplicationfields" (what the application asks for) and "partnerwelcometexts" (the welcome
+ * e-mail per language). Declared by their getStyleSheetUrls(). Scoped under .cb-content (anti-bleed);
+ * colours are the admin theme's tokens, so both colour schemes follow.
+ */
+
+/* --- What the application asks for ------------------------------------------------------------ */
+
+.cb-content .property-type-partnerapplicationfields .cb-application-fields {
+	width:100%;
+	max-width:calc(44 * var(--cbx-rem, 1rem));
+	border-collapse:collapse;
+	color:var(--cb-text);
+}
+
+.cb-content .property-type-partnerapplicationfields .cb-application-fields th,
+.cb-content .property-type-partnerapplicationfields .cb-application-fields td {
+	padding:5px 10px;
+	border-bottom:1px solid var(--cb-border-subtle);
+	text-align:left;
+	vertical-align:middle;
+}
+
+.cb-content .property-type-partnerapplicationfields .cb-application-fields thead th {
+	border-bottom:1px solid var(--cb-border-strong);
+	color:var(--cb-text-strong);
+	font-weight:bold;
+}
+
+.cb-content .property-type-partnerapplicationfields .cb-application-fields .cb-application-field-mode {
+	width:calc(7 * var(--cbx-rem, 1rem));
+	text-align:center;
+}
+
+.cb-content .property-type-partnerapplicationfields .cb-application-section th {
+	padding-top:12px;
+	background:var(--cb-surface-2);
+	color:var(--cb-text-muted);
+	font-size:.85em;
+	font-weight:bold;
+	letter-spacing:.03em;
+	text-transform:uppercase;
+}
+
+/* --- The welcome e-mail ------------------------------------------------------------------------ */
+
+.cb-content .property-type-partnerwelcometexts .cb-welcome-text {
+	max-width:calc(44 * var(--cbx-rem, 1rem));
+	margin-bottom:14px;
+}
+
+.cb-content .property-type-partnerwelcometexts .cb-welcome-text-label {
+	display:block;
+	float:none;
+	width:auto;
+	margin:0 0 4px;
+	padding:0;
+	color:var(--cb-text-strong);
+	font-weight:bold;
+}
+
+.cb-content .property-type-partnerwelcometexts .cb-welcome-text .form-control {
+	margin-bottom:8px;
+}
+
+.cb-content .property-type-partnerwelcometexts .cb-welcome-placeholders-help {
+	max-width:calc(44 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+}
+
+.cb-content .property-type-partnerwelcometexts .cb-welcome-placeholders {
+	margin:4px 0 0;
+	padding-left:1.2em;
+}

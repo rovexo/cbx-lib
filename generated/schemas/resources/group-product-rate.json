@@ -1,0 +1,69 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/group-product-rate.json",
+    "title": "Customer-group product rate",
+    "description": "A product's commission and overage share for the sales partners of one customer group (the group of the partner's company).",
+    "type": "object",
+    "required": [
+        "id",
+        "productId",
+        "customerGroupId",
+        "commissionPercent",
+        "overagePercent",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The rate's id."
+        },
+        "productId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The product."
+        },
+        "customerGroupId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The customer group of the partner's company."
+        },
+        "commissionPercent": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "Commission in percent; null overrides nothing. A decimal string."
+        },
+        "overagePercent": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "Overage share in percent; null overrides nothing. A decimal string."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

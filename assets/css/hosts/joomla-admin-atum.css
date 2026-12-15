@@ -1,0 +1,79 @@
+/**
+ * Host adaptation — Joomla backend, Atum admin template (J4/J5 default).
+ *
+ * Loaded (in addition to joomla-admin.css) only when Atum is the active admin template (see
+ * KenedoPlatformJoomla::getHostStyleSheetUrls() and docs/technical/com_configbox_host_stylesheets.md).
+ *
+ * Atum's template.css loads AFTER the ConfigBox stylesheets and several of its rules out-gun the
+ * namespaced Bootstrap under .cb-content — either by specificity (its table-link selector carries
+ * three :not() classes) or by source order on a specificity tie. The counters below re-assert the
+ * ConfigBox values with one extra .cb-content class of specificity, using the same --bs-* tokens the
+ * namespaced Bootstrap uses, so they stay correct in light and dark mode alike.
+ */
+
+/* Atum: `.table thead th { font-size: 1rem }` — 16px headers inside the 13px admin UI.
+ * Restore inheritance from .view-admin. */
+.cb-content .table thead th {
+	font-size:inherit;
+}
+
+/* Atum styles table links with its own colour, weight 500 and underline
+ * (`.table thead a` / `.table tbody a:not(.badge):not(.btn):not(.dropdown-item)`).
+ * Restore the ConfigBox link colour; list links in CB admin tables are meant to be
+ * undecorated (same intent as .cb-list-link / .order-property in admin.css). */
+.cb-content .table thead a,
+.cb-content .table tbody a:not(.badge):not(.btn):not(.dropdown-item) {
+	font-weight:inherit;
+	color:rgba(var(--bs-link-color-rgb), var(--bs-link-opacity, 1));
+	text-decoration:none;
+}
+
+/* Atum removes the last row's bottom border (`.table tbody tr:last-of-type td`); ConfigBox
+ * tables draw it. */
+.cb-content .table tbody tr:last-of-type td {
+	border-bottom-width:var(--bs-border-width);
+}
+
+/* Atum forces `min-width: 220px` on any input inside an .input-group; the namespaced Bootstrap
+ * only counters it for .form-control. Align the rest. */
+.cb-content .input-group input {
+	min-width:0;
+}
+
+/* Atum re-skins every button inside ANY `.modal` for its own dialogs — `.modal .btn` forces white
+ * background, its own text colour, 1rem/2.3rem type and `padding: 0 22px`, and
+ * `.modal .btn-primary/-secondary/-success/-danger:not([href])` (plus their :hover/:focus rules at
+ * specificity (0,4,0)) flatten the variant colours. ConfigBox forms opened in modals (answer edit
+ * etc.) got all of that. The doubled `.btn.btn` lifts these counters above Atum's strongest modal
+ * selector on every state, re-asserting the namespaced Bootstrap's button tokens. The 14px matches
+ * the global `.cb-content .btn` size in admin.css; margins stay 0 because .cb-task-buttons spaces
+ * buttons via flex gap. */
+.cb-content .modal .btn.btn {
+	color:var(--bs-btn-color);
+	background:var(--bs-btn-bg);
+	border-color:var(--bs-btn-border-color);
+	box-shadow:none;
+	margin-inline-end:0;
+	padding:var(--bs-btn-padding-y) var(--bs-btn-padding-x);
+	font-size:14px;
+	line-height:var(--bs-btn-line-height);
+}
+
+.cb-content .modal .btn.btn:hover,
+.cb-content .modal .btn.btn:focus {
+	color:var(--bs-btn-hover-color);
+	background:var(--bs-btn-hover-bg);
+	border-color:var(--bs-btn-hover-border-color);
+}
+
+/* Atum re-colours `.alert.alert-success` / `.alert.alert-danger` with its --state-* palette and
+ * wins the specificity tie against the namespaced Bootstrap by loading later. Re-assert the
+ * Bootstrap alert tokens (covering all four states for symmetry). */
+.cb-content .alert.alert-success,
+.cb-content .alert.alert-danger,
+.cb-content .alert.alert-warning,
+.cb-content .alert.alert-info {
+	color:var(--bs-alert-color);
+	background-color:var(--bs-alert-bg);
+	border:var(--bs-alert-border);
+}

@@ -1,0 +1,968 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+class ConfigboxModelDashboard extends KenedoModel {
+
+	protected static $error;
+
+	function getDbSettings() {
+		$db = KenedoPlatform::getDb();
+		$query = "SHOW VARIABLES";
+		$db->setQuery($query);
+		$vars = $db->loadResultList('Variable_name','Value');
+		return $vars;
+	}
+
+	function getDbStats() {
+		$db = KenedoPlatform::getDb();
+		$query = "SHOW STATUS";
+		$db->setQuery($query);
+		$vars = $db->loadResultList('Variable_name','Value');
+		return $vars;
+	}
+
+	function getPhpExtensions() {
+		$extensions = get_loaded_extensions();
+		return $extensions;
+	}
+
+	function getCurrentStats() {
+
+		$dbSettings = $this->getDbSettings();
+		$dbStats = $this->getDbStats();
+
+		$stats = array();
+
+		// Buffer pool size
+		$totalSize = $dbSettings['innodb_buffer_pool_size'];
+		$totalPages = $dbStats['Innodb_buffer_pool_pages_total'];
+		$freePages = $dbStats['Innodb_buffer_pool_pages_free'];
+		$usedPages = $totalPages - $freePages;
+
+		$pageSize = ($totalPages) ? $dbSettings['innodb_buffer_pool_size'] / $totalPages : 0;
+		$usedSize = $pageSize * $usedPages;
+
+		$stat = new stdClass();
+		$stat->title = KText::_('InnoDB Buffer Pool');
+		$stat->unit = 'MB';
+		$stat->total = $this->getInMb($totalSize);
+		$stat->used = $this->getInMb($usedSize);
+		$stat->free = $stat->total - $stat->used;
+		$stat->percentageFree = $this->getPercentage($stat->free, $stat->total);
+		$stat->percentageUsed = round(100 - $stat->percentageFree, 1);
+		$stats['bufferpoolsize'] = $stat;
+
+		if (isset($dbSettings['query_cache_size']) && $dbSettings['query_cache_size']) {
+			// Query cache size
+			$stat = new stdClass();
+			$stat->title = KText::_('DB Query cache');
+			$stat->unit = 'MB';
+			$stat->total = $this->getInMb($dbSettings['query_cache_size'],2);
+			$stat->free = $this->getInMb($dbStats['Qcache_free_memory'],2);
+			$stat->used = $stat->total - $stat->free;
+			$stat->percentageFree = $this->getPercentage($stat->free, $stat->total);
+			$stat->percentageUsed = round(100 - $stat->percentageFree, 1);
+			$stats['querycachesize'] = $stat;
+		}
+
+		if (extension_loaded('apcu') && ini_get('apc.enabled') == true) {
+			if (function_exists('apcu_sma_info')) {
+
+				// apc.enabled says the extension is on for the WEB sapi; it says nothing about CLI,
+				// which has its own apc.enable_cli (off by default). With APCu loaded but inactive
+				// apcu_sma_info() returns FALSE, seg_size/num_seg read as NULL, and the segment size
+				// works out to 0 - which used to reach the percentage below and fatal the whole
+				// dashboard with a DivisionByZeroError under PHP 8. That is how `wp configbox
+				// run-task admindashboard display` died while the browser rendered it fine.
+				// Report the stat only when the extension actually hands over a segment.
+				$info = apcu_sma_info(true);
+
+				$totalInBytes = (is_array($info)) ? (int) $info['seg_size'] * (int) $info['num_seg'] : 0;
+
+				if ($totalInBytes > 0) {
+
+					$stat = new stdClass();
+					$stat->title = KText::_('DASHBOARD_STAT_APCU_TITLE');
+					$stat->unit = 'MB';
+					$stat->total = $this->getInMb($totalInBytes, 0);
+					$stat->free = $this->getInMb($info['avail_mem'],0);
+					$stat->used = $stat->total - $stat->free;
+					$stat->percentageFree = $this->getPercentage($stat->free, $stat->total);
+					$stat->percentageUsed = round(100 - $stat->percentageFree, 1);
+					$stats['apcu'] = $stat;
+
+				}
+
+			}
+		}
+
+
+
+		return $stats;
+	}
+
+
+	function getPerformanceTips() {
+
+		$dbSettings = $this->getDbSettings();
+		$dbStats = $this->getDbStats();
+
+		$tips = array();
+
+		$totalSize = $dbSettings['innodb_buffer_pool_size'];
+		$totalPages = $dbStats['Innodb_buffer_pool_pages_total'];
+		$freePages = $dbStats['Innodb_buffer_pool_pages_free'];
+		$usedPages = $totalPages - $freePages;
+		// Zero used pages is not hypothetical: it is what a buffer pool that has not been read from
+		// since the server started reports, and the tip below is meaningless in that state anyway.
+		$percentageFree = ($usedPages) ? round($freePages / $usedPages * 100,2) : 100;
+		$recommendedTotal = $this->getInMb($totalSize * 1.25);
+
+		if ($recommendedTotal < 32) {
+			$recommendedTotal = 128;
+		}
+
+		if ($percentageFree < 15) {
+			$tip = new stdClass();
+			$tip->title = KText::sprintf('Raise InnoDB Buffer Pool Size to %sMB.',$recommendedTotal);
+			$tip->prospect = KText::sprintf('The database server has only %s%% free space in the InnoDB buffer pool of a total %sMB. When buffer space runs out, the database will be much slower.', $percentageFree, $this->getInMb($totalSize));
+			$tip->solution = KText::sprintf('Raise the database server variable innodb_buffer_pool_size to %sMB.', $recommendedTotal);
+			$tip->access = KText::_('You normally need a VPS or root server to be able to change database server settings. If you are on a shared host or are not familiar with database server administration, consult your hosting provider, server administrator or a service partner.');
+			$tips[] = $tip;
+		}
+
+		$hasApcu = extension_loaded('apcu') && ini_get('apc.enabled');
+		if ($hasApcu == false) {
+			$tip = new stdClass();
+			$tip->title = KText::_('DASHBOARD_TIP_GET_APCU_TITLE');
+			$tip->prospect = KText::_('DASHBOARD_TIP_GET_APCU_PROSPECT');
+			$tip->solution = KText::_('DASHBOARD_TIP_GET_APCU_SOLUTION');
+			$tip->access = KText::_('DASHBOARD_TIP_GET_APCU_ACCESS');
+			$tips[] = $tip;
+		}
+
+		return $tips;
+	}
+
+	function getCriticalIssues() {
+
+		$items = array();
+
+		if ($this->memoryLimitIsSufficient() == false) {
+
+            $warning = new stdClass();
+            $warning->title = KText::_('DASHBOARD_WARNING_MEMORY_LIMIT_LOW_TITLE');
+            $warning->problem = KText::_('DASHBOARD_WARNING_MEMORY_LIMIT_LOW_PROBLEM');
+            $warning->solution = KText::_('DASHBOARD_WARNING_MEMORY_LIMIT_LOW_SOLUTION');
+            $warning->access = KText::_('DASHBOARD_WARNING_MEMORY_LIMIT_LOW_ACCESS');
+            $items[] = $warning;
+
+        }
+
+		if (KenedoPlatform::getName() != 'magento2' && $this->shopCountryIsMissing()) {
+			$warning = new stdClass();
+			$warning->title = KText::_('WARNING_NO_SHOP_COUNTRY_TITLE');
+			$warning->problem = KText::_('WARNING_NO_SHOP_COUNTRY_PROBLEM');
+			$warning->solution = KText::_('WARNING_NO_SHOP_COUNTRY_SOLUTION');
+			$warning->access = KText::_('WARNING_NO_SHOP_COUNTRY_ACCESS');
+			$items[] = $warning;
+		}
+
+		if ($this->isLicenseKeyEntered() == false) {
+			$warning = new stdClass();
+			$warning->title = KText::_('WARNING_NO_LICENSE_KEY_ENTERED_TITLE');
+			$warning->problem = KText::_('WARNING_NO_LICENSE_KEY_ENTERED_PROBLEM');
+			$warning->solution = KText::_('WARNING_NO_LICENSE_KEY_ENTERED_SOLUTION');
+			$warning->access = KText::_('WARNING_NO_LICENSE_KEY_ENTERED_ACCESS');
+			$items[] = $warning;
+		}
+
+		if ($this->oldIonCubeVersionDetected()) {
+
+			if (function_exists('ioncube_loader_version')) {
+				$version = ioncube_loader_version();
+			}
+			else {
+				$version = '(unknown)';
+			}
+
+			$warning = new stdClass();
+			$warning->title = KText::_('WARNING_IONCUBE_VERSION_TITLE');
+			$warning->problem = KText::sprintf('WARNING_IONCUBE_VERSION_PROBLEM', $version);
+			$warning->solution = KText::_('WARNING_IONCUBE_VERSION_SOLUTION');
+			$warning->access = KText::_('WARNING_IONCUBE_VERSION_ACCESS');
+			$items[] = $warning;
+		}
+
+		if ($this->userCanCreateConstraints() == false) {
+			$warning = new stdClass();
+			$warning->title = KText::_('DASHBOARD_PROBLEM_TITLE_CANNOT_MAKE_CONSTRAINTS');
+			$warning->problem = KText::_('DASHBOARD_PROBLEM_PROBLEM_CANNOT_MAKE_CONSTRAINTS');
+			$warning->solution = KText::_('DASHBOARD_PROBLEM_SOLUTION_CANNOT_MAKE_CONSTRAINTS');
+			$warning->access = KText::_('Developer, server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if ($this->upgradeFailureDetected()) {
+			$warning = new stdClass();
+			$warning->title = KText::_('Failure in software upgrade or installation detected.');
+			$logPath = '<span class="force-wrap">'.KenedoPlatform::p()->getLogPath().'/configbox/configbox_upgrade_errors.php'.'</span>';
+			$warning->problem = KText::_('An error occurred during a ConfigBox software upgrade or installation. This is critical even if you do not notice any problems and you should not continue running the software until this issue is resolved.');
+			$warning->solution = KText::sprintf('CRITICAL_ISSUE_UPDATE_FAILURE_SOLUTION', $logPath);
+			$warning->access = KText::_('Software service provider, server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if (!$this->allDataItemsWritable()) {
+			$warning = new stdClass();
+			$warning->title = KText::_('Data folders and their content are not writable.');
+			$warning->problem = KText::_('Not all files and folders in the data folders are writable. This can lead to errors since data cannot be cached or files like images cannot be uploaded.');
+			$warning->solution = KText::sprintf('Make sure the folders %s and their subfolders and files are writable. Best solution is to change file ownership to the web server. You can also use FTP and make files and folders writable to all users.', '/components/com_configbox/data');
+			$warning->access = KText::_('Developer, server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if ($text = $this->getFolderStructureFailInfo()) {
+			$warning = new stdClass();
+			$warning->title = KText::_('Automatic folder structure change failed.');
+			$warning->problem = KText::_('With version 3.1 the folder structure for images and similar has changed. The automated change has failed. See log file for details. You need to rename and move these folders manually.');
+			$warning->solution = $text;
+			$warning->access = KText::_('Software service provider, server administrator or hosting provider.');
+			$warning->isStructureFail = true;
+			$items[] = $warning;
+		}
+
+		$extensions = $this->getPhpExtensions();
+		if (in_array('mbstring',$extensions) == false) {
+			$warning = new stdClass();
+			$warning->title = KText::_('PHP extension mbstring not installed.');
+			$warning->problem = KText::_('mbstring is a standard PHP extension that is disabled on some hosting providers. It handles proper handling of UTF8 text.');
+			$warning->solution = KText::_('Ask your server administrator or hosting provider to install or enable mbstring.');
+			$warning->access = KText::_('Server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if (!is_dir(KenedoPlatform::p()->getLogPath())) {
+			$warning = new stdClass();
+			$warning->title = KText::_('Log folder does not exist.');
+			$warning->problem = KText::sprintf('The log folder %s does not exist. The system cannot write any logs about system errors this way.',realpath(KenedoPlatform::p()->getLogPath()) );
+			$warning->solution = KText::_('Go to the Joomla configuration to tab system and set the correct folder at Path to Log folder.');
+			$warning->access = KText::_('Anybody with administrator privileges in the Joomla backend.');
+			$items[] = $warning;
+		}
+
+		if (class_exists('SoapClient') == false) {
+			$warning = new stdClass();
+			$warning->title = KText::_('PHP extension SOAP is not installed.');
+			$warning->problem = KText::_('The PHP extension SOAP is not installed. This extension is needed to validate VAT identification numbers.');
+			$warning->solution = KText::_('Ask your server administrator or hosting provider to install or enable SOAP.');
+			$warning->access = KText::_('Server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if(is_dir(KenedoPlatform::p()->getLogPath()) && is_writable(KenedoPlatform::p()->getLogPath()) == false) {
+			$warning = new stdClass();
+			$warning->title = KText::_('Log folder is not writable.');
+			$warning->problem = KText::sprintf('The log folder %s is not writable. The system cannot write any logs about system errors this way.',realpath(KenedoPlatform::p()->getLogPath()));
+			$warning->solution = KText::_('Change the write permissions on the folder or go to the Joomla configuration to tab System and set a different folder at Path to Log folder.');
+			$warning->access = KText::_('Developer, server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if (!is_dir(KenedoPlatform::p()->getTmpPath())) {
+			$warning = new stdClass();
+			$warning->title = KText::_('Temp folder does not exist.');
+			$warning->problem = KText::sprintf('The Temp folder %s does not exist. You will not be able to update ConfigBox or any other extension in this situation.', KenedoPlatform::p()->getTmpPath());
+			$warning->solution = KText::_('Go to the Joomla configuration to tab Server and set the correct folder at Path to Temp folder.');
+
+			$warning->title = KText::_('WARNING_TMP_FOLDER_MISSING_TITLE');
+			$warning->problem = KText::sprintf('WARNING_TMP_FOLDER_MISSING_PROBLEM', KenedoPlatform::p()->getTmpPath());
+			$warning->solution = KText::_('WARNING_TMP_FOLDER_MISSING_SOLUTION');
+
+			$warning->access = KText::_('Developer, server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if( is_dir(KenedoPlatform::p()->getTmpPath()) && is_writable(KenedoPlatform::p()->getTmpPath()) == false ) {
+			$warning = new stdClass();
+			$warning->title = KText::_('WARNING_TMP_FOLDER_NOT_WRITABLE_TITLE');
+			$warning->problem = KText::sprintf('WARNING_TMP_FOLDER_NOT_WRITABLE_PROBLEM', realpath(KenedoPlatform::p()->getTmpPath()));
+			$warning->solution = KText::_('WARNING_TMP_FOLDER_NOT_WRITABLE_SOLUTION');
+			$warning->access = KText::_('Developer, server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if (function_exists('mime_content_type') == false && function_exists('finfo_open') == false) {
+			$warning = new stdClass();
+			$warning->title = KText::_('DASHBOARD_TITLE_MISSING_MIME_TYPE_FUNCTIONS');
+			$warning->problem = KText::_('DASHBOARD_PROBLEM_MISSING_MIME_TYPE_FUNCTIONS');
+			$warning->solution = KText::_('DASHBOARD_SOLUTION_MISSING_MIME_TYPE_FUNCTIONS');
+			$warning->access = KText::_('Server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		if( !ini_get('allow_url_fopen') ) {
+			$warning = new stdClass();
+			$warning->title = KText::_('TITLE_URL_FOPEN');
+			$warning->problem = KText::_('WARNING_URL_FOPEN');
+			$warning->solution = KText::_('SOLUTION_URL_FOPEN');
+			$warning->access = KText::_('Developer, server administrator or hosting provider.');
+			$items[] = $warning;
+		}
+
+		// Parse active languages override files
+		$languages = KenedoLanguageHelper::getActiveLanguages();
+		$dir = KenedoPlatform::p()->getDirCustomization().'/language_overrides/';
+
+		foreach($languages as $languageTag => $languageObject) {
+
+			$filename = $dir.$languageTag.'/overrides.ini';
+
+			if(!is_file($filename)) {
+				continue;
+			}
+
+			set_error_handler(array('ConfigboxModelDashboard', 'storeErrorMessage'));
+
+			$result = parse_ini_file($filename);
+
+			restore_error_handler();
+
+			if ($result === false) {
+
+				$warning = new stdClass();
+				$warning->title = sprintf(KText::_('TITLE_LANGUAGE_FILE_ISSUE'), $languageTag);
+				$warning->problem = str_replace($filename, 'file', self::getErrorMessage());
+				$warning->solution = KText::_('SOLUTION_LANGUAGE_FILE');
+				$warning->access = KText::_('Developer, server administrator or hosting provider.');
+				$items[] = $warning;
+
+			}
+
+		}
+
+		if (extension_loaded('imagick')) {
+
+			$missingFormats = $this->getMissingImagickFormats();
+
+			if (count($missingFormats)) {
+				$warning = new stdClass();
+				$warning->title = KText::_('DASHBOARD_ISSUE_MISSING_IMAGICK_FORMATS_TITLE');
+				$warning->problem = KText::sprintf('DASHBOARD_ISSUE_MISSING_IMAGICK_FORMATS_PROBLEM', implode(', ',$missingFormats));
+				$warning->solution = KText::_('DASHBOARD_ISSUE_MISSING_IMAGICK_FORMATS_SOLUTION');
+				$warning->access = KText::_('DASHBOARD_ISSUE_MISSING_IMAGICK_FORMATS_ACCESS');
+				$items[] = $warning;
+			}
+
+		}
+
+		return $items;
+
+	}
+
+	protected function getMissingImagickFormats() {
+
+		$loaded = extension_loaded('imagick');
+
+		if (!$loaded) {
+			return false;
+		}
+
+		$supportedFormats = Imagick::queryFormats();
+
+		$requiredFormats = ['JPEG', 'PJPEG', 'PNG', 'GIF', 'BMP'];
+
+		$missingFormats = [];
+		foreach($requiredFormats as $format) {
+			if (!in_array($format, $supportedFormats)) {
+				$missingFormats[] = $format;
+			}
+		}
+
+		return $missingFormats;
+	}
+
+	/** @noinspection PhpUnusedParameterInspection */
+	static function storeErrorMessage($errorNo, $errorStr, $errorFile, $errorLine) {
+		self::$error = $errorStr;
+	}
+
+	protected function getErrorMessage() {
+		$error = self::$error;
+		self::$error = '';
+		return $error;
+	}
+
+	function getIssues() {
+
+		$warnings = array();
+
+		// Readable addresses do not reach the shop: everything under /cbx-api/ answers 404.
+		$rewriting = ConfigboxUrlRewritingHelper::getStatus();
+		if (!$rewriting['ok']) {
+			$warning = new stdClass();
+			$warning->key = 'url-rewriting';
+			$warning->title = KText::_('URL_REWRITING_TITLE', 'URL rewriting is switched off - purchasing systems, the advisor and the API cannot reach the shop');
+			$warning->problem = ConfigboxUrlRewritingHelper::getProblemText($rewriting);
+			$warning->solution = ConfigboxUrlRewritingHelper::getFixText();
+			$warning->access = KText::_('URL_REWRITING_ACCESS', 'Whoever administers the website and its web server.');
+			$warning->fixLink = hsc(ConfigboxUrlRewritingHelper::getHelpUrl());
+			$warning->fixLabel = KText::_('URL_REWRITING_HOW', 'How to switch it on');
+			if ($warning->fixLink === '') {
+				unset($warning->fixLink);
+			}
+			$warnings[] = $warning;
+		}
+
+		$nonConforming = ConfigboxUpdateHelper::getNonConformingCharsetTables();
+		if (count($nonConforming)) {
+			$warning = new stdClass();
+			$warning->title = KText::sprintf('%s ConfigBox tables are not on the recommended character set.', count($nonConforming));
+			$warning->problem = KText::sprintf('These tables use an older or mixed character set / collation instead of %s. utf8mb3 tables cannot store 4-byte characters (emoji, some scripts), and a mix of collations can cause "illegal mix of collations" errors in queries that join ConfigBox tables.', ConfigboxUpdateHelper::TARGET_COLLATION);
+			$warning->solution = KText::_('Open the character set fixer and run the conversion. It converts the tables one at a time and is safe to re-run.');
+			$warning->access = KText::_('Anybody with administrator privileges in the Joomla backend.');
+			$warning->fixLink = KLink::getRoute('index.php?option=com_configbox&controller=admincharsetfixer');
+			$warning->fixLabel = KText::_('Open the character set fixer');
+			$warnings[] = $warning;
+		}
+
+		// Materials lists whose reference configurations no longer pass, or whose rows point at
+		// obsolete parts: what an order would get has changed, and nobody may have looked yet.
+		$materialsInTrouble = ConfigboxBomHelper::isAvailable() ? ConfigboxBomHelper::countProductsInTrouble() : 0;
+
+		if ($materialsInTrouble) {
+			$warning = new stdClass();
+			$warning->title = KText::sprintf('%s materials lists need attention.', $materialsInTrouble);
+			$warning->problem = KText::_('A reference configuration no longer gives the materials it is supposed to, or a row points at a part that is obsolete. Orders of these products may get a wrong parts list.');
+			$warning->solution = KText::_('Open the materials check, read the findings per product, and either fix the list or accept the new result.');
+			$warning->access = KText::_('Anybody with administrator privileges in the Joomla backend.');
+			$warning->fixLink = KLink::getRoute('index.php?option=com_configbox&controller=adminbomcheck');
+			$warning->fixLabel = KText::_('Open the materials check');
+			$warnings[] = $warning;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `id`, `title`, `last_sync_message` FROM `#__configbox_part_sources` WHERE `is_active` = 1 AND `last_sync_status` = 'failed'");
+		$failedSources = $db->loadAssocList() ?: array();
+
+		if (count($failedSources)) {
+			$warning = new stdClass();
+			$warning->title = KText::sprintf('%s part sources failed their last import.', count($failedSources));
+			$warning->problem = KText::_('The parts catalogue no longer follows the ERP for these sources, so materials lists may point at parts that changed or disappeared.').' '.implode(' ', array_map(function ($s) { return $s['title'].': '.$s['last_sync_message']; }, $failedSources));
+			$warning->solution = KText::_('Open the source, test the connection, fix what it names, and import again.');
+			$warning->access = KText::_('Anybody with administrator privileges in the Joomla backend.');
+			$warning->fixLink = KLink::getRoute('index.php?option=com_configbox&controller=adminpartsources');
+			$warning->fixLabel = KText::_('Open the part sources');
+			$warnings[] = $warning;
+		}
+
+		// The jobs the server is meant to run on a schedule: the ones that matter on this site and
+		// have never run, or have stopped. One item for all of them, naming each.
+		$jobsMissing = ConfigboxScheduledJobsHelper::getJobsNeedingAttention();
+
+		if (count($jobsMissing)) {
+			$warning = new stdClass();
+			$warning->key = 'scheduled-jobs';
+			$warning->title = (count($jobsMissing) === 1)
+				? KText::_('SCHEDULED_JOBS_ISSUE_TITLE_ONE', 'Scheduled jobs - one is not running.')
+				: sprintf(KText::_('SCHEDULED_JOBS_ISSUE_TITLE_MANY', 'Scheduled jobs - %s are not running.'), count($jobsMissing));
+			$warning->problem = KText::_('SCHEDULED_JOBS_ISSUE_PROBLEM', 'The server is meant to run these jobs regularly, and it does not:');
+			// One line per job under the problem: its name, then what is not happening.
+			$warning->problemItems = array();
+			foreach ($jobsMissing as $jobKey => $job) {
+				$warning->problemItems[$jobKey] = array('label' => $job['name'], 'text' => $job['text']);
+			}
+			$warning->solution = KText::_('SCHEDULED_JOBS_ISSUE_SOLUTION', 'Add the jobs to the scheduler of the server. The guide has the line to add for each job and tells how to check that it runs.');
+			$warning->access = KText::_('SCHEDULED_JOBS_ISSUE_ACCESS', 'Whoever administers the server, or the support of your hosting provider.');
+			$warning->fixLink = ConfigboxHelpHelper::getHelpUrl(ConfigboxScheduledJobsHelper::HELP_ARTICLE);
+			$warning->fixLabel = KText::_('SCHEDULED_JOB_HELP_LINK_SETUP', 'How to set it up');
+			$warnings[] = $warning;
+		}
+
+		if (in_array('tls', stream_get_transports()) == false) {
+			$warning = new stdClass();
+			$warning->title = KText::_('WARNING_TLS_TITLE');
+			$warning->problem = KText::_('WARNING_TLS_PROBLEM');
+			$warning->solution = KText::_('WARNING_TLS_SOLUTION');
+			$warning->access = KText::_('WARNING_TLS_ACCESS');
+			$warnings[] = $warning;
+		}
+
+		if (ini_get('display_errors')) {
+			$warning = new stdClass();
+			$warning->title = KText::_('PHP setting display_errors is activated.');
+			$warning->problem = KText::_('PHP is set to display messages like notices, warnings and errors on the screen. In rare cases ConfigBox can generate PHP warnings or notices that can deface the website and would also expose file paths of your system.');
+			$warning->solution = KText::_('At the Joomla configuration - tab server - turn Error Reporting to None.');
+			$warning->access = KText::_('Anybody with administrator privileges in the Joomla backend.');
+			$warnings[] = $warning;
+		}
+
+		$confTemplate = KenedoPlatform::p()->getDirCustomization() .'/templates/confirmation/default.php';
+
+		if (is_file($confTemplate)) {
+			$content = file_get_contents($confTemplate);
+
+			if (strstr($content, '(\'#tcconfirmed\').attr(\'checked\')')) {
+				$warning = new stdClass();
+				$warning->title = KText::_('You need to update your custom order confirmation page template.');
+				$warning->problem = KText::_('An API change in jQuery requires a change in a JavaScript function located in the order confirmation template.');
+				$warning->solution = KText::sprintf('Open the file %s, search for the text var tcConfirmed and rpConfirmed and change attr into prop on these lines.',$confTemplate);
+				$warning->access = KText::_('Developer');
+				$warnings[] = $warning;
+			}
+		}
+
+		return $warnings;
+
+	}
+
+	function shopCountryIsMissing() {
+		$db = KenedoPlatform::getDb();
+		$query = "SELECT `country_id` FROM `#__configbox_shopdata` WHERE `id` = 1";
+		$db->setQuery($query);
+		$id = $db->loadResult();
+		return ($id == NULL);
+	}
+
+	function getFolderStructureFailInfo() {
+
+		$query = "SELECT `value` FROM `#__configbox_system_vars` WHERE `key` = 'folder_movings'";
+		$db = KenedoPlatform::getDb();
+		$db->setQuery($query);
+		$text = $db->loadResult();
+
+		if ($text) {
+			return $text;
+		}
+		else {
+			return false;
+		}
+
+	}
+
+	function memoryLimitIsSufficient() {
+        $bytes = $this->getMemoryLimitInBytes();
+        if ($bytes <= 0) {
+            return true;
+        }
+        $minBytes = 256 * 1024 * 1024;
+        return ($bytes >= $minBytes);
+    }
+
+    /**
+     * Returns the memory limit for the process in bytes (or 0 if the limit is disabled or nothing is set in ini config)
+     * @return int
+     */
+    function getMemoryLimitInBytes() {
+
+        $configValue = ini_get('memory_limit');
+
+        if ($configValue == '-1' || $configValue == '') {
+            return 0;
+        }
+
+        $lastCharacter = substr($configValue, -1);
+
+        if (ctype_digit($lastCharacter)) {
+            $bytes = (int) $configValue;
+        }
+        else {
+
+            switch ($lastCharacter) {
+                case 'G':
+                    $multiplier = 1024 * 1024 * 1024;
+                    break;
+
+                case 'M':
+                    $multiplier = 1024 * 1024;
+                    break;
+
+                case 'K':
+                    $multiplier = 1024;
+                    break;
+                default:
+                    $multiplier = 1;
+
+            }
+
+            $bytes = (int)$configValue * $multiplier;
+
+        }
+
+        return $bytes;
+
+    }
+
+	function userCanCreateConstraints() {
+
+		$db = KenedoPlatform::getDb();
+		$query = "SHOW GRANTS FOR CURRENT_USER()";
+		$db->setQuery($query);
+		$grants = $db->loadResultList();
+
+		$hasRight = false;
+
+		// This does not check if the grant is for the right table, host or anything - but we feel it's gonna be good enough
+		foreach ($grants as $grant) {
+			if (stristr($grant, 'REFERENCES') != '' || stristr($grant, 'ALL PRIVILEGES') != '') {
+				$hasRight = true;
+			}
+		}
+
+		return $hasRight;
+
+	}
+
+	function oldIonCubeVersionDetected() {
+
+		$minVersion = '10.2';
+
+		// Running the PLAINTEXT engine sources (a dev box on xdebug instead of ionCube)? Then the
+		// loader is irrelevant and there is nothing to warn about.
+		//
+		// Ask the engine's resolver rather than testing a path. This used to be a hardcoded
+		// developer path, which was true on exactly one machine on earth and silently false for
+		// every other developer and every customer - so every other dev box running plaintext
+		// sources got a spurious "upgrade your ionCube Loader" warning on its dashboard.
+		if (function_exists('cbResolveProtectedHelperDir') && cbResolveProtectedHelperDir() !== null) {
+			return false;
+		}
+
+		if (function_exists('ioncube_loader_version')) {
+			$version = ioncube_loader_version();
+			if (version_compare($version, $minVersion) <= -1) {
+				return true;
+			}
+		}
+
+		return false;
+
+	}
+
+	function upgradeFailureDetected() {
+		$db = KenedoPlatform::getDb();
+		$query = "SELECT `value` FROM `#__configbox_system_vars` WHERE `key` = 'failed_update_detected'";
+		$db->setQuery($query);
+		$value = $db->loadResult();
+		if ($value == 1) {
+			return true;
+		}
+		else {
+			return false;
+		}
+	}
+
+	function allDataItemsWritable() {
+
+		$allWritable = true;
+
+		$dirs = array(
+			KenedoPlatform::p()->getDirDataCustomer(),
+			KenedoPlatform::p()->getDirDataStore(),
+			KenedoPlatform::p()->getDirCache(),
+		);
+
+		$ignoredSubDirs = array('.svn','.git');
+
+		foreach ($dirs as $dir) {
+
+			$subDirs = KenedoFileHelper::getFolders($dir, '', true, true, $ignoredSubDirs);
+
+			foreach ($subDirs as $item) {
+				$writable = is_writable($item);
+				if (!$writable)	{
+					$allWritable = false;
+				}
+			}
+
+//			$files = KenedoFileHelper::getFiles($dir, '', true, true, $ignoredSubDirs);
+//			foreach ($files as $item) {
+//				$writable = is_writable($item);
+//				if ($writable == false)	{
+//					$allWritable = false;
+//				}
+//			}
+
+		}
+
+		return $allWritable;
+
+	}
+
+	function parseLanguageOverrides() {
+
+		$result = true;
+
+		if ($result) {
+			return true;
+		}
+		else {
+			return false;
+		}
+	}
+
+	protected function getInMb($bytes, $precision = 0) {
+		return round( $bytes / 1048576 ,$precision);
+	}
+
+	/**
+	 * $part as a percentage of $total, answering 0 rather than fataling when there is no total.
+	 *
+	 * Every figure on this screen is read from the server at runtime - SHOW STATUS counters, APCu's
+	 * segment info, ini settings - so any of these denominators can legitimately be zero on some
+	 * host or sapi, and under PHP 8 a division by zero is a fatal Error, not a warning. One
+	 * unavailable statistic must not take the whole dashboard down with it.
+	 *
+	 * @param float $part
+	 * @param float $total
+	 * @return float
+	 */
+	protected function getPercentage($part, $total) {
+
+		if (!$total) {
+			return 0;
+		}
+
+		return round($part / $total * 100, 1);
+
+	}
+
+	protected function getInBytes($text) {
+
+		if (stripos($text,'m')) {
+			$text = intval($text) * 1048576;
+		}
+		elseif (stripos($text,'k')) {
+			$text = intval($text) * 1024;
+		}
+		elseif (stripos($text,'g')) {
+			$text = intval($text) * 1048576 * 1024;
+		}
+
+		return $text;
+
+	}
+
+	/**
+	 * Tells if there's a license key entered in the CB settings
+	 * @return bool
+	 * @throws Exception
+	 */
+	public function isLicenseKeyEntered() {
+		$licenseKey = CbSettings::getInstance()->get('product_key');
+		return !empty($licenseKey);
+	}
+
+
+
+	/**
+	 * Store KPIs for the dashboard pulse band. Order values are net position sums (product prices
+	 * excl. tax, shipping and coupons) - labelled as net in the template.
+	 * @return object Properties ordersLast30, ordersPrev30, netValueLast30, netValuePrev30,
+	 *                customersTotal, productsPublished
+	 */
+	function getStoreKpis() {
+
+		$db = KenedoPlatform::getDb();
+		$kpis = new stdClass();
+
+		$since30 = KenedoTimeHelper::nowUtc('Y-m-d H:i:s', strtotime('-30 days'));
+		$since60 = KenedoTimeHelper::nowUtc('Y-m-d H:i:s', strtotime('-60 days'));
+
+		$hostKpis = $this->getHostOrderSource() ? KenedoPlatform::p()->getHostOrderKpis($since30, $since60) : null;
+		if ($hostKpis) {
+			$kpis->ordersLast30 = (int) $hostKpis->ordersLast30;
+			$kpis->ordersPrev30 = (int) $hostKpis->ordersPrev30;
+			$kpis->netValueLast30 = (float) $hostKpis->netValueLast30;
+			$kpis->netValuePrev30 = (float) $hostKpis->netValuePrev30;
+			$this->addCustomerAndProductKpis($kpis);
+			return $kpis;
+		}
+
+		$query = "SELECT COUNT(*) FROM `#__cbcheckout_order_records` WHERE `created_on` >= '".$db->getEscaped($since30)."'";
+		$db->setQuery($query);
+		$kpis->ordersLast30 = (int)$db->loadResult();
+
+		$query = "SELECT COUNT(*) FROM `#__cbcheckout_order_records`
+					WHERE `created_on` >= '".$db->getEscaped($since60)."' AND `created_on` < '".$db->getEscaped($since30)."'";
+		$db->setQuery($query);
+		$kpis->ordersPrev30 = (int)$db->loadResult();
+
+		$query = "SELECT COALESCE(SUM(op.`price_net` * op.`quantity`), 0)
+					FROM `#__cbcheckout_order_positions` AS op
+					INNER JOIN `#__cbcheckout_order_records` AS o ON o.`id` = op.`order_id`
+					WHERE o.`created_on` >= '".$db->getEscaped($since30)."'";
+		$db->setQuery($query);
+		$kpis->netValueLast30 = (float)$db->loadResult();
+
+		$query = "SELECT COALESCE(SUM(op.`price_net` * op.`quantity`), 0)
+					FROM `#__cbcheckout_order_positions` AS op
+					INNER JOIN `#__cbcheckout_order_records` AS o ON o.`id` = op.`order_id`
+					WHERE o.`created_on` >= '".$db->getEscaped($since60)."' AND o.`created_on` < '".$db->getEscaped($since30)."'";
+		$db->setQuery($query);
+		$kpis->netValuePrev30 = (float)$db->loadResult();
+
+		$this->addCustomerAndProductKpis($kpis);
+		return $kpis;
+
+	}
+
+	/**
+	 * Where the host shop runs checkout (Magento), its orders are the store's orders and ConfigBox's
+	 * own order tables stay empty: the platform counts them (orders that carry a configured item).
+	 * @return bool Whether the dashboard reads its order figures from the platform
+	 */
+	protected function getHostOrderSource() {
+		$platform = KenedoPlatform::p();
+		return ConfigboxCommerce2Settings::hostOwnsCheckout()
+			&& method_exists($platform, 'getHostOrderKpis')
+			&& method_exists($platform, 'getHostOrderWeeklyCounts')
+			&& method_exists($platform, 'getHostRecentOrders');
+	}
+
+	/**
+	 * @param object $kpis Gets customersTotal and productsPublished
+	 */
+	protected function addCustomerAndProductKpis($kpis) {
+
+		$db = KenedoPlatform::getDb();
+
+		// The users table also holds anonymous configurator sessions; a billing email is what makes
+		// a record a customer (same picture as the customers list). The anonymous storefront tier's
+		// shared public user has one too, and is nobody - an empty store showed 2 customers.
+		$query = "SELECT COUNT(*) FROM `#__configbox_users` WHERE `billing_email` != '' AND `id` != ".(int) ConfigboxApiTokenHelper::getPublicUserId();
+		$db->setQuery($query);
+		$kpis->customersTotal = (int)$db->loadResult();
+
+		$query = "SELECT COUNT(*) FROM `#__configbox_products` WHERE `published` = 1";
+		$db->setQuery($query);
+		$kpis->productsPublished = (int)$db->loadResult();
+
+	}
+
+	/**
+	 * Store activity per ISO week for the pulse chart, oldest first, with empty weeks filled in.
+	 * One shared unit (counts), so the three series share one scale: carts created (top of the
+	 * funnel), quotations created and orders placed.
+	 * @param int $weeks Number of weeks to cover (incl. the current one)
+	 * @return object[] Properties isoWeek (e.g. '2026-W29'), weekLabel (e.g. 'W29'),
+	 *                  carts, quotations, orders
+	 */
+	function getWeeklyActivity($weeks = 12) {
+
+		$db = KenedoPlatform::getDb();
+
+		// Weeks in UTC, like the times they count (PHP's own zone is the server's, not UTC)
+		$utc = new DateTimeZone('UTC');
+		$monday = new DateTime('monday this week', $utc);
+		$first = clone $monday;
+		$first->modify('-'.($weeks - 1).' weeks');
+		$since = $first->format('Y-m-d');
+
+		$series = array(
+			'carts'      => array('table' => '#__configbox_carts',              'dateField' => 'created_time'),
+			'quotations' => array('table' => '#__cbcheckout_order_quotations',  'dateField' => 'created_on'),
+			'orders'     => array('table' => '#__cbcheckout_order_records',     'dateField' => 'created_on'),
+		);
+
+		$counts = array();
+		foreach ($series as $key => $source) {
+			$query = "SELECT YEARWEEK(`".$source['dateField']."`, 3) AS `yearweek`, COUNT(*) AS `count`
+						FROM `".$source['table']."`
+						WHERE `".$source['dateField']."` >= '".$db->getEscaped($since)."'
+						GROUP BY YEARWEEK(`".$source['dateField']."`, 3)";
+			$db->setQuery($query);
+			$counts[$key] = $db->loadResultList('yearweek', 'count');
+		}
+
+		if ($this->getHostOrderSource()) {
+			$counts['orders'] = KenedoPlatform::p()->getHostOrderWeeklyCounts($since);
+		}
+
+		$buckets = array();
+		for ($i = $weeks - 1; $i >= 0; $i--) {
+			$week = clone $monday;
+			$week->modify('-'.$i.' weeks');
+			$yearweek = $week->format('oW');
+
+			$bucket = new stdClass();
+			$bucket->isoWeek = $week->format('o').'-W'.$week->format('W');
+			$bucket->weekLabel = sprintf(KText::_('DASHBOARD_WEEK_SHORT', 'W%s'), $week->format('W'));
+			$bucket->carts = isset($counts['carts'][$yearweek]) ? (int)$counts['carts'][$yearweek] : 0;
+			$bucket->quotations = isset($counts['quotations'][$yearweek]) ? (int)$counts['quotations'][$yearweek] : 0;
+			$bucket->orders = isset($counts['orders'][$yearweek]) ? (int)$counts['orders'][$yearweek] : 0;
+			$buckets[] = $bucket;
+		}
+
+		return $buckets;
+
+	}
+
+	/**
+	 * The latest orders for the dashboard list, with customer display name, status label and the
+	 * net position sum.
+	 * @param int $limit
+	 * @return object[]
+	 */
+	function getRecentOrders($limit = 6) {
+
+		// id, number, url, created_on, statusCodeString, customerDisplayName, netTotal
+		if ($this->getHostOrderSource()) {
+			return KenedoPlatform::p()->getHostRecentOrders((int) $limit);
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$query = "SELECT o.`id`, o.`created_on`, o.`status`,
+							a.`billing_first_name`, a.`billing_last_name`, a.`billing_company_name`,
+							(SELECT COALESCE(SUM(op.`price_net` * op.`quantity`), 0)
+								FROM `#__cbcheckout_order_positions` AS op
+								WHERE op.`order_id` = o.`id`) AS `netTotal`
+					FROM `#__cbcheckout_order_records` AS o
+					LEFT JOIN `#__cbcheckout_order_users` AS a ON a.`order_id` = o.`id`
+					ORDER BY o.`created_on` DESC
+					LIMIT ".intval($limit);
+		$db->setQuery($query);
+		$orders = $db->loadObjectList();
+
+		$statusCodes = KenedoObserver::triggerEvent('onConfigBoxGetStatusCodes', array(), true);
+
+		foreach ($orders as $order) {
+			$order->statusCodeString = isset($statusCodes[$order->status]) ? $statusCodes[$order->status] : $statusCodes[0];
+
+			$nameParts = array_filter(array(trim($order->billing_first_name.' '.$order->billing_last_name), $order->billing_company_name));
+			$order->customerDisplayName = ($nameParts) ? implode(' - ', $nameParts) : KText::_('No customer data');
+		}
+
+		return $orders;
+
+	}
+
+	/**
+	 * Catalog entity counts for the dashboard's catalog card.
+	 * @return object Properties products, productsPublished, pages, questions, answers, calculations
+	 */
+	function getCatalogCounts() {
+
+		$db = KenedoPlatform::getDb();
+		$counts = new stdClass();
+
+		$queries = array(
+			'products'          => "SELECT COUNT(*) FROM `#__configbox_products`",
+			'productsPublished' => "SELECT COUNT(*) FROM `#__configbox_products` WHERE `published` = 1",
+			'pages'             => "SELECT COUNT(*) FROM `#__configbox_pages`",
+			'questions'         => "SELECT COUNT(*) FROM `#__configbox_questions`",
+			'answers'           => "SELECT COUNT(*) FROM `#__configbox_answers`",
+			'calculations'      => "SELECT COUNT(*) FROM `#__configbox_calculations`",
+		);
+
+		foreach ($queries as $key => $query) {
+			$db->setQuery($query);
+			$counts->$key = (int)$db->loadResult();
+		}
+
+		return $counts;
+
+	}
+
+}

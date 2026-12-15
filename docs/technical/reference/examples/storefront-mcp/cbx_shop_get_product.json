@@ -1,0 +1,393 @@
+{
+    "arguments": {
+        "product_id": 1
+    },
+    "answer": {
+        "product": {
+            "id": 1,
+            "title": "Workbench",
+            "sku": "CBX-DEMO-0001",
+            "isConfigurable": true,
+            "firstPageId": 1,
+            "priceDependsOnConfiguration": false,
+            "basePrice": {
+                "net": "1400.00",
+                "gross": "1666.00",
+                "tax": "266.00",
+                "currency": "EUR",
+                "formatted": "€ 1,400.00"
+            },
+            "priceStatus": "shown",
+            "description": "A workshop workbench built to order: two or four drawers, a steel or aluminium frame, an oiled beech, powder-coated or stainless steel top, three widths, flat-packed or assembled on site.",
+            "lists": [
+                "Products"
+            ],
+            "url": "https://shop.example.com/en/products/workbench.html",
+            "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/product_images/cbx-demo-0001-43050b16.jpg",
+            "imageAlt": "Workbench",
+            "media": [
+                {
+                    "type": "image",
+                    "url": "https://shop.example.com/components/com_configbox/data/store/public/product_media/cbx-demo-0001-gallery-1.png",
+                    "title": "With four drawers",
+                    "alt": "Workbench with a beech top and four drawers on the right",
+                    "thumbnail": "https://shop.example.com/components/com_configbox/data/store/public/product_media/cbx-demo-0001-gallery-1.png"
+                },
+                {
+                    "type": "image",
+                    "url": "https://shop.example.com/components/com_configbox/data/store/public/product_media/cbx-demo-0001-gallery-2.png",
+                    "title": "Drawer handle and lock",
+                    "alt": "Close-up of a drawer front with its recessed handle",
+                    "thumbnail": "https://shop.example.com/components/com_configbox/data/store/public/product_media/cbx-demo-0001-gallery-2.png"
+                },
+                {
+                    "type": "image",
+                    "url": "https://shop.example.com/components/com_configbox/data/store/public/product_media/cbx-demo-0001-gallery-3.png",
+                    "title": "Sizes",
+                    "alt": "Drawing with the width, depth and height of the workbench",
+                    "thumbnail": "https://shop.example.com/components/com_configbox/data/store/public/product_media/cbx-demo-0001-gallery-3.png"
+                },
+                {
+                    "type": "image",
+                    "url": "https://shop.example.com/components/com_configbox/data/store/public/product_media/cbx-demo-0001-gallery-4.png",
+                    "title": "Frame colours",
+                    "alt": "The four powder-coat colours of the frame",
+                    "thumbnail": "https://shop.example.com/components/com_configbox/data/store/public/product_media/cbx-demo-0001-gallery-4.png"
+                }
+            ]
+        },
+        "pages": [
+            {
+                "id": 1,
+                "title": "Configuration",
+                "ordering": 1,
+                "questions": [
+                    {
+                        "id": 1,
+                        "type": "radiobuttons",
+                        "title": "Base model",
+                        "description": "",
+                        "pageId": 1,
+                        "ordering": 1,
+                        "required": true,
+                        "unit": "",
+                        "showInOverview": true,
+                        "answers": [
+                            {
+                                "id": 1,
+                                "title": "Workbench, two drawers",
+                                "sku": "",
+                                "ordering": 1,
+                                "isDefault": true,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            },
+                            {
+                                "id": 2,
+                                "title": "Workbench, four drawers",
+                                "sku": "",
+                                "ordering": 2,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "260.00",
+                                    "gross": "309.40",
+                                    "tax": "49.40",
+                                    "currency": "EUR",
+                                    "formatted": "€ 260.00"
+                                }
+                            }
+                        ],
+                        "selectionFormat": "One answer id from `answers`."
+                    },
+                    {
+                        "id": 2,
+                        "type": "radiobuttons",
+                        "title": "Frame",
+                        "description": "",
+                        "pageId": 1,
+                        "ordering": 2,
+                        "required": true,
+                        "unit": "",
+                        "showInOverview": true,
+                        "answers": [
+                            {
+                                "id": 3,
+                                "title": "Steel, 40 mm",
+                                "sku": "",
+                                "ordering": 1,
+                                "isDefault": true,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            },
+                            {
+                                "id": 4,
+                                "title": "Aluminium, 40 mm",
+                                "sku": "",
+                                "ordering": 2,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "120.00",
+                                    "gross": "142.80",
+                                    "tax": "22.80",
+                                    "currency": "EUR",
+                                    "formatted": "€ 120.00"
+                                }
+                            }
+                        ],
+                        "selectionFormat": "One answer id from `answers`."
+                    },
+                    {
+                        "id": 3,
+                        "type": "radiobuttons",
+                        "title": "Surface",
+                        "description": "",
+                        "pageId": 1,
+                        "ordering": 3,
+                        "required": true,
+                        "unit": "",
+                        "showInOverview": true,
+                        "answers": [
+                            {
+                                "id": 5,
+                                "title": "Oiled beech",
+                                "sku": "",
+                                "ordering": 1,
+                                "isDefault": true,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            },
+                            {
+                                "id": 6,
+                                "title": "Powder-coated, RAL 9005",
+                                "sku": "",
+                                "ordering": 2,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "85.00",
+                                    "gross": "101.15",
+                                    "tax": "16.15",
+                                    "currency": "EUR",
+                                    "formatted": "€ 85.00"
+                                }
+                            },
+                            {
+                                "id": 7,
+                                "title": "Stainless steel",
+                                "sku": "",
+                                "ordering": 3,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "310.00",
+                                    "gross": "368.90",
+                                    "tax": "58.90",
+                                    "currency": "EUR",
+                                    "formatted": "€ 310.00"
+                                }
+                            }
+                        ],
+                        "selectionFormat": "One answer id from `answers`."
+                    },
+                    {
+                        "id": 4,
+                        "type": "dropdown",
+                        "title": "Width",
+                        "description": "",
+                        "pageId": 1,
+                        "ordering": 4,
+                        "required": true,
+                        "unit": "",
+                        "showInOverview": true,
+                        "answers": [
+                            {
+                                "id": 8,
+                                "title": "1,200 mm",
+                                "sku": "1200",
+                                "ordering": 1,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            },
+                            {
+                                "id": 9,
+                                "title": "1,400 mm",
+                                "sku": "1400",
+                                "ordering": 2,
+                                "isDefault": true,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            },
+                            {
+                                "id": 10,
+                                "title": "1,800 mm",
+                                "sku": "1800",
+                                "ordering": 3,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "190.00",
+                                    "gross": "226.10",
+                                    "tax": "36.10",
+                                    "currency": "EUR",
+                                    "formatted": "€ 190.00"
+                                }
+                            }
+                        ],
+                        "selectionFormat": "One answer id from `answers`."
+                    },
+                    {
+                        "id": 5,
+                        "type": "radiobuttons",
+                        "title": "Delivery",
+                        "description": "",
+                        "pageId": 1,
+                        "ordering": 5,
+                        "required": true,
+                        "unit": "",
+                        "showInOverview": true,
+                        "answers": [
+                            {
+                                "id": 11,
+                                "title": "Flat-packed",
+                                "sku": "",
+                                "ordering": 1,
+                                "isDefault": true,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            },
+                            {
+                                "id": 12,
+                                "title": "Assembled on site",
+                                "sku": "",
+                                "ordering": 2,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "240.00",
+                                    "gross": "285.60",
+                                    "tax": "45.60",
+                                    "currency": "EUR",
+                                    "formatted": "€ 240.00"
+                                }
+                            }
+                        ],
+                        "selectionFormat": "One answer id from `answers`."
+                    },
+                    {
+                        "id": 9,
+                        "type": "dropdown",
+                        "title": "Preferred assembly week",
+                        "description": "",
+                        "pageId": 1,
+                        "ordering": 6,
+                        "required": false,
+                        "unit": "",
+                        "showInOverview": true,
+                        "answers": [
+                            {
+                                "id": 19,
+                                "title": "As soon as possible",
+                                "sku": "",
+                                "ordering": 1,
+                                "isDefault": true,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            },
+                            {
+                                "id": 20,
+                                "title": "In two weeks",
+                                "sku": "",
+                                "ordering": 2,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            },
+                            {
+                                "id": 21,
+                                "title": "In four weeks",
+                                "sku": "",
+                                "ordering": 3,
+                                "isDefault": false,
+                                "available": true,
+                                "selectable": true,
+                                "price": {
+                                    "net": "0.00",
+                                    "gross": "0.00",
+                                    "tax": "0.00",
+                                    "currency": "EUR",
+                                    "formatted": "€ 0.00"
+                                }
+                            }
+                        ],
+                        "selectionFormat": "One answer id from `answers`."
+                    }
+                ]
+            }
+        ]
+    }
+}

@@ -1,0 +1,53 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/materials-kit.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one materials-kit record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — What the bundle is. A product transfer matches a kit by this name on the target install.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(200) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "note": {
+            "default": "",
+            "description": "Note — A remark for the people maintaining the kit.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position in the kits list.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "note",
+        "ordering"
+    ],
+    "title": "materials-kit",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-kit",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

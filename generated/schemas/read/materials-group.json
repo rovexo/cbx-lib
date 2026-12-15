@@ -1,0 +1,120 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/materials-group.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one materials-group record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "expect": {
+            "default": "",
+            "description": "Expectation — What the group promises about its rows for any configuration: empty (nothing), `exactly_one` or `at_least_one`. A configuration that breaks the promise is reported, never silently accepted.",
+            "enum": [
+                "",
+                "at_least_one",
+                "exactly_one"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product whose materials list this group belongs to. A group cannot move between products.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "product_id_display_value": {
+            "description": "Display name of the product record that `product_id` points at. Read-only and joined; NULL when the reference is unset. Write `product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "product_title": {
+            "description": "Column carried onto the record by the `product_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — An inactive group and its rows are ignored by the resolver.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "rules": {
+            "description": "Condition — Condition over the configuration deciding whether this group's rows are considered. Empty means always. Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "json",
+            "x-configbox-property-type": "rule"
+        },
+        "title": {
+            "description": "Title — What this set of parts is, e.g. \"Drawer set, four drawers\". Carried onto frozen order lines as the group title.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "expect",
+        "id",
+        "ordering",
+        "product_id",
+        "product_id_display_value",
+        "product_title",
+        "published",
+        "rules",
+        "title"
+    ],
+    "title": "materials-group",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-group",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

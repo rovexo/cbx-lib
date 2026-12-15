@@ -1,0 +1,104 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/example.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one example record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^description_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `description`. Present for every ACTIVE language; the plain `description` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "description"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "properties": {
+        "description": {
+            "description": "Description — Explanatory text shown with the example.",
+            "type": "string",
+            "x-configbox-langtype": 121,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "id": {
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product this example configuration belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "product_id_display_value": {
+            "description": "Display name of the product record that `product_id` points at. Read-only and joined; NULL when the reference is unset. Write `product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Title — Name of the example, shown to customers as a starting point.",
+            "type": "string",
+            "x-configbox-langtype": 120,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "description",
+        "id",
+        "ordering",
+        "product_id",
+        "product_id_display_value",
+        "published",
+        "title"
+    ],
+    "title": "example",
+    "type": "object",
+    "x-configbox": {
+        "entity": "example",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

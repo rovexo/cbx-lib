@@ -1,0 +1,117 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/part-sync-run.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one part-sync-run record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "adopted_count": {
+            "default": 0,
+            "description": "Adopted — How many parts the run adopted.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "created_count": {
+            "default": 0,
+            "description": "Created — How many parts the run created.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "finished_at": {
+            "description": "Finished at — When the run finished, empty while it runs.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "message": {
+            "description": "Message — The counts of a finished run, or the error of a failed one.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "mode": {
+            "default": "full",
+            "description": "Mode — `full` (the whole catalogue, and what was not seen goes obsolete) or `incremental` (what changed since the last successful run).",
+            "enum": [
+                "full",
+                "incremental"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "obsoleted_count": {
+            "default": 0,
+            "description": "Obsoleted — How many parts the run obsoleted.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "seen_count": {
+            "default": 0,
+            "description": "Seen — How many parts the run seen.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "source_id": {
+            "description": "Part source — The source this run imported from.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "part-source",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/part-source.json"
+            }
+        },
+        "started_at": {
+            "description": "Started at — When the run started.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "status": {
+            "default": "running",
+            "description": "Status — `running`, `ok` or `failed`.",
+            "enum": [
+                "failed",
+                "ok",
+                "running"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "updated_count": {
+            "default": 0,
+            "description": "Updated — How many parts the run updated.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "source_id"
+    ],
+    "title": "part-sync-run (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "part-sync-run",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/part-sync-run.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

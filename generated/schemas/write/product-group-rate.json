@@ -1,0 +1,76 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/product-group-rate.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one product-group-rate record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "commission_percent": {
+            "description": "Commission — The commission sales partners of this customer group earn on this product, as a percentage. Empty = no override.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "created_at": {
+            "description": "Created at — When the record was created (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "group_id": {
+            "description": "Customer group — The customer group these percentages are for - the group of the sales partner's company, not of the customer it sells to. One row per product and group.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": null,
+                "property": "id",
+                "schema": null
+            }
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "overage_percent": {
+            "description": "Overage share — The share of the overage sales partners of this customer group keep on this product, as a percentage. Empty = no override.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "product_id": {
+            "description": "Product — The product these percentages are for.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "updated_at": {
+            "description": "Updated at — When the record was last changed (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "group_id",
+        "product_id"
+    ],
+    "title": "product-group-rate (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-group-rate",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/product-group-rate.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

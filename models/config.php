@@ -1,0 +1,3912 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * @method ConfigboxWriteSettings getDataFromRequest()
+ */
+class ConfigboxModelConfig extends KenedoModel {
+
+	/**
+	 * The store settings record - a SINGLETON: one row (id 1), seeded at install. Its records are
+	 * the property-driven ones (the overrides just call parent), so the property definitions do
+	 * describe them and type generation applies. Create and delete are withheld - see
+	 * getApiOperations() - and the secret-bearing fields (ai_api_key, maxmind_license_key) are
+	 * marked apiSensitive, so no API read returns them.
+	 *
+	 * @return string
+	 */
+	function getEntityName() {
+		return 'settings';
+	}
+
+	/**
+	 * A singleton: reading and updating the one row makes sense, a second row or none does not.
+	 *
+	 * @return string[]
+	 */
+	function getApiOperations() {
+		return array('list', 'read', 'update');
+	}
+
+	/**
+	 * The one settings record is not deletable - by anything, not just the API. The store cannot
+	 * run without it.
+	 *
+	 * @param int $id
+	 * @return bool
+	 * @throws KenedoValidationException always
+	 */
+	function canDelete($id) {
+		throw new KenedoValidationException(KText::_('The settings record cannot be deleted.'));
+	}
+
+	function getTableName() {
+		return '#__configbox_config';
+	}
+
+	function getTableKey() {
+		return 'id';
+	}
+
+	function getPropertyDefinitions() {
+
+		// THE ORDER OF THE GROUPS on the Settings screen is the order of their positionForm ranges
+		// (each group owns one range [start, end], its fields sit inside it - membership is purely
+		// positional, so a number in the wrong range puts a field into the wrong group):
+		//
+		//   Store basics                          Checkout and payments              AI assistants
+		//      10-25    WordPress URLs              570-595   Checkout                 900-1100  AI Configurator Assistant
+		//      30-45    Languages                   600-615   Payment Methods         1110-1210  Customers' AI Assistants
+		//      46-48    Time zones                  620-640   Shipping                1220-1320  AI Backend Assistant
+		//      50-70    Currencies, Taxes, Sal.     645-675   Invoicing              Connections and tracking
+		//      75-100   Countries and regions       680-715   Classic checkout        1340-1350  Connectors
+		//   Configurator and catalog              Customers and sales partners          1355-1395  Structured Data and GA
+		//     105-290   Configurator                720-724   Direct customers        1400-1425  IP Geolocation
+		//     295-410   Custom Fields               735-830   Sales partners         Licence and maintenance
+		//     415-430   Reviews                     832-838   Customer Groups         1440-1455  Licence key
+		//     435-450   Materials lists             840-842   Invitations             1460-1485  Maintenance
+		//   Quotes and prices                       845-850   Approvals               1490-1590  Analysis and Debugging
+		//     455-545   Quotes                      855-857   Customer sign-in
+		//     565-567   Quote and order pages       860-865   Sign-in security
+		//
+		// FREE FOR ADDITIONS: Quotes 495-540 (quote pricing and price changes - outside the nested
+		// "When a quote waits for prices" block at 477-494), Sales partners 796-804 (between the two
+		// nested blocks); for a new group of its own 546-564 (Customer Groups' old range). Sections,
+		// gated blocks and feature-off notes: addScreenLayout(), which also owns a few positions inside
+		// these ranges (listed there). Reordered into sections 2026-12-13; a new field takes a free number
+		// inside its group's range, a new group a range of its own.
+
+		$propDefs = array();
+
+		$propDefs['id'] = array(
+			'name'=>'id',
+			'type'=>'id',
+			'default'=>1,
+			'label'=>KText::_('ID'),
+			'canSortBy'=>true,
+			'positionList'=>1,
+			'positionForm'=>5,
+		);
+
+
+		$propDefs['wp_urls_start'] = array(
+			'platforms' => array('wordpress'),
+			'name'=>'wp_urls_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('Wordpress URLs'),
+			'positionForm'=>10,
+		);
+
+		$propDefs['url_segment_cart'] = array(
+			'platforms' => array('wordpress'),
+			'name'=>'url_segment_cart',
+			'label'=>KText::_('URL Segment for Cart Page'),
+			'tooltip'=>KText::_('Enter how the URL to your cart page should be like. Use only characters that can be in a URL'),
+			'type'=>'translatable',
+			'langType'=>100,
+			'required'=>0,
+			'positionForm'=>15,
+		);
+
+		$propDefs['url_segment_user'] = array(
+			'platforms' => array('wordpress'),
+			'name'=>'url_segment_user',
+			'label'=>KText::_('URL Segment for Account Page'),
+			'tooltip'=>KText::_('Enter how the URL to your account page should be like. Use only characters that can be in a URL'),
+			'type'=>'translatable',
+			'langType'=>105,
+			'required'=>0,
+			'positionForm'=>20,
+		);
+
+		$propDefs['wp_urls_end'] = array(
+			'platforms' => array('wordpress'),
+			'name'=>'wp_urls_end',
+			'type'=>'groupend',
+			'positionForm'=>25,
+		);
+
+
+		$propDefs['lang_start'] = array(
+			'name'=>'lang_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('Languages'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>30,
+		);
+
+		$propDefs['language_tag'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'language_tag',
+			'label'=>KText::_('Shop Manager default language'),
+			'tooltip'=>KText::_('Choose a language that is used when the language for the shop manager cannot be determined. For instance for email notifications.'),
+			'type'=>'join',
+			// String-keyed join: without this the join's default dataType (int unsigned) puts the
+			// column in the cast map and 'en-GB' loads as 0 - the form then showed whatever option
+			// came first and the next save wrote it (the no-op-save language_tag finding).
+			'dataType'=>'varchar(5)',
+
+			'required'=>0,
+			'propNameKey'=>'tag',
+			'propNameDisplay'=>'label',
+
+			'modelClass'=>'ConfigboxModelLanguages',
+			'modelMethod'=>'getActiveLanguages',
+			'positionForm'=>35,
+		);
+
+		$propDefs['active_languages'] = array(
+			'platforms' => array('joomla', 'magento2', 'standalone'),
+			'name'=>'active_languages',
+			'label'=>KText::_('Active Languages'),
+			'tooltip'=>KText::_('Choose the languages you like to have translations for. Use this to enter translations before you activate the language in your platform. Missing translations result in empty titles etc. if the customer can choose that language.'),
+			'type'=>'multiselect',
+			'asCheckboxes'=>true,
+			'required'=>1,
+
+			'activeLanguageHack'=>true,
+
+			'modelClass'=>'ConfigboxModelLanguages',
+			'modelMethod'=>'getAllLanguages',
+
+			'xrefTable'=>'#__configbox_active_languages',
+			'fkOwn'=>'',
+			'fkOther'=>'tag',
+
+			'keyOwn'=>'id',
+
+			'tableOther'=>'',
+			'keyOther'=>'tag',
+			'displayColumnOther'=>'label',
+
+			'positionForm'=>40,
+		);
+
+		$propDefs['lang_end'] = array(
+			'name'=>'lang_end',
+			'type'=>'groupend',
+			'positionForm'=>45,
+		);
+
+
+		$propDefs['timezone_start'] = array(
+			'name'=>'timezone_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('TIMEZONE_SETTINGS_GROUP', 'Time zones'),
+			'notes'=>KText::_('TIMEZONE_SETTINGS_GROUP_NOTE', 'Times are kept in UTC and shown in the time zone of the person reading them: the zone they chose in their account, else the zone of their address (set per country and state under Countries and States), else the zone of their browser, else the default below.'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>46,
+		);
+
+		$propDefs['timezone_default'] = ConfigboxTimeZoneHelper::getPropertyDefinition(
+			'timezone_default',
+			KText::_('TIMEZONE_SETTINGS_DEFAULT', 'Default time zone'),
+			KText::_('TIMEZONE_SETTINGS_DEFAULT_HINT', 'Used when nothing else tells the zone of a reader - and for e-mails to the store and to people without an account.'),
+			sprintf(KText::_('TIMEZONE_SETTINGS_SAME_AS_WEBSITE', 'Same as the website: %s'), KenedoPlatform::p()->getSiteTimezoneName()),
+			47,
+			'Default time zone',
+			'IANA time zone name (e.g. `Europe/Vienna`) times are shown in when nothing about the reader decides it, and for e-mails to the store. Empty: the website\'s own zone. Stored times are always UTC.'
+		);
+
+		$propDefs['timezone_end'] = array(
+			'name'=>'timezone_end',
+			'type'=>'groupend',
+			'positionForm'=>48,
+		);
+
+		$propDefs['currencies'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'currencies',
+			'label' => KText::_('Currencies'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass'=>'ConfigboxViewAdmincurrencies',
+			'viewFilters'=>array(),
+			'foreignKeyField'=>'',
+			'parentKeyField'=>'',
+			'positionForm'=>55,
+		);
+
+		$propDefs['taxclasses'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'taxclasses',
+			'label' => KText::_('Tax Classes'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass'=>'ConfigboxViewAdmintaxclasses',
+			'viewFilters'=>array(),
+			'foreignKeyField'=>'',
+			'parentKeyField'=>'',
+			'positionForm'=>60,
+		);
+
+		$propDefs['salutations'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'salutations',
+			'label' => KText::_('Salutations'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass'=>'ConfigboxViewAdminsalutations',
+			'viewFilters'=>array(),
+			'foreignKeyField'=>'',
+			'parentKeyField'=>'',
+			'positionForm'=>65,
+		);
+
+		$propDefs['customer_groups'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'customer_groups',
+			'label' => KText::_('Customer Groups'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass'=>'ConfigboxViewAdmincustomergroups',
+			'viewFilters'=>array(),
+			'foreignKeyField'=>'',
+			'parentKeyField'=>'',
+			'positionForm'=>835,
+		);
+
+		// A group of their own: folded into 'Currencies, Taxes and Customers' the list was the fourth one
+		// down and nobody found it. In "Customers and sales partners" (832-838, after Sales partners) since
+		// 2026-12-13 - the groups are about who buys, and their prices and payment follow from that.
+		$propDefs['customer_groups_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'customer_groups_start',
+			'type' => 'groupstart',
+			'title' => KText::_('Customer Groups'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 832,
+		);
+
+		$propDefs['customer_groups_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'customer_groups_end',
+			'type' => 'groupend',
+			'positionForm' => 838,
+		);
+
+
+		// Set up once and rarely touched: these were menu entries of their own and are lists here, each
+		// group folded until it is opened. (No parent relation - the lists are the store's, see
+		// KenedoPropertyChildentries::namesParentRelation().)
+
+		$propDefs['payment_methods_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'payment_methods_start',
+			'type' => 'groupstart',
+			'title' => KText::_('Payment Methods'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 600,
+		);
+
+		$propDefs['payment_methods'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'payment_methods',
+			'label' => KText::_('Payment Methods'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdminpaymentmethods',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 605,
+		);
+
+		// Commerce's own payment providers - what its quotes and orders are paid through. Listed here,
+		// under the payment methods, and only while Commerce is switched on: with it off nothing uses
+		// them. (Positions compare numerically, so the half step sits between 52 and the group's end.)
+		$propDefs['commerce_payment_providers'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'commerce_payment_providers',
+			'label' => KText::_('COMMERCE2_PAYMENT_LIST_TITLE'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdminpaymentproviders',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 610,
+			// Defined either way - a record must not change shape with a switch; not shown while off.
+			'invisible' => !ConfigboxCommerce2Settings::isEnabled(),
+		);
+
+		$propDefs['payment_methods_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'payment_methods_end',
+			'type' => 'groupend',
+			'positionForm' => 615,
+		);
+
+		$propDefs['shipping_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'shipping_start',
+			'type' => 'groupstart',
+			'title' => KText::_('Shipping'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 620,
+		);
+
+		$propDefs['shippers'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'shippers',
+			'label' => KText::_('Shippers'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdminshippers',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 625,
+		);
+
+		$propDefs['shipping_zones'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'shipping_zones',
+			'label' => KText::_('Shipping Zones'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdminzones',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 630,
+		);
+
+		$propDefs['shipping_methods'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'shipping_methods',
+			'label' => KText::_('Shipping Methods'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdminshippingmethods',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 635,
+		);
+
+		$propDefs['shipping_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'shipping_end',
+			'type' => 'groupend',
+			'positionForm' => 640,
+		);
+
+		// How a line's selections are listed on quote and order pages (ConfigboxSelectionList). Kept in
+		// the Commerce settings store, so the field is no column of this table.
+		$propDefs['selections_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'selections_start',
+			'type' => 'groupstart',
+			'title' => KText::_('SELECTIONS_SETTINGS_GROUP', 'Quote and order pages'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 565,
+		);
+
+		$propDefs['selections_shown_limit'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'loadValue' => array('ConfigboxCommerce2SettingsFields', 'load'),
+			'storeValue' => array('ConfigboxCommerce2SettingsFields', 'store'),
+			'name' => 'selections_shown_limit',
+			'label' => KText::_('SELECTIONS_SETTING_LIMIT_LABEL', 'Selections shown before \'Show all\''),
+			'tooltip' => KText::_('SELECTIONS_SETTING_LIMIT_HINT', 'A configured item can have many selections. Quote, order and cart pages show this many of them, and a button shows the rest. E-mails show this many and say how many more there are. PDF documents always list every selection. 0 shows all of them everywhere.'),
+			'apiTitle' => 'Selections shown before "Show all"',
+			'apiDescription' => 'How many of a line\'s selections quote, order and cart pages show before a "Show all" button reveals the rest, 0 to 999 (6 until it is set); 0 shows every selection. Mails show the same number and name how many more there are; PDF documents always list every selection. Kept in the Commerce settings store, not in the settings table.',
+			'type' => 'number',
+			'numberType' => 'integer',
+			'min' => 0,
+			'max' => ConfigboxSelectionList::MAX_LIMIT,
+			'style' => 'max-width: 8rem;',
+			// No 'default' here: loadValue always answers the number in effect (6 while never set), and
+			// the shared field template (properties/tmpl/string.php) shows a declared default in place
+			// of any empty-looking value - so a stored 0 ("show all") would come back as 6.
+			'required' => 1,
+			'positionForm' => 566,
+		);
+
+		$propDefs['selections_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'selections_end',
+			'type' => 'groupend',
+			'positionForm' => 567,
+		);
+
+		$propDefs['countries_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'countries_start',
+			'type' => 'groupstart',
+			'title' => KText::_('SETTINGS_GROUP_COUNTRIES', 'Countries and regions'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 75,
+		);
+
+		$propDefs['countries'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'countries',
+			'label' => KText::_('Countries'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdmincountries',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 80,
+		);
+
+		$propDefs['states'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'states',
+			'label' => KText::_('States'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdminstates',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 85,
+		);
+
+		$propDefs['counties'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'counties',
+			'label' => KText::_('Counties'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdmincounties',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 90,
+		);
+
+		$propDefs['cities'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'cities',
+			'label' => KText::_('Cities'),
+			'hideAdminLabel' => true,
+			'type' => 'childentries',
+			'viewClass' => 'ConfigboxViewAdmincities',
+			'viewFilters' => array(),
+			'foreignKeyField' => '',
+			'parentKeyField' => '',
+			'positionForm' => 95,
+		);
+
+		$propDefs['countries_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'countries_end',
+			'type' => 'groupend',
+			'positionForm' => 100,
+		);
+
+		// --- Quotes and sales partners -----------------------------------------------------------------
+		//
+		// Commerce's store-wide choices, and only while Commerce is switched on: with it off there are
+		// no quotes and no sales partners to have settings for.
+		//
+		// NONE OF THESE IS A COLUMN. They are kept in the Commerce 2 settings (cbx_commerce2_sysvar),
+		// read all over the code through ConfigboxCommerce2Settings and its readers, and that stays the
+		// one place they live: each field names ConfigboxCommerce2SettingsFields as its 'loadValue' /
+		// 'storeValue' (KenedoProperty::usesValueCallbacks), the two composite ones are property types
+		// that keep their values the same way. They used to be edited in a box above the quote list and
+		// on a "sales partner settings" screen of their own.
+		//
+		// Quotes is at 455-545 (section Quotes and prices), Sales partners at 735-830 (section Customers
+		// and sales partners) - see the table at the top.
+		//
+		// They are DEFINED either way: the settings record, its schemas and its types must not change shape
+		// with a switch (they did, and the artifacts were stale on every store that had Commerce off).
+		// With Commerce off the form simply does not show them - 'invisible', which also keeps the
+		// client-side appliesWhen from emptying them.
+		$commerceKeysBefore = array_keys($propDefs);
+		{
+
+			$commerceSetting = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'loadValue' => array('ConfigboxCommerce2SettingsFields', 'load'),
+				'storeValue' => array('ConfigboxCommerce2SettingsFields', 'store'),
+			);
+
+			$propDefs['quotes_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'quotes_start',
+				'type' => 'groupstart',
+				'title' => KText::_('COMMERCE2_MENU_QUOTES'),
+				'toggle' => true,
+				'defaultState' => 'closed',
+				'positionForm' => 455,
+			);
+
+			$propDefs['quote_pricing_mode'] = $commerceSetting + array(
+				'name' => 'quote_pricing_mode',
+				'label' => KText::_('COMMERCE2_QUOTE_SETTING_PRICING', 'Pricing of new quotes'),
+				'tooltip' => KText::_('COMMERCE2_QUOTE_SETTING_HINT', 'Manual pricing: a customer\'s quote arrives here as a price request - the customer sees no prices until you set and release them on the quote. Customers who may not see prices always get their quotes that way. Each sales partner can be set differently on its own record.'),
+				'apiTitle' => 'Quote pricing mode',
+				'apiDescription' => 'How a new quote gets its prices: `auto` (automatic pricing) shows the calculated prices to the customer at once, `on_request` (manual pricing) withholds them until staff set and release them on the quote. A sales partner company can override this on its own record. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'dropdown',
+				'choices' => ConfigboxCommerceEnums::quotePricingMode(),
+				// Sales partners that may order while their prices come on request are named under it.
+				'inheritedValue' => array('ConfigboxInheritedValues', 'storeQuotePricing'),
+				'default' => 'auto',
+				'required' => 1,
+				'positionForm' => 465,
+			);
+
+			$propDefs['quote_validity_days'] = $commerceSetting + array(
+				'name' => 'quote_validity_days',
+				'label' => KText::_('COMMERCE2_QUOTE_SETTING_VALIDITY_LABEL', 'A quote is valid for'),
+				'tooltip' => KText::_('COMMERCE2_QUOTE_SETTING_VALIDITY_HINT', 'How many days a new quote can be accepted, counted from the day it is issued. The date is printed on the quote, and after it the quote has expired. Quotes that exist already keep their date.'),
+				'apiTitle' => 'Quote validity in days',
+				'apiDescription' => 'How many days a newly issued quote stays valid, 1 to 3650. Existing quotes keep the expiry date they were issued with. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'number',
+				'numberType' => 'integer',
+				'min' => 1,
+				'max' => 3650,
+				'unit' => KText::_('COMMERCE2_UNIT_DAYS', 'days'),
+				'style' => 'max-width: 8rem;',
+				'default' => 30,
+				'required' => 1,
+				'positionForm' => 475,
+			);
+
+			// Manual pricing (3.8.190): who prices the quotes that wait for prices, and who is told.
+			$propDefs['quote_pricers_mode'] = $commerceSetting + array(
+				'name' => 'quote_pricers_mode',
+				'label' => KText::_('QUOTE_PRICERS_MODE_LABEL', 'Who prices requested quotes'),
+				'tooltip' => KText::_('QUOTE_PRICERS_MODE_HINT', 'Who gets the e-mail about a quote that waits for prices, with a button to its pricing page. Everybody with the permission "Price quotes" can price it there or in the back office; regional sales managers only their own sales partners\' quotes.'),
+				'apiTitle' => 'Who prices requested quotes',
+				'apiDescription' => 'Who is told about a quote that waits for prices (manual pricing): `manager` = the regional sales manager of the quote\'s sales partner when they may price quotes, else (and for quotes without a sales partner) the accounts in `quote_pricers`; `accounts` = always the accounts in `quote_pricers`. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'dropdown',
+				'choices' => ConfigboxQuotePricing::getModeChoices(),
+				'default' => ConfigboxQuotePricing::MODE_MANAGER,
+				'required' => 1,
+				'positionForm' => 480,
+			);
+
+			$propDefs['quote_pricers'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'quote_pricers',
+				'label' => KText::_('QUOTE_PRICERS_LABEL', 'People who price quotes'),
+				'tooltip' => KText::_('QUOTE_PRICERS_TOOLTIP_ACCOUNTS', 'Add the people who price quotes - any user account of your website. Everybody listed can price, and is put into the website group for quote pricing.'),
+				'apiTitle' => 'People who price quotes',
+				'apiDescription' => 'Platform user ids of the accounts told about quotes that wait for prices (see `quote_pricers_mode`) - any account of the site; being listed lets the account price quotes and puts it into the website group for quote pricing. Writing replaces the list. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'quotepricers',
+				'positionForm' => 485,
+			);
+
+			$propDefs['website_group_pricers'] = array(
+				'platforms' => array('joomla', 'wordpress'),
+				'loadValue' => array('ConfigboxCommerce2SettingsFields', 'load'),
+				'storeValue' => array('ConfigboxCommerce2SettingsFields', 'store'),
+				'type' => 'dropdown',
+				'choices' => array('' => KText::_('APPROVALS_WEBSITE_GROUP_NONE', 'None - nobody is put in a group')) + ConfigboxApprovalRecipients::getGroupChoices(),
+				'choicesAreSiteData' => true, // this site's own group ids - not in generated schemas
+				'searchable' => true,
+				'name' => 'website_group_pricers',
+				'label' => KText::_('QUOTE_PRICERS_WEBSITE_GROUP', 'Website group for quote pricing'),
+				'helpText' => KText::_('QUOTE_PRICERS_WEBSITE_GROUP_NOTE', 'People who price quotes are added to this group. It only decides who sees the menu item for pricing quotes.'),
+				'tooltip' => KText::_('QUOTE_PRICERS_WEBSITE_GROUP_HINT_ACCOUNTS', 'Everybody you add to People who price quotes is put into this group of your website, and taken out again when you remove them (unless they were in it before). The group\'s access level shows them the page for pricing quotes.'),
+				'apiTitle' => 'Website group for quote pricing',
+				'apiDescription' => 'The platform group (Joomla user group, WordPress role) the accounts in `quote_pricers` are added to - only for showing them the pricing menu item; being listed is what lets them price. The access level "Quote pricing" includes it. Empty: none. Stored as the system variable setup_platform_group_pricers.',
+				'positionForm' => 490,
+			);
+
+			// Line prices of the store's own (3.8.205, ConfigboxLinePrices): whether a pricer, an approver or
+			// an administrator may give a quote line a price other than the calculated one.
+			$propDefs['quote_own_line_prices'] = $commerceSetting + array(
+				'name' => 'quote_own_line_prices',
+				'label' => KText::_('LINE_PRICES_STAFF_SETTING', 'Approvers and staff may set their own line prices'),
+				'tooltip' => KText::_('LINE_PRICES_STAFF_SETTING_HINT', 'Yes: the people who price quotes, and your administrators, can change the price of each line of an open quote - when they release a price request, and later while the quote is open - and give the quote a discount. The calculated price stays on the line next to theirs. No: quotes keep the calculated prices; a price request is released at them.'),
+				'apiTitle' => 'Approvers and staff may set their own line prices',
+				'apiDescription' => 'Whether pricers, approvers and back-office users may set their own unit price on quote lines and a quote discount (`1`) or quotes always keep the calculated (list) prices (`0`). Default `1`. The list price is kept on each line either way. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'default' => 1,
+				'positionForm' => 495,
+			);
+
+			$propDefs['quotes_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'quotes_end',
+				'type' => 'groupend',
+				'positionForm' => 545,
+			);
+
+			$propDefs['sales_partners_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'sales_partners_start',
+				'type' => 'groupstart',
+				'title' => KText::_('COMMERCE2_MENU_SALES_PARTNERS', 'Sales partners'),
+				'toggle' => true,
+				'defaultState' => 'closed',
+				'positionForm' => 735,
+			);
+
+			$propDefs['partners_enabled'] = $commerceSetting + array(
+				'name' => 'partners_enabled',
+				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_ENABLED_LABEL', 'Turn on sales partners'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_ENABLED_HINT', 'Sales partners are companies that raise quotes and orders for customers of their own. Switched off, customers cannot apply, the sales partner screens and the map are not shown, and agents are not offered the sales partner tools. Partners, territories and their documents are kept and are back when you switch this on again.'),
+				'apiTitle' => 'Sales partners enabled',
+				'apiDescription' => 'Whether the store works with sales partners at all (`1`) or not (`0`). Switched off, nobody can apply, the partner screens and tools are withheld, and what is stored about partners is kept. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'default' => 1,
+				'positionForm' => 740,
+			);
+
+			// Everything below is about how the store works with its partners, and shows only while it does.
+			// Everything below is about how the store works with its partners, and shows only while it
+			// does. Two things follow from hiding them, both because a Kenedo form empties a field it
+			// hides and fills one it shows with its default (kenedo.js, setPropertyVisibility):
+			// - none of them declares a 'default' - what shows is always what is in effect, and
+			//   switching sales partners on must not put a default over a stored choice;
+			// - while switched off nothing of them is stored (isDormantPartnerSetting), which needs
+			//   `partners_enabled` to keep the lowest position of the group: it is stored first.
+			$partnerSetting = $commerceSetting + array(
+				'appliesWhen' => array('partners_enabled' => '1'),
+			);
+
+			$propDefs['partner_commission_percent'] = $partnerSetting + array(
+				'name' => 'partner_commission_percent',
+				'label' => KText::_('COMMERCE2_PARTNER_LABEL_COMMISSION', 'Commission'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_COMMISSION_HINT', 'Of the net value of what the partner sells, at your prices.').' '.KText::_('COMMERCE2_PARTNER_SETTINGS_EARNINGS_HINT', 'What a sales partner earns unless something more specific says otherwise. A partner can have percentages of its own, a product too - and a partner can have its own for a single product. The most specific one applies: partner and product, then the product, then the partner, then these.'),
+				'apiTitle' => 'Store-wide partner commission (percent)',
+				'apiDescription' => 'The commission a sales partner earns on the net value of what it sells at the store\'s prices, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'number',
+				'numberType' => 'percent',
+				'unit' => '%',
+				'style' => 'max-width: 8rem;',
+				'positionForm' => 745,
+			);
+
+			$propDefs['partner_overage_percent'] = $partnerSetting + array(
+				'name' => 'partner_overage_percent',
+				'label' => KText::_('COMMERCE2_PARTNER_LABEL_OVERAGE', 'Share of the overage'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_OVERAGE_HINT', 'Of what the partner sells for above your price - the partner enters its price to the customer on the quote.'),
+				'apiTitle' => 'Store-wide partner share of the overage (percent)',
+				'apiDescription' => 'The share a sales partner keeps of what it sells for above the store\'s price, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'number',
+				'numberType' => 'percent',
+				'unit' => '%',
+				'style' => 'max-width: 8rem;',
+				'positionForm' => 750,
+			);
+
+			$propDefs['partner_customer_disclosure'] = $partnerSetting + array(
+				'name' => 'partner_customer_disclosure',
+				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_DISCLOSURE_LABEL', 'Partners need to name their customers'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_DISCLOSURE_HINT', 'Whether a quote or order of a sales partner has to say who it is for. Each partner can be set differently on its own record.'),
+				'apiTitle' => 'Partner customer disclosure',
+				'apiDescription' => 'Whether a sales partner\'s quote or order has to name the customer it is for: `required` or `optional`. A partner company can override this on its own record. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'dropdown',
+				'choices' => ConfigboxCommerceEnums::customerDisclosure(),
+				'required' => 1,
+				'positionForm' => 755,
+			);
+
+			// A sales partner's employees and supervisors (3.8.265, ConfigboxCommerce2PartnerTeam).
+			$propDefs['partner_employee_visibility'] = $partnerSetting + array(
+				'name' => 'partner_employee_visibility',
+				'label' => KText::_('PARTNER_TEAM_SETTING_VISIBILITY_LABEL', 'Employees of a sales partner see'),
+				'tooltip' => KText::_('PARTNER_TEAM_SETTING_VISIBILITY_HINT', 'What an employee of a sales partner sees of the company\'s quotes and orders - in the partner area, through API keys and AI agents. Supervisors always see all of them, and the customers are the company\'s for everybody. Each partner can be set differently on its own record. Partners you had before this setting came keep seeing all.'),
+				'apiTitle' => 'What a sales partner\'s employees see',
+				'apiDescription' => 'The store\'s default for what a sales partner\'s employees (not its supervisors) see: `own` (the quotes and orders they raised or bought themselves) or `all` (every document of the partner). Default `own`. A partner company overrides it with `employee_visibility`. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'dropdown',
+				'choices' => ConfigboxCommerce2PartnerTeam::getVisibilityChoices(),
+				'required' => 1,
+				'positionForm' => 756,
+			);
+
+			$propDefs['partner_colleague_approval'] = $partnerSetting + array(
+				'name' => 'partner_colleague_approval',
+				'label' => KText::_('PARTNER_TEAM_SETTING_APPROVAL_LABEL', 'Approve the colleagues a supervisor invites'),
+				'tooltip' => KText::_('PARTNER_TEAM_SETTING_APPROVAL_HINT', 'A supervisor of a sales partner can invite colleagues. No: an invited colleague joins the company as soon as they accept. Yes: after accepting they wait under Account requests until you approve them, like somebody who applied.'),
+				'apiTitle' => 'Approve colleagues invited by a supervisor',
+				'apiDescription' => 'Whether somebody a sales partner\'s supervisor invited joins at once on accepting (`0`, default) or waits under Account requests for the store\'s approval (`1`). Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'positionForm' => 757,
+			);
+
+			// Whether a sales partner may say what it charges its customers (3.8.205, ConfigboxLinePrices):
+			// the store's word, which a customer group and a partner can each overrule.
+			$propDefs['partner_line_prices'] = $partnerSetting + array(
+				'name' => 'partner_line_prices',
+				'label' => KText::_('LINE_PRICES_PARTNER_SETTING', 'Sales partners may change prices for their customers'),
+				'tooltip' => KText::_('LINE_PRICES_PARTNER_SETTING_HINT', 'Yes: a sales partner can enter its own price per line of a quote - what its customer pays - and earns its share of the overage above your price. A customer group and each sales partner can be set differently; the most specific one counts.'),
+				'apiTitle' => 'Sales partners may change prices for their customers',
+				'apiDescription' => 'The store\'s word on whether sales partners may set what they charge their customers per quote line (`1`) or not (`0`). Default `1`. A customer group (`partner_line_prices` of the group) and a sales partner company (`partner_line_prices`) can say `allow` or `deny` instead; the most specific level that is not `inherit` decides. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'positionForm' => 796,
+			);
+
+			$propDefs['partner_territories_enabled'] = $partnerSetting + array(
+				'name' => 'partner_territories_enabled',
+				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_TERRITORIES_LABEL', 'Enable sales partner territories'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_TERRITORIES_HINT', 'Switched on, each sales partner can be assigned countries, or single states and provinces, on its record. Two partners may share a territory - you are warned where they do.')
+					.' <a class="ajax-target-link cb-settings-open-map" href="'.hsc(KLink::getRoute('index.php?option=com_configbox&controller=salespartnermap', false)).'">'.KText::_('COMMERCE2_PARTNER_SETTINGS_TERRITORIES_MAP', 'Open the map').'</a>',
+				'apiTitle' => 'Sales territories enabled',
+				'apiDescription' => 'Whether sales partners are assigned territories - countries, or single states and provinces (`1`) - or not (`0`). Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'positionForm' => 760,
+			);
+
+			$propDefs['partner_notify_emails'] = $partnerSetting + array(
+				'name' => 'partner_notify_emails',
+				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_NOTIFY', 'Who is notified about a new request'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_NOTIFY_LABEL', 'E-mail addresses, one per line').'. '.KText::_('COMMERCE2_PARTNER_SETTINGS_NOTIFY_HINT', 'Each of them gets the application by e-mail, with a link to the list where it is approved. Leave empty and nobody is told - new applications then only show in the list.'),
+				'apiTitle' => 'Recipients of new partner account requests (before 3.8.150)',
+				'apiDescription' => 'Since 3.8.150 the addresses of the accounts in the row `default` of `approval_recipients`, separated by line breaks; writing it sets that row - each address becomes the account with that address, an address of no account is refused (3.8.285). Kept for clients of before - use `approval_recipients`.',
+				'type' => 'string',
+				'options' => 'USE_TEXTAREA',
+				'rows' => 3,
+				// Replaced by the recipients in the group Approvals (approval_recipients).
+				'invisible' => true,
+				'positionForm' => 765,
+			);
+
+			$propDefs['partner_welcome_auto'] = $partnerSetting + array(
+				'name' => 'partner_welcome_auto',
+				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_WELCOME_AUTO_LABEL', 'Send the welcome e-mail when a company is approved'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_WELCOME_AUTO_HINT', 'It goes to the company\'s e-mail address and to everybody who signs in for it. Switched off, you send it from the company\'s record when you want to.'),
+				'apiTitle' => 'Send the partner welcome e-mail on approval',
+				'apiDescription' => 'Whether the welcome e-mail goes out by itself when a company is approved as a sales partner (`1`), or only when staff send it from the company record (`0`). Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'positionForm' => 770,
+			);
+
+			$propDefs['partner_welcome_texts'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'appliesWhen' => array('partners_enabled' => '1'),
+				'name' => 'partner_welcome_texts',
+				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_WELCOME', 'Welcome e-mail'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_WELCOME_HINT', 'What a company is sent when it becomes a sales partner, in each language of your shop. A subject or text you leave empty is sent as the built-in one, which shows in grey.'),
+				'apiTitle' => 'Partner welcome e-mail texts',
+				'apiDescription' => 'Subject and body of the sales partner welcome e-mail per active language: `{"en-GB": {"subject": "...", "body": "..."}}`. An empty subject or body sends the built-in text. Placeholders such as {company}, {contact_name}, {portal_url} and {shop_name} are replaced on sending. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'partnerwelcometexts',
+				'positionForm' => 775,
+			);
+
+			$propDefs['partner_application_fields'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'appliesWhen' => array('partners_enabled' => '1'),
+				'name' => 'partner_application_fields',
+				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_APPLICATION', 'What the application asks for'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_APPLICATION_HINT', 'Choose for each piece of company data whether applicants are asked for it, and whether they have to fill it in. The company name is always asked for.'),
+				'apiTitle' => 'Partner application fields',
+				'apiDescription' => 'Which company data a sales partner application asks for: company field name => `required`, `optional` or `hidden`. A field left out follows its default, and the company name is always required. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'partnerapplicationfields',
+				'positionForm' => 780,
+			);
+
+			// The partner area: what the storefront page of a sales partner's people offers. A group of
+			// its own inside "Sales partners" (positions 785-795), shown while the store works with
+			// partners like everything else in here.
+			$propDefs['partner_area_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'appliesWhen' => array('partners_enabled' => '1'),
+				'name' => 'partner_area_start',
+				'type' => 'groupstart',
+				'title' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_GROUP', 'Partner area'),
+				'notes' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_NOTES', 'The page in your shop where the people of a sales partner find their quotes, orders and customers.'),
+				'showNotes' => true,
+				'toggle' => true,
+				'defaultState' => 'opened',
+				'positionForm' => 785,
+			);
+
+			$propDefs['partner_area_list_id'] = $partnerSetting + array(
+				'name' => 'partner_area_list_id', 'nullable' => false, 'dataType' => 'int',
+				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_LIST_LABEL', 'Product list for the button Configure a product'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_LIST_HINT', 'The overview of the partner area has a button Configure a product. It leads to the product list you choose here. Choose none and the button is not shown.'),
+				'apiTitle' => 'Partner area product list',
+				'apiDescription' => 'The id of the product list the partner area\'s "Configure a product" button leads to; 0 for none, which leaves the button out. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'pseudojoin',
+				'propNameKey' => 'id',
+				'propNameDisplay' => 'title',
+				'defaultlabel' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_LIST_NONE', 'None - no button'),
+				'modelClass' => 'ConfigboxModelLists',
+				'modelMethod' => 'getRecords',
+				'required' => 0,
+				'positionForm' => 790,
+			);
+
+			$propDefs['partner_area_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'partner_area_end',
+				'type' => 'groupend',
+				'positionForm' => 795,
+			);
+
+			// What the store lets its regional sales managers do for their own sales partners. A group of
+			// its own inside "Sales partners" (positions 805-825). One switch each, all on unless the
+			// store says otherwise - ConfigboxCommerce2ManagerScope reads and enforces them.
+			$propDefs['manager_may_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'appliesWhen' => array('partners_enabled' => '1'),
+				'name' => 'manager_may_start',
+				'type' => 'groupstart',
+				'title' => KText::_('COMMERCE2_MANAGER_MAY_GROUP', 'Regional sales managers may'),
+				'notes' => KText::_('COMMERCE2_MANAGER_MAY_NOTES', 'What a regional sales manager who signs in here may do for their own sales partners. Switched off, they still see it and cannot change it. This does not limit administrators.'),
+				'showNotes' => true,
+				'toggle' => true,
+				'defaultState' => 'opened',
+				'positionForm' => 805,
+			);
+
+			$managerSwitches = array(
+				'commission'     => array(KText::_('COMMERCE2_MANAGER_MAY_COMMISSION_HINT', 'The commission on the sales partner\'s record, and its commission for single products.'), 'change a sales partner\'s own commission, on its record and per product'),
+				'overage'        => array(KText::_('COMMERCE2_MANAGER_MAY_OVERAGE_HINT', 'Overage is what a sales partner sells for above your price. This is the share of it the partner keeps - on its record, and for single products.'), 'change the share of the overage a sales partner keeps, on its record and per product'),
+				'conditions'     => array(KText::_('COMMERCE2_MANAGER_MAY_CONDITIONS_HINT', 'The customer group that decides the partner\'s prices, how its quotes get their prices, whether it may place orders and whether it must name its customers.'), 'change a sales partner\'s customer group, quote pricing, whether it may place orders and whether it must name its customers'),
+				'status'         => array(KText::_('COMMERCE2_MANAGER_MAY_STATUS_HINT', 'Pause a sales partner, with the message its employees then see, and set it back to active.'), 'suspend a sales partner and set it active again'),
+				'territories'    => array(KText::_('COMMERCE2_MANAGER_MAY_TERRITORIES_HINT', 'Assign countries, states and provinces to a sales partner and take them away - on its record and on the map.'), 'assign and remove a sales partner\'s territories'),
+				'requests'       => array(KText::_('COMMERCE2_MANAGER_MAY_REQUESTS_HINT', 'Decide on the people who ask for a sales partner account in the manager\'s territories. Switched off, the manager sees the requests and an administrator decides.'), 'approve and decline account requests'),
+				'release_prices' => array(KText::_('COMMERCE2_MANAGER_MAY_RELEASE_PRICES_HINT', 'Set the prices of a quote that waits for them and release them to the customer.'), 'release the prices of a quote that waits for them'),
+				'invite'         => array(KText::_('COMMERCE2_MANAGER_MAY_INVITE_HINT', 'Send invitations to the employees of a sales partner, send them again and withdraw them.'), 'send, re-send and withdraw invitations into a sales partner\'s account'),
+				'security_reset' => array(KText::_('COMMERCE2_MANAGER_MAY_SECURITY_RESET_HINT', 'When somebody of a sales partner lost their phone and backup codes: remove their authenticator apps and passkeys, so they sign in with the password and set up again. Off unless you switch it on - administrators can always do it.'), 'reset the second sign-in step (authenticator apps, backup codes, passkeys) of a sales partner\'s people; off by default'),
+			);
+
+			$managerSwitchPosition = 806;
+
+			foreach ($managerSwitches as $managerSwitch => $managerSwitchTexts) {
+
+				$managerSwitchKey = ConfigboxCommerce2ManagerScope::getSwitchSettingKey($managerSwitch);
+
+				// No 'default', like the other fields of the group: what shows is what is in effect.
+				$propDefs[$managerSwitchKey] = $partnerSetting + array(
+					'name' => $managerSwitchKey,
+					'label' => ConfigboxCommerce2ManagerScope::getSwitchLabel($managerSwitch),
+					'tooltip' => $managerSwitchTexts[0],
+					'apiTitle' => 'Regional sales managers may: '.str_replace('_', ' ', $managerSwitch),
+					'apiDescription' => 'Whether a back-office user who is a regional sales manager may '.$managerSwitchTexts[1].' (`1`) or only sees it (`0`). Applies to the manager\'s own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table.',
+					'type' => 'boolean',
+					'positionForm' => $managerSwitchPosition++,
+				);
+			}
+
+			$propDefs['manager_may_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'manager_may_end',
+				'type' => 'groupend',
+				'positionForm' => 825,
+			);
+
+			$propDefs['sales_partners_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'sales_partners_end',
+				'type' => 'groupend',
+				'positionForm' => 830,
+			);
+
+			// Invitations: a group of its own (positions 840-842), because they are for the employees
+			// of sales partners AND for direct customers - there whether or not the store works with partners.
+			$propDefs['invitations_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'invitations_start',
+				'type' => 'groupstart',
+				'title' => KText::_('INVITATION_TITLE', 'Invitations'),
+				'toggle' => true,
+				'defaultState' => 'closed',
+				'positionForm' => 840,
+			);
+
+			$propDefs['invitation_validity_days'] = $commerceSetting + array(
+				'name' => 'invitation_validity_days',
+				'label' => KText::_('INVITATION_SETTING_VALIDITY_LABEL', 'Invitation links are valid for'),
+				'tooltip' => KText::_('INVITATION_SETTING_VALIDITY_HINT', 'How many days the link in an invitation e-mail can be used, counted from the moment the invitation is sent. After that the person needs a new invitation - use Send again in the list of invitations. Invitations that are out already keep their date.'),
+				'apiTitle' => 'Invitation validity in days',
+				'apiDescription' => 'How many days the link of a newly sent invitation works, 1 to 90. Invitations already sent keep the expiry they were sent with. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'number',
+				'numberType' => 'integer',
+				'min' => 1,
+				'max' => 90,
+				'unit' => KText::_('COMMERCE2_UNIT_DAYS', 'days'),
+				'style' => 'max-width: 8rem;',
+				'default' => 7,
+				'required' => 1,
+				'positionForm' => 841,
+			);
+
+			$propDefs['invitations_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'invitations_end',
+				'type' => 'groupend',
+				'positionForm' => 842,
+			);
+
+			// Company accounts of customers who buy for themselves - a group of its own, after the
+			// sales partners' section (positions 720-724; positions are scoped to the group they fall into).
+			// The group is about direct customers as a whole now: whether the store sells to them at
+			// all, then how they get company accounts. Its name stays company_accounts_start - it is
+			// what the links that open the group name.
+			$propDefs['company_accounts_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'company_accounts_start',
+				'type' => 'groupstart',
+				'title' => KText::_('COMMERCE2_DIRECT_CUSTOMERS_SETTINGS_GROUP', 'Direct customers'),
+				'toggle' => true,
+				'defaultState' => 'closed',
+				'positionForm' => 720,
+			);
+
+			// Stored before the fields it hides (lowest position of the group): see isDormantCustomerSetting().
+			$propDefs['customers_enabled'] = $commerceSetting + array(
+				'name' => 'customers_enabled',
+				'label' => KText::_('COMMERCE2_CUSTOMERS_SETTINGS_ENABLED_LABEL', 'Turn on direct customers'),
+				'tooltip' => KText::_('COMMERCE2_CUSTOMERS_SETTINGS_ENABLED_HINT', 'Direct customers are people and companies who buy from you themselves, not through a sales partner. Switch this off if you sell through your sales partners only: then nobody is offered a company account, the sign-in page no longer offers to open a customer account, and these settings and their checks on the dashboard are hidden. Customers who have an account keep it, with their quotes and orders, and requests that wait can still be decided.'),
+				'apiTitle' => 'Direct customers enabled',
+				'apiDescription' => 'Whether the store sells to direct customers - people and companies who buy for themselves, not through a sales partner (`1`) - or through its sales partners only (`0`). Switched off, company accounts are neither set up nor requested any more and the storefront stops offering to open a customer account; existing customers, their companies, quotes and orders stay as they are. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'default' => 1,
+				'positionForm' => 721,
+			);
+
+			$propDefs['company_accounts_mode'] = $commerceSetting + array(
+				'name' => 'company_accounts_mode',
+				'label' => KText::_('COMMERCE2_COMPANY_SETTINGS_MODE_LABEL', 'Company accounts for direct customers'),
+				'tooltip' => KText::_('COMMERCE2_COMPANY_SETTINGS_MODE_HINT', 'A company account lets colleagues order together, with roles, order limits and approvals. Open to everyone: a customer sets it up in the customer area and uses it at once. On request: the customer fills in an application, it waits under Account requests, and the company account exists once you approve it. Company accounts that exist already stay as they are.'),
+				'apiTitle' => 'Company accounts for direct customers',
+				'apiDescription' => 'How a customer who buys for themselves gets a company account: `open` lets any signed-in customer set one up at once, `request` makes them apply and wait for staff to approve the request in the Account requests queue. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'dropdown',
+				'choices' => ConfigboxCommerce2CustomerArea::getModes(),
+				// No 'default': the field hides while direct customers are off, and a field the form
+				// shows again gets its default put in - over the store's choice. What shows is what
+				// the load callback says is in effect ('open' unless set).
+				'required' => 1,
+				'appliesWhen' => array('customers_enabled' => '1'),
+				'positionForm' => 722,
+			);
+
+			$propDefs['company_request_notify_emails'] = $commerceSetting + array(
+				'name' => 'company_request_notify_emails',
+				'label' => KText::_('COMMERCE2_COMPANY_SETTINGS_NOTIFY', 'Who is notified about a new company account request'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_NOTIFY_LABEL', 'E-mail addresses, one per line').'. '.KText::_('COMMERCE2_COMPANY_SETTINGS_NOTIFY_HINT', 'Each of them gets the request by e-mail, with a link to the list where it is approved. Leave empty and the people notified about sales partner requests are told.'),
+				'apiTitle' => 'Recipients of new company account requests (before 3.8.150)',
+				'apiDescription' => 'Since 3.8.150 the addresses of the accounts in the row `direct_customer` of `approval_recipients`, separated by line breaks; writing it sets that row (an address of no account is refused, 3.8.285). Empty: those of the row `default` are told. Kept for clients of before - use `approval_recipients`.',
+				'type' => 'string',
+				'options' => 'USE_TEXTAREA',
+				'rows' => 3,
+				// Replaced by the recipients in the group Approvals (approval_recipients).
+				'invisible' => true,
+				'appliesWhen' => array('customers_enabled' => '1', 'company_accounts_mode' => ConfigboxCommerce2CustomerArea::MODE_REQUEST),
+				'positionForm' => 723,
+			);
+
+			$propDefs['company_accounts_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'company_accounts_end',
+				'type' => 'groupend',
+				'positionForm' => 724,
+			);
+
+			// Approvals (3.8.150; accounts only since 3.8.285): who decides, and which website groups accounts
+			// are put in. Positions 845-851.
+			$propDefs['approvals_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'approvals_start',
+				'type' => 'groupstart',
+				'title' => KText::_('APPROVALS_SETTINGS_GROUP', 'Approvals'),
+				'notes' => KText::_('APPROVALS_SETTINGS_NOTES', 'Requests for accounts, changes, AI agents and orders that wait for the store. They are decided in the back office and on the Approvals page of your website, by everybody who may decide approvals (the permission "Decide approvals").'),
+				'toggle' => true,
+				'defaultState' => 'closed',
+				'positionForm' => 845,
+			);
+
+			$propDefs['approval_recipients'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'approval_recipients',
+				'label' => KText::_('APPROVALS_RECIPIENTS_LABEL_ACCOUNTS', 'Who decides'),
+				'tooltip' => KText::_('APPROVALS_RECIPIENTS_TOOLTIP_ACCOUNTS', 'Add the people who decide each kind of request - any user account of your website. Everybody listed can approve and decline, and gets an e-mail for each new request; whoever decides first decides.'),
+				'apiTitle' => 'Approval recipients',
+				'apiDescription' => 'Who decides the store\'s approvals and is told about them, per kind: row => {users}. The row `default` stands for every kind that names nobody of its own (not for `price_release`). Users are platform user ids - any account of the site; being listed lets the account decide, and puts it into the website group for approvers (`website_group_store_approvers`). Groups and e-mail addresses are refused (since 3.8.285). Writing replaces the whole map. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'approvalrecipients',
+				'positionForm' => 846,
+			);
+
+			// The website groups accounts are put into (ConfigboxSetupGroups). Not the ConfigBox customer
+			// groups, which set prices and payment - named "website group" so they are not confused.
+			// Not on Magento: a Magento customer has exactly one customer group, which ConfigBox does
+			// not take over.
+			$websiteGroup = array(
+				'platforms' => array('joomla', 'wordpress'),
+				'loadValue' => array('ConfigboxCommerce2SettingsFields', 'load'),
+				'storeValue' => array('ConfigboxCommerce2SettingsFields', 'store'),
+				'type' => 'dropdown',
+				'choices' => array('' => KText::_('APPROVALS_WEBSITE_GROUP_NONE', 'None - nobody is put in a group')) + ConfigboxApprovalRecipients::getGroupChoices(),
+				// The choices are this site's own group ids - generated schemas must not list them.
+				'choicesAreSiteData' => true,
+				// Joomla has more than ten groups: searchable, and the tree shows as "— " per level.
+				'searchable' => true,
+			);
+
+			// The group the people listed above are put into (ConfigboxSetupGroups role store_approvers):
+			// only for showing them the Approvals menu item - being listed is what lets them decide.
+			$propDefs['website_group_store_approvers'] = $websiteGroup + array(
+				'name' => 'website_group_store_approvers',
+				'label' => KText::_('APPROVALS_WEBSITE_GROUP_STORE_APPROVERS', 'Website group for approvers'),
+				'helpText' => KText::_('APPROVALS_WEBSITE_GROUP_STORE_APPROVERS_NOTE', 'People who approve are added to this group. It only decides who sees the Approvals menu item.'),
+				'tooltip' => KText::_('APPROVALS_WEBSITE_GROUP_STORE_APPROVERS_HINT', 'Everybody you add above is put into this group of your website, and taken out again when you remove them (unless they were in it before). Give the Approvals menu item the access level of this group.'),
+				'apiTitle' => 'Website group for approvers',
+				'apiDescription' => 'The platform group (Joomla user group, WordPress role) the accounts listed in `approval_recipients` are added to - only for showing them the Approvals menu item; being listed is what lets them decide. The access level "Approvers" includes it. Empty: none. Stored as the system variable setup_platform_group_store_approvers.',
+				'positionForm' => 847,
+			);
+
+			$propDefs['website_group_partners'] = $websiteGroup + array(
+				'name' => 'website_group_partners',
+				'label' => KText::_('APPROVALS_WEBSITE_GROUP_PARTNERS', 'Website group for sales partners'),
+				'tooltip' => KText::_('APPROVALS_WEBSITE_GROUP_PARTNERS_HINT', 'The people of your approved sales partners are put into this group of your website when their account is made and when they sign in. Use its access level to show menu items to them only. Not the customer group, which sets prices.'),
+				'apiTitle' => 'Website group for sales partners',
+				'apiDescription' => 'The platform group (Joomla user group, WordPress role) the people of approved sales partners are added to, on account creation and sign-in. Empty: none. Not a ConfigBox customer group. Stored as the system variable setup_platform_group_partners.',
+				'positionForm' => 848,
+			);
+
+			$propDefs['website_group_customers'] = $websiteGroup + array(
+				'name' => 'website_group_customers',
+				'label' => KText::_('APPROVALS_WEBSITE_GROUP_CUSTOMERS', 'Website group for direct customers'),
+				'tooltip' => KText::_('APPROVALS_WEBSITE_GROUP_CUSTOMERS_HINT', 'Every other customer account is put into this group of your website when it is made and when they sign in. Not the customer group, which sets prices.'),
+				'apiTitle' => 'Website group for direct customers',
+				'apiDescription' => 'The platform group direct customers are added to, on account creation and sign-in. Empty: none. Not a ConfigBox customer group. Stored as the system variable setup_platform_group_customers.',
+				'positionForm' => 849,
+			);
+
+			$propDefs['website_group_approvers'] = $websiteGroup + array(
+				'name' => 'website_group_approvers',
+				'label' => KText::_('APPROVALS_WEBSITE_GROUP_COMPANY_APPROVERS', 'Website group for company approvers'),
+				'tooltip' => KText::_('APPROVALS_WEBSITE_GROUP_COMPANY_APPROVERS_HINT', 'The approvers and administrators of your customers\' companies are put into this group, so the Approvals page can be shown to them for their company\'s orders.'),
+				'apiTitle' => 'Website group for company approvers',
+				'apiDescription' => 'The platform group company approvers and administrators are added to, on account creation and sign-in; the Approvals menu item\'s access level includes it. Empty: none. Stored as the system variable setup_platform_group_approvers.',
+				'positionForm' => 850,
+			);
+
+			$propDefs['approvals_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'approvals_end',
+				'type' => 'groupend',
+				'positionForm' => 851,
+			);
+
+		}
+
+		if (!ConfigboxCommerce2Settings::isEnabled()) {
+			foreach (array_diff(array_keys($propDefs), $commerceKeysBefore) as $commerceKey) {
+				$propDefs[$commerceKey]['invisible'] = true;
+			}
+		}
+
+		// --- Sign-in security ----------------------------------------------------------------------------
+		//
+		// Per kind of account: is a second sign-in step (authenticator app or passkey) optional,
+		// recommended after signing in, or required? Kept in the Commerce settings store like the
+		// fields above (no column), but NOT a Commerce setting: customers sign in with Commerce off too.
+		// Positions 860-865, after Customer sign-in. Defined on every platform (the
+		// record keeps its shape); invisible where the platform has no second step to offer.
+		// @see ConfigboxAccountSecurity
+		$signinHidden = (ConfigboxAccountSecurity::isAvailable() == false);
+
+		$propDefs['signin_security_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'signin_security_start',
+			'type' => 'groupstart',
+			'title' => KText::_('ACCOUNT_SECURITY_SETTINGS_TITLE', 'Sign-in security'),
+			'notes' => KText::_('ACCOUNT_SECURITY_SETTINGS_NOTES', 'Customers can protect their account with a second step when signing in: a code from an authenticator app (with backup codes) or a passkey. Choose per kind of account whether it is optional, suggested after signing in, or required. Customers set it up under Account security in their account; a customer who lost access is reset on the customer record.'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'invisible' => $signinHidden,
+			'positionForm' => 860,
+		);
+
+		$signinFieldTexts = array(
+			ConfigboxAccountSecurity::KIND_STAFF => array(
+				KText::_('ACCOUNT_SECURITY_SETTING_STAFF_HINT', 'People who also work in the back office, when they sign in on the storefront. Their back-office sign-in follows the website\'s own settings.'),
+				'Back-office users signing in on the storefront. Default `recommended`.',
+			),
+			ConfigboxAccountSecurity::KIND_PARTNER => array(
+				KText::_('ACCOUNT_SECURITY_SETTING_PARTNER_HINT', 'The people of your sales partners - they see their customers\' quotes, orders and addresses.'),
+				'People of a sales partner. Default `optional`.',
+			),
+			ConfigboxAccountSecurity::KIND_COMPANY => array(
+				KText::_('ACCOUNT_SECURITY_SETTING_COMPANY_HINT', 'Members of a company account of a customer who buys for themselves.'),
+				'Members of a direct customer\'s company account. Default `optional`.',
+			),
+			ConfigboxAccountSecurity::KIND_PERSONAL => array(
+				KText::_('ACCOUNT_SECURITY_SETTING_PERSONAL_HINT', 'Everybody else with a customer account.'),
+				'Every other customer account. Default `optional`.',
+			),
+		);
+
+		$signinPosition = 861;
+		foreach (ConfigboxAccountSecurity::getKindLabels() as $kind => $kindLabel) {
+			$key = ConfigboxAccountSecurity::getPolicySettingKey($kind);
+			$propDefs[$key] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'loadValue' => array('ConfigboxCommerce2SettingsFields', 'load'),
+				'storeValue' => array('ConfigboxCommerce2SettingsFields', 'store'),
+				'name' => $key,
+				'label' => $kindLabel,
+				'tooltip' => $signinFieldTexts[$kind][0],
+				'apiTitle' => 'Second sign-in step: '.$kind,
+				'apiDescription' => 'Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. '.$signinFieldTexts[$kind][1].' Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'dropdown',
+				'choices' => ConfigboxAccountSecurity::getPolicies(),
+				'default' => ConfigboxAccountSecurity::getPolicy($kind),
+				'required' => 1,
+				'invisible' => $signinHidden,
+				'positionForm' => $signinPosition++,
+			);
+		}
+
+		$propDefs['signin_security_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'signin_security_end',
+			'type' => 'groupend',
+			'invisible' => $signinHidden,
+			'positionForm' => 865,
+		);
+
+		// Where the host runs checkout (Magento), Countries and regions and Customer Groups exist for Commerce 2 alone -
+		// sales partner territories, the partner customer form, partners' price groups - and stay out of
+		// the form while it is off. Elsewhere they belong to ConfigBox's own checkout and always show.
+		// See docs/internal/specs/commerce2-sales-partners-on-magento-proposal.md, "Settings on Magento".
+		if (ConfigboxCommerce2Settings::hostOwnsCheckout() && !ConfigboxCommerce2Settings::isEnabled()) {
+			foreach (array('customer_groups_start', 'customer_groups', 'customer_groups_end', 'countries_start', 'countries', 'states', 'counties', 'cities', 'countries_end') as $commerceOnlyKey) {
+				if (isset($propDefs[$commerceOnlyKey])) {
+					$propDefs[$commerceOnlyKey]['invisible'] = true;
+				}
+			}
+		}
+
+		// Which sign-in page the storefront uses - its own group between Approvals and Sign-in security (positions
+		// 855-857), because it matters with or without Commerce. Read by ConfigboxLoginHelper.
+		$propDefs['login_page_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'magento2'),
+			'name' => 'login_page_start',
+			'type' => 'groupstart',
+			'title' => KText::_('LOGIN_SETTINGS_GROUP', 'Customer sign-in'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 855,
+		);
+
+		$propDefs['login_page'] = array(
+			'platforms' => array('joomla', 'wordpress', 'magento2'),
+			'name' => 'login_page',
+			'label' => KText::_('LOGIN_SETTINGS_PAGE_LABEL', 'Sign-in page'),
+			'tooltip' => KText::_('LOGIN_SETTINGS_PAGE_HINT', 'Where customers sign in. ConfigBox: the store\'s own sign-in page, which also signs them in to the website, offers Log out to somebody signed in already and links to becoming a sales partner and opening a customer account. Every page that asks for a sign-in leads there and back. The website\'s own: the sign-in page of the website software.'),
+			'apiTitle' => 'Sign-in page',
+			'apiDescription' => 'Which page customers are sent to when they need to sign in: `configbox` is ConfigBox\'s own sign-in page (view user, layout login), which signs into the host platform too; `platform` is the host platform\'s own login page (Joomla com_users, WordPress wp-login, Magento customer login). Every login link, login redirect and LOGIN_REQUIRED answer follows it. A platform without a login page of its own always uses ConfigBox\'s.',
+			'type' => 'dropdown',
+			'choices' => array(
+				'configbox' => KText::_('LOGIN_SETTINGS_PAGE_CONFIGBOX', 'ConfigBox\'s sign-in page'),
+				'platform' => KText::_('LOGIN_SETTINGS_PAGE_PLATFORM', 'The website\'s own sign-in page'),
+			),
+			'default' => 'configbox',
+			'required' => 1,
+			'positionForm' => 856,
+		);
+
+		$propDefs['login_page_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'magento2'),
+			'name' => 'login_page_end',
+			'type' => 'groupend',
+			'positionForm' => 857,
+		);
+
+		$propDefs['checkout_group'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'checkout_group',
+			'type' => 'groupstart',
+			'title' => KText::_('Checkout'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>570,
+		);
+
+		$propDefs['continue_list_id'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'continue_list_id',
+			'label' => KText::_('Product List for continue shopping'),
+			'tooltip' => KText::_('Choose a product list to which customers go when they click continue shopping links.'),
+			'type' => 'join',
+			'defaultlabel' => KText::_('None'),
+			'propNameKey' => 'id',
+			'propNameDisplay' => 'title',
+			'modelClass' => 'ConfigboxModelLists',
+			'modelMethod' => 'getRecords',
+			'positionForm'=>575,
+		);
+
+		$propDefs['default_customer_group_id'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'default_customer_group_id',
+			'label'=>KText::_('Default Customer Group'),
+			'type'=>'join',
+			'propNameKey'=>'id',
+			'propNameDisplay'=>'title',
+			'modelClass'=>'ConfigboxModelCustomerGroups',
+			'modelMethod'=>'getRecords',
+			'required'=>0,
+			'tooltip'=>KText::_('Choose the customer group a new customer should be put in.'),
+			'positionForm'=>580,
+		);
+
+		$propDefs['b2b_show_gross'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'b2b_show_gross',
+			'label'=>KText::_('CONFIG_B2B_SHOW_GROSS', 'Show gross prices to B2B customers too'),
+			'tooltip'=>KText::_('CONFIG_B2B_SHOW_GROSS_TOOLTIP', 'A customer group in B2B mode sees net prices with the tax added on top. Choose yes to show gross prices, tax included, to those groups as well.'),
+			'apiTitle'=>'Show gross prices to B2B customers too',
+			'apiDescription'=>'Whether customer groups in B2B mode see gross prices too (`1`) or net prices with the tax added on top (`0`, the default). B2C groups always see gross prices. Decides the displayed price everywhere, including `formatted` in the runtime API.',
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>582,
+		);
+
+		$propDefs['default_country_id'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'default_country_id',
+			'label'=>KText::_('Default Country'),
+			'defaultlabel'=>KText::_('No automatic selection'),
+			'tooltip'=>KText::_('Choose the country a new customer should have, when automatic determination failed or is not available.'),
+			'type'=>'join',
+			'propNameKey'=>'id',
+			'propNameDisplay'=>'country_name',
+			'modelClass'=>'ConfigboxModelCountries',
+			'modelMethod'=>'getRecords',
+			'required'=>0,
+			'positionForm'=>585,
+		);
+
+		$propDefs['disable_delivery'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'disable_delivery',
+			'label'=>KText::_('Disable Shipping'),
+			'type'=>'boolean',
+			'default'=>0,
+			'tooltip'=>KText::_('Choose yes to disable shipping functionality in the system.'),
+			'positionForm'=>590,
+		);
+
+		$propDefs['sku_in_order_record'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'sku_in_order_record',
+			'label'=>KText::_('Show SKU in checkout record'),
+			'type'=>'boolean',
+			'default'=>0,
+			'tooltip'=>KText::_('Choose yes to show the product SKU and SKUs of selected options in the checkout page, order overview in notification emails and the shop manager order overview.'),
+			'positionForm'=>685,
+		);
+
+		$propDefs['newsletter_preset'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'newsletter_preset',
+			'label'=>KText::_('Preselect newsletter opt-in'),
+			'type'=>'boolean',
+			'default'=>0,
+			'tooltip'=>KText::_('Choose yes to preselect the newsletter opt-in on any forms in the system.'),
+			'positionForm'=>690,
+		);
+
+		$propDefs['alternate_shipping_preset'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'alternate_shipping_preset',
+			'label'=>KText::_('Show delivery address fields by default'),
+			'type'=>'boolean',
+			'default'=>0,
+			'tooltip'=>KText::_('Choose yes to show delivery address form by default, customers can select -same as billing- to hide it.'),
+			'positionForm'=>695,
+		);
+
+		$propDefs['show_recurring_login_cart'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'show_recurring_login_cart',
+			'label'=>KText::_('Show recurring customer login'),
+			'type'=>'boolean',
+			'default'=>1,
+			'tooltip'=>KText::_('Choose yes to show a login form in forms for quotation requests and save order forms.'),
+			'positionForm'=>700,
+		);
+
+		$propDefs['explicit_agreement_terms'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'explicit_agreement_terms',
+			'label'=>KText::_('Explicit agreement to terms'),
+			'type'=>'boolean',
+			'default'=>0,
+			'tooltip'=>KText::_('Choose yes to let the customer agree to the terms and conditions before placing an order.'),
+			'positionForm'=>705,
+		);
+
+		$propDefs['explicit_agreement_rp'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'explicit_agreement_rp',
+			'label'=>KText::_('Explicit agreement to refund policy'),
+			'type'=>'boolean',
+			'default'=>0,
+			'tooltip'=>KText::_('Choose yes to let the customer agree to the refund policy before placing an order.'),
+			'positionForm'=>710,
+		);
+
+		$propDefs['checkout_group_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'checkout_group_end',
+			'type'=>'groupend',
+			'positionForm'=>595,
+		);
+
+		// What only the checkout from before Commerce reads. Kept apart so that a store on Commerce
+		// is not left guessing which of these still do anything.
+		$propDefs['classic_checkout_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'classic_checkout_start',
+			'type' => 'groupstart',
+			'title' => KText::_('Classic checkout'),
+			'notes' => KText::_('CONFIG_CLASSIC_CHECKOUT_NOTES', 'These settings apply to the classic checkout and its order records - the one in use while Commerce is switched off. A store that runs on Commerce can leave them as they are.'),
+			'showNotes' => true,
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 680,
+		);
+
+		$propDefs['classic_checkout_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'classic_checkout_end',
+			'type' => 'groupend',
+			'positionForm' => 715,
+		);
+
+		$propDefs['invoicestart'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'invoicestart',
+			'type'=>'groupstart',
+			'title'=>KText::_('Invoicing'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'notes'=>KText::sprintf('Invoice PDF files are stored in the folder %s.',str_replace(array(DIRECTORY_SEPARATOR, '/', "\\"), '/'.'<wbr>',KenedoPlatform::p()->getDirDataCustomer().'/private/invoices') ),
+			'positionForm'=>645,
+		);
+
+		$propDefs['enable_invoicing'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'enable_invoicing',
+			'label'=>KText::_('Enable Invoicing'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'tooltip'=>KText::_('Choose yes to offer invoices for download by the customer in the customer account page.'),
+			'positionForm'=>650,
+		);
+
+		$propDefs['send_invoice'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'send_invoice',
+			'label'=>KText::_('Send invoice via email'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'tooltip'=>KText::_('Choose yes to send the invoice to the customer via email. The email is sent as soon as the invoice is released.'),
+			'positionForm'=>655,
+		);
+
+		$propDefs['invoice_generation'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'invoice_generation',
+			'label'=>KText::_('Invoice Generation'),
+			'type'=>'dropdown',
+			'choices'=> array(0=>KText::_('Automatic'), 1=>KText::_('Automatic after Clearance'), 2=>KText::_('After Manual Upload')),
+			'default'=>0,
+			'tooltip'=>KText::_('Automatic means that the system generates the invoice and offers it as soon as the order has the status PAID. Automatic after Clearance means that the shop manager has to set clearance in the order details page for the order. After Manual Upload means that the shop manager uploads a PDF before the invoice is offered.'),
+			'positionForm'=>660,
+		);
+
+		$propDefs['invoice_number_prefix'] = array (
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'invoice_number_prefix',
+			'label'=>KText::_('Invoice Number Prefix'),
+			'tooltip'=>KText::_('A text that is prepended to the invoice number.'),
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>665,
+		);
+
+		$propDefs['invoice_number_start'] = array (
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'invoice_number_start',
+			'label'=>KText::_('Invoice Number Start'),
+			'tooltip'=>KText::_('The invoice number the system should start with.'),
+			'type'=>'number',
+			'default'=>'1',
+			'positionForm'=>670,
+		);
+
+		$propDefs['invoice_payment_days'] = array (
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'invoice_payment_days',
+			'label'=>KText::_('SETTINGS_INVOICE_PAYMENT_DAYS', 'Payment term in days'),
+			'tooltip'=>KText::_('SETTINGS_INVOICE_PAYMENT_DAYS_HINT', 'How many days a customer has to pay an invoice. The invoice prints the due date when it is not paid yet. Leave it at 0 to ask for payment on receipt.'),
+			'type'=>'number',
+			'default'=>'0',
+			'positionForm'=>672,
+			'apiTitle' => 'Invoice payment term in days',
+			'apiDescription' => 'Days between the invoice date and the due date printed on an invoice of an order that is not paid yet. `0` prints no due date: the invoice asks for payment on receipt.',
+		);
+
+		$propDefs['invoiceend'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'invoiceend',
+			'type'=>'groupend',
+			'positionForm'=>675,
+		);
+
+		$propDefs['reviews_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'reviews_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('Reviews'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>415,
+		);
+
+		$propDefs['enable_reviews_products'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'enable_reviews_products',
+			'label'=>KText::_('Reviews for Products'),
+			'tooltip'=>KText::_('Choose yes to to let customers review products. You can override this setting for selected products at the product edit screen.'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>420,
+		);
+
+		$propDefs['review_notification_email'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'review_notification_email',
+			'label'=>KText::_('Review notification email address'),
+			'tooltip'=>KText::_('The system sends a notification to this email address when a new review was created.'),
+			'default'=>'',
+			'type'=>'string',
+			'required'=>1,
+			'positionForm'=>425,
+		);
+
+		$propDefs['reviews_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'reviews_end',
+			'type'=>'groupend',
+			'positionForm'=>430,
+		);
+
+
+		$propDefs['configuration_start'] = array(
+			'name'=>'configuration_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('Configurator'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>105,
+		);
+
+		// Who may configure at all. A store-wide switch rather than a per-product one: a store that
+		// sells to account holders does so for every product, and a per-product flag would be one
+		// more thing to forget on a new product. Enforced in ConfigboxPermissionHelper::canUseConfigurator().
+		$propDefs['configurator_requires_login'] = array(
+			'name'=>'configurator_requires_login',
+			'label'=>KText::_('Configurator for signed-in customers only'),
+			'tooltip'=>KText::_('Choose yes to let only signed-in customers use the configurator. A guest sees a note asking them to sign in instead of the configurator, and the configurator endpoints refuse a guest. Staff in the admin area are never affected.'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>110,
+		);
+
+		$propDefs['page_nav_show_tabs'] = array(
+			'name'=>'page_nav_show_tabs',
+			'label' => KText::_('Show page navigation using tabs'),
+			'tooltip' => KText::_('Choose yes to show page tabs above the page questions.'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>115,
+		);
+
+		$propDefs['page_nav_show_buttons'] = array(
+			'name' => 'page_nav_show_buttons',
+			'label' => KText::_('Show page navigation with next and previous buttons'),
+			'tooltip' => KText::_('Choose yes to show next and previous buttons below the page questions.'),
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>120,
+		);
+
+		$propDefs['page_nav_block_on_missing_selections'] = array(
+			'name'=>'page_nav_block_on_missing_selections',
+			'label'=>KText::_('Block continuing if selections are missing'),
+			'tooltip'=>KText::_('Choose yes to disable the next and finish button if there are required unselected questions on the configurator page. This setting can be overridden for each configuration page.'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>125,
+		);
+
+		$propDefs['page_nav_cart_button_last_page_only'] = array(
+			'name'=>'page_nav_cart_button_last_page_only',
+			'label'=>KText::_('FIELD_LABEL_PRODUCT_CART_BUTTON_LAST_PAGE_ONLY'),
+			'tooltip'=>KText::_('TOOLTIP_PRODUCT_CART_BUTTON_LAST_PAGE_ONLY'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>130,
+		);
+
+
+		$propDefs['show_conversion_table'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'show_conversion_table',
+			'label'=>KText::_('Display conversion table'),
+			'tooltip'=>KText::_('Choose yes to display a currency conversion table below the currency module.'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>135,
+		);
+
+
+		$propDefs['customers_may_switch_currency'] = array(
+			'name'=>'customers_may_switch_currency',
+			'label'=>KText::_('CURRENCY_MAY_SWITCH_LABEL', 'Customers may switch currency in the storefront'),
+			'tooltip'=>KText::_('CURRENCY_MAY_SWITCH_TOOLTIP', 'Yes: the currency switcher is shown, and a customer\'s choice there counts over their preferred currency until they sign in again. No: no switcher - a signed-in customer sees their preferred currency (their company\'s, else their own), everybody else the default currency. Quotes and orders keep the currency they were made in either way.'),
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>137,
+			'apiTitle'=>'Customers may switch currency',
+			'apiDescription'=>'Whether the storefront offers the currency switcher. Off, a signed-in customer sees their preferred currency (company first, then account) and everybody else the default currency.',
+		);
+
+
+		$propDefs['defaultprodimage'] = array (
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'defaultprodimage',
+			'label'=>KText::_('Default Product Image'),
+			'type'=>'image',
+			'appendSerial'=>1,
+			'allowedExtensions'=>array('jpg','jpeg','gif','tif','bmp','png'),
+			'allowedMimeTypes'=>array('image/pjpeg','image/jpg','image/jpeg','image/gif','image/tif','image/bmp','image/png'),
+			'maxFileSizeKb'=>'500',
+			'filetype'=>'image',
+			'dirBase'=>KenedoPlatform::p()->getDirDataStore().'/public/default_images',
+			'urlBase'=>KenedoPlatform::p()->getUrlDataStore().'/public/default_images',
+			'filename'=>'default_prod_image',
+			'required'=>0,
+			'tooltip'=>KText::_('The product image to be displayed in lists when no specific image is uploaded.'),
+			'positionForm'=>140,
+		);
+
+
+		$propDefs['use_internal_question_names'] = array(
+			'name'=>'use_internal_question_names',
+			'label'=>KText::_('Show internal question names in backend.'),
+			'type'=>'boolean',
+			'default'=>0,
+			'tooltip'=>KText::_('Choose yes to show the internal question names in backend listings. Useful if you use duplicate question titles.'),
+			'positionForm'=>145,
+		);
+
+		$propDefs['use_internal_answer_names'] = array(
+			'name'=>'use_internal_answer_names',
+			'label'=>KText::_('Show internal answer names in backend.'),
+			'apiDescription'=>'Whether the admin lists and the calculation editors show answers by their internal name instead of their title.',
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>150,
+		);
+
+		$propDefs['weightunits'] = array(
+			'name'=>'weightunits',
+			'label'=>KText::_('Weight Unit'),
+			'apiDescription'=>'The unit every weight in the store is given in, e.g. kg or lb - product and answer weights, and the weights shipping rates are matched against.',
+			'default'=>'kg',
+			'type'=>'string',
+			'required'=>0,
+			'positionForm'=>155,
+		);
+
+		$propDefs['configuration_end'] = array(
+			'name'=>'configuration_end',
+			'type'=>'groupend',
+			'positionForm'=>290,
+		);
+
+
+
+		// Watch out - for M2 the entire group is hidden (by CSS style in assets/css/hosts/magento2-admin.css)
+		$propDefs['price_module_start'] = array(
+			'name'=>'price_module_start',
+			'type'=>'groupstart',
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'title'=>KText::_('Selection overview on configurator pages'),
+			'positionForm'=>160,
+		);
+
+		$propDefs['pm_show_regular_first'] = array(
+			'name'=>'pm_show_regular_first',
+			'label'=>KText::_('Overview to show first'),
+			'type'=>'dropdown',
+			'choices'=> array(1=>KText::_('Regular Prices'), 0=>KText::_('Recurring Prices')),
+			'default'=>1,
+			'tooltip'=>KText::_('The order in which to show the 2 overviews.'),
+			'positionForm'=>165,
+		);
+
+
+		$propDefs['pm_show_delivery_options'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'pm_show_delivery_options',
+			'label' => KText::_('Show delivery option'),
+			'apiDescription'=>'Whether the price overview on the configurator page shows the delivery (shipping) line. The store default; a product can decide otherwise.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm'=>170,
+		);
+
+		$propDefs['pm_show_payment_options'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'pm_show_payment_options',
+			'label' => KText::_('Show payment option'),
+			'apiDescription'=>'Whether the price overview shows the payment line. The store default; a product can decide otherwise.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm'=>175,
+		);
+
+
+		$propDefs['pm_show_net_in_b2c'] = array(
+			'name'=>'pm_show_net_in_b2c',
+			'label'=>KText::_('Show net in B2C mode'),
+			'apiDescription'=>'Whether the price overview shows net amounts as well in a store that shows gross prices (B2C mode). The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>180,
+		);
+
+		$propDefs['pm_price_module_start_regular'] = array(
+			'name'=>'price_module_start_regular',
+			'type'=>'groupstart',
+			'title'=>KText::_('Regular Prices'),
+			'toggle'=>false,
+			'defaultState'=>'opened',
+			'positionForm'=>185,
+		);
+
+		$propDefs['pm_regular_show_overview'] = array(
+			'name'=>'pm_regular_show_overview',
+			'label'=>KText::_('Show overview'),
+			'apiDescription'=>'Whether the configurator page shows the price overview of the one-off (regular) prices at all. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>190,
+		);
+
+		$propDefs['pm_regular_show_prices'] = array(
+			'name'=>'pm_regular_show_prices',
+			'label'=>KText::_('Show Prices'),
+			'apiDescription'=>'Whether the overview of the one-off (regular) prices shows prices, or only lists what was selected. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>195,
+		);
+
+		$propDefs['pm_regular_show_categories'] = array(
+			'name'=>'pm_regular_show_categories',
+			'label'=>KText::_('Show Configurator Pages'),
+			'apiDescription'=>'Whether the overview of the one-off (regular) prices groups its lines by configurator page. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>200,
+		);
+
+		$propDefs['pm_regular_show_questions'] = array(
+			'name'=>'pm_regular_show_questions',
+			'label'=>KText::_('Show questions'),
+			'apiDescription'=>'Whether the overview of the one-off (regular) prices names the question of each selection. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>205,
+		);
+
+		$propDefs['pm_regular_show_questionprices'] = array(
+			'name'=>'pm_regular_show_questionprices',
+			'label'=>KText::_('Show question prices'),
+			'apiDescription'=>'Whether the overview of the one-off (regular) prices shows a price per question. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>210,
+		);
+
+		$propDefs['pm_regular_expand_categories'] = array(
+			'name'=>'pm_regular_expand_categories',
+			'label'=>KText::_('Expand Configurator Pages'),
+			'apiDescription'=>'Whether the page groups in the overview of the one-off (regular) prices start opened. The store default; a product can decide otherwise.',
+			'type'=>'dropdown',
+			'choices'=> array(1=>KText::_('All'), 0=>KText::_('No Page'), 2=>KText::_('Active page only')),
+			'default'=>2,
+			'positionForm'=>215,
+		);
+
+		$propDefs['pm_regular_show_taxes'] = array(
+			'name'=>'pm_regular_show_taxes',
+			'label'=>KText::_('Show taxes'),
+			'apiDescription'=>'Whether the overview of the one-off (regular) prices shows the tax lines. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>220,
+		);
+
+
+		$propDefs['pm_regular_show_cart_button'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'pm_regular_show_cart_button',
+			'label' => KText::_('Show cart button'),
+			'apiDescription'=>'Whether the overview of the one-off (regular) prices carries its own add-to-cart button. The store default; a product can decide otherwise.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm'=>225,
+		);
+
+
+		$propDefs['pm_price_module_end_regular'] = array(
+			'name'=>'price_module_end_regular',
+			'type'=>'groupend',
+			'positionForm'=>230,
+		);
+
+		$propDefs['pm_price_module_start_recurring'] = array(
+			'name'=>'price_module_start_recurring',
+			'type'=>'groupstart',
+			'title'=>KText::_('Recurring Prices'),
+			'positionForm'=>235,
+		);
+
+		$propDefs['pm_recurring_show_overview'] = array(
+			'name'=>'pm_recurring_show_overview',
+			'label'=>KText::_('Show overview'),
+			'apiDescription'=>'Whether the configurator page shows the price overview of the recurring prices at all. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>240,
+		);
+
+		$propDefs['pm_recurring_show_prices'] = array(
+			'name'=>'pm_recurring_show_prices',
+			'label'=>KText::_('Show Prices'),
+			'apiDescription'=>'Whether the overview of the recurring prices shows prices, or only lists what was selected. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>245,
+		);
+
+		$propDefs['pm_recurring_show_categories'] = array(
+			'name'=>'pm_recurring_show_categories',
+			'label'=>KText::_('Show Configurator Pages'),
+			'apiDescription'=>'Whether the overview of the recurring prices groups its lines by configurator page. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>250,
+		);
+
+		$propDefs['pm_recurring_show_questions'] = array(
+			'name'=>'pm_recurring_show_questions',
+			'label'=>KText::_('Show questions'),
+			'apiDescription'=>'Whether the overview of the recurring prices names the question of each selection. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>255,
+		);
+
+		$propDefs['pm_recurring_show_questionprices'] = array(
+			'name'=>'pm_recurring_show_questionprices',
+			'label'=>KText::_('Show question prices'),
+			'apiDescription'=>'Whether the overview of the recurring prices shows a price per question. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>260,
+		);
+
+		$propDefs['pm_recurring_expand_categories'] = array(
+			'name'=>'pm_recurring_expand_categories',
+			'label'=>KText::_('Expand Configurator Pages'),
+			'apiDescription'=>'Whether the page groups in the overview of the recurring prices start opened. The store default; a product can decide otherwise.',
+			'type'=>'dropdown',
+			'choices'=> array(1=>KText::_('All'), 0=>KText::_('No Page'), 2=>KText::_('Active page only')),
+			'default'=>2,
+			'positionForm'=>265,
+		);
+
+		$propDefs['pm_recurring_show_taxes'] = array(
+			'name'=>'pm_recurring_show_taxes',
+			'label'=>KText::_('Show taxes'),
+			'apiDescription'=>'Whether the overview of the recurring prices shows the tax lines. The store default; a product can decide otherwise.',
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>270,
+		);
+
+
+		$propDefs['pm_recurring_show_cart_button'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'pm_recurring_show_cart_button',
+			'label' => KText::_('Show cart button'),
+			'apiDescription'=>'Whether the overview of the recurring prices carries its own add-to-cart button. The store default; a product can decide otherwise.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm'=>275,
+		);
+
+
+		$propDefs['price_module_end_recurring'] = array(
+			'name'=>'price_module_end_recurring',
+			'type'=>'groupend',
+			'positionForm'=>280,
+		);
+
+		$propDefs['price_module_end'] = array(
+			'name'=>'price_module_end',
+			'type'=>'groupend',
+			'positionForm'=>285,
+		);
+
+
+		$propDefs['geolocation_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'geolocation_start',
+			'type' => 'groupstart',
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'title' => KText::_('IP Geolocation tracking'),
+			'notes' => KText::_('Enable IP Geolocation tracking to auto-determine the customer\'s country, state and zip code by IP address.'),
+			'positionForm'=>1400,
+		);
+
+		$propDefs['enable_geolocation'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'enable_geolocation',
+			'label' => KText::_('Enable IP Geolocation tracking'),
+			'apiDescription'=>'Whether a new visitor\'s city, postal code and country are preset from their IP address (through the service in `geolocation_type`), so taxes and delivery can be estimated before they enter an address.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm'=>1405,
+		);
+
+		$propDefs['geolocation_type'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'geolocation_type',
+			'label'=>KText::_('Geolocation Service Type'),
+			'type'=>'dropdown',
+			'choices'=> array('maxmind_geoip2_db'=>KText::_('Local'), 'maxmind_geoip2_web'=>KText::_('Webservice')),
+			'default'=>0,
+			'tooltip'=>KText::_('Local - use local file. WebService - use MaxMind Web Service.'),
+			'positionForm'=>1410,
+		);
+
+		$propDefs['maxmind_user_id'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'maxmind_user_id',
+			'label' => KText::_('MaxMind User ID'),
+			'tooltip' => KText::_('TOOLTIP_CONFIGURATION_MAXMIND_USER_ID'),
+			'type' => 'string',
+			'required' => 0,
+			'positionForm'=>1415,
+		);
+
+		$propDefs['maxmind_license_key'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'maxmind_license_key',
+			'label' => KText::_('SETTINGS_MAXMIND_LICENCE_KEY', 'MaxMind licence key'),
+			'tooltip' => KText::_('TOOLTIP_CONFIGURATION_MAXMIND_LICENSE_KEY'),
+			// Not 'encrypted' (yet): the column is varchar(64) and a ciphertext is longer. The readers
+			// (helpers/location.php) already decrypt, so widening the column is all it takes.
+			'type' => 'secret',
+			'required' => 0,
+			'apiSensitive' => true,
+			'apiTitle' => 'MaxMind licence key',
+			'apiDescription' => 'The key the store downloads the MaxMind GeoLite2 database with. Accepted on writes, never returned; empty on an update keeps the stored one.',
+			'positionForm'=>1420,
+		);
+
+		$propDefs['geolocation_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'geolocation_end',
+			'type' => 'groupend',
+			'positionForm'=>1425,
+		);
+
+
+		$propDefs['sep3'] = array(
+			'name'=>'sep3',
+			'type'=>'groupstart',
+			'title'=>KText::_('SETTINGS_GROUP_LICENCE_KEY', 'Licence key'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>1440,
+		);
+
+		$propDefs['product_key'] = array(
+			'name'=>'product_key',
+			'label'=>KText::_('SETTINGS_GROUP_LICENCE_KEY', 'Licence key'),
+			'apiTitle'=>'Licence key',
+			'apiDescription'=>'The ConfigBox licence key of this store. Accepted on writes, never returned; empty on an update keeps the stored one.',
+			'type'=>'secret',
+			'required'=>0,
+			'apiSensitive'=>true,
+			'positionForm'=>1445,
+		);
+
+		$propDefs['license_manager_satellites'] = array(
+			'name'=>'license_manager_satellites',
+			'label'=>KText::_('License Manager Satellites'),
+			'apiDescription'=>'Part of the licence check. Leave as shipped.',
+			'type'=>'string',
+			'required'=>1,
+			'invisible'=>true,
+			'default'=>'licenses.configbox.at',
+			'positionForm'=>1450,
+		);
+
+		$propDefs['sep4'] = array(
+			'name'=>'sep4',
+			'type'=>'groupend',
+			'positionForm'=>1455,
+		);
+
+		$propDefs['custom_fields_start'] = array(
+			'name'=>'custom_fields_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('Custom Fields'),
+			'notes'=>KText::_('Here you can define labels for your custom fields for better identification.'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>295,
+		);
+
+		$propDefs['label_product_custom_1'] = array(
+			'name'=>'label_product_custom_1',
+			'label'=>KText::sprintf('Label for product custom field %s',1),
+			'apiDescription'=>'The name of the product custom field 1 (`product_custom_1`) in the product form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>300,
+		);
+
+		$propDefs['label_product_custom_2'] = array(
+			'name'=>'label_product_custom_2',
+			'label'=>KText::sprintf('Label for product custom field %s',2),
+			'apiDescription'=>'The name of the product custom field 2 (`product_custom_2`) in the product form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>305,
+		);
+
+		$propDefs['label_product_custom_3'] = array(
+			'name'=>'label_product_custom_3',
+			'label'=>KText::sprintf('Label for product custom field %s',3),
+			'apiDescription'=>'The name of the product custom field 3 (`product_custom_3`) in the product form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>310,
+		);
+
+		$propDefs['label_product_custom_4'] = array(
+			'name'=>'label_product_custom_4',
+			'label'=>KText::sprintf('Label for product custom field %s',4),
+			'apiDescription'=>'The name of the product custom field 4 (`product_custom_4`) in the product form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>315,
+		);
+
+		$propDefs['label_product_custom_5'] = array(
+			'name'=>'label_product_custom_5',
+			'label'=>KText::sprintf('Label for product custom field %s',5),
+			'apiDescription'=>'The name of the product custom field 5 (`product_custom_5`) in the product form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>320,
+		);
+
+		$propDefs['label_product_custom_6'] = array(
+			'name'=>'label_product_custom_6',
+			'label'=>KText::sprintf('Label for product custom field %s',6),
+			'apiDescription'=>'The name of the product custom field 6 (`product_custom_6`) in the product form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>325,
+		);
+
+		$propDefs['label_question_custom_1'] = array(
+			'name'=>'label_question_custom_1',
+			'label'=>KText::sprintf('Label for question custom field %s',1),
+			'apiDescription'=>'The name of the question custom field 1 (`question_custom_1`) in the question form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>330,
+		);
+
+		$propDefs['label_question_custom_2'] = array(
+			'name'=>'label_question_custom_2',
+			'label'=>KText::sprintf('Label for question custom field %s',2),
+			'apiDescription'=>'The name of the question custom field 2 (`question_custom_2`) in the question form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>335,
+		);
+
+		$propDefs['label_question_custom_3'] = array(
+			'name'=>'label_question_custom_3',
+			'label'=>KText::sprintf('Label for question custom field %s',3),
+			'apiDescription'=>'The name of the question custom field 3 (`question_custom_3`) in the question form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>340,
+		);
+
+		$propDefs['label_question_custom_4'] = array(
+			'name'=>'label_question_custom_4',
+			'label'=>KText::sprintf('Label for question custom field %s',4),
+			'apiDescription'=>'The name of the question custom field 4 (`question_custom_4`) in the question form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>345,
+		);
+
+		$propDefs['label_question_custom_translatable_1'] = array(
+			'name'=>'label_question_custom_translatable_1',
+			'label'=>KText::sprintf('Label for question custom field %s', 5),
+			'apiDescription'=>'The name of the translatable question custom field 1 (`question_custom_translatable_1`) in the question form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>350,
+		);
+
+		$propDefs['label_question_custom_translatable_2'] = array(
+			'name'=>'label_question_custom_translatable_2',
+			'label'=>KText::sprintf('Label for question custom field %s', 6),
+			'apiDescription'=>'The name of the translatable question custom field 2 (`question_custom_translatable_2`) in the question form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>355,
+		);
+
+		$propDefs['label_assignment_custom_1'] = array(
+			'name'=>'label_assignment_custom_1',
+			'label'=>KText::sprintf('Label for Answer Custom Field %s',1),
+			'apiDescription'=>'The name of the answer custom field 1 (`assignment_custom_1`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>360,
+		);
+
+		$propDefs['label_assignment_custom_2'] = array(
+			'name'=>'label_assignment_custom_2',
+			'label'=>KText::sprintf('Label for Answer Custom Field %s',2),
+			'apiDescription'=>'The name of the answer custom field 2 (`assignment_custom_2`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>365,
+		);
+
+		$propDefs['label_assignment_custom_3'] = array(
+			'name'=>'label_assignment_custom_3',
+			'label'=>KText::sprintf('Label for Answer Custom Field %s',3),
+			'apiDescription'=>'The name of the answer custom field 3 (`assignment_custom_3`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>370,
+		);
+
+		$propDefs['label_assignment_custom_4'] = array(
+			'name'=>'label_assignment_custom_4',
+			'label'=>KText::sprintf('Label for Answer Custom Field %s',4),
+			'apiDescription'=>'The name of the answer custom field 4 (`assignment_custom_4`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>375,
+		);
+
+
+		$propDefs['label_option_custom_1'] = array(
+			'name'=>'label_option_custom_1',
+			'label'=>KText::sprintf('Label for global answer custom field %s',1),
+			'apiDescription'=>'The name of the global answer custom field 1 (`option_custom_1`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>380,
+		);
+
+		$propDefs['label_option_custom_2'] = array(
+			'name'=>'label_option_custom_2',
+			'label'=>KText::sprintf('Label for global answer custom field %s',2),
+			'apiDescription'=>'The name of the global answer custom field 2 (`option_custom_2`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>385,
+		);
+
+		$propDefs['label_option_custom_3'] = array(
+			'name'=>'label_option_custom_3',
+			'label'=>KText::sprintf('Label for global answer custom field %s',3),
+			'apiDescription'=>'The name of the global answer custom field 3 (`option_custom_3`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>390,
+		);
+
+		$propDefs['label_option_custom_4'] = array(
+			'name'=>'label_option_custom_4',
+			'label'=>KText::sprintf('Label for global answer custom field %s',4),
+			'apiDescription'=>'The name of the global answer custom field 4 (`option_custom_4`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>395,
+		);
+
+		$propDefs['label_option_custom_5'] = array(
+			'name'=>'label_option_custom_5',
+			'label'=>KText::sprintf('Label for global answer custom field %s',5),
+			'apiDescription'=>'The name of the global answer custom field 5 (`option_custom_5`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>400,
+		);
+
+		$propDefs['label_option_custom_6'] = array(
+			'name'=>'label_option_custom_6',
+			'label'=>KText::sprintf('Label for global answer custom field %s',6),
+			'apiDescription'=>'The name of the global answer custom field 6 (`option_custom_6`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
+			'default'=>'',
+			'type'=>'string',
+			'positionForm'=>405,
+		);
+
+		$propDefs['custom_fields_end'] = array(
+			'name'=>'custom_fields_end',
+			'type'=>'groupend',
+			'positionForm'=>410,
+		);
+
+		// Watch out - for M2 the entire group is hidden (by CSS style in assets/css/hosts/magento2-admin.css)
+		$propDefs['maintenance_start'] = array(
+			'name' => 'maintenance_start',
+			'type' => 'groupstart',
+			'title' => KText::_('Maintenance'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>1460,
+		);
+
+		$propDefs['usertime'] = array(
+			'name' => 'usertime',
+			'label' => KText::_('User Lifetime'),
+			'type' => 'string',
+			'unit' => KText::_('Hours'),
+			'tooltip' => KText::_('Time for unregistered users without orders before deletion'),
+			'required' => 1,
+			'default' => 24,
+			'positionForm'=>1465,
+		);
+
+		$propDefs['unorderedtime'] = array(
+			'name' => 'unorderedtime',
+			'label' => KText::_('Unordered Orders Lifetime'),
+			'type' => 'string',
+			'unit' => KText::_('Hours'),
+			'tooltip' => KText::_('Time for unordered orders before deletion'),
+			'required' => 1,
+			'default' => 24,
+			'positionForm'=>1470,
+		);
+
+		$propDefs['intervals'] = array(
+			'name' => 'intervals',
+			'label' => KText::_('Maintenance Intervals'),
+			'type' => 'string',
+			'unit' => KText::_('Hours'),
+			'tooltip' => KText::_('Intervals to run the maintenance scripts'),
+			'required' => 1,
+			'default' => 24,
+			'positionForm'=>1475,
+		);
+
+		$propDefs['labelexpiry'] = array(
+			'name' => 'labelexpiry',
+			'label' => KText::_('Old Alias Lifetime'),
+			'type' => 'string',
+			'unit' => KText::_('Days'),
+			'tooltip' => KText::_('How long old aliases should be remembered. Recommended time is the interval of search engine indexings. If you are not sure, use 21 days.'),
+			'default' => 28,
+			'required' => 1,
+			'positionForm'=>1480,
+		);
+
+		$propDefs['maintenance_end'] = array(
+			'name' => 'maintenance_end',
+			'type' => 'groupend',
+			'positionForm'=>1485,
+		);
+
+		// Materials lists (BOM). Its own group in the free range between Maintenance and Connectors.
+		$propDefs['materials_start'] = array(
+			'name' => 'materials_start',
+			'type' => 'groupstart',
+			'title' => KText::_('Materials lists'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 435,
+		);
+
+		$propDefs['bom_email_status'] = array(
+			'name' => 'bom_email_status', 'nullable' => false, 'dataType' => 'int',
+			'label' => KText::_('Send the materials list to the shop manager at this order status'),
+			'tooltip' => KText::_('The purchasing list, every line per position and the cut list are attached as CSV files to the shop manager notification of this status. Never means no attachment. Only orders of products whose list is ready carry materials.'),
+			'type' => 'pseudojoin',
+			'isPseudoJoin' => true,
+			'propNameKey' => 'id',
+			'propNameDisplay' => 'title',
+			'defaultlabel' => KText::_('Never'),
+			'modelClass' => 'ConfigboxModelOrderrecord',
+			'modelMethod' => 'getOrderStatuses',
+			'default' => 0,
+			'required' => 0,
+			'positionForm' => 440,
+			'apiTitle' => 'Materials list email status',
+			'apiDescription' => 'The order status at which the shop manager notification carries the materials list as CSV attachments; 0 for never.',
+		);
+
+		$propDefs['bom_push_status'] = array(
+			'name' => 'bom_push_status', 'nullable' => false, 'dataType' => 'int',
+			'label' => KText::_('Hand the materials list to the ERP at this order status'),
+			'tooltip' => KText::_('At this status the frozen materials of the order are pushed to every active part source that can take orders - a REST source with a push URL. Never means the hand-over button on the order is the only way. Each push is recorded on the order.'),
+			'type' => 'pseudojoin',
+			'isPseudoJoin' => true,
+			'propNameKey' => 'id',
+			'propNameDisplay' => 'title',
+			'defaultlabel' => KText::_('Never'),
+			'modelClass' => 'ConfigboxModelOrderrecord',
+			'modelMethod' => 'getOrderStatuses',
+			'default' => 0,
+			'required' => 0,
+			'positionForm' => 445,
+			'apiTitle' => 'Materials push status',
+			'apiDescription' => 'The order status at which the frozen materials list is pushed to every part source that can take orders; 0 for manual pushes only.',
+		);
+
+		// Not only materials, but where the code comes from: a product's code pattern (Materials tab).
+		$propDefs['show_configuration_code'] = array(
+			'name' => 'show_configuration_code',
+			'label' => KText::_('SETTINGS_SHOW_CONFIGURATION_CODE', 'Print the configuration code on quotes, orders and invoices'),
+			'tooltip' => KText::_('SETTINGS_SHOW_CONFIGURATION_CODE_HINT', 'Each item gets its configuration code under its name - on quote, order and invoice PDFs and in the order overview of e-mails. The code is built from the product\'s code pattern (product, Materials tab) when the order or quote is made; products without a pattern show none.'),
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm' => 447,
+			'apiTitle' => 'Show configuration codes on documents',
+			'apiDescription' => 'Whether quote, order and invoice PDFs and the order overview in e-mails print each line\'s configuration code - the product\'s configuration code pattern filled from the selections and frozen with the line (`1`) - or not (`0`). Lines of products without a pattern have no code either way.',
+		);
+
+		$propDefs['materials_end'] = array(
+			'name' => 'materials_end',
+			'type' => 'groupend',
+			'positionForm' => 450,
+		);
+
+
+		$propDefs['connectors_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'connectors_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('Connectors'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>1340,
+		);
+
+		$propDefs['connectors'] = array (
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'connectors',
+			'label'=>KText::_('Connectors'),
+			'hideAdminLabel'=>true,
+			'type'=>'childentries',
+			'viewClass'=>'ConfigboxViewAdminconnectors',
+			'viewFilters'=>array(),
+			'foreignKeyField'=>'',
+			'parentKeyField'=>'',
+			'positionForm'=>1345,
+		);
+
+		$propDefs['connectors_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'connectors_end',
+			'type'=>'groupend',
+			'positionForm'=>1350,
+		);
+
+
+
+		$propDefs['structureddata_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'structureddata_start',
+			'type' => 'groupstart',
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'title' => KText::_('SD_TITLE'),
+			'notes' => KText::_('SD_TITLE_NOTES'),
+			'positionForm'=>1355,
+		);
+
+		$propDefs['structureddata'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'structureddata',
+			'label'=>KText::_('SD_USE'),
+			'tooltip'=>KText::_('SD_USE_TOOLTIP'),
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>1360,
+		);
+
+		$propDefs['structureddata_in'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'structureddata_in',
+			'label'=>KText::_('SD_USE_IN'),
+			'tooltip'=>KText::_('SD_USE_IN_TOOLTIP'),
+			'type'=>'dropdown',
+			'choices'=> array(
+				'configurator' =>KText::_('SD_USE_IN_OPTION_CONFIGURATOR'),
+				'product' =>KText::_('SD_USE_IN_OPTION_PRODUCT')
+			),
+			'default'=> 'configurator',
+			'appliesWhen' => array(
+				'structureddata' => array(1),
+			),
+			'positionForm'=>1365,
+		);
+
+		$propDefs['use_ga_ecommerce'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'use_ga_ecommerce',
+			'label'=>KText::_('LABEL_USE_GA_ECOMMERCE'),
+			'tooltip'=>KText::_('TOOLTIP_USE_GA_ECOMMERCE'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>1370,
+		);
+
+		$propDefs['ga_property_id'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'ga_property_id',
+			'label'=>KText::_('LABEL_GA_PROPERTY_ID'),
+			'tooltip'=>KText::_('TOOLTIP_GA_PROPERTY_ID'),
+			'type'=>'string',
+			'required'=>1,
+			'appliesWhen'=>array(
+				'use_ga_ecommerce'=>'1',
+			),
+			'positionForm'=>1375,
+		);
+
+		$propDefs['ga_behavior_offline_psps'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'ga_behavior_offline_psps',
+			'label'=>KText::_('LABEL_GA_BEHAVIOR_OFFLINE_PSPS'),
+			'tooltip'=>KText::_('TOOLTIP_GA_BEHAVIOR_OFFLINE_PSPS'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				'conversion_when_ordered' => KText::_('CHOICE_TRACK_WHEN_ORDERED'),
+				'conversion_when_paid' => KText::_('CHOICE_TRACK_WHEN_PAID'),
+			),
+			'default'=>'conversion_when_paid',
+			'appliesWhen'=>array(
+				'use_ga_ecommerce'=>'1',
+			),
+			'positionForm'=>1380,
+		);
+
+		if (ConfigboxAddonHelper::hasAddon('ga_enhanced_ecommerce') == true) {
+			$propDefs['use_ga_enhanced_ecommerce'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone'),
+				'name'=>'use_ga_enhanced_ecommerce',
+				'label'=>KText::_('LABEL_USE_GA_ENHANCED_ECOMMERCE'),
+				'tooltip'=>KText::_('TOOLTIP_USE_GA_ENHANCED_ECOMMERCE'),
+				'type'=>'boolean',
+				'default'=>'0',
+				'appliesWhen'=>array(
+					'use_ga_ecommerce'=>'1',
+				),
+				'positionForm'=>1385,
+			);
+		}
+		else {
+			$propDefs['use_ga_enhanced_ecommerce'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone'),
+				'name'=>'use_ga_enhanced_ecommerce',
+				'label'=>KText::_('LABEL_USE_GA_ENHANCED_ECOMMERCE'),
+				'tooltip'=>KText::_('TOOLTIP_USE_GA_ENHANCED_ECOMMERCE'),
+				'type'=>'note',
+				'default'=>'0',
+				'appliesWhen'=>array(
+					'use_ga_ecommerce'=>'1',
+				),
+				'positionForm'=>1390,
+			);
+		}
+
+		$propDefs['structureddata_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'structureddata_end',
+			'type' => 'groupend',
+			'positionForm'=>1395,
+		);
+
+
+
+		$propDefs['debugging_start'] = array(
+			'name'=> 'debugging_start',
+			'type'=> 'groupstart',
+			'toggle'=> true,
+			'defaultState'=> 'closed',
+			'title'=>KText::_('CONFIG_DEBUGGING_GROUP_TITLE'),
+			'positionForm'=>1490,
+		);
+
+		$propDefs['enable_performance_tracking'] = array(
+			'name'=>'enable_performance_tracking',
+			'label'=>KText::_('CONFIG_DEBUGGING_SELECTION_CALL_PROFILING_LABEL'),
+			'tooltip'=>KText::_('CONFIG_DEBUGGING_SELECTION_CALL_PROFILING_TOOLTIP'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>1500,
+		);
+
+		$propDefs['use_minified_js'] = array(
+			'name'=>'use_minified_js',
+			'label'=>KText::_('CONFIG_DEBUGGING_MINIFIED_JS_LABEL'),
+			'apiDescription'=>'Whether the storefront loads the minified scripts. Turn off only to debug scripts.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>1510,
+		);
+
+		$propDefs['use_minified_css'] = array(
+			'name'=>'use_minified_css',
+			'label'=>KText::_('CONFIG_DEBUGGING_MINIFIED_CSS_LABEL'),
+			'apiDescription'=>'Whether the storefront loads the minified stylesheets. Turn off only to debug styles.',
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>1520,
+		);
+
+		$propDefs['use_assets_cache_buster'] = array(
+			'name'=>'use_assets_cache_buster',
+			'label'=>KText::_('CONFIG_DEBUGGING_USE_ASSETS_CACHE_BUSTER_LABEL'),
+			'tooltip'=>KText::_('CONFIG_DEBUGGING_USE_ASSETS_CACHE_BUSTER_TOOLTIP'),
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>1530,
+		);
+
+		$propDefs['add_requirejs_onload'] = array(
+			'name'=>'add_requirejs_onload',
+			'label'=>KText::_('CONFIG_LABEL_REQUIREJS_LOADING_METHOD'),
+			'tooltip'=>KText::_('CONFIG_TOOLTIP_REQUIREJS_LOADING_METHOD'),
+			'type'=>'dropdown',
+			'choices'=> array(0=>KText::_('CONFIG_OPTION_IMMEDIATELY'), 1=>KText::_('CONFIG_OPTION_ONLOAD')),
+			'default'=>1,
+			'positionForm'=>1540,
+		);
+
+		$propDefs['debugging_end'] = array(
+			'name'=>'debugging_end',
+			'type'=>'groupend',
+			'positionForm'=>1590,
+		);
+
+		// ---------------------------------------------------------------------------------------
+		// The AI configurator assistant. Everything about the chat advisor that drives the
+		// configurator lives here, stored in its OWN table (#__configbox_config_ai) through
+		// storeExternally - a feature's settings belong to the feature, not in the wide config row.
+		// @see ConfigboxChatAdvisorHelper, docs/internal/specs/com_configbox_chat_advisor_spec.md
+		// ---------------------------------------------------------------------------------------
+
+		$aiExternal = array(
+			'storeExternally' => 1,
+			'foreignTableName' => '#__configbox_config_ai',
+			'foreignTableAlias' => 'config_ai',
+			'foreignTableKey' => 'config_id',
+		);
+
+		$propDefs['ai_start'] = array(
+			'name'=>'ai_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('AI Configurator Assistant'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>900,
+		);
+
+		// TWO SWITCHES, ONE CONFIGURATION. The two assistants answer different questions - this one
+		// helps get ONE product's configuration right, the one below helps decide WHICH product - so
+		// a store can want either without the other. Everything else (key, model, persona, house
+		// rules, rate limit, journal) stays a single setting; two of each would be two things to keep
+		// in step for no benefit.
+		$propDefs['ai_advisor_enabled'] = array_merge($aiExternal, array(
+			'name'=>'ai_advisor_enabled',
+			'label'=>KText::_('Enable the configurator advisor'),
+			'tooltip'=>KText::_('Shows the advisor panel on configurator pages, where it helps the visitor configure the product they are on - and on the cart, so a conversation is not abandoned when a configuration is added. It also needs an API key below - without one the panel stays hidden.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			'positionForm'=>910,
+		));
+
+		$propDefs['ai_catalog_advisor_enabled'] = array_merge($aiExternal, array(
+			'name'=>'ai_catalog_advisor_enabled',
+			'label'=>KText::_('Enable the product finder on product list pages'),
+			'tooltip'=>KText::_('Shows the advisor panel on product list pages, where it helps the visitor work out WHICH product suits them and then takes them to its configurator or adds it to the cart. It knows your whole catalog, not just the products on the list being viewed. Uses the same key, model and persona as the setting above; needs an API key either way.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			'positionForm'=>915,
+		));
+
+		$propDefs['ai_api_key'] = array_merge($aiExternal, array(
+			'name'=>'ai_api_key',
+			'label'=>KText::_('Anthropic API key'),
+			'tooltip'=>KText::_('The key the store uses to talk to the Claude API. It never reaches the browser. Keep it secret - anyone with it can spend on your account.'),
+			'type'=>'secret',
+			'encrypted'=>true,
+			'default'=>'',
+			'apiSensitive'=>true,
+			'apiTitle'=>'Anthropic API key',
+			'apiDescription'=>'The Claude API key of the AI assistants. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one.',
+			'positionForm'=>920,
+		));
+
+		$propDefs['ai_model'] = array_merge($aiExternal, array(
+			'name'=>'ai_model',
+			'label'=>KText::_('Model'),
+			'tooltip'=>KText::_('Smaller models are cheaper and faster; larger ones follow instructions more reliably and give better advice.'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				'claude-sonnet-5' => KText::_('Claude Sonnet 5 (recommended)'),
+				'claude-haiku-4-5-20251001' => KText::_('Claude Haiku 4.5 (cheapest; less reliable when the visitor and the chat disagree, and files fewer wishlist items)'),
+				'claude-opus-5' => KText::_('Claude Opus 5 (most capable, most expensive)'),
+			),
+			'default'=>'claude-sonnet-5',
+			'positionForm'=>930,
+		));
+
+		$propDefs['ai_analysis_model'] = array_merge($aiExternal, array(
+			'name'=>'ai_analysis_model',
+			'label'=>KText::_('Model for the journal analysis'),
+			'tooltip'=>KText::_('Used for the per-conversation lessons and the Insights reports. These run rarely and their quality decides what the team works on, so a bigger model than the chat one usually pays off.'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				'claude-sonnet-5' => KText::_('Claude Sonnet 5 (recommended)'),
+				'claude-opus-5' => KText::_('Claude Opus 5 (deepest analysis)'),
+				'claude-haiku-4-5-20251001' => KText::_('Claude Haiku 4.5 (cheapest)'),
+			),
+			'default'=>'claude-sonnet-5',
+			'positionForm'=>935,
+		));
+
+		$propDefs['ai_persona'] = array_merge($aiExternal, array(
+			'name'=>'ai_persona',
+			'label'=>KText::_('Persona'),
+			'tooltip'=>KText::_('How the assistant carries itself: a neutral advisor, a sales agent that moves towards the purchase, or a technical consultant.'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				'advisor' => KText::_('Advisor (helpful, neutral)'),
+				'sales' => KText::_('Sales agent (enthusiastic, closes)'),
+				'consultant' => KText::_('Technical consultant (precise)'),
+			),
+			'default'=>'advisor',
+			'positionForm'=>940,
+		));
+
+		// TRANSLATABLE, and not a column — a VISITOR reads this. It is the first message in the chat
+		// panel, so on a multilingual store a single string meant a German visitor was greeted in
+		// English the moment an owner set one (the built-in default is KText, so only a customised
+		// greeting was affected, which is why it went unnoticed). The same test the rest of this
+		// feature's settings pass: who reads it? A person, in their own language, so it is per
+		// language. Contrast ai_house_rules and agent_house_rules directly below/above, which a MODEL
+		// reads and which are deliberately single-language.
+		// The old `ai_greeting` column is left in place and unread; 3.8.24 copied its value across.
+		$propDefs['ai_greeting'] = array(
+			'name'=>'ai_greeting',
+			'label'=>KText::_('Greeting'),
+			'tooltip'=>KText::_('The first message in the panel, in each language you run. Leave empty for the built-in greeting, which is already translated.'),
+			'type'=>'translatable',
+			'langType'=>131,
+			'required'=>0,
+			'options'=>'USE_TEXTAREA',
+			'rows'=>2,
+			'positionForm'=>950,
+		);
+
+		$propDefs['ai_house_rules'] = array_merge($aiExternal, array(
+			'name'=>'ai_house_rules', 'dataType'=>'text', 'nullable'=>true,
+			'label'=>KText::_('House rules for the assistant'),
+			'tooltip'=>KText::_('Your own instructions, added to the assistant\'s briefing - shop-specific facts, what to emphasise, what never to promise. One per line.'),
+			'type'=>'string',
+			'options'=>'USE_TEXTAREA',
+			'rows'=>5,
+			'positionForm'=>960,
+		));
+
+		$propDefs['ai_may_add_to_cart'] = array_merge($aiExternal, array(
+			'name'=>'ai_may_add_to_cart',
+			'label'=>KText::_('Assistant may add the configuration to the cart'),
+			'tooltip'=>KText::_('With this off the assistant advises and selects, but the visitor completes the purchase themselves.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>970,
+		));
+
+		$propDefs['ai_may_drive_page'] = array_merge($aiExternal, array(
+			'name'=>'ai_may_drive_page',
+			'label'=>KText::_('Assistant may navigate the configurator'),
+			'tooltip'=>KText::_('Lets the assistant switch configurator pages and scroll to a question - useful when a visitor asks to be shown something.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>980,
+		));
+
+		$propDefs['ai_may_edit_cart'] = array_merge($aiExternal, array(
+			'name'=>'ai_may_edit_cart',
+			'label'=>KText::_('Assistant may change the cart'),
+			'tooltip'=>KText::_('Lets the assistant change a line item\'s quantity, remove it, copy it, or reopen it for editing when the visitor asks - the same things the buttons on the cart page do. It always asks before removing anything, and it can never touch a cart that has become an order.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>985,
+		));
+
+		$propDefs['ai_rate_limit_per_hour'] = array_merge($aiExternal, array(
+			'name'=>'ai_rate_limit_per_hour',
+			'label'=>KText::_('Messages per visitor per hour'),
+			'tooltip'=>KText::_('A lid on API spend. A visitor who reaches it is asked to wait a while.'),
+			'type'=>'number',
+			'default'=>60,
+			'positionForm'=>990,
+		));
+
+		$propDefs['ai_journal_enabled'] = array_merge($aiExternal, array(
+			'name'=>'ai_journal_enabled',
+			'label'=>KText::_('Keep the diagnostic journal'),
+			'tooltip'=>KText::_('Records every conversation with its reasoning, actions and outcomes for the Chat Advisor journal. Turning it off blinds the journal and the lessons-learned analysis.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1000,
+		));
+
+		$propDefs['ai_journal_to_file'] = array_merge($aiExternal, array(
+			'name'=>'ai_journal_to_file',
+			'label'=>KText::_('Also write the journal to a log file'),
+			'tooltip'=>KText::_('The journal lives in the database; this additionally mirrors each turn into custom_chatadvisor.log for grepping. Off by default.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			'positionForm'=>1010,
+		));
+
+		$propDefs['ai_journal_retention_days'] = array_merge($aiExternal, array(
+			'name'=>'ai_journal_retention_days',
+			'label'=>KText::_('Delete journalled conversations after (days)'),
+			'tooltip'=>KText::_('The journal stores what visitors typed, so it should not be kept forever. Conversations older than this are deleted, with their turns and events, when the scheduled analysis runs. 0 keeps everything, which is the default so nothing is ever deleted without being asked for.'),
+			'type'=>'string',
+			'default'=>'0',
+			'positionForm'=>1015,
+		));
+
+		$propDefs['ai_auto_analyze'] = array_merge($aiExternal, array(
+			'name'=>'ai_auto_analyze',
+			'label'=>KText::_('Analyse finished conversations'),
+			'tooltip'=>KText::_('Lets the scheduled task write the lessons-learned review (one API call per conversation). Turn off to analyse only on demand from the journal.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1020,
+		));
+
+		// Who receives the recommendations the journal analysis produces. The Insights report
+		// already writes each section for a specific reader; these are the people those readers
+		// actually are, so the Recommendations screen can mail them. An unset contact only
+		// disables that screen's send button - nothing else depends on it.
+		$contacts = array(
+			'catalog' => array(
+				KText::_('Catalog & marketing contact'),
+				KText::_('Receives the product-explanation findings: what visitors asked about your products that your catalog does not answer.'),
+				1030,
+			),
+			'product_owner' => array(
+				KText::_('Product owner contact'),
+				KText::_('Receives the requests visitors made that the shop could not fulfil - the demand signal.'),
+				1035,
+			),
+			'developers' => array(
+				KText::_('Developer contact'),
+				KText::_('Receives the likely-bug findings, each with a ready-made brief for an issue tracker or a coding agent.'),
+				1040,
+			),
+			'vendor' => array(
+				KText::_('Software vendor contact'),
+				KText::_('Receives the feature proposals - capabilities the assistant lacked that would have served your visitors.'),
+				1045,
+			),
+			'team' => array(
+				KText::_('Team contact for unhappy visitors'),
+				KText::_('Receives the frustrated-visitor findings. Often the shop owner or whoever owns customer experience.'),
+				1050,
+			),
+		);
+
+		foreach ($contacts as $suffix => $contact) {
+
+			// Replaced by user accounts (recommendation_recipients, 3.8.290) - kept invisible so the
+			// column and an old API client still read; nothing sends to these addresses any more.
+			$propDefs['ai_contact_'.$suffix.'_name'] = array_merge($aiExternal, array(
+				'name'=>'ai_contact_'.$suffix.'_name',
+				'label'=>$contact[0].' '.KText::_('- name'),
+				'tooltip'=>$contact[1].' '.KText::_('The name is only used to address the email; the address below is what decides whether it can be sent.'),
+				'type'=>'string',
+				'default'=>'',
+				'invisible'=>true,
+				'positionForm'=>$contact[2],
+				'apiTitle'=>'Contact name (before 3.8.290)',
+				'apiDescription'=>'No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.',
+			));
+
+			$propDefs['ai_contact_'.$suffix.'_email'] = array_merge($aiExternal, array(
+				'name'=>'ai_contact_'.$suffix.'_email',
+				'label'=>$contact[0].' '.KText::_('- email address'),
+				'tooltip'=>$contact[1].' '.KText::_('Leave empty if nobody should be mailed for this group - the recommendations stay readable in the admin either way.'),
+				'type'=>'string',
+				'default'=>'',
+				'invisible'=>true,
+				'positionForm'=>$contact[2] + 1,
+				'apiTitle'=>'Contact e-mail (before 3.8.290)',
+				'apiDescription'=>'No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.',
+			));
+
+		}
+
+		// Who works on the recommendations (3.8.290, ConfigboxRecommendationWorkflow): a supervisor who
+		// hands them out, or each group's people directly. Kept in the Commerce settings store.
+		$recommendationSetting = array(
+			'loadValue' => array('ConfigboxRecommendationWorkflow', 'loadSetting'),
+			'storeValue' => array('ConfigboxRecommendationWorkflow', 'storeSetting'),
+		);
+
+		$propDefs['recommendation_supervised'] = $recommendationSetting + array(
+			'name'=>'recommendation_supervised',
+			'label'=>KText::_('RECOMMENDATION_SETTING_SUPERVISED', 'Route all recommendations through a supervisor'),
+			'tooltip'=>KText::_('RECOMMENDATION_SETTING_SUPERVISED_TIP', 'On: new recommendations go to the supervisor only. They dismiss them or hand them to somebody with a deadline, and complete them when the work is ready for review. Off: each group\'s people below get theirs directly and take, work on and complete them themselves.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			'positionForm'=>1030,
+			'apiTitle'=>'Recommendations go through a supervisor',
+			'apiDescription'=>'1: new recommendations go to `recommendation_supervisor` only, who dismisses or assigns them (with a deadline) and completes what is ready for review. 0: each audience\'s accounts in `recommendation_recipients` get theirs directly. Needs a supervisor to take effect.',
+		);
+
+		$propDefs['recommendation_supervisor'] = $recommendationSetting + array(
+			'name'=>'recommendation_supervisor',
+			'label'=>KText::_('RECOMMENDATION_SETTING_SUPERVISOR', 'Supervisor'),
+			'tooltip'=>KText::_('RECOMMENDATION_SETTING_SUPERVISOR_TIP', 'One person who sees every recommendation first, hands them out and completes them. Super Users and people with the permission to see all recommendations can stand in for them.'),
+			'type'=>'account',
+			'backOfficeHint'=>true,
+			'defaultlabel'=>KText::_('ACCOUNT_PICK_NOBODY', 'Nobody'),
+			'appliesWhen'=>array('recommendation_supervised' => '1'),
+			'positionForm'=>1031,
+			'apiTitle'=>'Recommendation supervisor',
+			'apiDescription'=>'The platform user id of the one account every new recommendation goes to while `recommendation_supervised` is 1. Any account of the site; 0 for nobody.',
+		);
+
+		$propDefs['recommendation_recipients'] = array(
+			'name'=>'recommendation_recipients',
+			'label'=>KText::_('RECOMMENDATION_SETTING_RECIPIENTS', 'Who acts on what visitors ask for'),
+			'tooltip'=>KText::_('RECOMMENDATION_SETTING_RECIPIENTS_TIP', 'Per group of recommendations, the people who act on them - any user account of your website.'),
+			'type'=>'recommendationrecipients',
+			'positionForm'=>1033,
+			'apiTitle'=>'Recommendation recipients',
+			'apiDescription'=>'Per audience (catalog, product-owner, developers, team), the accounts that get its recommendations: audience => {users: [platform user ids]}. Without a supervisor they see, take, work on and complete them and get a daily e-mail of new ones; with one they are who the supervisor hands them to. The software vendor\'s recommendations go to the Insights Hub relay, not to people. Writing replaces the whole map. Kept in the Commerce settings store.',
+		);
+
+		// The vendor relay: sends the backlog's vendor-stakeholder recommendations (feature
+		// proposals, capability gaps - WITH their visitor quotes) to the software vendor's
+		// collection endpoint after each analysis sweep. Strictly opt-in: conversation quotes
+		// never leave the install without the operator's explicit say-so.
+		$propDefs['ai_vendor_relay'] = array_merge($aiExternal, array(
+			'name'=>'ai_vendor_relay',
+			'label'=>KText::_('Send vendor recommendations to the software vendor'),
+			'tooltip'=>KText::_('After each analysis run, sends the recommendations addressed to the software vendor - feature proposals and capability gaps, including the visitor quotes that back them - to the endpoint below. Each send also names this site\'s address and its usage totals (orders, conversations, products), so the vendor can weigh a request against the size of the shop. This helps the vendor build what your visitors actually asked for. Off by default; nothing leaves this site until you turn it on.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			'positionForm'=>1060,
+		));
+
+		// While the relay is off, the vendor's recommendations wait for somebody to read them, edit them
+		// and send them by hand (ConfigboxRecommendationVendorSend).
+		$propDefs['recommendation_vendor_reviewer'] = $recommendationSetting + array(
+			'name'=>'recommendation_vendor_reviewer',
+			'label'=>KText::_('RECOMMENDATION_SETTING_VENDOR_REVIEWER', 'Who reviews what goes to the software vendor'),
+			'tooltip'=>KText::_('RECOMMENDATION_SETTING_VENDOR_REVIEWER_TIP', 'While the recommendations are not sent automatically, they wait in the list for this person. They can change the text, take out what visitors said, and send each one to the software vendor or keep it back. Nobody chosen: the supervisor does it.'),
+			'type'=>'account',
+			'backOfficeHint'=>true,
+			'defaultlabel'=>KText::_('RECOMMENDATION_SETTING_VENDOR_REVIEWER_NOBODY', 'The supervisor'),
+			'appliesWhen'=>array('ai_vendor_relay' => '!1'),
+			'positionForm'=>1060.5,
+			'apiTitle'=>'Vendor recommendation reviewer',
+			'apiDescription'=>'While `ai_vendor_relay` is 0, the account that reviews, edits and sends the software vendor\'s recommendations by hand. 0: the supervisor (when `recommendation_supervised` is 1), else Super Users and holders of the permission to see all recommendations.',
+		);
+
+		$propDefs['ai_vendor_relay_url'] = array_merge($aiExternal, array(
+			'name'=>'ai_vendor_relay_url',
+			'label'=>KText::_('Vendor endpoint URL'),
+			'tooltip'=>KText::_('Where the vendor recommendations are sent - an https:// address. Leave at the default unless the vendor tells you otherwise.'),
+			'type'=>'string',
+			'default'=>'https://insights.rovexo.com',
+			'positionForm'=>1062,
+		));
+
+		// Quotes as their own switch. Turning the relay on has always meant sending the visitor
+		// wording that backs each recommendation, so this defaults ON and exists to let a store
+		// relay WITHOUT it - the recommendations still go, stripped of the customers' own words.
+		// What actually left is recorded per recommendation in the relay log, because the setting
+		// and the last send disagree the moment someone changes this.
+		$propDefs['ai_vendor_relay_verbatim'] = array_merge($aiExternal, array(
+			'name'=>'ai_vendor_relay_verbatim',
+			'label'=>KText::_('Include the visitor quotes'),
+			'tooltip'=>KText::_('Sends the visitors\' own words alongside each recommendation - what someone actually typed when they hit the gap, and the question that sums it up. Without them the vendor still gets the recommendation and the numbers behind it, but not the wording that makes the case. Turn this off if your privacy policy does not cover sharing customer wording with the software vendor; recommendations already sent are then sent again without it, which replaces the wording the vendor holds.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1064,
+		));
+
+		$propDefs['ai_end'] = array(
+			'name'=>'ai_end',
+			'type'=>'groupend',
+			'positionForm'=>1100,
+		);
+
+		// ---------------------------------------------------------------------------------------
+		// The agentic storefront - a CUSTOMER'S OWN assistant shopping this store over MCP. Stored
+		// in its own table (#__configbox_config_storefront_mcp) through storeExternally, for the
+		// same reason the AI group above is: a feature's settings belong to the feature rather than
+		// to an ever-widening config row.
+		//
+		// Not to be confused with the AI group above, which configures the advisor panel on YOUR
+		// storefront pages - your model, your prompt, your bill. This group configures the door
+		// customers connect their own assistants to. Nor with the back-office MCP server, which is
+		// a separate scope area and is not configurable here at all.
+		//
+		// @see ConfigboxStorefrontMcpHelper  the tools and the runtime read of these settings
+		// @see docs/technical/com_configbox_storefront_mcp.md
+		// ---------------------------------------------------------------------------------------
+
+		$agentExternal = array(
+			'storeExternally' => 1,
+			'foreignTableName' => '#__configbox_config_storefront_mcp',
+			'foreignTableAlias' => 'config_storefront_mcp',
+			'foreignTableKey' => 'config_id',
+		);
+
+		$propDefs['agent_start'] = array(
+			'name'=>'agent_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('Customers\' AI Assistants (Agentic Storefront)'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>1110,
+		);
+
+		$propDefs['agent_enabled'] = array_merge($agentExternal, array(
+			'name'=>'agent_enabled',
+			'label'=>KText::_('Let customers connect their own AI assistant'),
+			'tooltip'=>KText::_('Opens this store to a customer\'s own AI assistant, which can then browse your catalog, configure products through your rules and fill that customer\'s cart. Turning it off closes the door for everyone: existing connections stop working on their next call, and no new one can be granted. It does not affect the assistant on your own configurator pages, nor an AI assistant you connect to the back office.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1120,
+		));
+
+		// Kept in the Commerce settings store (key/value), like the quote and sales partner settings:
+		// no column, and the same switch reads on every platform. @see ConfigboxAgentAccess
+		$agentKeyValue = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'loadValue' => array('ConfigboxCommerce2SettingsFields', 'load'),
+			'storeValue' => array('ConfigboxCommerce2SettingsFields', 'store'),
+		);
+
+		// Before 3.8.95 one setting `agent_access_mode` held it for everybody; the migration copied it
+		// into the three, and it is still read where none was ever written.
+		// Who may use an agent, per kind of customer: what the cascade starts with (ConfigboxAgentAccess::
+		// resolveChain()). A customer group, a company, a sales partner and the person can each say
+		// otherwise - the most specific one that says something decides.
+		$cascadeTooltip = KText::_('AGENT_CASCADE_TOOLTIP', 'How it is decided: this store setting comes first. A customer group, then the customer\'s company or sales partner, then the customer\'s own record can each say something else - the most specific one that says something decides. "As the level above" leaves it to the level before. On request means: not until a request is approved; approving one allows it for that person. The field of each level shows the whole chain and who decides.');
+
+		$propDefs['agent_access_personal'] = $agentKeyValue + array(
+			'name' => 'agent_access_personal',
+			'label' => KText::_('AGENT_ACCESS_PERSONAL_LABEL', 'AI agents for personal accounts'),
+			'tooltip' => KText::_('AGENT_ACCESS_PERSONAL_HINT', 'People with an account of their own who neither belong to a company account nor work for a sales partner.').' '.$cascadeTooltip,
+			'apiTitle' => 'AI agents for personal accounts',
+			'apiDescription' => 'What the decision whether an AI agent may act for a customer starts with, for customers who neither belong to an approved company account nor work for an approved sales partner: `everyone` (always allowed), `on_request` (not until a request is approved) or `none` (not allowed). The customer group (`agent_access`), the company or sales partner (`agent_access`) and the customer (`agent_use`) can each say otherwise; the most specific one that says something decides. Kept in the Commerce settings store (key `agent_access_personal`; before 3.8.95 `agent_access_mode` for everybody).',
+			'type' => 'dropdown',
+			'choices' => ConfigboxAgentAccess::getModes(),
+			'default' => 'everyone',
+			'required' => 1,
+			// The levels below that say otherwise, under the field (ConfigboxInheritedValues::agentStore()).
+			'inheritedValue' => array('ConfigboxInheritedValues', 'agentStore'),
+			'agentKind' => 'personal',
+			'positionForm' => 1125,
+		);
+
+		$propDefs['agent_access_company'] = $agentKeyValue + array(
+			'name' => 'agent_access_company',
+			'label' => KText::_('AGENT_ACCESS_COMPANY_LABEL', 'AI agents for company accounts'),
+			'tooltip' => KText::_('AGENT_ACCESS_COMPANY_HINT', 'The members of an approved company account - a company that buys from you for itself.').' '.$cascadeTooltip,
+			'apiTitle' => 'AI agents for company accounts',
+			'apiDescription' => 'The same as `agent_access_personal`, for the members of an approved company account (a direct-customer company). Kept in the Commerce settings store (key `agent_access_company`).',
+			'type' => 'dropdown',
+			'choices' => ConfigboxAgentAccess::getModes(),
+			'default' => 'everyone',
+			'required' => 1,
+			// The levels below that say otherwise, under the field (ConfigboxInheritedValues::agentStore()).
+			'inheritedValue' => array('ConfigboxInheritedValues', 'agentStore'),
+			'agentKind' => 'company',
+			'positionForm' => 1126,
+		);
+
+		$propDefs['agent_access_partners'] = $agentKeyValue + array(
+			'name' => 'agent_access_partners',
+			'label' => KText::_('AGENT_ACCESS_PARTNERS_LABEL', 'AI agents for sales partners'),
+			'tooltip' => KText::_('AGENT_ACCESS_PARTNERS_HINT2', 'The people who work for one of your approved sales partners, in their partner area. Their requests can go to their regional sales manager - see who decides requests below.').' '.$cascadeTooltip,
+			'apiTitle' => 'AI agents for sales partners',
+			'apiDescription' => 'The same as `agent_access_personal`, for the people of an approved sales partner. Kept in the Commerce settings store (key `agent_access_partners`).',
+			'type' => 'dropdown',
+			'choices' => ConfigboxAgentAccess::getModes(),
+			// No 'default' (unlike its two siblings): the field hides while sales partners are off
+			// (addScreenLayout), and a field the form shows again gets its default put in - over the
+			// store's choice. What shows is what the load callback says is in effect ('everyone' unless set).
+			'required' => 1,
+			// The levels below that say otherwise, under the field (ConfigboxInheritedValues::agentStore()).
+			'inheritedValue' => array('ConfigboxInheritedValues', 'agentStore'),
+			'agentKind' => 'partner',
+			'positionForm' => 1127,
+		);
+
+		$propDefs['agent_allow_anonymous'] = array_merge($agentExternal, array(
+			'name'=>'agent_allow_anonymous',
+			'label'=>KText::_('Allow browsing without a customer account'),
+			'tooltip'=>KText::_('Lets an assistant that is not signed in as anybody look at your catalog - products and their structure, priced exactly as your default customer group is allowed to see them (Customer Groups decides that, including whether prices are shown at all). It is READ-ONLY and always will be: everyone browsing anonymously shares one account, so configuring or using a cart would let them see each other\'s work. Turn this off to require a signed-in customer for everything.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1130,
+		));
+
+		$propDefs['agent_may_use_cart'] = array_merge($agentExternal, array(
+			'name'=>'agent_may_use_cart',
+			'label'=>KText::_('Assistants may use the customer\'s cart'),
+			'tooltip'=>KText::_('With this off an assistant can still browse and configure, and tell the customer what a configuration costs, but adding to the cart and everything after it - quantities, copying a line, removing one, saving a cart - is withheld. The customer finishes in the shop themselves.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1140,
+		));
+
+		// Translatable rather than a column: a CUSTOMER reads this, in their own browser, at the
+		// moment they decide whether to trust an assistant with their account. The house rules
+		// below are deliberately NOT translatable - see their tooltip.
+		$propDefs['agent_consent_note'] = array(
+			'name'=>'agent_consent_note',
+			'label'=>KText::_('Extra note on the consent screen'),
+			'tooltip'=>KText::_('Shown to the customer on the screen where they approve an assistant, under the standard explanation of what it will be able to do. Leave empty for the standard text alone. This one is per language, because a customer reads it.'),
+			'type'=>'translatable',
+			'langType'=>130,
+			'required'=>0,
+			// Prose a customer reads, not a URL segment: the single-line input the other translatable
+			// settings use truncates it to a few words in the form.
+			'options'=>'USE_TEXTAREA',
+			'rows'=>3,
+			'positionForm'=>1150,
+		);
+
+		$propDefs['agent_house_rules'] = array_merge($agentExternal, array(
+			'name'=>'agent_house_rules', 'dataType'=>'text', 'nullable'=>true,
+			'label'=>KText::_('House rules for customers\' assistants'),
+			'tooltip'=>KText::_('Your own instructions, added to the briefing every connecting assistant receives - shop-specific facts, what to emphasise, what never to promise. One per line. Applies on top of the "Advice for AI assistants" you can set per product. Deliberately not per language: an assistant reads this, not a customer, and it applies your instructions whatever language it then speaks. Write "answer in the customer\'s language" here if that is what you want. A change reaches an assistant on its NEXT connection, not mid-conversation.'),
+			'type'=>'string',
+			'options'=>'USE_TEXTAREA',
+			'rows'=>5,
+			'positionForm'=>1160,
+		));
+
+		// `dataType` on both: the storage type is not inferred from the property type, and a `number`
+		// with none declared publishes as decimal(20,4) over what are INT UNSIGNED columns. Same trap
+		// `ai_agent_advice` hit with varchar-over-TEXT. (`ai_rate_limit_per_hour` above still has it —
+		// pre-existing, left alone rather than swept into this change.)
+		//
+		// `min` on both, so the form REFUSES a zero with a sentence instead of the runtime quietly
+		// substituting the default. Zero is the value an operator reaches for meaning "no limit", and
+		// it would mean the opposite here: connections that expire the instant they are issued, and an
+		// activity list pruned empty on every write. There is no "forever" to offer, so the tooltips
+		// say what to type instead.
+		$propDefs['agent_connection_days'] = array_merge($agentExternal, array(
+			'name'=>'agent_connection_days', 'dataType'=>'int unsigned',
+			'label'=>KText::_('Days a connection lasts'),
+			'tooltip'=>KText::_('How long an assistant stays connected after the customer approves it. It renews quietly while in use, so this is really "how long an unused connection survives before the customer has to approve it again". The customer can always turn one off sooner from their account page. Must be at least 1; for one that effectively never lapses, use a large number such as 3650.'),
+			'type'=>'number',
+			'min'=>1,
+			'default'=>30,
+			'positionForm'=>1170,
+		));
+
+		// THE AGENT ACTIVITY LOG - what is written down of what assistants do, and for how long.
+		// Unlike the two figures above, 0 is a real answer here: it means "for good".
+		$propDefs['agent_log_level'] = array_merge($agentExternal, array(
+			'apiTitle'=>'Agent activity: what is recorded',
+			'apiDescription'=>'Which actions of AI agents are written to the agent activity log: 1 = what binds somebody (orders, quotes, approvals, account requests, deletions), 2 = also what changes something (default: the cart, configurations started, addresses, back-office records), 3 = everything, also each configurator selection and every look-up (product details, information, lists, the cart). What the lists then SHOW is chosen by each reader in their "Show" menu.',
+			'name'=>'agent_log_level', 'dataType'=>'tinyint unsigned',
+			'label'=>KText::_('AGENTLOG_SETTING_LEVEL', 'What is recorded of what assistants do'),
+			'tooltip'=>KText::_('AGENTLOG_SETTING_LEVEL_TOOLTIP_2', 'Every action of an AI assistant can be written to the agent activity list, which you read under Agent activity and each customer reads in their account. The first choice records only what binds somebody: an order placed, a quote requested or accepted, an approval, a request for a company account, a customer saved, a record deleted. The second adds what changes something without binding anybody: the cart, a configuration started or built from a code, an address, a record written in the back office. The third adds each single configurator selection and every look-up - product lists, product details, information and documents, the cart, orders and quotes looked at - which is a lot; choose it while you look into something. Refused and failed attempts are recorded by the same rule. What a list shows of what is recorded, each reader chooses in its Show menu.'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				1 => KText::_('AGENTLOG_SETTING_RECORD_1', 'Orders, quotes, approvals, account requests and deletions only'),
+				2 => KText::_('AGENTLOG_SETTING_RECORD_2', 'Also cart changes, configurations started and other changes'),
+				3 => KText::_('AGENTLOG_SETTING_RECORD_3', 'Everything, also each configurator selection and every look-up'),
+			),
+			'default'=>2,
+			'positionForm'=>1180,
+		));
+
+		// WHAT ASSISTANTS TELL YOU - the feedback before adding to the cart, and the agent journal.
+		// @see ConfigboxAgentJournalHelper
+		$propDefs['agent_feedback_required'] = array_merge($agentExternal, array(
+			'apiTitle'=>'Agent feedback before adding to the cart',
+			'apiDescription'=>'Whether an AI agent has to say how configuring went before it adds a configuration to the cart or asks for a quote. `1` (default): the adding tools refuse a call without a `feedback` object (ease 1-5, foundWhatWasNeeded yes/partly/no, problems, missing, confidence 1-5). `0`: the argument is optional.',
+			'name'=>'agent_feedback_required',
+			'label'=>KText::_('AGENTJOURNAL_SETTING_FEEDBACK', 'Ask AI agents for feedback before they add to the cart or a quote'),
+			'tooltip'=>KText::_('AGENTJOURNAL_SETTING_FEEDBACK_TOOLTIP', 'An assistant that wants to add a configuration to the cart, or turn a cart into a quote, first has to say how configuring went - how easy it was, whether the product had what was asked for, what got in its way, what was missing and how sure it is. Without that the step is refused and the assistant is told what to send, so it costs the assistant one more sentence and, the first time, one more attempt. The customer sees nothing of it and nothing about the cart or the price changes. You read the answers under AI Assistant, Conversations, and they feed your insights and recommendations. Be aware that these are an AI model\'s own words about its experience - useful for finding unclear questions and rules, not a customer survey. Turned off, assistants may still send feedback but do not have to.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1191,
+		));
+
+		$propDefs['agent_journal_enabled'] = array_merge($agentExternal, array(
+			'apiTitle'=>'Agent journal',
+			'apiDescription'=>'Whether sessions of AI agents are journalled next to the visitor conversations: per connection and day the counts, the feedback, the problems the agent reported and the refused or failed calls the agent activity log did not keep. `1` (default) or `0`. Turned off, the tool `cbx_shop_report_problem` is refused and nothing is collected.',
+			'name'=>'agent_journal_enabled',
+			'label'=>KText::_('AGENTJOURNAL_SETTING_JOURNAL', 'Keep a journal of what goes wrong for AI agents'),
+			'tooltip'=>KText::_('AGENTJOURNAL_SETTING_JOURNAL_TOOLTIP', 'For each connected assistant and day, the store notes how many steps it took, what was refused or failed, where it went in circles, the feedback it gave and the problems it reported. You find these sessions under AI Assistant, Conversations, next to the conversations visitors had with your own assistant, and the regular review turns them into insights and recommendations - with your own AI key, like the review of conversations. Stored is what the assistant did and wrote, the name of the connection and the customer account it acted for; no contents of orders or addresses. Sessions are deleted after the number of days set for journalled conversations. Turned off, nothing of this is collected and assistants cannot report problems.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1192,
+		));
+
+		$propDefs['agent_order_approval'] = $agentKeyValue + array(
+			'name' => 'agent_order_approval',
+			'label' => KText::_('AGENT_ORDER_APPROVAL_LABEL', 'Orders placed by AI agents are'),
+			'tooltip' => KText::_('AGENT_ORDER_APPROVAL_HINT', 'Accepted automatically: an order an assistant places is an order right away, like one a customer places. Held until you approve them: it waits as a quote under Orders, Agent orders waiting for approval, and becomes an order when you approve it. You and the customer get an e-mail. A limit the customer set for the assistant comes first - the order reaches you after the customer approved it. Orders customers place themselves are not affected.'),
+			'apiTitle' => 'Orders placed by AI agents',
+			'apiDescription' => 'What happens to an order an AI agent places: `auto` - it is accepted like any order; `hold` - it waits as a quote until staff approve it. Kept in the Commerce settings store, not in the settings table.',
+			'type' => 'dropdown',
+			'choices' => ConfigboxAgentAccess::getOrderApprovalModes(),
+			'default' => 'auto',
+			'required' => 1,
+			'positionForm' => 1196,
+		);
+
+		// Where the host shop runs checkout (Magento): may an agent's order become a host order by itself?
+		// Without these three the agent prepares a quote and the customer completes the purchase in the
+		// shop (ConfigboxCommerce2Settings::agentsMayPlaceHostOrders()).
+		$hostOrderSetting = array(
+			'platforms' => array('magento2'),
+			'loadValue' => array('ConfigboxCommerce2SettingsFields', 'load'),
+			'storeValue' => array('ConfigboxCommerce2SettingsFields', 'store'),
+		);
+
+		$propDefs['agent_host_orders'] = $hostOrderSetting + array(
+			'name' => 'agent_host_orders',
+			'label' => KText::_('AGENT_HOST_ORDERS_LABEL', 'AI agents may place shop orders'),
+			'tooltip' => KText::_('AGENT_HOST_ORDERS_HINT', 'Yes: when an assistant accepts a quote, it becomes a shop order right away (or when you approve it, if agent orders are held), paid with the offline payment method and sent with the shipping method below. No: the assistant prepares the quote, and the customer completes the purchase in the shop.'),
+			'apiTitle' => 'AI agents may place shop orders',
+			'apiDescription' => 'Magento only. `1`: a quote an AI agent accepts becomes a Magento order by itself (at staff approval when agent orders are held), with `agent_host_payment_method` and `agent_host_shipping_method`; it needs both, and the customer a Magento account. `0` (default): the agent prepares a quote and the customer checks out in the shop. Kept in the Commerce settings store, not in the settings table.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm' => 1197,
+		);
+
+		$propDefs['agent_host_payment_method'] = $hostOrderSetting + array(
+			'name' => 'agent_host_payment_method',
+			'label' => KText::_('AGENT_HOST_PAYMENT_LABEL', 'Payment method for agent orders'),
+			'tooltip' => KText::_('AGENT_HOST_PAYMENT_HINT', 'One of the shop\'s payment methods that need no customer at the screen: purchase order, bank transfer, check / money order. Card and other online payments need the customer and cannot be used.'),
+			'apiTitle' => 'Payment method for agent orders',
+			'apiDescription' => 'Magento only. The code of an enabled offline payment method (`purchaseorder`, `banktransfer`, `checkmo`, `cashondelivery`) used for orders AI agents place. The quote\'s customer reference becomes the purchase order number. Kept in the Commerce settings store.',
+			'type' => 'dropdown',
+			'choices' => method_exists(KenedoPlatform::p(), 'getHostAgentPaymentMethods') ? array('' => KText::_('AGENT_HOST_METHOD_NONE', 'None')) + KenedoPlatform::p()->getHostAgentPaymentMethods() : array('' => ''),
+			'choicesAreSiteData' => true, // the host shop's own payment/shipping methods - not in generated schemas
+			'default' => '',
+			'appliesWhen' => array('agent_host_orders' => '1'),
+			'positionForm' => 1198,
+		);
+
+		$propDefs['agent_host_shipping_method'] = $hostOrderSetting + array(
+			'name' => 'agent_host_shipping_method',
+			'label' => KText::_('AGENT_HOST_SHIPPING_LABEL', 'Shipping method for agent orders'),
+			'tooltip' => KText::_('AGENT_HOST_SHIPPING_HINT', 'The shipping method agent orders are sent with. Shops whose customers choose a pickup point or a delivery slot should leave agent orders off.'),
+			'apiTitle' => 'Shipping method for agent orders',
+			'apiDescription' => 'Magento only. The carrier_method code (e.g. `flatrate_flatrate`) used for orders AI agents place. Kept in the Commerce settings store.',
+			'type' => 'dropdown',
+			'choices' => method_exists(KenedoPlatform::p(), 'getHostAgentShippingMethods') ? array('' => KText::_('AGENT_HOST_METHOD_NONE', 'None')) + KenedoPlatform::p()->getHostAgentShippingMethods() : array('' => ''),
+			'choicesAreSiteData' => true, // the host shop's own payment/shipping methods - not in generated schemas
+			'default' => '',
+			'appliesWhen' => array('agent_host_orders' => '1'),
+			'positionForm' => 1199,
+		);
+
+		// The same for the purchase orders of purchasing systems (PunchOut), with methods of their own
+		// (ConfigboxCommerce2Settings::purchaseOrdersBecomeHostOrders()).
+		$propDefs['punchout_host_orders'] = $hostOrderSetting + array(
+			'name' => 'punchout_host_orders',
+			'label' => KText::_('PUNCHOUT_HOST_ORDERS_LABEL', 'Purchase orders become shop orders'),
+			'tooltip' => KText::_('PUNCHOUT_HOST_ORDERS_HINT', 'Yes: a purchase order a customer\'s purchasing system sends for a transferred cart becomes a shop order right away, at the prices that were transferred, with the payment and shipping method below. No: purchase orders are refused, and the carts still go back to the purchasing system.'),
+			'apiTitle' => 'Purchase orders from purchasing systems become shop orders',
+			'apiDescription' => 'Magento only. `1`: a cXML OrderRequest for a PunchOut cart becomes a Magento order, with `punchout_host_payment_method` and `punchout_host_shipping_method`; it needs both. `0` (default): an OrderRequest is answered 450. Kept in the Commerce settings store, not in the settings table.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm' => 1199.1,
+		);
+
+		$propDefs['punchout_host_payment_method'] = $hostOrderSetting + array(
+			'name' => 'punchout_host_payment_method',
+			'label' => KText::_('PUNCHOUT_HOST_PAYMENT_LABEL', 'Payment method for purchase orders'),
+			'tooltip' => KText::_('PUNCHOUT_HOST_PAYMENT_HINT', 'One of the shop\'s payment methods that need no customer at the screen. "Purchase Order" keeps the customer\'s order number with the payment.'),
+			'apiTitle' => 'Payment method for purchase orders',
+			'apiDescription' => 'Magento only. The code of an enabled offline payment method used for the orders purchasing systems send; with `purchaseorder` the order number of the purchasing system is the purchase order number. Kept in the Commerce settings store.',
+			'type' => 'dropdown',
+			'choices' => $propDefs['agent_host_payment_method']['choices'],
+			'choicesAreSiteData' => true, // the host shop's own payment/shipping methods - not in generated schemas
+			'default' => '',
+			'appliesWhen' => array('punchout_host_orders' => '1'),
+			'positionForm' => 1199.2,
+		);
+
+		$propDefs['punchout_host_shipping_method'] = $hostOrderSetting + array(
+			'name' => 'punchout_host_shipping_method',
+			'label' => KText::_('PUNCHOUT_HOST_SHIPPING_LABEL', 'Shipping method for purchase orders'),
+			'tooltip' => KText::_('PUNCHOUT_HOST_SHIPPING_HINT', 'The shipping method these orders are sent with. The purchasing system sees the prices of the cart only: what this method costs is added to the shop order and is not part of the purchase order.'),
+			'apiTitle' => 'Shipping method for purchase orders',
+			'apiDescription' => 'Magento only. The carrier_method code (e.g. `freeshipping_freeshipping`) used for the orders purchasing systems send. Its cost comes on top of the purchase order\'s total. Kept in the Commerce settings store.',
+			'type' => 'dropdown',
+			'choices' => $propDefs['agent_host_shipping_method']['choices'],
+			'choicesAreSiteData' => true, // the host shop's own payment/shipping methods - not in generated schemas
+			'default' => '',
+			'appliesWhen' => array('punchout_host_orders' => '1'),
+			'positionForm' => 1199.3,
+		);
+
+		$propDefs['agent_notify_emails'] = $agentKeyValue + array(
+			'name' => 'agent_notify_emails',
+			'label' => KText::_('AGENT_NOTIFY_LABEL', 'Who is told about requests and waiting agent orders'),
+			'tooltip' => KText::_('AGENT_NOTIFY_HINT', 'E-mail addresses, one per line. Each of them gets an e-mail when a customer asks to use an AI agent and when an agent order waits for your approval. Leave empty to use the addresses that are told about new sales partner requests.'),
+			'apiTitle' => 'Recipients of AI agent requests and waiting agent orders (before 3.8.150)',
+			'apiDescription' => 'Since 3.8.150 the addresses of the accounts in the row `ai_agent` of `approval_recipients`, separated by line breaks; writing it sets the rows `ai_agent`, `agent_order` and `machine_access` (an address of no account is refused, 3.8.285). Empty: those of the row `default` are told. Kept for clients of before - use `approval_recipients`.',
+			'type' => 'string',
+			'options' => 'USE_TEXTAREA',
+			'rows' => 3,
+			// Replaced by the recipients in the group Approvals (approval_recipients).
+			'invisible' => true,
+			'positionForm' => 1200,
+		);
+
+		$propDefs['agent_request_approver'] = $agentKeyValue + array(
+			'name' => 'agent_request_approver',
+			'label' => KText::_('AGENT_APPROVER_LABEL', 'Who decides requests to use an AI agent'),
+			'tooltip' => KText::_('AGENT_APPROVER_HINT', 'Store staff: the addresses above are told, and staff decide under Account requests. The customer\'s regional sales manager: the manager of the customer\'s company is told by e-mail, sees the request in their own Account requests and decides it there - for a sales partner\'s people the manager of the sales partner, for a direct customer the manager of their company. Where the company has no regional sales manager, or the manager no e-mail address, the request goes to the addresses above, and staff decide. Staff can always decide every request. A manager also needs the permission to approve and decline account requests (Sales partners, Regional sales managers may).'),
+			'apiTitle' => 'Who decides requests to use an AI agent',
+			'apiDescription' => 'Who is told about a request to use an AI agent and decides it: `staff` (default) - the recipients in `agent_notify_emails`; `manager` - the regional sales manager of the account\'s company (falls back to `staff` where the company has none or the manager has no e-mail address). Kept in the Commerce settings store, not in the settings table.',
+			'type' => 'dropdown',
+			'choices' => ConfigboxAgentAccess::getApprovers(),
+			'default' => 'staff',
+			'required' => 1,
+			'positionForm' => 1201,
+		);
+
+		// Webhooks customers and sales partners set up themselves in the AI agents tab, for whoever may
+		// use AI agents and API keys. @see ConfigboxCustomerWebhooks
+		$propDefs['customer_webhooks'] = $agentKeyValue + array(
+			'name' => 'customer_webhooks',
+			'label' => KText::_('CWH_SETTING_LABEL', 'Customers and sales partners may set up webhooks'),
+			'tooltip' => KText::_('CWH_SETTING_HINT', 'Yes: in the AI agents tab of their account, everybody who may use AI agents and API keys can have their own software told about their quotes and orders - quote created, sent with prices, accepted, expired, orders placed, shipped and paid, approvals. Each delivery carries only what that account sees in its own area. They go only to https addresses on the public internet. No: the webhooks customers made stop getting deliveries, and none can be added. Your own webhooks under Automation are not affected. You see the customers\' webhooks under Automation, Customer webhooks, and can pause or delete each.'),
+			'apiTitle' => 'Customer webhooks',
+			'apiDescription' => 'Whether customers and sales partner people may register their own webhooks (AI agents tab, /cbx-api/v1/my/webhooks). `1` (default) or `0`. Needs the account to be allowed AI agents and API keys too. Off, their webhooks get no deliveries and none can be added. Kept in the Commerce settings store, not in the settings table.',
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 1209.2,
+		);
+
+		$propDefs['customer_webhooks_max'] = $agentKeyValue + array(
+			'name' => 'customer_webhooks_max',
+			'label' => KText::_('CWH_SETTING_MAX_LABEL', 'Webhooks per person'),
+			'tooltip' => KText::_('CWH_SETTING_MAX_HINT', 'How many webhooks one person may have. Each webhook gets its own copy of every event it chose, so a small number keeps the work for your server small.'),
+			'apiTitle' => 'Customer webhooks per person',
+			'apiDescription' => 'How many webhooks one customer or sales partner person may have, 1 to 50. Default 5. Kept in the Commerce settings store, not in the settings table.',
+			'type' => 'number',
+			'numberType' => 'integer',
+			'min' => 1,
+			'max' => ConfigboxCustomerWebhooks::MAX_MAX,
+			'default' => ConfigboxCustomerWebhooks::DEFAULT_MAX,
+			'appliesWhen' => array('customer_webhooks' => '1'),
+			'positionForm' => 1209.3,
+		);
+		$propDefs['agent_activity_retention_days'] = array_merge($agentExternal, array(
+			'apiTitle'=>'Agent activity: days kept',
+			'apiDescription'=>'How many days entries of the agent activity log are kept before the clean-up removes them. 0 keeps them for good. Default 90.',
+			'name'=>'agent_activity_retention_days', 'dataType'=>'int unsigned',
+			'label'=>KText::_('AGENTLOG_SETTING_RETENTION', 'Keep agent activity for this many days'),
+			'tooltip'=>KText::_('AGENTLOG_SETTING_RETENTION_TOOLTIP', 'Entries older than this are removed by the regular clean-up, from your list and from the customers. Shorter keeps less about your customers, longer answers what an assistant did last quarter. 0 keeps them for good. Quotes and orders themselves are not touched by this.'),
+			'type'=>'number',
+			'min'=>0,
+			'default'=>90,
+			'positionForm'=>1185,
+		));
+
+		$propDefs['agent_log_detail_retention_days'] = array_merge($agentExternal, array(
+			'apiTitle'=>'Agent activity: days the finest entries are kept',
+			'apiDescription'=>'How many days the entries only the third recording choice writes (single configurator selections, previews, look-ups) are kept. 0 keeps them as long as the rest; never longer than the rest. Default 14.',
+			'name'=>'agent_log_detail_retention_days', 'dataType'=>'int unsigned',
+			'label'=>KText::_('AGENTLOG_SETTING_DETAIL_RETENTION', 'Agent activity data retention time'),
+			'tooltip'=>KText::_('AGENTLOG_SETTING_DETAIL_RETENTION_TOOLTIP', 'Applies to the finest entries only - each selection, previews and everything an assistant merely looked at. There are many of them and they are rarely asked about after a few days, so they can go sooner than the rest. 0 keeps them as long as everything else.'),
+			'type'=>'number',
+			'unit'=>KText::_('COMMERCE2_UNIT_DAYS', 'days'),
+			'min'=>0,
+			'default'=>14,
+			'positionForm'=>1190,
+		));
+
+		// THE AGENT COMMERCE PROTOCOLS - checkouts by AI agent platforms (ACP, UCP; AP2 mandates) and the
+		// agent signatures of Visa, Mastercard and Web Bot Auth. All off by default. @see ConfigboxAgentCommerce
+		// Where the host routes /.well-known/acp.json, /.well-known/ucp and /cbx-api/acp|ucp/....
+		$agentCommercePlatforms = array('platforms' => array('joomla', 'wordpress', 'magento2'));
+		// Paying with a credential: not where the host runs checkout (ConfigboxAgentPaymentHandlers).
+		$agentPaymentPlatforms = array('platforms' => array('joomla', 'wordpress'));
+
+		$hostCheckout = ConfigboxCommerce2Settings::hostOwnsCheckout();
+
+		$propDefs['acp_enabled'] = $agentCommercePlatforms + $agentKeyValue + array(
+			'name' => 'acp_enabled',
+			'label' => KText::_('AGENTCOM_SETTING_ACP', 'Agentic Commerce Protocol (ACP)'),
+			'tooltip' => $hostCheckout
+				? KText::_('AGENTCOM_SETTING_ACP_HINT_HOST', 'The checkout protocol of OpenAI and Stripe. On: platforms can open checkouts for a customer account they linked, the store publishes /.well-known/acp.json and a product feed, and orders are placed as shop orders on invoice with a purchase order number.')
+				: KText::_('AGENTCOM_SETTING_ACP_HINT', 'The checkout protocol of OpenAI and Stripe. On: platforms can open checkouts for a customer account they linked, the store publishes /.well-known/acp.json and a product feed, orders can be placed on invoice with a purchase order number, and agents pay by card through the payment providers that take delegated payments (see Payment methods for AI agents below).'),
+			'apiTitle' => 'Agentic Commerce Protocol',
+			'apiDescription' => '`1`: the ACP endpoints answer (/.well-known/acp.json, /cbx-api/acp/checkout_sessions, the product feed). `0` (default): they answer 404. Kept in the Commerce settings store.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm' => 1201.5,
+		);
+
+		$propDefs['ucp_enabled'] = $agentCommercePlatforms + $agentKeyValue + array(
+			'name' => 'ucp_enabled',
+			'label' => KText::_('AGENTCOM_SETTING_UCP', 'Universal Commerce Protocol (UCP)'),
+			'tooltip' => $hostCheckout
+				? KText::_('AGENTCOM_SETTING_UCP_HINT_HOST', 'The commerce protocol of Google and partners. On: the store publishes its business profile at /.well-known/ucp with its signing key, platforms check out for a linked customer account, the store\'s payment terms are offered, and orders are placed as shop orders on invoice.')
+				: KText::_('AGENTCOM_SETTING_UCP_HINT', 'The commerce protocol of Google and partners. On: the store publishes its business profile at /.well-known/ucp with its signing key, platforms check out for a linked customer account, the store\'s payment terms are offered, orders are placed on invoice, and agents pay with Google Pay, Stripe or card network tokens through the payment providers that take them (see Payment methods for AI agents below).'),
+			'apiTitle' => 'Universal Commerce Protocol',
+			'apiDescription' => '`1`: the UCP endpoints answer (/.well-known/ucp, /cbx-api/ucp/checkout-sessions, /cbx-api/ucp/orders). `0` (default): they answer 404. Kept in the Commerce settings store.',
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm' => 1202,
+		);
+
+		$propDefs['ap2_enabled'] = $agentCommercePlatforms + $agentKeyValue + array(
+			'name' => 'ap2_enabled',
+			'label' => KText::_('AGENTCOM_SETTING_AP2', 'Require AP2 mandates for UCP checkouts'),
+			'tooltip' => KText::_('AGENTCOM_SETTING_AP2_HINT', 'Agent Payments Protocol. On: the store signs every checkout it offers, and a checkout is completed only with the buyer\'s checkout mandate for exactly that offer - the proof that the agent was allowed to buy. The mandate is kept with the order.'),
+			'apiTitle' => 'AP2 checkout mandates',
+			'apiDescription' => '`1`: UCP checkouts carry ap2.merchant_authorization and completing needs ap2.checkout_mandate (AP2 v0.2). `0` (default): no mandates. Kept in the Commerce settings store.',
+			'type' => 'boolean',
+			'default' => 0,
+			'appliesWhen' => array('ucp_enabled' => '1'),
+			'positionForm' => 1203,
+		);
+
+		$propDefs['agent_invoice_for'] = $agentCommercePlatforms + $agentKeyValue + array(
+			'name' => 'agent_invoice_for',
+			'label' => KText::_('AGENTCOM_SETTING_INVOICE_FOR', 'Who may buy on invoice through these protocols'),
+			'tooltip' => KText::_('AGENTCOM_SETTING_INVOICE_FOR_HINT', 'An agent completes a checkout with the buyer\'s purchase order number; the order is invoiced to the account. Choose which accounts may do that. The others can prepare a checkout, and complete the order in the shop.'),
+			'apiTitle' => 'Invoice through agent commerce protocols',
+			'apiDescription' => '`companies` (default: company and sales partner accounts), `everyone`, or `nobody`. Kept in the Commerce settings store.',
+			'type' => 'dropdown',
+			'choices' => ConfigboxAgentCommerce::getInvoiceAudiences(),
+			'default' => ConfigboxAgentCommerce::INVOICE_COMPANIES,
+			'positionForm' => 1204,
+		);
+
+		$propDefs['agent_payment_terms'] = $agentCommercePlatforms + $agentKeyValue + array(
+			'name' => 'agent_payment_terms',
+			'label' => KText::_('AGENTCOM_SETTING_TERMS', 'Payment terms announced to agents'),
+			'tooltip' => KText::_('AGENTCOM_SETTING_TERMS_HINT', 'What the protocols tell an agent about when an invoice is due. Your invoices themselves are not changed by this.'),
+			'apiTitle' => 'Payment terms for agent commerce',
+			'apiDescription' => '`immediate`, `net_15`, `net_30` (default), `net_60` or `net_90`. Announced in ACP checkouts and as UCP payment terms; a longer term an agent asks for is refused. Kept in the Commerce settings store.',
+			'type' => 'dropdown',
+			'choices' => ConfigboxAgentCommerce::getPaymentTermChoices(),
+			'default' => 'net_30',
+			'positionForm' => 1205,
+		);
+
+		// Delegated payments: an agent pays with a credential the buyer granted it (ACP shared payment
+		// token, Google Pay token, card network agent token). WHICH handlers are offered is derived from
+		// the published payment providers (ConfigboxAgentPaymentHandlers), never configured here; these
+		// switches only narrow it. Positions 1205.x: the group's integer slots are all taken.
+		$propDefs['agent_card_payments'] = $agentPaymentPlatforms + $agentKeyValue + array(
+			'name' => 'agent_card_payments',
+			'label' => KText::_('AGENTPAY_SETTING_ENABLED', 'AI agents may pay'),
+			'tooltip' => KText::_('AGENTPAY_SETTING_ENABLED_HINT', 'On: an agent completing a checkout can pay with a payment credential the buyer gave it - a card token, Google Pay or a card network agent token - through your payment providers that take them. The order is placed and charged at once. Off: agents can only order on invoice.'),
+			'apiTitle' => 'Agent payments',
+			'apiDescription' => '`1` (default): ACP and UCP offer the payment handlers derived from the published payment providers that charge delegated credentials, and completing a checkout with one charges it. `0`: only invoice is offered. Kept in the Commerce settings store.',
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 1205.1,
+		);
+
+		$propDefs['agent_network_tokens'] = $agentPaymentPlatforms + $agentKeyValue + array(
+			'name' => 'agent_network_tokens',
+			'label' => KText::_('AGENTPAY_SETTING_NETWORK_TOKENS', 'Card network agent tokens'),
+			'tooltip' => KText::_('AGENTPAY_SETTING_NETWORK_TOKENS_HINT', 'Visa Intelligent Commerce and Mastercard Agent Pay give an agent a card token with a one-time cryptogram. Your store receives the token itself and passes it to the payment provider, which brings your server into PCI DSS scope (SAQ D). Turn it on only when your payment provider has enabled network tokens for your account.'),
+			'apiTitle' => 'Card network agent tokens',
+			'apiDescription' => '`1`: UCP offers a `<store>.network_token` handler when a published payment provider charges network tokens. `0` (default): not offered. Kept in the Commerce settings store.',
+			'type' => 'boolean',
+			'default' => 0,
+			'appliesWhen' => array('agent_card_payments' => '1'),
+			'positionForm' => 1205.2,
+		);
+
+		$propDefs['google_pay_merchant_id'] = $agentPaymentPlatforms + $agentKeyValue + array(
+			'name' => 'google_pay_merchant_id',
+			'label' => KText::_('AGENTPAY_SETTING_GPAY_MERCHANT', 'Google Pay merchant ID'),
+			'tooltip' => KText::_('AGENTPAY_SETTING_GPAY_MERCHANT_HINT', 'From the Google Pay and Wallet Console. Google Pay needs it in live mode; in test mode it can stay empty.'),
+			'apiTitle' => 'Google Pay merchant ID',
+			'apiDescription' => 'The merchant id announced in the UCP com.google.pay handler (merchant_info.merchant_id). Optional in test mode. Kept in the Commerce settings store.',
+			'type' => 'string',
+			'size' => 40,
+			'appliesWhen' => array('agent_card_payments' => '1'),
+			'positionForm' => 1205.3,
+		);
+
+		$propDefs['agent_signatures'] = $agentCommercePlatforms + $agentKeyValue + array(
+			'name' => 'agent_signatures',
+			'label' => KText::_('AGENTCOM_SETTING_SIGNATURES', 'Signed AI agents'),
+			'tooltip' => KText::_('AGENTCOM_SETTING_SIGNATURES_HINT', 'Visa Trusted Agent Protocol, Mastercard Agent Pay and Web Bot Auth (ChatGPT, Cloudflare) sign an agent\'s requests, so the store can tell which agent is calling. Checked: a valid signature is recorded in the agent activity log and on the checkout, a bad one is refused. Required: checkouts through ACP and UCP are refused without a valid signature.'),
+			'apiTitle' => 'Agent signatures',
+			'apiDescription' => '`off` (default), `verify` (check signed requests, refuse bad ones, record the agent) or `require` (ACP and UCP checkouts need a valid RFC 9421 signature). Kept in the Commerce settings store.',
+			'type' => 'dropdown',
+			'choices' => ConfigboxAgentSignature::getModes(),
+			'default' => ConfigboxAgentSignature::MODE_OFF,
+			'positionForm' => 1206,
+		);
+
+		$propDefs['agent_key_directories'] = $agentCommercePlatforms + $agentKeyValue + array(
+			'name' => 'agent_key_directories',
+			'label' => KText::_('AGENTCOM_SETTING_DIRECTORIES', 'Agent key directories you trust'),
+			'tooltip' => KText::_('AGENTCOM_SETTING_DIRECTORIES_HINT', 'One https address per line: where the keys of the agents you recognise are published, for example https://chatgpt.com/.well-known/http-message-signatures-directory, the key directory Mastercard or Visa gave you ({keyid} in an address is replaced with the key asked for). Keys are only ever fetched from these addresses.'),
+			'apiTitle' => 'Trusted agent key directories',
+			'apiDescription' => 'https URLs of JWK sets (Web Bot Auth key directories, UCP profiles), one per line; {keyid} is replaced with the key id for a store with one address per key. Only these are fetched. Kept in the Commerce settings store.',
+			'type' => 'string',
+			'options' => 'USE_TEXTAREA',
+			'rows' => 3,
+			'appliesWhen' => array('agent_signatures' => array('verify', 'require')),
+			'positionForm' => 1207,
+		);
+
+		$propDefs['agent_commerce_setup'] = $agentCommercePlatforms + array(
+			'name' => 'agent_commerce_setup',
+			'label' => KText::_('AGENTCOM_SETTING_SETUP', 'Addresses for agent platforms'),
+			'type' => 'agentcommercesetup',
+			'apiTitle' => 'Agent commerce addresses',
+			'apiDescription' => 'Layout only: the discovery documents and endpoints of the agent commerce protocols.',
+			'positionForm' => 1208,
+		);
+
+		$propDefs['agent_end'] = array(
+			'name'=>'agent_end',
+			'type'=>'groupend',
+			'positionForm'=>1210,
+		);
+
+		// ---------------------------------------------------------------------------------------
+		// The back-office authoring assistant - the panel in the ADMIN that builds catalogs when an
+		// admin describes them. Its own table (#__configbox_config_admin_assistant, migration
+		// 3.8.34) for the same reason as the two groups above.
+		//
+		// It is none of the three neighbours it could be confused with: the AI group configures the
+		// advisor panel your CUSTOMERS see, the agent group configures the door customers connect
+		// their OWN assistants to, and the back-office MCP server is reached with a token and is not
+		// configurable here at all. This one is the assistant YOU talk to, inside your own admin.
+		//
+		// The Anthropic key is deliberately not repeated here - the field in the AI group above is
+		// the store's one key, and both assistants read it.
+		//
+		// Its own position range (3700+) rather than fields appended to the AI group: a propdef
+		// positioned inside another group's groupstart..groupend range renders inside THAT group,
+		// which for a collapsed group means a setting nobody can find.
+		//
+		// @see ConfigboxAdminAssistantHelper
+		// @see docs/internal/specs/com_configbox_authoring_assistant_proposal.md
+		// ---------------------------------------------------------------------------------------
+
+		$adminAssistantExternal = array(
+			'storeExternally' => 1,
+			'foreignTableName' => '#__configbox_config_admin_assistant',
+			'foreignTableAlias' => 'config_admin_assistant',
+			'foreignTableKey' => 'config_id',
+		);
+
+		$propDefs['ai_admin_start'] = array(
+			'name'=>'ai_admin_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('AI_BACKEND_ASSISTANT_TITLE', 'AI Backend Assistant'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>1220,
+		);
+
+		$propDefs['ai_admin_enabled'] = array_merge($adminAssistantExternal, array(
+			'name'=>'ai_admin_enabled',
+			'label'=>KText::_('Enable the authoring assistant'),
+			'tooltip'=>KText::_('Adds an assistant panel to every ConfigBox admin screen. Describe a product and it builds it - pages, questions, answers, rules and prices - showing each step and opening what it just changed. It writes to your live store immediately and there is no undo, so it is off until you switch it on. It also needs the Anthropic API key from the AI group above. Only users who may manage ConfigBox can see or use it.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			'positionForm'=>1230,
+		));
+
+		$propDefs['ai_admin_model'] = array_merge($adminAssistantExternal, array(
+			'name'=>'ai_admin_model',
+			'label'=>KText::_('Model'),
+			'tooltip'=>KText::_('Building a product is long work with many steps in a row. Smaller models lose the thread of a twenty-step build more often; the setting is here for simple catalogs and for trying.'),
+			'type'=>'dropdown',
+			// AN EMPTY VALUE IS A REAL CHOICE, and it is listed as one. The settings row exists on every
+			// install before anyone opens this group, so the column starts empty - and an edit form
+			// renders what it loaded, never the declared default, which showed "- none selected -"
+			// for a store that was in fact running Sonnet. getSettings() has always read empty as the
+			// recommended model; this says so in the form.
+			'choices'=>array(
+				'' => KText::_('Recommended - currently Claude Sonnet 5'),
+				'claude-sonnet-5' => KText::_('Claude Sonnet 5 (recommended)'),
+				'claude-haiku-4-5-20251001' => KText::_('Claude Haiku 4.5 (cheapest; least reliable over long builds)'),
+				'claude-opus-5' => KText::_('Claude Opus 5 (most capable, most expensive)'),
+			),
+			'default'=>'claude-sonnet-5',
+			'positionForm'=>1240,
+		));
+
+		$propDefs['ai_admin_reach'] = array_merge($adminAssistantExternal, array(
+			'name'=>'ai_admin_reach',
+			'label'=>KText::_('What the assistant may change'),
+			'tooltip'=>KText::_('Deliberately narrower than what you can change by hand. Anyone who can open this panel could already edit a tax rate themselves; the point is that a conversation about building a product should not be one misread sentence away from doing so. Catalog covers everything the assistant exists for. Code calculations are outside all three - PHP the engine runs is not something a dropdown grants.'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				'catalog'    => KText::_('Products, pages, questions, answers, rules and prices (recommended)'),
+				'store'      => KText::_('The above, plus store settings, tax, shipping and payment'),
+				'everything' => KText::_('Everything an administrator can change, apart from code calculations'),
+			),
+			'default'=>'catalog',
+			'positionForm'=>1250,
+		));
+
+		$propDefs['ai_admin_follow_along'] = array_merge($adminAssistantExternal, array(
+			'name'=>'ai_admin_follow_along',
+			'label'=>KText::_('Let the assistant move your screen'),
+			'tooltip'=>KText::_('While the assistant works, your admin screen follows it to whatever it has just built or changed, so you watch the work happen in the real interface instead of reading about it. Each step is listed with a link either way, and the panel has its own switch for this that you can flip mid-conversation.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1260,
+		));
+
+		$propDefs['ai_admin_max_tokens'] = array_merge($adminAssistantExternal, array(
+			'name'=>'ai_admin_max_tokens',
+			'label'=>KText::_('Maximum reply length'),
+			'tooltip'=>KText::_('In tokens, roughly three quarters of a word each. It caps ONE step of the assistant\'s work, not the whole job - and a step is a short plan plus the records it writes, so this needs far more room than a chat reply. Too low and a step is cut off before it produces anything, which ends the work with nothing done.'),
+			'type'=>'number',
+			'default'=>'8000',
+			'positionForm'=>1270,
+		));
+
+		$propDefs['ai_admin_snapshot_keep'] = array_merge($adminAssistantExternal, array(
+			'name'=>'ai_admin_snapshot_keep',
+			'label'=>KText::_('Safety copies to keep per product'),
+			'tooltip'=>KText::_('Before the assistant changes a product that already exists, it exports the whole product to a package you can import back. One is kept per conversation turn that touches the product, and older ones are deleted once there are more than this. Packages you exported yourself from the Product Transfer screen are never touched.'),
+			'type'=>'number',
+			'default'=>'10',
+			'positionForm'=>1280,
+		));
+
+		$propDefs['ai_admin_end'] = array(
+			'name'=>'ai_admin_end',
+			'type'=>'groupend',
+			'positionForm'=>1320,
+		);
+
+
+		// Fields that sat outside any group get one, so every field of the form lines up with the
+		// grouped ones (a loose field and a grouped field are indented differently).
+		// Every list in it is Joomla / WordPress / standalone only (Magento owns currencies, tax classes,
+		// salutations and customer groups), so the group is too - on Magento it would be an empty,
+		// clickable heading.
+		$propDefs['reference_lists_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'reference_lists_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('Currencies, Taxes and Salutations'),
+			'toggle'=>true,
+			'defaultState'=>'opened',
+			// Positions are shared by every group of the form: this one starts after Languages and
+			// ends before Countries and regions. Overlapping a neighbour nests it inside.
+			'positionForm'=>50,
+		);
+
+		$propDefs['reference_lists_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'reference_lists_end',
+			'type'=>'groupend',
+			'positionForm'=>70,
+		);
+
+		$this->addScreenLayout($propDefs);
+
+		return $propDefs;
+
+	}
+
+	/**
+	 * The Settings screen's layout on top of the fields: the sections the groups are gathered in,
+	 * the blocks that show only while their feature is switched on, and the one-line notes that say
+	 * so while it is off. Nothing here stores anything - every entry is a 'groupstart', 'groupend' or
+	 * 'note' (form chrome only), plus appliesWhen on three fields of other groups.
+	 *
+	 * HIDE, NOT DISABLE. A feature that is off hides what belongs to it, with a note in its place. A
+	 * hidden GROUP keeps its fields' values (kenedo.js only empties a FIELD it hides), so a block
+	 * is gated by wrapping it in a plain group with the appliesWhen - never by an appliesWhen on
+	 * each field, which would empty the field on the switch's change and store the blank on save.
+	 * The three single fields that are gated in another group (sales partners' website group,
+	 * sign-in step and AI agent access) are callback-stored and skip storing while sales partners
+	 * are off (ConfigboxCommerce2SettingsFields::isDormantPartnerSetting).
+	 *
+	 * The positions below are inside the ranges of the groups they belong to (see the table at the
+	 * top of getPropertyDefinitions); a wrapper's range must not reach over a field of its group that
+	 * has to stay visible.
+	 *
+	 * @param array[] $propDefs
+	 * @see docs/technical/com_configbox_settings_screen.md
+	 */
+	protected function addScreenLayout(&$propDefs) {
+
+		$offNote = KText::_('SETTINGS_FEATURE_OFF_NOTE', 'Switched off. The settings for it show when you switch it on - what you set before is kept.');
+
+		$note = function ($name, $position, $appliesWhen, $text) {
+			return array(
+				'name' => $name,
+				'type' => 'note',
+				'noteText' => hsc($text),
+				'hideAdminLabel' => true,
+				'appliesWhen' => $appliesWhen,
+				'positionForm' => $position,
+			);
+		};
+
+		$block = function ($name, $start, $end, $appliesWhen, $title = '', $notes = '') use (&$propDefs) {
+			$groupStart = array(
+				'name' => $name.'_start',
+				'type' => 'groupstart',
+				'title' => $title,
+				'positionForm' => $start,
+			);
+			if ($title === '') {
+				$groupStart['groupClass'] = 'cb-field-group--plain';
+			}
+			else {
+				$groupStart['toggle'] = true;
+				$groupStart['defaultState'] = 'opened';
+			}
+			if ($appliesWhen) {
+				$groupStart['appliesWhen'] = $appliesWhen;
+			}
+			if ($notes !== '') {
+				$groupStart['notes'] = hsc($notes);
+				$groupStart['showNotes'] = true;
+			}
+			$propDefs[$name.'_start'] = $groupStart;
+			$propDefs[$name.'_end'] = array('name' => $name.'_end', 'type' => 'groupend', 'positionForm' => $end);
+		};
+
+		// --- Feature switches and what they hide --------------------------------------------------
+
+		// Reviews: the notification address only matters with reviews on.
+		$propDefs['reviews_off_note'] = $note('reviews_off_note', 421, array('enable_reviews_products' => '!1'), $offNote);
+		$block('reviews_on', 422, 428, array('enable_reviews_products' => '1'));
+
+		// Quotes: who prices requested quotes. NOT gated on the store's pricing mode - quotes wait for
+		// prices also when a sales partner is set to manual pricing on its record, and for customers
+		// who may not see prices, whatever the store-wide mode says.
+		$block('quote_manual_pricing', 477, 494, array(), KText::_('SETTINGS_MANUAL_PRICING_GROUP', 'When a quote waits for prices'),
+			KText::_('SETTINGS_MANUAL_PRICING_NOTES', 'A quote waits for prices when the store or a sales partner is set to manual pricing, and always for customers who may not see prices. These settings say who prices it.'));
+
+		// Invoicing: everything after the switch.
+		$propDefs['invoicing_off_note'] = $note('invoicing_off_note', 651, array('enable_invoicing' => '!1'), $offNote);
+		$block('invoicing_on', 652, 674, array('enable_invoicing' => '1'));
+
+		// Direct customers and sales partners: their fields were gated before (field by field, with
+		// the dormant-setting guards); what was missing is saying why they are gone.
+		$propDefs['customers_off_note'] = $note('customers_off_note', 721.5, array('customers_enabled' => '!1'),
+			KText::_('SETTINGS_CUSTOMERS_OFF_NOTE', 'You sell through your sales partners only. The settings for direct customers show when you switch them on - what you set before is kept.'));
+		$propDefs['partners_off_note'] = $note('partners_off_note', 741, array('partners_enabled' => '!1'),
+			KText::_('SETTINGS_PARTNERS_OFF_NOTE', 'Sales partners are switched off. Their terms, texts and the other settings show when you switch them on - what you set before is kept.'));
+
+		foreach (array('website_group_partners', 'signin_second_step_partner', 'agent_access_partners') as $partnerKey) {
+			if (isset($propDefs[$partnerKey])) {
+				$propDefs[$partnerKey]['appliesWhen'] = array('partners_enabled' => '1');
+			}
+		}
+
+		// AI configurator assistant: the journal's own settings, and the vendor relay's address.
+		// The rest of the group is NOT gated: the persona, greeting and rules serve the configurator
+		// assistant and the product finder alike (two switches - appliesWhen cannot say "either"), and
+		// the API key serves every AI feature, the back-office assistant included.
+		$block('ai_journal', 995, 1055, array(), KText::_('SETTINGS_AI_JOURNAL_GROUP', 'Conversation journal and recommendations'));
+		$propDefs['ai_journal_off_note'] = $note('ai_journal_off_note', 1001, array('ai_journal_enabled' => '!1'), $offNote);
+		$block('ai_journal_on', 1002, 1022, array('ai_journal_enabled' => '1'));
+		$block('ai_vendor_relay', 1058, 1066, array(), KText::_('SETTINGS_AI_RELAY_GROUP', 'Vendor recommendations'));
+		$propDefs['ai_vendor_relay_off_note'] = $note('ai_vendor_relay_off_note', 1061, array('ai_vendor_relay' => '!1'), $offNote);
+		$block('ai_vendor_relay_on', 1061.5, 1065, array('ai_vendor_relay' => '1'));
+
+		// Customers' AI assistants: everything after the switch - the protocols need it too
+		// (ConfigboxAgentCommerce::isEnabled). In four blocks, so the group reads in parts.
+		$propDefs['agent_off_note'] = $note('agent_off_note', 1120.5, array('agent_enabled' => '!1'),
+			KText::_('SETTINGS_AGENTS_OFF_NOTE', 'Customers cannot connect AI assistants, and agent platforms cannot check out. The settings for it show when you switch it on - what you set before is kept.'));
+		$block('agent_on', 1121, 1209.5, array('agent_enabled' => '1'));
+		$block('agent_who', 1122, 1172, array(), KText::_('SETTINGS_AGENT_WHO_GROUP', 'Who may connect, and what assistants may do'));
+		$block('agent_activity', 1175, 1193, array(), KText::_('SETTINGS_AGENT_ACTIVITY_GROUP', 'Activity and journal'));
+		$block('agent_orders', 1194, 1201.2, array(), KText::_('SETTINGS_AGENT_ORDERS_GROUP', 'Orders placed by AI agents'));
+		$block('agent_platforms', 1201.3, 1209, array(), KText::_('SETTINGS_AGENT_PLATFORMS_GROUP', 'Agent platforms (ACP, UCP)'));
+		$propDefs['agent_platforms_start']['platforms'] = $propDefs['agent_platforms_end']['platforms'] = array('joomla', 'wordpress', 'magento2');
+		$block('agent_webhooks', 1209.1, 1209.4, array(), KText::_('SETTINGS_AGENT_WEBHOOKS_GROUP', 'Webhooks of customers and sales partners'));
+		// Switched on without a (valid) method is closed too, which appliesWhen cannot tell: then the note stays.
+		$propDefs['agent_platforms_host_note'] = $note('agent_platforms_host_note', 1201.4, ConfigboxCommerce2Settings::agentsMayPlaceHostOrders() ? array('agent_host_orders' => '!1') : array(),
+			KText::_('SETTINGS_AGENT_PLATFORMS_HOST_NOTE', 'Agent platforms can check out only while AI agents may place shop orders: switch that on under Orders placed by AI agents, with a payment and a shipping method.'));
+		$propDefs['agent_platforms_host_note']['platforms'] = array('magento2');
+
+		// The back-office assistant: everything after the switch.
+		$propDefs['ai_admin_off_note'] = $note('ai_admin_off_note', 1231, array('ai_admin_enabled' => '!1'), $offNote);
+		$block('ai_admin_on', 1232, 1318, array('ai_admin_enabled' => '1'));
+
+		// IP geolocation: everything after the switch.
+		$propDefs['geolocation_off_note'] = $note('geolocation_off_note', 1406, array('enable_geolocation' => '!1'), $offNote);
+		$block('geolocation_on', 1407, 1423, array('enable_geolocation' => '1'));
+
+		// --- The licence (ConfigboxLicense) -------------------------------------------------------
+		// The groups of an add-on the licence lacks are hidden, with one note in their place that says
+		// so and leads to the licence screen. Hidden, never left out: the definitions stay (the settings
+		// API, the schemas and the generated types keep them), the values are kept and still accepted -
+		// they are data, with no effect while the add-on is off.
+		$licenceGroups = array(
+			ConfigboxLicense::ADDON_PORTAL => array('sales_partners'),
+			ConfigboxLicense::ADDON_AI => array('ai', 'agent', 'ai_admin'),
+			ConfigboxLicense::ADDON_BOM => array('materials'),
+		);
+
+		foreach ($licenceGroups as $addon => $groups) {
+
+			if (ConfigboxLicense::has($addon)) {
+				continue;
+			}
+
+			foreach ($groups as $i => $group) {
+
+				if (!isset($propDefs[$group.'_start'])) {
+					continue;
+				}
+
+				$propDefs[$group.'_start']['invisible'] = true;
+
+				if ($i > 0) {
+					continue;
+				}
+
+				$notice = ConfigboxLicense::getNotLicensedNotice($addon);
+				$propDefs[$group.'_licence_note'] = $note($group.'_licence_note', $propDefs[$group.'_start']['positionForm'] - 0.01, array(), $notice['title'].'. '.KText::_('LICENCE_SETTINGS_NOTE', 'Its settings show when it is in your licence - what you set before is kept.'));
+				$propDefs[$group.'_licence_note']['noteLinkUrl'] = ConfigboxLicense::getLicenceScreenLink();
+				$propDefs[$group.'_licence_note']['noteLinkText'] = KText::_('LICENCE_OPEN_SCREEN', 'Licence and add-ons');
+				if (isset($propDefs[$group.'_start']['platforms'])) {
+					$propDefs[$group.'_licence_note']['platforms'] = $propDefs[$group.'_start']['platforms'];
+				}
+			}
+		}
+
+		// Classic checkout: its settings stay where they are while Commerce is on (a store may go back),
+		// with one line at the top that says they are not used. Commerce's mode is no field of this form,
+		// so appliesWhen cannot see it - the note is there or not from here. On = evaluation or live
+		// (Martin: shown while Commerce mode is on).
+		$propDefs['classic_checkout_live_note'] = $note('classic_checkout_live_note', 681, array(),
+			KText::_('SETTINGS_CLASSIC_CHECKOUT_LIVE_NOTE', 'Not used: the new Commerce checkout is switched on. These settings apply only to the classic checkout.'));
+		$propDefs['classic_checkout_live_note']['platforms'] = array('joomla', 'wordpress', 'standalone');
+		$propDefs['classic_checkout_live_note']['invisible'] = !ConfigboxCommerce2Settings::isEnabled();
+		if (ConfigboxBackOfficePermissions::mayOpenController('commerce2switch')) {
+			$propDefs['classic_checkout_live_note']['noteLinkUrl'] = KLink::getRoute('index.php?option=com_configbox&controller=commerce2switch', false);
+			$propDefs['classic_checkout_live_note']['noteLinkText'] = KText::_('SETTINGS_CLASSIC_CHECKOUT_LIVE_LINK', 'Commerce switch');
+		}
+
+		// --- Sections ------------------------------------------------------------------------------
+		//
+		// Each section starts at the group named here and runs to the next section's group. Its
+		// heading goes above the first group of it that shows on this platform, so a section never
+		// loses its heading to a WordPress-only or Commerce-only group - and a section with no group
+		// to show has none.
+
+		$commerceOff = !ConfigboxCommerce2Settings::isEnabled();
+		$commerceNote = '';
+		if ($commerceOff) {
+			$commerceNote = hsc(KText::_('SETTINGS_COMMERCE_OFF_NOTE', 'Quotes, sales partners, direct customers, invitations and approvals belong to Commerce, which is switched off. Their settings show here when you switch it on.'));
+			if (ConfigboxBackOfficePermissions::mayOpenController('commerce2switch')) {
+				$commerceNote .= ' <a class="cb-form-section-note-link" href="'.hsc(KLink::getRoute('index.php?option=com_configbox&controller=commerce2switch', false)).'">'.hsc(KText::_('SETTINGS_COMMERCE_OFF_LINK', 'Switch on Commerce')).'</a>';
+			}
+		}
+
+		$sections = self::getScreenSections();
+
+		$notes = array(
+			'selling' => $commerceNote,
+			'customers' => $commerceNote,
+		);
+
+		$topLevelGroups = array();
+		$sorted = $propDefs;
+		uasort($sorted, array('KenedoModel', 'sortProperties'));
+		$depth = 0;
+		foreach ($sorted as $key => $propDef) {
+			if ($propDef['type'] == 'groupstart') {
+				if ($depth == 0) {
+					$topLevelGroups[] = $key;
+				}
+				$depth++;
+			}
+			elseif ($propDef['type'] == 'groupend') {
+				$depth = max(0, $depth - 1);
+			}
+		}
+
+		$sectionOfGroup = array();
+		$current = '';
+		$firstGroups = array();
+		foreach ($sections as $sectionKey => $section) {
+			$firstGroups[$section['firstGroup']] = $sectionKey;
+		}
+		foreach ($topLevelGroups as $groupKey) {
+			if (isset($firstGroups[$groupKey])) {
+				$current = $firstGroups[$groupKey];
+			}
+			$sectionOfGroup[$groupKey] = $current;
+		}
+
+		$platform = KenedoPlatform::getName();
+		$headed = array();
+		foreach ($topLevelGroups as $groupKey) {
+			$sectionKey = $sectionOfGroup[$groupKey];
+			if ($sectionKey === '' || isset($headed[$sectionKey])) {
+				continue;
+			}
+			$groupDef = $propDefs[$groupKey];
+			$onPlatform = !isset($groupDef['platforms']) || !is_array($groupDef['platforms']) || in_array($platform, $groupDef['platforms'], true);
+			if (!$onPlatform || !empty($groupDef['invisible'])) {
+				continue;
+			}
+			$headed[$sectionKey] = true;
+			$propDefs[$groupKey]['sectionKey'] = $sectionKey;
+			$propDefs[$groupKey]['sectionTitle'] = $sections[$sectionKey]['title'];
+			$propDefs[$groupKey]['sectionIntro'] = $sections[$sectionKey]['intro'];
+			if (!empty($notes[$sectionKey])) {
+				$propDefs[$groupKey]['sectionNote'] = $notes[$sectionKey];
+			}
+		}
+
+	}
+
+	/**
+	 * The sections of the Settings screen, in order: key => title, intro and the group each starts
+	 * with. The keys are what the section headings carry (data-section, id cb-form-section-<key>).
+	 *
+	 * @return array[]
+	 */
+	public static function getScreenSections() {
+		return array(
+			'basics' => array(
+				'title' => KText::_('SETTINGS_SECTION_BASICS', 'Store basics'),
+				'intro' => KText::_('SETTINGS_SECTION_BASICS_INTRO', 'Languages, time zones, currencies and taxes, and the countries you sell to.'),
+				'firstGroup' => 'wp_urls_start',
+			),
+			'catalog' => array(
+				'title' => KText::_('SETTINGS_SECTION_CATALOG', 'Configurator and catalog'),
+				'intro' => KText::_('SETTINGS_SECTION_CATALOG_INTRO', 'How the configurator behaves, and what your products, questions and answers carry.'),
+				'firstGroup' => 'configuration_start',
+			),
+			'selling' => array(
+				'title' => KText::_('SETTINGS_SECTION_SELLING', 'Quotes and prices'),
+				'intro' => KText::_('SETTINGS_SECTION_SELLING_INTRO', 'How quotes get their prices, and what the quote and order pages show.'),
+				'firstGroup' => 'quotes_start',
+			),
+			'checkout' => array(
+				'title' => KText::_('SETTINGS_SECTION_CHECKOUT', 'Checkout and payments'),
+				'intro' => KText::_('SETTINGS_SECTION_CHECKOUT_INTRO', 'Checkout, payment methods, shipping and invoices.'),
+				'firstGroup' => 'checkout_group',
+			),
+			'customers' => array(
+				'title' => KText::_('SETTINGS_SECTION_CUSTOMERS', 'Customers and sales partners'),
+				'intro' => KText::_('SETTINGS_SECTION_CUSTOMERS_INTRO', 'Who buys from you and how they get their accounts: direct customers, sales partners, the customer groups that decide prices and payment, invitations, approvals and signing in.'),
+				'firstGroup' => 'company_accounts_start',
+			),
+			'ai' => array(
+				'title' => KText::_('SETTINGS_SECTION_AI', 'AI assistants'),
+				'intro' => KText::_('SETTINGS_SECTION_AI_INTRO', 'The assistant on your configurator pages, your customers\' own AI assistants, and the assistant in the back office.'),
+				'firstGroup' => 'ai_start',
+			),
+			'connections' => array(
+				'title' => KText::_('SETTINGS_SECTION_CONNECTIONS', 'Connections and tracking'),
+				'intro' => KText::_('SETTINGS_SECTION_CONNECTIONS_INTRO', 'Other systems you connect, search engines and analytics, and where your visitors come from.'),
+				'firstGroup' => 'connectors_start',
+			),
+			'advanced' => array(
+				'title' => KText::_('SETTINGS_SECTION_ADVANCED', 'Licence and maintenance'),
+				'intro' => KText::_('SETTINGS_SECTION_ADVANCED_INTRO', 'Your licence key, clean-up of old data, and tools for looking into problems.'),
+				'firstGroup' => 'sep3',
+			),
+		);
+	}
+
+	/**
+	 * @param int $id
+	 * @param string $languageTag
+	 * @return ConfigboxRecordSettings|ConfigboxSettingsData|null
+	 * @throws Exception
+	 */
+	function getRecord($id, $languageTag = '') {
+		return parent::getRecord($id, $languageTag);
+	}
+
+	/**
+	 * @param array $filters
+	 * @param array $pagination
+	 * @param array $sortSpecs
+	 * @param string $languageTag
+	 * @param bool $countOnly
+	 * @return int|ConfigboxRecordSettings[]
+	 * @throws Exception
+	 */
+	function getRecords($filters = array(), $pagination = array(), $sortSpecs = array(), $languageTag = '', $countOnly = false) {
+		return parent::getRecords($filters, $pagination, $sortSpecs, $languageTag, $countOnly);
+	}
+
+	/**
+	 *
+	 * @return array $tasks Array holding task buttons
+	 */
+	function getDetailsTasks() {
+		$tasks = array();
+		$tasks[] = array('title'=>KText::_('Save'), 	'task'=>'apply', 'primary' => true);
+		return $tasks;
+	}
+	
+}

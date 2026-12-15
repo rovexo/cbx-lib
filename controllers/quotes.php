@@ -1,0 +1,218 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * ConfigboxControllerQuotes — admin CRUD controller for Commerce 2 quotes.
+ * Metadata-driven Kenedo admin controller (list + form rendered from the model's getPropertyDefinitions()).
+ */
+class ConfigboxControllerQuotes extends KenedoController {
+
+	/** @return ConfigboxModelQuote */
+	protected function getDefaultModel() {
+		return KenedoModel::getModel('ConfigboxModelQuote');
+	}
+
+	protected function getDefaultView() {
+		return $this->getDefaultViewList();
+	}
+
+	/** @return ConfigboxViewQuotes */
+	protected function getDefaultViewList() {
+		return KenedoView::getView('ConfigboxViewQuotes');
+	}
+
+	/** @return ConfigboxViewQuote */
+	protected function getDefaultViewForm() {
+		return KenedoView::getView('ConfigboxViewQuote');
+	}
+
+	/**
+	 * Back office, every task. The name carries no `admin` prefix, and without this declaration the
+	 * quote list and form answered an anonymous caller. The storefront's quote area is
+	 * commerce2quotes.
+	 *
+	 * @param string $task
+	 * @return bool
+	 */
+	protected function requiresBackOfficeAccess($task) {
+		return true;
+	}
+
+	/**
+	 * Whether a posted answer on a quote may go ahead: a POST with this session's form token, and - for a
+	 * regional sales manager - a quote of one of their own sales partners (as the quote view narrows them).
+	 * Refuses with a message and the way back to the quote otherwise.
+	 *
+	 * @param int $quoteId
+	 * @return bool
+	 */
+	protected function mayAnswerQuote($quoteId) {
+
+		$refusal = '';
+
+		if (strtoupper((string) (isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '')) !== 'POST' || ConfigboxFormTokenHelper::requestHasValidToken() == false) {
+			$refusal = ConfigboxFormTokenHelper::getRefusalMessage();
+		}
+		else {
+			$quote = ConfigboxQuotePricing::getQuoteRow($quoteId);
+			if (!$quote) {
+				$refusal = KText::_('QUOTE_NOT_FOUND', 'There is no such quote.');
+			}
+			elseif (ConfigboxCommerce2ManagerScope::isRestricted() && !in_array((int) $quote->sales_partner_id, ConfigboxCommerce2ManagerScope::getVisiblePartnerIds(), true)) {
+				$refusal = KText::_('QUOTE_PRICING_NOT_YOUR_PARTNER', 'This quote is not one of your sales partners\' - it is priced by the administration of your store.');
+			}
+		}
+
+		if ($refusal === '') {
+			return true;
+		}
+
+		KenedoPlatform::p()->sendSystemMessage($refusal, 'error');
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes'.($quoteId ? '&task=edit&id='.(int) $quoteId : ''), false));
+		$this->redirect();
+		return false;
+	}
+
+	/**
+	 * Release the prices of a quote that is waiting for them (status `requested`).
+	 *
+	 * Posted from the panel on the quote form: one net unit price per line (prefilled with what the
+	 * calculation says; change it to quote a different price) and the date the quote is valid until.
+	 * The buyer sees prices from here on, and can accept.
+	 */
+	function releasePrices() {
+
+		$quoteId = KRequest::getInt('id');
+
+		if ($this->mayAnswerQuote($quoteId) == false) {
+			return;
+		}
+
+		try {
+			// The one release every page uses (ConfigboxQuotePricing::releasePrices): a discount sent along
+			// is saved first, then the approvals model releases (first decision wins).
+			$discount = (KRequest::getVar('discount_pct', null) !== null) ? KRequest::getString('discount_pct', '') : null;
+			$warning = ConfigboxQuotePricing::releasePrices($quoteId, KRequest::getVar('unit_price', array()), $discount, KRequest::getString('valid_until', ''), true, 'admin');
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_QUOTE_RELEASED', 'The prices are released. The customer can see them now and accept the quote.'), 'notice');
+			if ($warning !== '') {
+				KenedoPlatform::p()->sendSystemMessage($warning, 'warning');
+			}
+		}
+		catch (KenedoValidationException $e) {
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+		}
+		catch (Exception $e) {
+			KLog::log('Releasing quote '.$quoteId.' failed: '.$e->getMessage(), 'error');
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_QUOTE_RELEASE_FAILED', 'The prices could not be released.').' '.$e->getMessage());
+		}
+
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId, false));
+		$this->redirect();
+	}
+
+	/**
+	 * The store's own unit prices of an open quote's lines (`unit_price[<line id>]`; the list price or
+	 * empty puts a line back at its list price) and the quote's discount in percent (`discount_pct`) -
+	 * ConfigboxLinePrices::setStorePrices(). Refused while the store does not let staff set their own
+	 * prices, on a closed quote, and for a regional sales manager outside their partners or without the
+	 * store's leave to release prices.
+	 */
+	function setLinePrices() {
+
+		$quoteId = KRequest::getInt('id');
+
+		if ($this->mayAnswerQuote($quoteId) == false) {
+			return;
+		}
+
+		try {
+			// The same saving as the pricing page and the approvals page (ConfigboxQuotePricing::savePrices).
+			// Below the list price is the store's call - saved, and said (as a warning, not a plain notice).
+			$warning = ConfigboxQuotePricing::savePrices($quoteId, KRequest::getVar('unit_price', array()), KRequest::getString('discount_pct', ''), true, 'admin');
+			KenedoPlatform::p()->sendSystemMessage(($warning !== '') ? $warning : KText::_('LINE_PRICES_SAVED', 'The prices are saved.'), ($warning !== '') ? 'warning' : 'notice');
+		}
+		catch (KenedoValidationException $e) {
+			$messages = array_values($e->getMessagesByField());
+			KenedoPlatform::p()->sendSystemMessage(($e->getMessage() !== '') ? $e->getMessage() : implode(' ', $messages));
+		}
+		catch (Exception $e) {
+			KLog::log('Setting the line prices of quote '.$quoteId.' failed: '.$e->getMessage(), 'error');
+			KenedoPlatform::p()->sendSystemMessage(KText::_('LINE_PRICES_FAILED', 'The prices could not be saved.').' '.$e->getMessage());
+		}
+
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId, false));
+		$this->redirect();
+	}
+
+	/**
+	 * Answer a quote that waits for prices without prices: return it to the buyer for changes
+	 * (`outcome=returned` - they may amend it and ask again) or decline it for good
+	 * (`outcome=declined`). The message (`store_message`, required) goes to the buyer by e-mail and is
+	 * on their quote page. Through the one approvals model, like releasePrices: first decision wins.
+	 */
+	function declineQuote() {
+
+		$quoteId = KRequest::getInt('id');
+		$outcome = (KRequest::getString('outcome', '') === Commerce2QuoteService::DECLINE_RETURN) ? Commerce2QuoteService::DECLINE_RETURN : Commerce2QuoteService::DECLINE_FINAL;
+
+		if ($this->mayAnswerQuote($quoteId) == false) {
+			return;
+		}
+
+		try {
+			ConfigboxApprovals::decide(ConfigboxApprovals::TYPE_PRICE_RELEASE, $quoteId, false, trim(KRequest::getString('store_message', '')), array('outcome' => $outcome));
+			KenedoPlatform::p()->sendSystemMessage(($outcome === Commerce2QuoteService::DECLINE_RETURN)
+				? KText::_('QUOTE_RETURNED_DONE', 'The quote went back to the customer for changes. They got your message by e-mail.')
+				: KText::_('QUOTE_DECLINED_DONE', 'The quote request is declined. The customer got your message by e-mail.'), 'notice');
+		}
+		catch (ConfigboxApprovalDecidedException $e) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_ALREADY_DECIDED', 'Somebody else answered this quote request first - nothing was changed.'));
+		}
+		catch (KenedoValidationException $e) {
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+		}
+		catch (Exception $e) {
+			KLog::log('Declining quote '.$quoteId.' failed: '.$e->getMessage(), 'error');
+			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_DECLINE_FAILED', 'The quote request could not be answered.').' '.$e->getMessage());
+		}
+
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId, false));
+		$this->redirect();
+	}
+
+	/**
+	 * The store's internal note on a quote (`internal_note`; empty removes it). Never shown to the
+	 * customer or the sales partner.
+	 */
+	function saveInternalNote() {
+
+		$quoteId = KRequest::getInt('id');
+
+		if ($this->mayAnswerQuote($quoteId) == false) {
+			return;
+		}
+
+		try {
+			if (!ConfigboxQuotePricing::getQuoteRow($quoteId)) {
+				throw new Exception('There is no quote with ID '.$quoteId.'.');
+			}
+			ConfigboxQuotePricing::setInternalNote($quoteId, KRequest::getString('internal_note', ''));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_INTERNAL_NOTE_SAVED', 'The internal note is saved.'), 'notice');
+		}
+		catch (Exception $e) {
+			KLog::log('Saving the internal note of quote '.$quoteId.' failed: '.$e->getMessage(), 'error');
+			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_INTERNAL_NOTE_FAILED', 'The internal note could not be saved.').' '.$e->getMessage());
+		}
+
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId, false));
+		$this->redirect();
+	}
+
+	/**
+	 * The quote document as the store sees it (prices always included): PDF, or `document_format=html`.
+	 */
+	function downloadPdf() {
+		Commerce2QuoteDocument::send(KRequest::getInt('id'), false);
+	}
+
+}

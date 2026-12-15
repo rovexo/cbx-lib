@@ -1,0 +1,21 @@
+{
+    "arguments": {},
+    "answer": {
+        "approvals": [
+            {
+                "quoteId": 5865,
+                "quoteNumber": "DEMO-Q-29",
+                "requestedBy": "Sabine Eder",
+                "requestedAt": "2026-12-12 13:41:40",
+                "reason": "company_limit",
+                "limitNet": "15000.00",
+                "totalNet": "45917.20",
+                "currency": "EUR",
+                "costCenter": "PL-B",
+                "mayDecide": true,
+                "url": "https://shop.example.com/en/customer-area/quotes/5865.html"
+            }
+        ],
+        "total": 1
+    }
+}

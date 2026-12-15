@@ -1,0 +1,1092 @@
+/**
+ * Native skin — Magento 2 backend (the fixed Magento/backend theme).
+ *
+ * Makes the ConfigBox backend look like the rest of the Magento admin: Open Sans at 14px, a plain
+ * white page under Magento's own header row, its square action buttons (orange primary, grey
+ * default), its data grid (dark header row, dashed column rules, zebra rows, the light-blue hover),
+ * its collapsible sections (17px semibold title, caret on the right). Behaviour and markup are
+ * untouched - this file only restyles. There is no menu column to style: on Magento the CBX flyout
+ * of the admin menu carries every entry and the product tree (ConfigboxViewAdmin::$menuInHostMenu; the
+ * module's Plugin\Adminhtml\BackendMenu and view/adminhtml/web/css/backend-menu.css).
+ *
+ * The DECISIONS are the ones made for the Joomla skin (joomla-admin-atum-native.css, the reference,
+ * and docs/internal/specs/native-admin-look-wp-magento-handoff.md §3.1): forms stay vertical; group
+ * headings never move or recolour when opened; every field on a subtle box with one even gap, one
+ * left edge for headings, labels and controls; dropdowns as tall as text fields, but compact in list
+ * filters and editor pickers; tight, top-aligned list rows; fixed-width compact filters. The VALUES
+ * are Magento's.
+ *
+ * Loaded after magento2-admin.css (see KenedoPlatformMagento2::getHostStyleSheetUrls() and
+ * docs/technical/com_configbox_host_stylesheets.md, "Native skins"). That file holds the host
+ * fixes (the --cbx-rem anchor among them); this one holds the look.
+ *
+ * Lengths are px, not rem: the Magento backend sets the root to 62.5% (1rem = 10px), and px keeps
+ * the skin independent of that. The backend theme has no CSS custom properties and no dark mode -
+ * the platform pins ConfigBox to light (KenedoPlatformMagento2::getAdminColorScheme()). So Magento's
+ * values (from the compiled backend styles.css, 2.4.9) are written ONCE, as the --cb-mage-* tokens
+ * below, and every rule after the token block reads tokens.
+ */
+
+/* ---------------------------------------------------------------------------------------------------
+ * TOKENS — Magento's palette as --cb-mage-*, and the ConfigBox (--cb-*) and namespaced Bootstrap
+ * (--bs-*) tokens re-pointed at it. Declared on every token root admin-theme.css uses; nested
+ * .cb-content views re-declare the tokens, so the list must include .cb-content itself.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content,
+.configbox-admin-index,
+.kenedo-popup {
+	--cb-mage-font:            'Open Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	--cb-mage-text:            #303030;
+	--cb-mage-text-body:       #41362f;
+	--cb-mage-text-muted:      #514943;
+	--cb-mage-page:            #fff;
+	--cb-mage-surface-2:       #f8f8f8;
+	--cb-mage-nav-bg:          #f1f1f1;
+	--cb-mage-rule:            #e3e3e3;
+	--cb-mage-rule-strong:     #ccc;
+	--cb-mage-control-border:  #adadad;
+	--cb-mage-link:            #007bdb;
+	--cb-mage-link-hover:      #006bb4;
+	--cb-mage-primary:         #eb5202;
+	--cb-mage-primary-hover:   #ba4000;
+	--cb-mage-primary-border-hover: #b84002;
+	--cb-mage-default-bg:      #e3e3e3;
+	--cb-mage-default-bg-hover: #dbdbdb;
+	--cb-mage-default-border-hover: #a4a4a4;
+	--cb-mage-default-text:    #514943;
+	--cb-mage-secondary:       #514943;
+	--cb-mage-on-dark:         #fff;
+	--cb-mage-grid-head:       #514943;
+	--cb-mage-grid-head-rule:  #8a837f;
+	--cb-mage-grid-rule:       #d6d6d6;
+	--cb-mage-grid-odd:        #f5f5f5;
+	--cb-mage-grid-hover:      #e5f7fe;
+	--cb-mage-success:         #79a22e;
+	--cb-mage-error:           #e22626;
+	/* A tint of Magento's text colour - the field boxes. */
+	--cb-mage-tint:            rgba(65, 54, 47, .04);
+
+	--cb-body-bg:            var(--cb-mage-page);
+	--cb-surface:            var(--cb-mage-page);
+	--cb-surface-2:          var(--cb-mage-surface-2);
+	--cb-surface-3:          var(--cb-mage-nav-bg);
+	--cb-text:               var(--cb-mage-text-body);
+	--cb-text-strong:        var(--cb-mage-text);
+	--cb-text-muted:         var(--cb-mage-text-muted);
+	--cb-border:             var(--cb-mage-rule);
+	--cb-border-strong:      var(--cb-mage-control-border);
+	--cb-border-subtle:      var(--cb-mage-rule);
+	--cb-brand:              var(--cb-mage-text-body);
+	--cb-link:               var(--cb-mage-link);
+	--cb-link-hover:         var(--cb-mage-link-hover);
+	--cb-input-bg:           var(--cb-mage-page);
+	--cb-input-text:         var(--cb-mage-text);
+	--cb-input-border:       var(--cb-mage-control-border);
+	--cb-input-focus-border: var(--cb-mage-link);
+	--cb-primary:            var(--cb-mage-primary);
+	--cb-primary-border:     var(--cb-mage-primary);
+	--cb-primary-hover:      var(--cb-mage-primary-hover);
+	--cb-primary-hover-border: var(--cb-mage-primary-border-hover);
+	--cb-required:           var(--cb-mage-error);
+
+	--bs-body-font-family:   var(--cb-mage-font);
+	--bs-body-color:         var(--cb-mage-text-body);
+	--bs-body-bg:            var(--cb-mage-page);
+	--bs-border-color:       var(--cb-mage-control-border);
+	--bs-border-radius:      1px;
+	--bs-border-radius-sm:   1px;
+	--bs-link-color-rgb:     0, 123, 219;
+	--bs-link-hover-color-rgb: 0, 107, 180;
+	--bs-focus-ring-color:   rgba(0, 123, 219, .35);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * PAGE — Magento's header row carries the page: its title ("CBX", set by the module's admin
+ * controller) on the left, its search, notifications and account menu on the right.
+ * magento2-admin.css hides that title and pulls ConfigBox 70px up into the row, for the old logo
+ * heading - which put the account menu on top of every view's task buttons. Here the row stays
+ * Magento's, and ConfigBox starts beneath it, the way every other admin page does.
+ * ------------------------------------------------------------------------------------------------- */
+.configbox-admin-index .page-header .page-title-wrapper {
+	display:block;
+}
+
+.configbox-admin-index #anchor-content.page-content {
+	top:0;
+}
+
+.configbox-admin-index .view-admin {
+	margin-top:0;
+	font-family:var(--cb-mage-font);
+	font-size:14px;
+	line-height:1.36;
+	color:var(--cb-mage-text-body);
+	/* An unbroken string (a server path in the dashboard's health card) must not push the page
+	 * sideways. */
+	overflow-wrap:break-word;
+}
+
+.view-admin .configbox-heading {
+	min-height:0;
+}
+
+.view-admin .configbox-heading .configbox-logo {
+	display:none;
+}
+
+/* Magento content sits straight on the page - no panel chrome around it. */
+.view-admin .configbox-ajax-target>.kenedo-view {
+	border:0;
+	border-radius:0;
+	box-shadow:none;
+	background:var(--cb-mage-page);
+	padding:0 0 30px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * TITLE AND BUTTONS — the view title at Magento's 28px; task buttons are Magento's page actions:
+ * square, 16px semibold, the primary task (add, apply, store) in orange, every other task Magento's
+ * grey default action. Magento's page actions carry no icons, so neither do these.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-title {
+	font-size:28px;
+	font-weight:400;
+	line-height:1.2;
+	color:var(--cb-mage-text-body);
+}
+
+.cb-content .btn {
+	--bs-btn-font-family: var(--cb-mage-font);
+	--bs-btn-font-size: 14px;
+	--bs-btn-font-weight: 600;
+	--bs-btn-line-height: 1.36;
+	--bs-btn-padding-y: 6px;
+	--bs-btn-padding-x: 1em;
+	--bs-btn-border-radius: 0;
+	--bs-btn-focus-box-shadow: 0 0 0 1px var(--cb-mage-link);
+	box-shadow:none;
+	letter-spacing:.025em;
+}
+
+/* Every task button starts as Magento's default action. The doubled class outranks Bootstrap's
+ * .btn-outline-* and .btn-primary, which ConfigBox's views put on these buttons. */
+.cb-content .cb-task-buttons .btn.btn,
+.cb-content .btn.btn[class*="cb-rule-btn-"],
+.cb-content .btn.btn[class*="cb-calc-btn-"],
+.cb-content .property-type-rule .btn.btn,
+.cb-content .cb-pt-import .btn.btn {
+	--cb-skin-btn-bg:          var(--cb-mage-default-bg);
+	--cb-skin-btn-bg-hvr:      var(--cb-mage-default-bg-hover);
+	--cb-skin-btn-border:      var(--cb-mage-control-border);
+	--cb-skin-btn-border-hvr:  var(--cb-mage-default-border-hover);
+	--cb-skin-btn-text:        var(--cb-mage-default-text);
+	--cb-skin-btn-text-hvr:    var(--cb-mage-default-text);
+	color:var(--cb-skin-btn-text);
+	background:var(--cb-skin-btn-bg);
+	border:1px solid var(--cb-skin-btn-border);
+	border-radius:0;
+	box-shadow:none;
+	text-shadow:none;
+	text-decoration:none;
+	white-space:nowrap;
+}
+
+.cb-content .cb-task-buttons .btn.btn:hover,
+.cb-content .cb-task-buttons .btn.btn:focus-visible,
+.cb-content .btn.btn[class*="cb-rule-btn-"]:hover,
+.cb-content .btn.btn[class*="cb-rule-btn-"]:focus-visible,
+.cb-content .btn.btn[class*="cb-calc-btn-"]:hover,
+.cb-content .btn.btn[class*="cb-calc-btn-"]:focus-visible,
+.cb-content .property-type-rule .btn.btn:hover,
+.cb-content .property-type-rule .btn.btn:focus-visible,
+.cb-content .cb-pt-import .btn.btn:hover,
+.cb-content .cb-pt-import .btn.btn:focus-visible {
+	color:var(--cb-skin-btn-text-hvr);
+	background:var(--cb-skin-btn-bg-hvr);
+	border-color:var(--cb-skin-btn-border-hvr);
+}
+
+/* The primary task: adding and saving (and Product Transfer's start/export), Magento's orange. */
+.cb-content .cb-task-buttons .btn.btn.btn-primary,
+.cb-content .cb-task-buttons .btn.btn[data-task="add"],
+.cb-content .cb-task-buttons .btn.btn[data-task="apply"],
+.cb-content .cb-task-buttons .btn.btn[data-task="store"],
+.cb-content .btn.btn.cb-rule-btn-store,
+.cb-content .cb-pt-import .btn.btn.btn-primary {
+	--cb-skin-btn-bg:          var(--cb-mage-primary);
+	--cb-skin-btn-bg-hvr:      var(--cb-mage-primary-hover);
+	--cb-skin-btn-border:      var(--cb-mage-primary);
+	--cb-skin-btn-border-hvr:  var(--cb-mage-primary-border-hover);
+	--cb-skin-btn-text:        var(--cb-mage-on-dark);
+	--cb-skin-btn-text-hvr:    var(--cb-mage-on-dark);
+	text-shadow:1px 1px 0 rgba(0, 0, 0, .25);
+}
+
+/* A form opened in a modal: the editors' Bootstrap .btn-primary rules load after this file; (0,6,0)
+ * keeps the role. */
+.cb-content .btn.btn.btn.btn-primary.btn-primary.cb-rule-btn-store,
+.cb-content .cb-task-buttons .btn.btn.btn.btn-primary.btn-primary {
+	color:var(--cb-skin-btn-text);
+	background:var(--cb-skin-btn-bg);
+	border-color:var(--cb-skin-btn-border);
+}
+
+/* Toolbar size: Magento's large page actions (16px, .6875em above and below) - a list's toolbar and
+ * an edit screen's buttons beside its title alike. */
+.cb-content .cb-toolbar .cb-task-buttons .btn.btn,
+.cb-content .cb-form>.cb-task-buttons .btn.btn {
+	padding:.6875em 1em;
+	font-size:16px;
+	line-height:1.36;
+}
+
+/* Lists inside a form, the editors' bars and the rule field: Magento's regular 14px action, or
+ * smaller where the bar sits inside a field. */
+.cb-content .intra-list .cb-task-buttons .btn.btn,
+.cb-content .btn.btn[class*="cb-rule-btn-"],
+.cb-content .cb-pt-import .btn.btn {
+	padding:6px 1em;
+	font-size:14px;
+	line-height:1.36;
+}
+
+.cb-content .btn.btn[class*="cb-calc-btn-"],
+.cb-content .property-type-rule .btn.btn {
+	padding:4px 10px;
+	font-size:13px;
+	line-height:1.36;
+}
+
+/* The filter toggle (no task of its own): a default action; its icon stays, quietly. A filter in
+ * use is said by the outline - Magento's focus blue - not by a fill. */
+.cb-content .cb-task-buttons .btn.cb-filters-toggle .fa {
+	margin-right:6px;
+	font-size:.9em;
+}
+
+.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle--in-use.cb-filters-toggle--in-use {
+	--cb-skin-btn-border:      var(--cb-mage-link);
+	--cb-skin-btn-border-hvr:  var(--cb-mage-link);
+	box-shadow:inset 0 0 0 1px var(--cb-mage-link);
+}
+
+.cb-content .cb-pt-import .btn.btn:disabled,
+.cb-content .cb-task-buttons .btn.trigger-pt-export:disabled {
+	opacity:.55;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FORM CONTROLS — Magento's controls: the #adadad border, 1px radius, 6px/10px padding at 14px (a
+ * 33px-tall field), the blue border on focus without a glow. Dropdowns, native and tom-select, are
+ * as tall as text fields.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .form-control,
+.cb-content .form-select,
+.cb-content .ts-wrapper.single .ts-control,
+.cb-content .ts-wrapper.multi .ts-control {
+	border:1px solid var(--cb-mage-control-border);
+	border-radius:1px;
+	background-color:var(--cb-mage-page);
+	color:var(--cb-mage-text);
+	font-size:14px;
+	line-height:1.36;
+	box-shadow:none;
+}
+
+.cb-content .form-control {
+	padding:6px 10px;
+}
+
+.cb-content :where(.cb-form .cb-field) .ts-wrapper.single:not(:where(.cb-filter *, .cb-editor-question-picker *)) .ts-control,
+.cb-content :where(.cb-form .cb-field) select.form-select:not(:where(.cb-filter *, .cb-editor-question-picker *)) {
+	padding-top:6px;
+	padding-bottom:6px;
+	padding-left:10px;
+}
+
+.cb-content .form-control:focus,
+.cb-content .form-select:focus,
+.cb-content .ts-wrapper.focus .ts-control {
+	border-color:var(--cb-mage-link);
+	box-shadow:none;
+}
+
+.cb-content .cb-filter:focus-within {
+	box-shadow:none;
+}
+
+/* Bootstrap's checkbox took a faint border; Magento's controls have the #adadad one. */
+.cb-content .form-check-input:not(:checked) {
+	border:1px solid var(--cb-mage-control-border);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * LIST FILTERS — every list's filters (generated lists, intra-lists, Orders, Product Transfer) are
+ * one size: each 240px wide, text box with its Filter button or dropdown alike, controls compact
+ * (13px), the Filter button Magento's default action, not filled.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-filters .cb-filter.cb-filter {
+	flex:0 0 240px;
+	width:240px;
+	max-width:100%;
+	flex-wrap:nowrap;
+}
+
+.cb-content .cb-filters .cb-filter>.form-control,
+.cb-content .cb-filters .cb-filter>.form-select {
+	flex:1 1 auto;
+	width:auto;
+	min-width:0;
+	min-height:0;
+	height:auto;
+	padding:4px 8px;
+	font-size:13px;
+	line-height:1.36;
+}
+
+.cb-content .cb-filters .cb-filter>.form-select {
+	padding-right:28px;
+	background-position:right 8px center;
+}
+
+.cb-content .cb-filters .cb-filter>.ts-wrapper {
+	flex:1 1 auto;
+	width:100%;
+	min-width:0;
+	min-height:0;
+}
+
+.cb-content .cb-filters .cb-filter .ts-control {
+	min-height:0;
+	padding:4px 28px 4px 8px;
+	font-size:13px;
+	line-height:1.36;
+	overflow:hidden;
+}
+
+.cb-content .cb-filters .cb-filter .ts-control .item {
+	overflow:hidden;
+	text-overflow:ellipsis;
+}
+
+.cb-content .cb-filters .cb-filter>.btn.btn {
+	flex:0 0 auto;
+	min-height:0;
+	padding:4px 10px;
+	font-size:13px;
+	line-height:1.36;
+	color:var(--cb-mage-default-text);
+	background:var(--cb-mage-default-bg);
+	border:1px solid var(--cb-mage-control-border);
+	box-shadow:none;
+	text-shadow:none;
+}
+
+.cb-content .cb-filters .cb-filter>.btn.btn:hover,
+.cb-content .cb-filters .cb-filter>.btn.btn:focus-visible {
+	background:var(--cb-mage-default-bg-hover);
+	border-color:var(--cb-mage-default-border-hover);
+}
+
+/* Product Transfer's "Apply filters" is a button of its own, not appended to a box. */
+.cb-content .cb-pt-filters .cb-filter:has(>.btn:only-child) {
+	flex:0 0 auto;
+	width:auto;
+}
+
+/* An intra-list's filters are as small as its buttons. */
+.cb-content .intra-list .cb-filter .form-control,
+.cb-content .intra-list .cb-filter .btn {
+	min-height:0;
+	padding:4px 8px;
+	font-size:13px;
+	line-height:1.36;
+}
+
+.cb-content .intra-list .cb-filter .ts-wrapper .ts-control {
+	min-height:0;
+	padding-top:4px;
+	padding-bottom:4px;
+	font-size:13px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * LISTS — the Magento data grid: a dark header row with white semibold labels, dashed column rules,
+ * zebra rows and the light-blue hover. Rows tight, cells top-aligned (a wrapped title does not float
+ * its row's other values to the middle), headings bottom-aligned. Links in Magento's blue, underlined
+ * only on hover.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-list-table {
+	--bs-table-bg: var(--cb-mage-page);
+	--bs-table-color: var(--cb-mage-text);
+	--bs-table-border-color: var(--cb-mage-grid-rule);
+	border-collapse:collapse;
+	font-size:13px;
+}
+
+.cb-content .cb-list-table.cb-list-table>thead>tr>th {
+	padding:10px;
+	background-color:var(--cb-mage-grid-head);
+	border:1px solid var(--cb-mage-grid-head-rule);
+	border-left-color:transparent;
+	color:var(--cb-mage-on-dark);
+	font-size:13px;
+	font-weight:600;
+	vertical-align:bottom;
+}
+
+.cb-content .cb-list-table thead th:first-child {
+	border-left-color:var(--cb-mage-grid-head-rule);
+}
+
+.cb-content .cb-list-table thead th a,
+.cb-content .cb-list-table thead .trigger-order-list,
+.cb-content .cb-list-table thead .trigger-order-list .fa {
+	color:var(--cb-mage-on-dark);
+	font-weight:600;
+}
+
+.cb-content .cb-list-table.cb-list-table>tbody>tr>td {
+	padding:7px 10px;
+	border-top:0;
+	border-bottom:0;
+	border-left:1px dashed var(--cb-mage-grid-rule);
+	border-right:1px dashed var(--cb-mage-grid-rule);
+	color:var(--cb-mage-text);
+	font-size:13px;
+	vertical-align:top;
+}
+
+.cb-content .cb-list-table tbody tr:nth-child(even)>td {
+	--bs-table-bg-state: var(--cb-mage-grid-odd);
+	--bs-table-accent-bg: var(--cb-mage-grid-odd);
+}
+
+/* One hover tint, Magento's; Bootstrap's own darkening of the row element goes. */
+.cb-content .cb-list-table.cb-list-table>tbody>tr:hover {
+	background-color:transparent;
+}
+
+.cb-content .cb-list-table.cb-list-table>tbody>tr:hover>* {
+	--bs-table-bg-state: var(--cb-mage-grid-hover);
+	--bs-table-accent-bg: var(--cb-mage-grid-hover);
+}
+
+.cb-content .cb-list-table tbody tr:last-child>td {
+	border-bottom:1px solid var(--cb-mage-grid-rule);
+}
+
+.cb-content .table tbody a:not(.badge):not(.btn):not(.dropdown-item) {
+	color:var(--cb-mage-link);
+	text-decoration:none;
+}
+
+.cb-content .table tbody a:not(.badge):not(.btn):not(.dropdown-item):hover {
+	color:var(--cb-mage-link-hover);
+	text-decoration:underline;
+}
+
+.cb-content .cb-list-table .cb-cell-published .fa-check-circle {
+	color:var(--cb-mage-success);
+}
+
+.cb-content .cb-list-table .cb-cell-published .fa-times-circle,
+.cb-content .cb-list-table .cb-cell-published .fa-ban {
+	color:var(--cb-mage-error);
+}
+
+/* Compact ID and ordering columns. */
+.cb-content .cb-list-table th.cb-cell-id,
+.cb-content .cb-list-table td.cb-cell-id {
+	padding-right:4px;
+}
+
+.cb-content .cb-list-table th.cb-cell-ordering,
+.cb-content .cb-list-table td.cb-cell-ordering {
+	padding-left:4px;
+	padding-right:4px;
+}
+
+/* Lists inside a form: no table fill of their own (they sit on their field box), no zebra, tighter
+ * rows; a header may wrap ("Currency / Symbol") so the column is as wide as its values. */
+.cb-content .intra-list .cb-list-table {
+	--bs-table-bg: transparent;
+}
+
+.cb-content .intra-list .cb-list-table tbody tr:nth-child(even)>td {
+	--bs-table-bg-state: transparent;
+	--bs-table-accent-bg: transparent;
+}
+
+.cb-content .intra-list .cb-list-table thead th {
+	white-space:normal;
+}
+
+.cb-content .intra-list .cb-list-table.cb-list-table>tbody>tr>td {
+	padding-top:5px;
+	padding-bottom:5px;
+}
+
+.cb-content .cb-pagination .pagination {
+	--bs-pagination-color: var(--cb-mage-text);
+	--bs-pagination-bg: var(--cb-mage-page);
+	--bs-pagination-border-color: var(--cb-mage-control-border);
+	--bs-pagination-border-radius: 0;
+	--bs-pagination-hover-bg: var(--cb-mage-surface-2);
+	--bs-pagination-active-bg: var(--cb-mage-secondary);
+	--bs-pagination-active-border-color: var(--cb-mage-secondary);
+}
+
+/* Headings and buttons share a centre line: a list's toolbar, and an edit screen's title beside its
+ * floated buttons. */
+.cb-content .cb-toolbar {
+	align-items:center;
+}
+
+.cb-content .cb-toolbar:has(>.cb-toolbar-text) {
+	align-items:flex-start;
+}
+
+.cb-content .cb-form>.cb-title {
+	display:flex;
+	align-items:center;
+	min-height:46px;
+	margin:0;
+}
+
+.cb-content .cb-form>.cb-messages {
+	margin-bottom:0;
+}
+
+.cb-content .cb-form>.cb-fields:first-of-type {
+	padding-top:20px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FORMS — ConfigBox's own layout stays: the label ABOVE its control (Magento's right-aligned label
+ * column wastes the width CBX's long labels and wide editors need). Labels take Magento's field
+ * type: #303030, semibold. Required fields keep Magento's red asterisk on a label of the usual
+ * colour; --cb-required stays red, it also colours real errors.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-field .property-label {
+	margin:0 0 6px;
+	padding:0;
+	text-align:left;
+	font-weight:600;
+	line-height:1.36;
+	color:var(--cb-mage-text);
+}
+
+.view-admin .cb-content .cb-field.required .property-label,
+.view-admin .cb-content .property-type-translatable.required .cb-translation-label {
+	color:var(--cb-mage-text);
+}
+
+.view-admin .cb-content .cb-field.required .property-label:after,
+.view-admin .cb-content .property-type-translatable.required .cb-translation-label:after {
+	color:var(--cb-mage-error);
+}
+
+.view-admin .cb-content .property-type-translatable .cb-translations .cb-translation-label {
+	font-weight:600;
+	color:var(--cb-mage-text);
+}
+
+/* Action links inside a form ("Add group price override", "Replace file" …): no underline until
+ * hovered. */
+.cb-content .cb-field .property-body a:not(.btn):not(.badge) {
+	text-decoration:none;
+}
+
+.cb-content .cb-field .property-body a:not(.btn):not(.badge):hover {
+	text-decoration:underline;
+}
+
+/* Yes / No: a segmented control - one #adadad outline around both halves, the chosen half filled
+ * in Magento's dark secondary. The .cb-field in the selectors outranks properties/boolean.css,
+ * which loads after this file. */
+.cb-content .cb-field.property-type-boolean .property-body,
+.cb-content .cb-field.property-type-published .property-body {
+	display:flex;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label,
+.cb-content .cb-field.property-type-published .radio-button-label {
+	flex:0 0 auto;
+	width:auto;
+	min-width:64px;
+	margin:0 0 0 -1px;
+	padding:5px 14px;
+	border:1px solid var(--cb-mage-control-border);
+	border-radius:0;
+	background:var(--cb-mage-page);
+	color:var(--cb-mage-text);
+	font-size:13px;
+	font-weight:600;
+	line-height:1.36;
+	text-align:center;
+	cursor:pointer;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:first-of-type,
+.cb-content .cb-field.property-type-published .radio-button-label:first-of-type {
+	margin-left:0;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:before,
+.cb-content .cb-field.property-type-published .radio-button-label:before {
+	display:none;
+}
+
+.cb-content .cb-field.property-type-boolean .property-body input:checked+.radio-button-label,
+.cb-content .cb-field.property-type-published .property-body input:checked+.radio-button-label {
+	position:relative;
+	color:var(--cb-mage-on-dark);
+	background:var(--cb-mage-secondary);
+	border-color:var(--cb-mage-secondary);
+}
+
+.cb-content .cb-field.property-type-boolean .property-body input:focus-visible+.radio-button-label,
+.cb-content .cb-field.property-type-published .property-body input:focus-visible+.radio-button-label {
+	position:relative;
+	box-shadow:0 0 0 1px var(--cb-mage-link);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * GROUPS — groups that collapse are Magento's collapsible blocks: a 17px semibold title, the caret on
+ * the right, a rule beneath. The title looks and sits the same open or closed - only the caret turns
+ * and the fields appear below it - so a click never moves or recolours what was clicked. Groups that
+ * are always open are Magento's fieldset sections: the same title type over a rule.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-field-group:not(.cb-field-group--toggles)>.cb-field-group-legend:before,
+.cb-content .view-adminconfig .intra-list .cb-title:before {
+	content:none;
+}
+
+.cb-content .cb-field-group--toggles,
+.cb-content .cb-field-group--toggles.cb-field-group--open,
+.cb-content .cb-field-group--toggles.cb-field-group--closed {
+	margin:0;
+	padding:0;
+	border:0;
+	border-bottom:1px solid var(--cb-mage-rule-strong);
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-legend,
+.cb-content .cb-field-group--toggles.cb-field-group--open>.cb-field-group-legend,
+.cb-content .cb-field-group--toggles.cb-field-group--closed>.cb-field-group-legend {
+	position:relative;
+	display:block;
+	margin:0;
+	padding:16px 28px 16px 0;
+	font-size:17px;
+	font-weight:600;
+	letter-spacing:.025em;
+	line-height:1.36;
+	color:var(--cb-mage-text);
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-legend:before,
+.cb-content .cb-field-group--open.cb-field-group--toggles>.cb-field-group-legend:before,
+.cb-content .cb-field-group--closed.cb-field-group--toggles>.cb-field-group-legend:before {
+	position:absolute;
+	right:4px;
+	top:50%;
+	width:auto;
+	margin:-.5em 0 0;
+	padding:0;
+	line-height:1;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	font-size:14px;
+	color:var(--cb-mage-text-body);
+	content:'\f078';
+	transition:transform .15s linear;
+}
+
+.cb-content .cb-field-group--open.cb-field-group--toggles>.cb-field-group-legend:before {
+	transform:rotate(180deg);
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-content {
+	padding:4px 0 20px;
+}
+
+.cb-content .cb-field-group--open:not(.cb-field-group--toggles) {
+	margin:0 0 20px;
+	padding:0;
+	border:0;
+}
+
+.cb-content .cb-field-group--open:not(.cb-field-group--toggles)>.cb-field-group-legend {
+	margin:0 0 16px;
+	padding:14px 0 12px;
+	border-bottom:1px solid var(--cb-mage-rule-strong);
+	font-size:17px;
+	font-weight:600;
+	letter-spacing:.025em;
+	line-height:1.36;
+	color:var(--cb-mage-text);
+}
+
+/* Intra-list headings (Settings' lists show their own title, other forms the field label) read as
+ * section headings; an embedded list's own heading (titleInListToolbar) takes the same type. */
+.cb-content .view-adminconfig .intra-list .cb-title,
+.cb-content .intra-list .cb-title.cb-title--list-heading,
+.view-admin .cb-content .cb-field.property-type-childentries>.property-label {
+	font-size:17px;
+	font-weight:600;
+	line-height:1.36;
+	color:var(--cb-mage-text);
+}
+
+/* An intra-list heading outside a group is drawn like a collapsing group's heading (admin.css
+ * supplies the caret and the collapse). */
+.cb-content .cb-fields>.property-type-childentries>.property-label.property-label {
+	margin:0;
+	padding:16px 0;
+	border-bottom:1px solid var(--cb-mage-rule-strong);
+}
+
+.cb-content .cb-fields>.property-type-childentries>.property-label.property-label:before {
+	width:1.25em;
+	margin-right:6px;
+	font-size:12px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FIELD RHYTHM — every field sits on a subtle tinted box of its own; the boxes do the separating, so
+ * the gap between them is small and even. One left edge: the box reaches out to the left by its own
+ * padding, so labels and controls start where the group headings do. The doubled class outranks the
+ * per-type stylesheets in assets/css/properties/, which load after this file.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-form {
+	--cb-field-gap: 12px;
+	--cb-field-box: var(--cb-mage-tint);
+	--cb-field-inset: 15px;
+}
+
+.cb-content .cb-form .cb-field.cb-field {
+	width:min(calc(100% + var(--cb-field-inset)), calc(640px + var(--cb-field-inset)));
+	margin:0 0 var(--cb-field-gap) calc(-1 * var(--cb-field-inset));
+	padding:12px var(--cb-field-inset);
+	background:var(--cb-field-box);
+	border-radius:1px;
+}
+
+/* An embedded list takes the full width, box included. */
+.cb-content .cb-form .cb-field.cb-field.property-type-childentries {
+	width:auto;
+}
+
+/* Outside a group an embedded list has a heading of its own: the box goes under that heading,
+ * around the list. */
+.cb-content .cb-form .cb-fields>.cb-field.cb-field.property-type-childentries {
+	margin-left:0;
+	padding:0;
+	background:none;
+}
+
+.cb-content .cb-fields>.property-type-childentries>.property-body.property-body {
+	margin:8px 0 0 calc(-1 * var(--cb-field-inset));
+	padding:16px var(--cb-field-inset) 12px;
+	background:var(--cb-field-box);
+	border-radius:1px;
+}
+
+.cb-content .cb-form .cb-field.cb-field.property-type-childentries:not(.cb-fields>*) {
+	padding-top:16px;
+}
+
+/* A group-price or calculation override belongs to the field above it: it continues that box. */
+.cb-content .cb-form .cb-field.cb-field.property-type-groupPrice,
+.cb-content .cb-form .cb-field.cb-field.property-type-calculationOverride {
+	margin-top:calc(-1 * var(--cb-field-gap));
+	padding-top:0;
+}
+
+.cb-content .cb-form .cb-field.cb-field:has(+ .property-type-groupPrice),
+.cb-content .cb-form .cb-field.cb-field:has(+ .property-type-calculationOverride) {
+	padding-bottom:8px;
+}
+
+/* The last field in a group ends at the group's own bottom padding: the body takes back the gap
+ * its last VISIBLE field leaves (a :last-child rule would miss a trailing field hidden by
+ * appliesWhen). */
+.cb-content .cb-form .cb-field-group-body {
+	margin-bottom:calc(-1 * var(--cb-field-gap));
+}
+
+/* No type adds space of its own above or below its content. */
+.cb-content .cb-form .property-type-translatable .cb-translations .cb-translation {
+	margin-bottom:0;
+}
+
+.cb-content .cb-form .property-type-translatable .cb-translations {
+	row-gap:20px;
+}
+
+.cb-content .cb-form .property-type-translatable .cb-translations .cb-translation-label {
+	margin:0 0 6px;
+}
+
+.cb-content .cb-form .property-type-image .property-label {
+	padding-top:0;
+}
+
+/* The rule field: its buttons get the room below them the other fields' inputs have. */
+.cb-content .cb-field.property-type-rule.property-type-rule {
+	padding-bottom:16px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * CALCULATION EDITORS — the formula editor, the matrix and the code field sit on a field box. The
+ * formula canvas stays in view while the picker scrolls, so it is painted with the box colour over
+ * the page's.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-calc-subview #calc-editor,
+.cb-content .cb-calc-subview .cb-matrix-area {
+	margin:0 0 var(--cb-field-gap, 12px) calc(-1 * var(--cb-field-inset, 15px));
+	padding:12px var(--cb-field-inset, 15px) 8px;
+	background:var(--cb-field-box);
+	border-radius:1px;
+}
+
+.cb-content .cb-calc-subview .cb-matrix-area {
+	width:fit-content;
+	min-width:min(100%, 640px);
+	max-width:100%;
+}
+
+.cb-content .cb-calc-subview #calc-editor .cb-editor-canvas {
+	margin:0 calc(-1 * var(--cb-field-inset, 15px));
+	padding:4px var(--cb-field-inset, 15px) 8px;
+	background:linear-gradient(var(--cb-field-box), var(--cb-field-box)), var(--cb-editor-backdrop, var(--cb-mage-page));
+}
+
+/* The box colour is a tint, so "the box colour over the page's" needs to know what is behind the
+ * box: in a dialog (a calculation opened from a question or an answer) that is the dialog's surface. */
+.view-admin .modal-content .cb-calc-subview #calc-editor {
+	--cb-editor-backdrop:var(--cb-surface);
+}
+
+.cb-content .cb-calc-subview #calc-editor .cb-editor-subject-list:last-child,
+.cb-content .cb-calc-subview #calc-editor #item-picker {
+	margin-bottom:0;
+	padding-bottom:0;
+}
+
+/* The editors' question filters: as small as the list filters, one width, the same in the formula
+ * and the rule editor. */
+.cb-content .cb-editor-question-picker .cb-editor-page-filter select,
+.cb-content .cb-editor-question-picker #question-filter {
+	width:100%;
+	min-height:0;
+	height:auto;
+	margin:0 0 6px;
+	padding:4px 8px;
+	font-size:13px;
+	line-height:1.36;
+}
+
+.cb-content .cb-editor-question-picker .cb-editor-page-filter select {
+	padding-right:28px;
+	background-position:right 8px center;
+}
+
+.cb-content .cb-editor-question-picker .cb-editor-page-filter .ts-wrapper {
+	min-height:0;
+}
+
+.cb-content .cb-editor-question-picker .cb-editor-page-filter .ts-control {
+	min-height:0;
+	padding:4px 28px 4px 8px;
+	font-size:13px;
+	line-height:1.36;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * RULE EDITOR — room around the rule area; "Show / Hide the question if …" is a dropdown, drawn as
+ * one (a control's fill, border and caret), not in the buttons' colours beside it. Its own stylesheet
+ * (rule-editor.css) loads after this file, so each rule here carries one class more.
+ * ------------------------------------------------------------------------------------------------- */
+.view-adminruleeditor .cb-editor-canvas .cb-rule-area {
+	margin:20px 0 16px;
+}
+
+.view-adminruleeditor .cb-editor-canvas .cb-editor-combinators {
+	margin-bottom:20px;
+}
+
+.view-adminruleeditor .cb-editor-heading select.cb-rule-negated.cb-rule-negated {
+	min-width:0;
+	height:auto;
+	padding:6px 32px 6px 10px;
+	font-size:14px;
+	line-height:1.36;
+	color:var(--cb-mage-text);
+	background-color:var(--cb-mage-page);
+	border:1px solid var(--cb-mage-control-border);
+	border-radius:1px;
+	box-shadow:none;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * CUSTOMER FIELDS — the visibility matrix as a Magento table: row rules, a vertical rule only between
+ * the four column pairs (Checkout, Quotation, Save, Account), the grid's hover.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .view-adminuserfields .cb-userfields-table {
+	margin:16px 0 24px;
+	border-collapse:collapse;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table th,
+.cb-content .view-adminuserfields .cb-userfields-table td {
+	border:0;
+	border-bottom:1px solid var(--cb-mage-rule);
+	line-height:1.36;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table th {
+	padding:8px 14px;
+	font-weight:600;
+	vertical-align:bottom;
+	color:var(--cb-mage-text);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table td {
+	padding:7px 14px;
+	min-width:0;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table .cb-userfields-name {
+	padding-left:10px;
+	padding-right:28px;
+	white-space:nowrap;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:first-child th:not(:first-child),
+.cb-content .view-adminuserfields .cb-userfields-table tr:nth-child(2) th:nth-child(odd),
+.cb-content .view-adminuserfields .cb-userfields-table td:nth-child(2n) {
+	border-left:1px solid var(--cb-mage-rule);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:first-child th {
+	border-bottom-width:0;
+	padding-bottom:2px;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:first-child th:first-child,
+.cb-content .view-adminuserfields .cb-userfields-table tr:nth-child(2) th {
+	border-bottom:2px solid var(--cb-mage-rule-strong);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:nth-child(2) th {
+	padding-top:2px;
+	font-weight:400;
+	color:var(--cb-mage-text-muted);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:hover td {
+	background:var(--cb-mage-grid-hover);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table input[type=checkbox] {
+	width:16px;
+	height:16px;
+	vertical-align:middle;
+	cursor:pointer;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * SETTINGS — Selection overview: Regular and Recurring Prices are plain sub-headings (no frame),
+ * their fields aligned with the group's other fields. Connectors: the list was pulled up into the
+ * group heading by a margin from the classic layout.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .view-adminconfig .cb-field-group-price_module_start_regular.cb-field-group,
+.cb-content .view-adminconfig .cb-field-group-price_module_start_recurring.cb-field-group {
+	margin:8px 0 0;
+	padding:0;
+	border:0;
+	background:none;
+}
+
+.cb-content .view-adminconfig :is(.cb-field-group-price_module_start_regular, .cb-field-group-price_module_start_recurring)>.cb-field-group-legend {
+	margin:0 0 8px;
+	padding:0;
+	border:0;
+	font-size:14px;
+}
+
+.cb-content .view-adminconfig :is(.cb-field-group-price_module_start_regular, .cb-field-group-price_module_start_recurring) :is(.cb-field-group-content, .cb-field-group-body) {
+	margin:0;
+	padding:0;
+}
+
+.cb-content .view-adminconfig .cb-field-group-connectors_start .cb-field-group-body {
+	margin-top:0;
+}
+
+
+/* Product Transfer's product table is its own markup, not a generated list: it gets the data grid
+ * too - dark header row in sentence case, dashed column rules, zebra rows, the light-blue hover.
+ * Doubled classes outrank product-transfer.css, which loads after this file. */
+.cb-content .cb-pt-table.cb-pt-table {
+	font-size:13px;
+	color:var(--cb-mage-text);
+}
+
+.cb-content .cb-pt-table.cb-pt-table th {
+	padding:10px;
+	background:var(--cb-mage-grid-head);
+	border:1px solid var(--cb-mage-grid-head-rule);
+	border-left-color:transparent;
+	color:var(--cb-mage-on-dark);
+	font-size:13px;
+	font-weight:600;
+	letter-spacing:0;
+	text-transform:none;
+	vertical-align:bottom;
+}
+
+.cb-content .cb-pt-table.cb-pt-table th:first-child {
+	border-left-color:var(--cb-mage-grid-head-rule);
+}
+
+.cb-content .cb-pt-table.cb-pt-table td {
+	padding:7px 10px;
+	border:0;
+	border-left:1px dashed var(--cb-mage-grid-rule);
+	border-right:1px dashed var(--cb-mage-grid-rule);
+	vertical-align:top;
+}
+
+.cb-content .cb-pt-table.cb-pt-table tbody tr:nth-child(even)>td {
+	background:var(--cb-mage-grid-odd);
+}
+
+.cb-content .cb-pt-table.cb-pt-table tbody tr:hover>td {
+	background:var(--cb-mage-grid-hover);
+}
+
+.cb-content .cb-pt-table.cb-pt-table tbody tr:last-child>td {
+	border-bottom:1px solid var(--cb-mage-grid-rule);
+}
+
+.cb-content .cb-pt-table.cb-pt-table .cb-pt-id {
+	color:var(--cb-mage-text-muted);
+}
+
+/* The headings that name a section of the Settings. The component sizes them in rem, and Magento's
+   admin has a rem of 10px. */
+.cb-content .cb-form .cb-form-section-title.cb-form-section-title {
+	font-size:20px;
+	line-height:1.3;
+}
+
+.cb-content .cb-form .cb-form-section-intro.cb-form-section-intro,
+.cb-content .cb-form .cb-form-section-note.cb-form-section-note {
+	font-size:14px;
+	line-height:1.4;
+	max-width:768px;
+}

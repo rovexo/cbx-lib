@@ -1,0 +1,93 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/product-list.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one product-list record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^description_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `description`. Present for every ACTIVE language; the plain `description` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "description"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "properties": {
+        "description": {
+            "description": "Description — Rich text rendered above the products. Accepts HTML.",
+            "type": "string",
+            "x-configbox-langtype": 40,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "layoutname": {
+            "default": "default",
+            "description": "Template — If you created special templates for product overviews you can choose it here.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(100) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "product_sorting": {
+            "default": "0",
+            "description": "Product order — How products are ordered on the list page. `manual` uses the order set by the assignment records; the other values sort by the named field.",
+            "enum": [
+                0,
+                1
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Title — The product list's name, shown as the heading of its storefront page.",
+            "type": "string",
+            "x-configbox-langtype": 20,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "description",
+        "id",
+        "layoutname",
+        "product_sorting",
+        "published",
+        "title"
+    ],
+    "title": "product-list",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-list",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

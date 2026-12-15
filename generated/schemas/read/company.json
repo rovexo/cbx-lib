@@ -1,0 +1,697 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/company.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one company record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "address_line1": {
+            "description": "Street — First line of the company's address.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "address_line2": {
+            "description": "Address line 2 — Second line of the company's address.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "agent_access": {
+            "default": "inherit",
+            "description": "AI agent use — The company's (or sales partner's) level in the decision whether an AI agent may act for its people: `inherit` - as the levels above say (the store setting `agent_access_company` or `agent_access_partners`, then the customer group's `agent_access`); `everyone` - allowed; `on_request` - not until a request is approved; `none` - not allowed. Each person's own `agent_use` can say otherwise; the most specific level that is not `inherit` decides. Read only while the company is approved.",
+            "enum": [
+                "everyone",
+                "inherit",
+                "none",
+                "on_request",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "application_note": {
+            "description": "Application note — Asked of a person who requests a sales partner account; their answer is kept with the request. Not used on the company record.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "applied_at": {
+            "description": "Added at — When the store added the company (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "change_requested": {
+            "default": "0",
+            "description": "Change requested — Read-only. 1 while the sales partner has asked to change its company details and the store has not decided yet; the request itself is decided in the company form (saving applies it) or declined.",
+            "enum": [
+                0,
+                1
+            ],
+            "type": "integer",
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "city": {
+            "description": "City — City of the company's address.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "commission_percent": {
+            "description": "Commission — The partner's commission, as a percentage of the net value of what it sells. Empty = the store's default. A product's own percentage wins over this one; a `sales-partner-product` row wins over both.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                },
+                "override_commission": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(5,2) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "company_email": {
+            "description": "Company e-mail — The company's general e-mail address. The welcome e-mail goes here too.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "company_name": {
+            "default": "",
+            "description": "Company name — The company's name, as it is printed on its quotes and orders.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "company_phone": {
+            "description": "Company phone — The company's phone number.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "company_type": {
+            "default": "direct_customer",
+            "description": "Company type — What the company is to the store: `direct_customer` buys for itself, `sales_partner` sells the store's products on. The partner settings (partner code, pricing mode, customer disclosure, commission, overage, product rates, regional sales manager, territories) only mean something for a `sales_partner`; they are ignored for a `direct_customer`.",
+            "enum": [
+                "direct_customer",
+                "sales_partner"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "contact_first_name": {
+            "description": "Contact first name — First name of the person the store talks to at the company.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "contact_last_name": {
+            "description": "Contact last name — Last name of the person the store talks to at the company.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "contact_role": {
+            "description": "Contact position — The contact person's position at the company.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "country_code": {
+            "description": "Country — Country of the company's address, as a two-letter ISO code (AT, DE, …).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "country_id": {
+            "description": "Country (reference) — The country of the company's address, as the id of a country in the store's list. Kept in step with `country_code`: set either one.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "countryselect",
+            "x-configbox-references": {
+                "entity": "country",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+            }
+        },
+        "county_id": {
+            "description": "County — The county of the company's address, as the id of a county of the chosen state. Only where the store keeps counties for that state.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "countyselect",
+            "x-configbox-references": {
+                "entity": "county",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/county.json"
+            }
+        },
+        "created_at": {
+            "description": "Created at — When the record was created (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "customer_disclosure": {
+            "default": "inherit",
+            "description": "Customer disclosure — Whether the partner must name the customer a document is for: `required`, `optional` (it may raise documents for a customer it does not disclose), or `inherit` (the store's setting).",
+            "enum": [
+                "inherit",
+                "optional",
+                "required"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "customer_group_id": {
+            "description": "Customer group — The customer group everybody who signs in for the company gets, which decides their prices. REQUIRED for a `sales_partner`: creating or updating one without a group is refused. Optional for a `direct_customer`: empty leaves each person in the group of their own account.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": null,
+                "property": "id",
+                "schema": null
+            }
+        },
+        "decided_at": {
+            "description": "Status changed at — When the store last changed the status (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "decided_by_user_id": {
+            "description": "Decided by — The host user id of whoever last changed the status. Empty when done from the CLI or with an API key.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "decision_note": {
+            "description": "Message to the suspended company — The store's message to a suspended sales partner: its employees see it in the storefront partner area (and get it as `messageFromStore` from the storefront tools) while the company is `suspended`. No e-mail is sent. Cleared when the status goes back to `approved`.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                },
+                "status": {
+                    "in": [
+                        "suspended"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "employee_visibility": {
+            "default": "inherit",
+            "description": "What employees see — What the partner's employees (not its supervisors) see: `own` (the quotes and orders they raised or bought themselves), `all` (every document of the partner), `inherit` (the store setting `partner_employee_visibility`). Partners that existed before 3.8.265 were set to `all`.",
+            "enum": [
+                "all",
+                "inherit",
+                "own"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "may_place_orders": {
+            "default": "1",
+            "description": "May place orders — Whether the partner can place orders and accept quotes. When off it can only raise quotes.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "overage_percent": {
+            "description": "Overage share — The share of the overage (what the partner sells for above the store's price) that the partner keeps, as a percentage. Empty = the store's default. Same precedence as the commission.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                },
+                "override_overage": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(5,2) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "override_commission": {
+            "default": "0",
+            "description": "Own commission — Whether the partner has a commission of its own (`commission_percent`). Off, the store's default applies. Turned on by itself when a percentage is sent without it.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "override_overage": {
+            "default": "0",
+            "description": "Own overage share — Whether the partner has an overage share of its own (`overage_percent`). Off, the store's default applies. Turned on by itself when a percentage is sent without it.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_code": {
+            "description": "Partner code — The store's own code for the company (its ERP or contract number). Unique among the sales partners; empty when the store does not use codes.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(64) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "partner_line_prices": {
+            "default": "inherit",
+            "description": "May change prices for its customers — The sales partner's own level in whether it may set what it charges its customers per quote line: `inherit` - its customer group's `partner_line_prices`, else the store setting; `allow`; `deny`. The most specific level that is not `inherit` decides. Read for sales partners only.",
+            "enum": [
+                "allow",
+                "deny",
+                "inherit",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "party_id": {
+            "description": "Company party — The organization party that stands for the company on quotes and orders. Created with the record; its people are the parties that work at it. Read-only.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "postal_code": {
+            "description": "Postal code — Postal code of the company's address.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "preferred_currency_id": {
+            "description": "Preferred currency — ID of the currency (GET /currencies) the company's people see prices and new quotes in; null for the store's default currency. Only an enabled currency is accepted; one disabled later counts as null. The commerce REST API (/v1/companies, /v1/parties) also takes the ISO code as `preferredCurrency`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "currencyselect"
+        },
+        "pricing_mode": {
+            "default": "inherit",
+            "description": "Quote pricing — How this partner's quotes get their prices: `auto` (calculated at once), `on_request` (released by the store), `inherit` (the store's setting).",
+            "enum": [
+                "auto",
+                "inherit",
+                "on_request"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "regional_sales_manager_id": {
+            "description": "Regional sales manager — The regional sales manager who looks after the partner (see regional-sales-manager). Empty = nobody is assigned yet.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "regional-sales-manager",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/regional-sales-manager.json"
+            }
+        },
+        "regional_sales_manager_id_display_value": {
+            "description": "Display name of the regional-sales-manager record that `regional_sales_manager_id` points at. Read-only and joined; NULL when the reference is unset. Write `regional_sales_manager_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "regional_sales_manager_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "registration_number": {
+            "description": "Registration number — The company's number in its commercial register.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "sales_region": {
+            "description": "Sales region — The region or market the company sells in.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "state_id": {
+            "description": "State or province — The state or province of the company's address, as the id of a state of the chosen country. Empty when the country has none or none was chosen.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "stateselect",
+            "x-configbox-references": {
+                "entity": "state",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/state.json"
+            }
+        },
+        "status": {
+            "default": "approved",
+            "description": "Status — Whether the company is active (`approved`) or paused (`suspended`). Only the employees of an active partner can keep customers and raise documents for them. A company is not applied for or approved - the store keeps it; what is approved is each employee. Writing a new status stamps `decided_at` and fires the `partner.decided` webhook.",
+            "enum": [
+                "approved",
+                "suspended"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "tax_id": {
+            "description": "VAT ID — The company's VAT identification number.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "territories": {
+            "description": "Territory codes: a two-letter ISO country code for a whole country (AT), an ISO 3166-2 code for a state or province (AT-7, US-CA).",
+            "items": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,8})?$"
+            },
+            "type": "array",
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "salesterritories",
+            "x-configbox-storage": "derived"
+        },
+        "updated_at": {
+            "description": "Updated at — When the record was last changed (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "website": {
+            "description": "Website — The company's website.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "welcome_sent_at": {
+            "description": "Welcome e-mail sent at — When the welcome e-mail last went out (UTC). Empty when none was sent.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "required": [
+        "address_line1",
+        "address_line2",
+        "agent_access",
+        "application_note",
+        "applied_at",
+        "change_requested",
+        "city",
+        "commission_percent",
+        "company_email",
+        "company_name",
+        "company_phone",
+        "company_type",
+        "contact_first_name",
+        "contact_last_name",
+        "contact_role",
+        "country_code",
+        "country_id",
+        "county_id",
+        "created_at",
+        "customer_disclosure",
+        "customer_group_id",
+        "decided_at",
+        "decided_by_user_id",
+        "decision_note",
+        "employee_visibility",
+        "id",
+        "may_place_orders",
+        "overage_percent",
+        "override_commission",
+        "override_overage",
+        "partner_code",
+        "partner_line_prices",
+        "party_id",
+        "postal_code",
+        "preferred_currency_id",
+        "pricing_mode",
+        "regional_sales_manager_id",
+        "regional_sales_manager_id_display_value",
+        "registration_number",
+        "sales_region",
+        "state_id",
+        "status",
+        "tax_id",
+        "territories",
+        "updated_at",
+        "website",
+        "welcome_sent_at"
+    ],
+    "title": "company",
+    "type": "object",
+    "x-configbox": {
+        "entity": "company",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

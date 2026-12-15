@@ -1,0 +1,168 @@
+/**
+ * The page an invitation's link opens (views/invitation). Builds on commerce2-partner.css - the view
+ * carries .commerce2-partner-view, which defines the --cb-* tokens on the storefront - and adds only
+ * what that page has of its own: the facts list, the password rules and the busy button.
+ */
+
+.cb-invitation-view {
+	max-width: 640px;
+}
+
+.cb-invitation-view .cb-invitation-head {
+	display: block;
+}
+
+.cb-invitation-view .cb-invitation-facts {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 8px;
+	margin: 0 0 20px;
+	padding: 14px 16px;
+	background: var(--cb-surface-2);
+	border: 1px solid var(--cb-border);
+	border-radius: var(--cb-radius-sm);
+}
+
+.cb-invitation-view .cb-invitation-facts > div {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+}
+
+.cb-invitation-view .cb-invitation-facts dt {
+	flex: 0 0 calc(9.5 * var(--cbx-rem, 1rem));
+	margin: 0;
+	font-weight: 400;
+	color: var(--cb-text-muted);
+}
+
+.cb-invitation-view .cb-invitation-facts dd {
+	flex: 1 1 calc(12 * var(--cbx-rem, 1rem));
+	margin: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* For password managers only: which account the new password belongs to. */
+.cb-invitation-view .cb-invitation-username {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.cb-invitation-view .cb-invitation-show {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin: 12px 0 0;
+	color: var(--cb-text-muted);
+	font-size: calc(0.875 * var(--cbx-rem, 1rem));
+	cursor: pointer;
+}
+
+.cb-invitation-view .cb-invitation-rules {
+	list-style: none;
+	margin: 16px 0 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(calc(15 * var(--cbx-rem, 1rem)), 1fr));
+	gap: 6px 20px;
+	font-size: calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-invitation-view .cb-invitation-rule {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	margin: 0;
+	color: var(--cb-text-muted);
+}
+
+.cb-invitation-view .cb-invitation-rule-mark {
+	flex: 0 0 calc(1.1 * var(--cbx-rem, 1rem));
+	display: inline-block;
+	width: calc(1.1 * var(--cbx-rem, 1rem));
+	text-align: center;
+	font-weight: 700;
+}
+
+.cb-invitation-view .cb-invitation-rule[data-state="open"] .cb-invitation-rule-mark::before {
+	content: "\2022";
+	color: var(--cb-text-faint);
+}
+
+.cb-invitation-view .cb-invitation-rule[data-state="met"] {
+	color: var(--cb-success);
+}
+
+.cb-invitation-view .cb-invitation-rule[data-state="met"] .cb-invitation-rule-mark::before {
+	content: "\2713";
+}
+
+.cb-invitation-view .cb-invitation-rule[data-state="failed"] {
+	color: var(--cb-danger);
+}
+
+.cb-invitation-view .cb-invitation-rule[data-state="failed"] .cb-invitation-rule-mark::before {
+	content: "\2715";
+}
+
+.cb-invitation-view .c2p-form-errors {
+	margin-top: 16px;
+}
+
+.cb-invitation-view .cb-invitation-failure {
+	margin: 0 0 16px;
+}
+
+.cb-invitation-view .cb-invitation-submit {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.cb-invitation-view .cb-invitation-submit[aria-busy="true"] {
+	opacity: 0.75;
+	pointer-events: none;
+}
+
+.cb-invitation-view .cb-invitation-spinner {
+	width: var(--cbx-rem, 1rem);
+	height: var(--cbx-rem, 1rem);
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: cb-invitation-spin 0.7s linear infinite;
+}
+
+.cb-invitation-view .cb-invitation-spinner[hidden] {
+	display: none;
+}
+
+@keyframes cb-invitation-spin {
+	to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-invitation-view .cb-invitation-spinner {
+		animation-duration: 2.4s;
+	}
+}
+
+.cb-invitation-view .cb-invitation-done p,
+.cb-invitation-view .cb-invitation-dead p,
+.cb-invitation-view .cb-invitation-busy p {
+	margin: 0 0 12px;
+}
+
+.cb-invitation-view .cb-invitation-dead .page-title,
+.cb-invitation-view .cb-invitation-busy .page-title {
+	font-size: calc(1.5 * var(--cbx-rem, 1rem));
+	margin-bottom: 12px;
+}

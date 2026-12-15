@@ -1,0 +1,9 @@
+{
+    "arguments": {},
+    "answer": {
+        "cartId": 5858,
+        "orderId": 200,
+        "url": "https://shop.example.com/en/cart/5858.html",
+        "savedAt": "2026-12-14 17:47:33"
+    }
+}

@@ -1,0 +1,1630 @@
+/**
+ * Native skin — Joomla backend, Atum admin template (J4/J5 default).
+ *
+ * Makes the ConfigBox backend look like the rest of the Joomla administrator: Atum's font and
+ * scale, its white cards on the light-blue page, its toolbar buttons (Atum's success / danger / info
+ * roles), its filter/search buttons, its list tables and its options-form fieldsets. Forms keep
+ * ConfigBox's label-above-control layout on purpose - Atum's label | control columns waste the
+ * width CBX's long labels and wide editors need. Behaviour and markup are untouched - this file
+ * only restyles.
+ *
+ * Loaded after joomla-admin.css and joomla-admin-atum.css (see KenedoPlatformJoomla::
+ * getHostStyleSheetUrls() and docs/technical/com_configbox_host_stylesheets.md, "Native skins").
+ * Those two hold the anti-bleed counters; this one holds the look.
+ *
+ * Every value reads one of Atum's own custom properties (--template-*, --atum-btn-*, --btn-primary-*,
+ * --form-control-*, --options-form-*, --link-color …). Atum re-defines them per colour scheme on
+ * <html>, so the skin follows Atum's light/dark/auto without a dark block of its own. Fallbacks are
+ * Atum's light values, for the rare page where a variable is missing.
+ */
+
+/* ---------------------------------------------------------------------------------------------------
+ * TOKENS — re-point the ConfigBox (--cb-*) and namespaced Bootstrap (--bs-*) tokens at Atum's.
+ * Declared on every token root admin-theme.css uses, light and dark selectors alike, so the skin
+ * wins over admin-theme.css's per-scheme values by source order at equal specificity.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content,
+body.admin.com_configbox,
+.kenedo-popup,
+[data-bs-theme="dark"] .cb-content,
+.cb-content[data-bs-theme="dark"],
+[data-bs-theme="dark"] body.admin.com_configbox,
+[data-bs-theme="dark"] .kenedo-popup,
+.kenedo-popup[data-bs-theme="dark"] {
+	--cb-body-bg:            var(--admin-background, #f0f4fb);
+	--cb-surface:            var(--body-bg, #fff);
+	--cb-text:               var(--body-color, #212529);
+	--cb-text-strong:        var(--body-color, #212529);
+	--cb-border:             var(--border-color, #dee2e6);
+	--cb-border-subtle:      var(--border-color, #dee2e6);
+	--cb-brand:              var(--template-special-color, #001b4c);
+	--cb-link:               var(--link-color, #2a69b8);
+	--cb-link-hover:         var(--link-hover-color, #173a65);
+	--cb-input-bg:           var(--form-control-bg, #fff);
+	--cb-input-text:         var(--body-color, #212529);
+	--cb-primary:            var(--btn-primary-bg, hsl(214, 40%, 40%));
+	--cb-primary-border:     var(--btn-primary-bg, hsl(214, 40%, 40%));
+	--cb-primary-hover:      var(--btn-primary-bg-hvr, hsl(214, 40%, 30%));
+	--cb-primary-hover-border: var(--btn-primary-bg-hvr, hsl(214, 40%, 30%));
+
+	--bs-body-font-family:   var(--font-sans-serif, Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif);
+	--bs-body-color:         var(--body-color, #212529);
+	--bs-body-bg:            var(--body-bg, #fff);
+	--bs-border-color:       var(--border-color, #dee2e6);
+	--bs-border-radius:      var(--border-radius, .25rem);
+	--bs-link-color-rgb:     var(--link-color-rgb, 42, 105, 184);
+	--bs-link-hover-color-rgb: var(--link-hover-color-rgb, 23, 58, 101);
+	--bs-focus-ring-color:   var(--focus-ring-color, #2a69b740);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * PAGE — Atum's type and spacing. The page title ("ConfigBox") sits in Atum's header bar, set by the
+ * Joomla admin entry point, so ConfigBox's own logo row goes; its message area stays.
+ * ------------------------------------------------------------------------------------------------- */
+.view-admin {
+	margin-top:0;
+	padding-top:1rem;
+	font-family:var(--font-sans-serif, Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif);
+	font-size:1rem;
+	line-height:1.5;
+	/* At Atum's larger type an unbroken string (a server path in the dashboard's health card) no
+	 * longer fits its column and pushed the whole page sideways. */
+	overflow-wrap:break-word;
+}
+
+.view-admin .configbox-heading {
+	min-height:0;
+}
+
+.view-admin .configbox-heading .configbox-logo {
+	display:none;
+}
+
+/* ConfigBox has no Joomla toolbar — its task buttons live with each view — so Atum's subhead row
+ * would be an empty white strip above the content. */
+body.admin.com_configbox #subhead-container {
+	display:none;
+}
+
+/* Cards: Atum's flat white panels — no border, no ring, its radius. */
+.view-admin .configbox-mainmenu,
+.view-admin .configbox-ajax-target>.kenedo-view {
+	border:0;
+	border-radius:var(--border-radius, .25rem);
+	box-shadow:var(--atum-box-shadow, none);
+	background:var(--body-bg, #fff);
+}
+
+.view-admin .configbox-ajax-target>.kenedo-view {
+	padding:1rem 1.5rem 1.25rem;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * MAIN MENU — an Atum sidebar: full-width rows, a quiet hover, the screen on show filled in Atum's
+ * button blue (.cb-menu-item--current, set by admin.js), sections divided by a rule. Only the groups
+ * that expand carry a chevron, on the right; their sub-items hang off a guide line.
+ * ------------------------------------------------------------------------------------------------- */
+.view-admin .configbox-mainmenu {
+	padding:.75rem;
+}
+
+.view-adminmainmenu .cb-menu-list {
+	margin:0;
+	padding:.5rem 0;
+	border-bottom:1px solid var(--border-color, #dee2e6);
+}
+
+.view-adminmainmenu .cb-menu-list:first-child {
+	padding-top:0;
+}
+
+.view-adminmainmenu .cb-menu-list:last-child {
+	padding-bottom:0;
+	border-bottom:0;
+}
+
+.view-adminmainmenu .cb-menu-subitems .cb-menu-list {
+	padding:0;
+	border-bottom:0;
+}
+
+.view-adminmainmenu .cb-menu-list .cb-menu-item {
+	margin:1px 0;
+}
+
+.view-adminmainmenu .cb-menu-link,
+.view-adminmainmenu .trigger-toggle-sub-items {
+	display:flex;
+	align-items:center;
+	margin:0;
+	padding:.4rem .75rem;
+	border-radius:var(--border-radius, .25rem);
+	font-size:.9375rem;
+	font-weight:400;
+	line-height:1.4;
+	color:var(--template-text-dark, #495057);
+	text-decoration:none;
+}
+
+[data-color-scheme="dark"] .view-adminmainmenu .cb-menu-link,
+[data-color-scheme="dark"] .view-adminmainmenu .trigger-toggle-sub-items {
+	color:var(--body-color);
+}
+
+.view-adminmainmenu .cb-menu-link:hover,
+.view-adminmainmenu .cb-menu-link:focus-visible,
+.view-adminmainmenu .trigger-toggle-sub-items:hover {
+	color:var(--link-color, #2a69b8);
+	background:rgba(var(--link-color-rgb, 42, 105, 184), .08);
+	text-decoration:none;
+}
+
+/* The screen on show, and the closed or open group that holds it. */
+.view-adminmainmenu .cb-menu-item--current>.cb-menu-link,
+.view-adminmainmenu .cb-menu-item--current>.cb-menu-link:hover,
+.view-adminmainmenu .cb-menu-item--current>.cb-menu-link:focus-visible {
+	color:var(--btn-primary-color, #fff);
+	background:var(--btn-primary-bg, hsl(214, 40%, 40%));
+	font-weight:500;
+}
+
+.view-adminmainmenu .cb-menu-item--has-current>.trigger-toggle-sub-items {
+	font-weight:500;
+}
+
+/* Plain links carry no marker - ConfigBox's square bullet goes. */
+.view-adminmainmenu .cb-menu-link:before,
+.view-adminmainmenu .trigger-toggle-sub-items:before,
+.view-adminmainmenu .trigger-toggle-sub-items.opened:before {
+	content:none;
+}
+
+.view-adminmainmenu .trigger-toggle-sub-items:after {
+	margin-left:auto;
+	padding-left:.5rem;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	font-size:.7em;
+	opacity:.7;
+	content:'\f054';
+	transition:transform .15s ease-in-out;
+}
+
+.view-adminmainmenu .trigger-toggle-sub-items.opened:after {
+	transform:rotate(90deg);
+}
+
+.view-adminmainmenu .cb-menu-subitems.opened {
+	margin:1px 0 .25rem .9rem;
+	padding-left:.4rem;
+	border-left:1px solid var(--border-color, #dee2e6);
+}
+
+.view-adminmainmenu .cb-menu-subitems .cb-menu-link {
+	padding-top:.3rem;
+	padding-bottom:.3rem;
+	font-size:.875rem;
+}
+
+.view-adminmainmenu .cb-tree-wrapper {
+	margin-left:0;
+	font-size:.875rem;
+}
+
+/* The product tree draws its own hierarchy, so its group needs no guide line or indent - the room
+ * goes to the product names. */
+.view-adminmainmenu .item-adminproducttree>.cb-menu-subitems.opened {
+	margin-left:0;
+	padding-top:.5rem;
+	padding-left:.25rem;
+	border-left:0;
+}
+
+/* Tree rows as flex rows: the name takes the room and ends in an ellipsis, the edit-mode buttons
+ * (copy, then delete) sit after it instead of being shifted back over the name. */
+.view-adminmainmenu .view-adminproducttree li>div {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	column-gap:.3rem;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.cb-tree-edit-link {
+	flex:1 1 0;
+	min-width:0;
+	max-width:none;
+	overflow:hidden;
+	text-overflow:ellipsis;
+	white-space:nowrap;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-remove,
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-copy {
+	position:static;
+	left:auto;
+	margin:0;
+	padding:0 .15rem;
+	font-size:.8rem;
+	line-height:1.4;
+	vertical-align:middle;
+	color:inherit;
+	background:none;
+	opacity:.65;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-copy {
+	order:2;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-remove {
+	order:3;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-copy:before {
+	font-size:inherit;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-remove:hover {
+	color:var(--danger, #c52827);
+	opacity:1;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-copy:hover {
+	color:var(--link-color, #2a69b8);
+	opacity:1;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>ul {
+	order:4;
+	flex-basis:100%;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * TOOLBAR — view title plus task buttons, in Atum's subhead toolbar roles: adding and saving take
+ * its SUCCESS button (New, Save, Save & Close), removing and closing its DANGER button (Delete,
+ * Close), everything else its INFO button (Options, Help). In light mode all three are white with a
+ * pale border and a coloured icon; in dark mode Atum fills success and danger and keeps info grey.
+ * The variables are Atum's own --atum-btn-<role>-*, so both schemes follow it.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-title {
+	font-size:1.5rem;
+	font-weight:400;
+	color:var(--body-color, #212529);
+}
+
+.cb-content .cb-task-buttons .btn.btn {
+	--cb-skin-btn-bg:       var(--atum-btn-info-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-info-bg-hvr, #2a69b8);
+	--cb-skin-btn-border:   var(--atum-btn-info-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-info-icon, #2a69b8);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-info-icon-hvr, #fff);
+	color:var(--atum-btn, #495057);
+	background:var(--cb-skin-btn-bg);
+	border:var(--cb-skin-btn-border);
+	border-radius:var(--border-radius, .25rem);
+	box-shadow:none;
+	padding:0 1rem;
+	font-size:1rem;
+	font-weight:400;
+	line-height:2.45rem;
+}
+
+.cb-content .cb-task-buttons .btn.btn:hover,
+.cb-content .cb-task-buttons .btn.btn:focus-visible {
+	--cb-skin-btn-icon: var(--cb-skin-btn-icon-hvr);
+	color:var(--atum-btn-hvr, #fff);
+	background:var(--cb-skin-btn-bg-hvr);
+	border:var(--cb-skin-btn-border);
+}
+
+/* A form opened in a modal (a calculation from its dropdown): Atum's dark
+ * `[data-bs-theme=dark] .modal .btn.btn-primary:not([href])` (0,5,0) loads after this file and would
+ * paint Save and Close its own blue; (0,6,0) keeps the toolbar role. */
+.cb-content .cb-task-buttons .btn.btn.btn.btn-primary.btn-primary {
+	color:var(--atum-btn, #495057);
+	background:var(--cb-skin-btn-bg);
+	border:var(--cb-skin-btn-border);
+}
+
+.cb-content .cb-task-buttons .btn.btn.btn.btn-primary.btn-primary:hover,
+.cb-content .cb-task-buttons .btn.btn.btn.btn-primary.btn-primary:focus-visible {
+	color:var(--atum-btn-hvr, #fff);
+	background:var(--cb-skin-btn-bg-hvr);
+}
+
+.cb-content .cb-task-buttons .btn.btn-primary,
+.cb-content .cb-task-buttons .btn[data-task="add"],
+.cb-content .cb-task-buttons .btn[data-task="apply"],
+.cb-content .cb-task-buttons .btn[data-task="store"] {
+	--cb-skin-btn-bg:       var(--atum-btn-success-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-success-bg-hvr, #457d54);
+	--cb-skin-btn-border:   var(--atum-btn-success-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-success-icon, #457d54);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-success-icon-hvr, #fff);
+}
+
+.cb-content .cb-task-buttons .btn[data-task="remove"],
+.cb-content .cb-task-buttons .btn[data-task="delete"],
+.cb-content .cb-task-buttons .btn[data-task="deleteCascade"],
+.cb-content .cb-task-buttons .btn[data-task="cancel"] {
+	--cb-skin-btn-bg:       var(--atum-btn-danger-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-danger-bg-hvr, #c52827);
+	--cb-skin-btn-border:   var(--atum-btn-danger-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-danger-icon, #c52827);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-danger-icon-hvr, #fff);
+}
+
+.cb-content .cb-task-buttons .btn[data-task]:before {
+	display:inline-block;
+	width:1.25em;
+	margin-right:.5rem;
+	text-align:center;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	color:var(--cb-skin-btn-icon);
+}
+
+/* The intra-list filter toggle (no task of its own): its icon sits and colours like the others'. A
+ * filter in use gives it the info role - Atum's blue icon and border, filled in dark mode. */
+.cb-content .cb-task-buttons .btn.cb-filters-toggle .fa {
+	width:1.25em;
+	margin-right:.5rem;
+	font-size:1em;
+	color:var(--cb-skin-btn-icon);
+}
+
+.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle--in-use.cb-filters-toggle--in-use {
+	--cb-skin-btn-bg:       var(--atum-btn-info-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-info-bg-hvr, #2a69b8);
+	--cb-skin-btn-border:   var(--atum-btn-info-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-info-icon, #2a69b8);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-info-icon-hvr, #fff);
+	color:var(--atum-btn, #495057);
+	background:var(--cb-skin-btn-bg);
+	border:var(--cb-skin-btn-border);
+}
+
+/* Atum's dark info button is neutral grey, so in dark mode the link colour carries the "in use". */
+[data-color-scheme="dark"] .cb-content .cb-task-buttons .btn.btn.cb-filters-toggle--in-use.cb-filters-toggle--in-use:not(:hover) {
+	--cb-skin-btn-icon: var(--link-color, #8cb4e6);
+	color:var(--link-color, #8cb4e6);
+	border:1px solid var(--link-color, #8cb4e6);
+}
+
+/* Atum's toolbar icons: Save and Save & Close are both the disk. */
+.cb-content .cb-task-buttons .btn[data-task="add"]:before            { content:'\f067'; }
+.cb-content .cb-task-buttons .btn[data-task="remove"]:before,
+.cb-content .cb-task-buttons .btn[data-task="delete"]:before,
+.cb-content .cb-task-buttons .btn[data-task="deleteCascade"]:before  { content:'\f2ed'; }
+.cb-content .cb-task-buttons .btn[data-task="copy"]:before           { content:'\f0c5'; }
+.cb-content .cb-task-buttons .btn[data-task="apply"]:before,
+.cb-content .cb-task-buttons .btn[data-task="store"]:before          { content:'\f0c7'; }
+.cb-content .cb-task-buttons .btn[data-task="cancel"]:before         { content:'\f00d'; }
+.cb-content .cb-task-buttons .btn[data-task="makeDefault"]:before,
+.cb-content .cb-task-buttons .btn[data-task="makeBase"]:before       { content:'\f005'; }
+
+/* The rule editor's and the formula editor's buttons take the same toolbar roles and icons. The
+ * formula editor's stay small (btn-sm): they sit in the editor's own bar inside a form. The doubled
+ * .btn outranks Bootstrap's .btn-outline-secondary, which the editors' modals load after this file
+ * (dark mode showed it: transparent buttons with grey icons instead of the role colours). */
+.cb-content .btn.btn[class*="cb-rule-btn-"],
+.cb-content .btn.btn[class*="cb-calc-btn-"],
+.cb-content .property-type-rule .btn.btn {
+	--cb-skin-btn-bg:       var(--atum-btn-info-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-info-bg-hvr, #2a69b8);
+	--cb-skin-btn-border:   var(--atum-btn-info-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-info-icon, #2a69b8);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-info-icon-hvr, #fff);
+	color:var(--atum-btn, #495057);
+	background:var(--cb-skin-btn-bg);
+	border:var(--cb-skin-btn-border);
+	border-radius:var(--border-radius, .25rem);
+	box-shadow:none;
+	padding:0 1rem;
+	font-size:1rem;
+	font-weight:400;
+	line-height:2.45rem;
+	text-decoration:none;
+	white-space:nowrap;
+}
+
+.cb-content .btn.btn[class*="cb-calc-btn-"],
+.cb-content .property-type-rule .btn.btn {
+	padding:.25rem .65rem;
+	font-size:.875rem;
+	line-height:1.5;
+}
+
+.cb-content .btn.btn[class*="cb-rule-btn-"]:hover,
+.cb-content .btn.btn[class*="cb-rule-btn-"]:focus-visible,
+.cb-content .btn.btn[class*="cb-calc-btn-"]:hover,
+.cb-content .btn.btn[class*="cb-calc-btn-"]:focus-visible,
+.cb-content .property-type-rule .btn.btn:hover,
+.cb-content .property-type-rule .btn.btn:focus-visible {
+	--cb-skin-btn-icon: var(--cb-skin-btn-icon-hvr);
+	color:var(--atum-btn-hvr, #fff);
+	background:var(--cb-skin-btn-bg-hvr);
+	border:var(--cb-skin-btn-border);
+}
+
+.cb-content .btn.btn.cb-rule-btn-store {
+	--cb-skin-btn-bg:       var(--atum-btn-success-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-success-bg-hvr, #457d54);
+	--cb-skin-btn-border:   var(--atum-btn-success-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-success-icon, #457d54);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-success-icon-hvr, #fff);
+}
+
+.cb-content .btn.btn.cb-rule-btn-remove,
+.cb-content .btn.btn.cb-rule-btn-cancel,
+.cb-content .btn.btn.cb-calc-btn-remove,
+.cb-content .property-type-rule .btn.btn.trigger-delete-rule {
+	--cb-skin-btn-bg:       var(--atum-btn-danger-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-danger-bg-hvr, #c52827);
+	--cb-skin-btn-border:   var(--atum-btn-danger-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-danger-icon, #c52827);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-danger-icon-hvr, #fff);
+}
+
+.cb-content .btn.btn[class*="cb-rule-btn-"]:before,
+.cb-content .btn.btn[class*="cb-calc-btn-"]:before,
+.cb-content .property-type-rule .btn.btn:before {
+	display:inline-block;
+	width:1.25em;
+	margin-right:.5rem;
+	text-align:center;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	color:var(--cb-skin-btn-icon);
+}
+
+.cb-content .btn.btn.cb-rule-btn-limit-width:before,
+.cb-content .btn.btn.cb-calc-btn-limit-width:before { content:'\f337'; }
+.cb-content .btn.btn.cb-rule-btn-brackets:before,
+.cb-content .btn.btn.cb-calc-btn-brackets:before    { content:'( )'; font-family:inherit; font-weight:700; width:auto; }
+.cb-content .btn.btn.cb-rule-btn-remove:before,
+.cb-content .btn.btn.cb-calc-btn-remove:before      { content:'\f2ed'; }
+.cb-content .btn.btn.cb-rule-btn-cancel:before      { content:'\f00d'; }
+.cb-content .btn.btn.cb-rule-btn-store:before       { content:'\f0c7'; }
+/* The rule editor's Save is a .btn-primary. general.css (0,3,0) can load after this file, and Atum's
+ * dark `[data-bs-theme=dark] .modal .btn.btn-primary:not([href])` is (0,5,0) and loads later too;
+ * (0,6,0) keeps the success role in both schemes. */
+.cb-content .btn.btn.btn.btn-primary.cb-rule-btn-store {
+	color:var(--atum-btn, #495057);
+	background:var(--cb-skin-btn-bg);
+	border:var(--cb-skin-btn-border);
+}
+
+.cb-content .btn.btn.btn.btn-primary.cb-rule-btn-store:hover,
+.cb-content .btn.btn.btn.btn-primary.cb-rule-btn-store:focus-visible {
+	color:var(--atum-btn-hvr, #fff);
+	background:var(--cb-skin-btn-bg-hvr);
+}
+
+.cb-content .property-type-rule .btn.btn.trigger-edit-rule:before   { content:'\f044'; }
+.cb-content .property-type-rule .btn.btn.trigger-delete-rule:before { content:'\f2ed'; }
+.cb-content .property-type-rule .btn.btn.trigger-copy-rule:before   { content:'\f0c5'; }
+.cb-content .property-type-rule .btn.btn.trigger-paste-rule:before  { content:'\f0ea'; }
+
+/* Intra-lists (lists inside a form) keep their smaller buttons, Atum-coloured. */
+.cb-content .intra-list .cb-task-buttons .btn.btn {
+	padding:.25rem .65rem;
+	font-size:.875rem;
+	line-height:1.5;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FILTERS — Atum's search bar: the button attached to a text filter is its filled blue button.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-filter .cb-list-filter-btn {
+	--bs-btn-color: var(--btn-primary-color, #fff);
+	--bs-btn-bg: var(--btn-primary-bg, hsl(214, 40%, 40%));
+	--bs-btn-border-color: var(--btn-primary-bg, hsl(214, 40%, 40%));
+	--bs-btn-hover-color: var(--btn-primary-color, #fff);
+	--bs-btn-hover-bg: var(--btn-primary-bg-hvr, hsl(214, 40%, 30%));
+	--bs-btn-hover-border-color: var(--btn-primary-bg-hvr, hsl(214, 40%, 30%));
+	--bs-btn-active-color: var(--btn-primary-color, #fff);
+	--bs-btn-active-bg: var(--btn-primary-bg-hvr, hsl(214, 40%, 30%));
+	--bs-btn-active-border-color: var(--btn-primary-bg-hvr, hsl(214, 40%, 30%));
+}
+
+.cb-content .cb-filter > .form-control {
+	width:220px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FORM CONTROLS — Atum's field look: its border colour, background and padding.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .form-control,
+.cb-content .form-select,
+.cb-content .ts-wrapper.single .ts-control,
+.cb-content .ts-wrapper.multi .ts-control {
+	border:var(--form-control-border, 1px solid hsl(214, 40%, 80%));
+	background-color:var(--form-control-bg, #fff);
+	color:var(--body-color, #212529);
+	border-radius:var(--border-radius, .25rem);
+}
+
+.cb-content .form-control {
+	padding:.5rem 1rem;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * LISTS — Atum's table: 1rem bold headers, generous cell padding, row separators only, links in
+ * the link colour at weight 500, underlined only on hover. These deliberately reverse the table counters in
+ * joomla-admin-atum.css, which restore the CLASSIC ConfigBox look against Atum.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-list-table {
+	--bs-table-bg: var(--body-bg, #fff);
+	--bs-table-color: var(--body-color, #212529);
+	--bs-table-border-color: var(--border-color, #dee2e6);
+	--bs-table-hover-bg: var(--template-bg-dark-3, hsl(214, 40%, 97%));
+}
+
+.cb-content .cb-list-table th,
+.cb-content .cb-list-table td {
+	padding:.75rem 1rem;
+	vertical-align:middle;
+}
+
+.cb-content .cb-list-table thead th {
+	font-size:1rem;
+	font-weight:700;
+	border-bottom:1px solid var(--border-color, #dee2e6);
+}
+
+.cb-content .table thead a {
+	color:var(--emphasis-color, #000);
+	font-weight:700;
+}
+
+.cb-content .table tbody a:not(.badge):not(.btn):not(.dropdown-item) {
+	color:var(--link-color, #2a69b8);
+	font-weight:500;
+	text-decoration:none;
+}
+
+.cb-content .table tbody a:not(.badge):not(.btn):not(.dropdown-item):hover {
+	color:var(--link-hover-color, #173a65);
+	text-decoration:underline;
+}
+
+.cb-content .table tbody tr:last-of-type td {
+	border-bottom-width:0;
+}
+
+/* The active column: Atum's green tick / red cross icons. */
+.cb-content .cb-list-table .cb-cell-published .fa-check-circle {
+	color:var(--success, #457d54);
+}
+
+.cb-content .cb-list-table .cb-cell-published .fa-times-circle,
+.cb-content .cb-list-table .cb-cell-published .fa-ban {
+	color:var(--danger, #c52827);
+}
+
+/* Pagination: Atum's active page fill. */
+.cb-content .cb-pagination .pagination {
+	--bs-pagination-color: var(--link-color, #2a69b8);
+	--bs-pagination-active-bg: var(--btn-primary-bg, hsl(214, 40%, 40%));
+	--bs-pagination-active-border-color: var(--btn-primary-bg, hsl(214, 40%, 40%));
+	--bs-pagination-bg: var(--body-bg, #fff);
+	--bs-pagination-border-color: var(--border-color, #dee2e6);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FORMS — ConfigBox's own layout stays: the label ABOVE its control, each field half the content
+ * width. Only the type changes - Atum's label colour and weight - plus its options-form fieldsets
+ * for the groups that are always open, and an accordion for the groups that collapse.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-field .property-label {
+	margin:0 0 .35rem;
+	padding:0;
+	font-weight:400;
+	color:var(--template-special-color, #001b4c);
+}
+
+[data-color-scheme="dark"] .cb-content .cb-field .property-label {
+	color:var(--body-color);
+}
+
+/* Yes / No: a segmented control - one pale outline around both halves, the chosen half filled in
+ * Atum's button blue - instead of two separately boxed buttons with a checkbox glyph each. The
+ * .cb-field in the selectors outranks properties/boolean.css, which loads after this file. */
+.cb-content .cb-field.property-type-boolean .property-body,
+.cb-content .cb-field.property-type-published .property-body {
+	display:flex;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label,
+.cb-content .cb-field.property-type-published .radio-button-label {
+	flex:0 0 auto;
+	width:auto;
+	min-width:4.25rem;
+	margin:0 0 0 -1px;
+	padding:.2rem .75rem;
+	border:var(--form-control-border, 1px solid hsl(214, 40%, 80%));
+	border-radius:0;
+	background:var(--form-control-bg, #fff);
+	color:var(--body-color, #212529);
+	font-size:.875rem;
+	line-height:1.5;
+	text-align:center;
+	cursor:pointer;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:first-of-type,
+.cb-content .cb-field.property-type-published .radio-button-label:first-of-type {
+	margin-left:0;
+	border-radius:var(--border-radius, .25rem) 0 0 var(--border-radius, .25rem);
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:last-of-type,
+.cb-content .cb-field.property-type-published .radio-button-label:last-of-type {
+	border-radius:0 var(--border-radius, .25rem) var(--border-radius, .25rem) 0;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:before,
+.cb-content .cb-field.property-type-published .radio-button-label:before {
+	display:none;
+}
+
+.cb-content .cb-field.property-type-boolean .property-body input:checked+.radio-button-label,
+.cb-content .cb-field.property-type-published .property-body input:checked+.radio-button-label {
+	position:relative;
+	color:var(--btn-primary-color, #fff);
+	background:var(--btn-primary-bg, hsl(214, 40%, 40%));
+	border-color:var(--btn-primary-bg, hsl(214, 40%, 40%));
+}
+
+/* Required fields: Atum marks them with a star in the label's own colour, not a red label. The
+ * --cb-required token itself stays red - it also colours real errors (a missing file, a validation
+ * placeholder). The .view-admin prefix outranks the per-property stylesheets, which load later. */
+.view-admin .cb-content .cb-field.required .property-label,
+.view-admin .cb-content .cb-field.required .property-label:after,
+.view-admin .cb-content .property-type-translatable.required .cb-translation-label,
+.view-admin .cb-content .property-type-translatable.required .cb-translation-label:after {
+	color:var(--template-special-color, #001b4c);
+}
+
+[data-color-scheme="dark"] .view-admin .cb-content .cb-field.required .property-label,
+[data-color-scheme="dark"] .view-admin .cb-content .cb-field.required .property-label:after,
+[data-color-scheme="dark"] .view-admin .cb-content .property-type-translatable.required .cb-translation-label,
+[data-color-scheme="dark"] .view-admin .cb-content .property-type-translatable.required .cb-translation-label:after {
+	color:var(--body-color);
+}
+
+/* Per-language labels of translatable fields: the label weight, not bold. */
+.view-admin .cb-content .property-type-translatable .cb-translations .cb-translation-label {
+	font-weight:400;
+	color:var(--template-special-color, #001b4c);
+}
+
+[data-color-scheme="dark"] .view-admin .cb-content .property-type-translatable .cb-translations .cb-translation-label {
+	color:var(--body-color);
+}
+
+/* Groups that do not collapse carry no marker; the square bullet was ConfigBox's own. So do the
+ * titles of the lists embedded in Settings (currencies, tax classes …). */
+.cb-content .cb-field-group:not(.cb-field-group--toggles)>.cb-field-group-legend:before,
+.cb-content .view-adminconfig .intra-list .cb-title:before {
+	content:none;
+}
+
+/* Intra-list headings (Settings' lists show their own title, other forms the field label) read as
+ * section headings, a step above the group headings. */
+.cb-content .view-adminconfig .intra-list .cb-title,
+.view-admin .cb-content .cb-field.property-type-childentries>.property-label {
+	font-size:1.125rem;
+	font-weight:500;
+	line-height:1.4;
+	color:var(--template-special-color, #001b4c);
+}
+
+[data-color-scheme="dark"] .cb-content .view-adminconfig .intra-list .cb-title,
+[data-color-scheme="dark"] .view-admin .cb-content .cb-field.property-type-childentries>.property-label {
+	color:var(--body-color);
+}
+
+/* Action links inside a form ("Add group price override", "Select all", "Replace file" …): link
+ * colour, no underline until hovered - Atum's look for in-form actions. */
+.cb-content .cb-field .property-body a:not(.btn):not(.badge) {
+	text-decoration:none;
+}
+
+.cb-content .cb-field .property-body a:not(.btn):not(.badge):hover {
+	text-decoration:underline;
+}
+
+/* An intra-list header may wrap ("Currency / Symbol"): the column is then as wide as its values,
+ * not as its label, which is what lets a list like Currencies keep all its columns on a laptop. */
+.cb-content .intra-list .cb-list-table thead th {
+	white-space:normal;
+	vertical-align:bottom;
+}
+
+/* Lists inside a form sit in a narrower column: Atum's compact cell padding. */
+.cb-content .intra-list .cb-list-table th,
+.cb-content .intra-list .cb-list-table td {
+	padding:.5rem .75rem;
+}
+
+/* Groups that are always open become options-form fieldsets: a pale box with a bold legend. Their
+ * inner left edge (1px border + padding) is the 1.6rem a collapsing group indents its fields by
+ * (below), so headings, labels and controls of both kinds of group start on one line. */
+.cb-content .cb-field-group--open:not(.cb-field-group--toggles) {
+	border:var(--options-form-border, 1px solid hsl(214, 40%, 80%));
+	padding:.9rem calc(1.6rem - 1px) .4rem;
+	margin:0 0 1rem;
+}
+
+.cb-content .cb-field-group .cb-field-group--open:not(.cb-field-group--toggles) {
+	padding:.75rem calc(1.6rem - 1px) .25rem;
+}
+
+.cb-content .cb-field-group--open:not(.cb-field-group--toggles)>.cb-field-group-legend {
+	font-size:1.125rem;
+	font-weight:500;
+	line-height:1.4;
+	color:var(--template-special-color, #001b4c);
+	margin:0 0 .75rem;
+}
+
+[data-color-scheme="dark"] .cb-content .cb-field-group--open:not(.cb-field-group--toggles)>.cb-field-group-legend {
+	color:var(--body-color);
+}
+
+/* Groups that collapse are accordion rows. The heading looks and sits exactly the same open or
+ * closed - only the chevron turns and the fields appear below it, indented to the heading's text -
+ * so a click never moves or recolours what was clicked. */
+.cb-content .cb-field-group--toggles,
+.cb-content .cb-field-group--toggles.cb-field-group--open,
+.cb-content .cb-field-group--toggles.cb-field-group--closed {
+	margin:0;
+	padding:0;
+	border:0;
+	border-bottom:1px solid var(--border-color, #dee2e6);
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-legend,
+.cb-content .cb-field-group--toggles.cb-field-group--open>.cb-field-group-legend,
+.cb-content .cb-field-group--toggles.cb-field-group--closed>.cb-field-group-legend {
+	display:block;
+	margin:0;
+	padding:.6rem .25rem;
+	font-size:1rem;
+	font-weight:500;
+	line-height:1.5;
+	color:var(--link-color, #2a69b8);
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-legend:before,
+.cb-content .cb-field-group--open.cb-field-group--toggles>.cb-field-group-legend:before,
+.cb-content .cb-field-group--closed.cb-field-group--toggles>.cb-field-group-legend:before {
+	display:inline-block;
+	width:1.25em;
+	margin-right:.35rem;
+	padding:0;
+	text-align:center;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	font-size:.8em;
+	color:inherit;
+	content:'\f054';
+	transition:transform .15s ease-in-out;
+}
+
+.cb-content .cb-field-group--open.cb-field-group--toggles>.cb-field-group-legend:before {
+	transform:rotate(90deg);
+}
+
+/* 1.6rem = the legend's .25rem padding + the 1rem-wide chevron (1.25em at .8em) + its .35rem gap:
+ * the fields start exactly under the heading's text. */
+.cb-content .cb-field-group--toggles>.cb-field-group-content {
+	padding:.25rem .25rem 1rem 1.6rem;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * COMPACT COLUMNS AND EVEN FORM RHYTHM — kept last so they outrank the per-section cell paddings
+ * above (main lists and intra-lists alike) by source order.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-list-table th.cb-cell-id,
+.cb-content .cb-list-table td.cb-cell-id {
+	padding-right:.25rem;
+}
+
+.cb-content .cb-list-table th.cb-cell-ordering,
+.cb-content .cb-list-table td.cb-cell-ordering {
+	padding-left:.25rem;
+	padding-right:.25rem;
+}
+
+/* Every field sits on a subtle tinted box of its own; the boxes do the separating, so the gap between
+ * them is small. The doubled class outranks the per-type stylesheets in assets/css/properties/, which
+ * load after this file and set their own margins (childentries 20px top and bottom, others 10px).
+ * An embedded list (childentries) has no box: it is a table with its own lines, under a heading. */
+.cb-content .cb-form {
+	--cb-field-gap: .75rem;
+	--cb-field-box: hsla(214, 40%, 45%, .055);
+}
+
+[data-color-scheme="dark"] .cb-content .cb-form {
+	--cb-field-box: rgba(255, 255, 255, .04);
+}
+
+.cb-content .cb-form .cb-field.cb-field {
+	width:min(100%, 40rem);
+	margin:0 0 var(--cb-field-gap);
+	padding:.75rem var(--cb-field-inset);
+	background:var(--cb-field-box);
+	border-radius:var(--border-radius, .25rem);
+}
+
+/* In a group, the box reaches back to the group heading's caret and its padding puts the content
+ * under the heading's text: the caret is 16px wide plus a 5.6px gap, 1.35rem. Nested groups indent
+ * their own heading, so their fields line up with it the same way. */
+.cb-content .cb-form {
+	--cb-field-inset: 1.35rem;
+}
+
+.cb-content .cb-form .cb-field-group-body>.cb-field.cb-field {
+	width:min(calc(100% + var(--cb-field-inset)), 40rem);
+	margin-left:calc(-1 * var(--cb-field-inset));
+}
+
+/* An embedded list takes the full width, box included. */
+.cb-content .cb-form .cb-field.cb-field.property-type-childentries {
+	width:auto;
+}
+
+.cb-content .cb-form .cb-field-group-body>.cb-field.cb-field.property-type-childentries {
+	width:auto;
+}
+
+/* Outside a group an embedded list has a heading of its own (drawn like a group's, below): the box
+ * goes under that heading, around the list. */
+.cb-content .cb-form .cb-fields>.cb-field.cb-field.property-type-childentries {
+	padding:0;
+	background:none;
+}
+
+.cb-content .cb-fields>.property-type-childentries>.property-body.property-body {
+	margin-top:.5rem;
+	padding:.75rem var(--cb-field-inset);
+	background:var(--cb-field-box);
+	border-radius:var(--border-radius, .25rem);
+}
+
+/* A group-price or calculation override is a field of its own but belongs to the field above it
+ * (its "Add ... override" link adds to that price or calculation): it continues that field's box. */
+.cb-content .cb-form .cb-field.cb-field.property-type-groupPrice,
+.cb-content .cb-form .cb-field.cb-field.property-type-calculationOverride {
+	margin-top:calc(-1 * var(--cb-field-gap));
+	padding-top:0;
+	border-top-left-radius:0;
+	border-top-right-radius:0;
+}
+
+.cb-content .cb-form .cb-field.cb-field:has(+ .property-type-groupPrice),
+.cb-content .cb-form .cb-field.cb-field:has(+ .property-type-calculationOverride) {
+	padding-bottom:.5rem;
+	border-bottom-left-radius:0;
+	border-bottom-right-radius:0;
+}
+
+/* The last field in a group ends at the group's own bottom padding: the body takes back the gap
+ * its last VISIBLE field leaves. A :last-child rule would miss a trailing field hidden by
+ * appliesWhen, which is still the last child. */
+.cb-content .cb-form .cb-field-group-body {
+	margin-bottom:calc(-1 * var(--cb-field-gap));
+}
+
+/* No type adds space of its own above or below its content: a translatable's language columns kept
+ * a 10px bottom margin (meant for when they wrap) under the last row too, and an image's label had
+ * 5px of top padding. Wrapped language columns are spaced by the row gap instead. */
+.cb-content .cb-form .property-type-translatable .cb-translations .cb-translation {
+	margin-bottom:0;
+}
+
+.cb-content .cb-form .property-type-translatable .cb-translations {
+	row-gap:1.25rem;
+}
+
+.cb-content .cb-form .property-type-translatable .cb-translations .cb-translation-label {
+	margin:0 0 .35rem;
+}
+
+.cb-content .cb-form .property-type-image .property-label {
+	padding-top:0;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * CUSTOMER FIELDS — the visibility matrix as an Atum table: roomy cells, row separators, and a
+ * vertical rule only between the four column pairs (Checkout, Quotation, Save, Account).
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .view-adminuserfields .cb-userfields-table {
+	margin:1rem 0 1.5rem;
+	border-collapse:collapse;
+
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table th,
+.cb-content .view-adminuserfields .cb-userfields-table td {
+	border:0;
+	border-bottom:1px solid var(--border-color, #dee2e6);
+	line-height:1.5;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table th {
+	padding:.6rem 1rem;
+	font-weight:600;
+	vertical-align:bottom;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table td {
+	padding:.55rem 1rem;
+	min-width:0;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table .cb-userfields-name {
+	padding-left:.75rem;
+	padding-right:2rem;
+	white-space:nowrap;
+}
+
+/* The pair headings and the eye/star row: one group per pair, divided by a rule on the left. */
+.cb-content .view-adminuserfields .cb-userfields-table tr:first-child th:not(:first-child),
+.cb-content .view-adminuserfields .cb-userfields-table tr:nth-child(2) th:nth-child(odd),
+.cb-content .view-adminuserfields .cb-userfields-table td:nth-child(2n) {
+	border-left:1px solid var(--border-color, #dee2e6);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:first-child th:not(:first-child) {
+	border-bottom:0;
+	padding-bottom:.15rem;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:nth-child(2) th {
+	padding-top:.15rem;
+	font-weight:400;
+	color:var(--template-special-color, #132f53);
+	opacity:.75;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:first-child th {
+	border-bottom-width:0;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:nth-child(2) th {
+	border-bottom:2px solid var(--border-color, #dee2e6);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:hover td {
+	background:rgba(var(--link-color-rgb, 42,105,184),.05);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table input[type=checkbox] {
+	width:1rem;
+	height:1rem;
+	vertical-align:middle;
+	cursor:pointer;
+}
+
+[data-color-scheme="dark"] .cb-content .view-adminuserfields .cb-userfields-table tr:nth-child(2) th {
+	color:var(--body-color, #ced4da);
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table tr:first-child th:first-child {
+	border-bottom:2px solid var(--border-color, #dee2e6);
+}
+
+
+/* ---------------------------------------------------------------------------------------------------
+ * CHECKBOXES — Bootstrap's form-check-input took Atum's faint border (#dee2e6, and 10% white in dark)
+ * and all but vanished. An unchecked box gets a border that reads on both schemes; checked keeps
+ * Bootstrap's fill.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .form-check-input:not(:checked) {
+	border:1px solid hsl(214, 15%, 58%);
+}
+
+[data-color-scheme="dark"] .cb-content .form-check-input:not(:checked) {
+	border-color:rgba(255, 255, 255, .45);
+	background-color:transparent;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * PRODUCT TREE — compact filter controls, and rows tall enough for the edit-mode buttons, so turning
+ * edit mode on adds icons without moving a single row.
+ * ------------------------------------------------------------------------------------------------- */
+.view-adminmainmenu .view-adminproducttree .ts-wrapper .ts-control,
+.view-adminmainmenu .view-adminproducttree .ts-wrapper.single .ts-control {
+	min-height:0;
+	height:auto;
+	padding:.25rem 2rem .25rem .6rem;
+	font-size:.875rem;
+	line-height:1.5;
+}
+
+/* tom-select gives its wrapper a min-height of a full-size control; the compact control needs it gone. */
+.view-adminmainmenu .view-adminproducttree .ts-wrapper {
+	min-height:0;
+}
+
+.view-adminmainmenu .view-adminproducttree input.form-control {
+	min-height:0;
+	height:auto;
+	padding:.25rem .6rem;
+	font-size:.875rem;
+	line-height:1.5;
+}
+
+/* Every item on a row's first line (expander, name, copy, delete) is exactly one row tall and the
+ * row aligns to its top. Centring instead (align-items:center) made a row jump when it expanded:
+ * alone, the first flex line stretched to the row's min-height and its items centred in it; once
+ * the sublist wrapped onto a second line, the first line shrank to its content and moved up. */
+.view-adminmainmenu .view-adminproducttree li>div {
+	align-items:flex-start;
+	min-height:0;
+	line-height:1.375rem;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>:not(ul) {
+	height:1.375rem;
+	line-height:1.375rem;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-remove,
+.view-adminmainmenu .view-adminproducttree li>div>.trigger-copy,
+.view-adminmainmenu .view-adminproducttree li>div>.cb-tree-trigger.cb-tree-trigger {
+	display:inline-flex;
+	align-items:center;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * RULE EDITOR — room around the rule area, and the show/hide switch drawn like the buttons beside it.
+ * Its own stylesheet (rule-editor.css) loads after this file, so each rule here carries one class more.
+ * ------------------------------------------------------------------------------------------------- */
+.view-adminruleeditor .cb-editor-canvas .cb-rule-area {
+	margin:1.25rem 0 1rem;
+}
+
+.view-adminruleeditor .cb-editor-canvas .cb-editor-combinators {
+	margin-bottom:1.25rem;
+}
+
+.view-adminruleeditor .cb-editor-heading select.cb-rule-negated {
+	min-width:0;
+	height:auto;
+	padding:0 2.5rem 0 1rem;
+	font-size:1rem;
+	line-height:2.45rem;
+	color:var(--atum-btn, #495057);
+	background-color:var(--atum-btn-info-bg, #fff);
+	border:var(--atum-btn-info-border, 1px solid hsl(214, 20%, 80%));
+	border-radius:var(--border-radius, .25rem);
+	box-shadow:none;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * INTRA-LIST HEADING OUTSIDE A GROUP — drawn like a collapsing group's heading (admin.css supplies the
+ * chevron and the collapse); the list indents under the heading text like a group's fields.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-fields>.property-type-childentries>.property-label.property-label {
+	margin:0;
+	padding:.6rem .25rem;
+	font-size:1rem;
+	font-weight:500;
+	line-height:1.5;
+	color:var(--link-color, #2a69b8);
+	border-bottom:1px solid var(--border-color, #dee2e6);
+}
+
+.cb-content .cb-fields>.property-type-childentries>.property-label.property-label:before {
+	width:1.25em;
+	margin-right:.35rem;
+	font-size:.8em;
+}
+
+.cb-content .cb-fields>.property-type-childentries>.property-body {
+	padding:.75rem .25rem 0 1.6rem;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>.cb-tree-trigger {
+	margin-top:0;
+	margin-bottom:0;
+}
+
+/* An intra-list's filters are as small as its buttons. */
+.cb-content .intra-list .cb-filter .form-control,
+.cb-content .intra-list .cb-filter .btn {
+	min-height:0;
+	padding:.25rem .6rem;
+	font-size:.875rem;
+	line-height:1.5;
+}
+
+.cb-content .intra-list .cb-filter .ts-wrapper .ts-control {
+	min-height:0;
+	padding-top:.25rem;
+	padding-bottom:.25rem;
+	font-size:.875rem;
+}
+
+[data-color-scheme="dark"] .cb-content .cb-fields>.property-type-childentries>.property-label.property-label {
+	color:var(--link-color, #2a69b8);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * DARK INFO BUTTONS ON HOVER — Atum's dark info hover is near-black with a grey (#495057) icon, which
+ * reads as the button switching off. Inside ConfigBox it lightens instead and the icon stays white.
+ * ------------------------------------------------------------------------------------------------- */
+[data-color-scheme="dark"] .cb-content {
+	--atum-btn-info-bg-hvr: #48505a;
+	--atum-btn-info-icon-hvr: #ffffff;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * PRODUCT TREE, ROUND 8 — a product that is open sits on a subtle box, so what belongs to it reads as
+ * one block; rows are 20px. The box is drawn with background plus a spread shadow, which takes no
+ * layout room: opening a product moves no row by a pixel.
+ * ------------------------------------------------------------------------------------------------- */
+.view-adminmainmenu .view-adminproducttree li>div,
+.view-adminmainmenu .view-adminproducttree li>div>:not(ul) {
+	line-height:1.25rem;
+}
+
+.view-adminmainmenu .view-adminproducttree li>div>:not(ul) {
+	height:1.25rem;
+}
+
+.view-adminmainmenu .view-adminproducttree li.cb-tree-product>div:has(>.cb-tree-trigger.trigger-opened) {
+	background:hsla(214, 40%, 45%, .07);
+	box-shadow:0 -.3rem 0 0 hsla(214, 40%, 45%, .07), 0 .3rem 0 0 hsla(214, 40%, 45%, .07);
+	margin-bottom:.4rem;
+}
+
+[data-color-scheme="dark"] .view-adminmainmenu .view-adminproducttree li.cb-tree-product>div:has(>.cb-tree-trigger.trigger-opened) {
+	background:rgba(255, 255, 255, .05);
+	box-shadow:0 -.3rem 0 0 rgba(255, 255, 255, .05), 0 .3rem 0 0 rgba(255, 255, 255, .05);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * LIST FILTERS — every list's filters (generated lists, intra-lists, Orders, Product Transfer) are one
+ * size: each filter 15rem wide whether it is a text box with its Filter button or a dropdown, controls
+ * as small as the toolbar's, the Filter button in the toolbar's own (info) role.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-filters .cb-filter.cb-filter {
+	flex:0 0 15rem;
+	width:15rem;
+	max-width:100%;
+	flex-wrap:nowrap;
+}
+
+.cb-content .cb-filters .cb-filter>.form-control,
+.cb-content .cb-filters .cb-filter>.form-select {
+	flex:1 1 auto;
+	width:auto;
+	min-width:0;
+	min-height:0;
+	height:auto;
+	padding:.25rem .6rem;
+	font-size:.875rem;
+	line-height:1.5;
+}
+
+.cb-content .cb-filters .cb-filter>.form-select {
+	padding-right:2rem;
+	background-position:right .6rem center;
+}
+
+.cb-content .cb-filters .cb-filter>.ts-wrapper {
+	flex:1 1 auto;
+	width:100%;
+	min-width:0;
+	min-height:0;
+}
+
+.cb-content .cb-filters .cb-filter .ts-control {
+	min-height:0;
+	padding:.25rem 2rem .25rem .6rem;
+	font-size:.875rem;
+	line-height:1.5;
+	overflow:hidden;
+}
+
+.cb-content .cb-filters .cb-filter .ts-control .item {
+	overflow:hidden;
+	text-overflow:ellipsis;
+}
+
+.cb-content .cb-filters .cb-filter>.btn.btn {
+	flex:0 0 auto;
+	min-height:0;
+	padding:.25rem .6rem;
+	font-size:.875rem;
+	line-height:1.5;
+	color:var(--atum-btn, #495057);
+	background:var(--atum-btn-info-bg, #fff);
+	border:var(--atum-btn-info-border, 1px solid hsl(214, 20%, 80%));
+	box-shadow:none;
+}
+
+.cb-content .cb-filters .cb-filter>.btn.btn:hover,
+.cb-content .cb-filters .cb-filter>.btn.btn:focus-visible {
+	color:var(--atum-btn-hvr, #fff);
+	background:var(--atum-btn-info-bg-hvr, #2a69b8);
+}
+
+/* Product Transfer's "Apply filters" is a button of its own, not appended to a box. */
+.cb-content .cb-pt-filters .cb-filter:has(>.btn:only-child) {
+	flex:0 0 auto;
+	width:auto;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * LIST ROWS — a little tighter, cells top-aligned so a wrapped title does not float its row's other
+ * values to the middle, headings bottom-aligned on the row they sit on.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-list-table.cb-list-table>tbody>tr>td {
+	padding-top:.55rem;
+	padding-bottom:.55rem;
+	vertical-align:top;
+}
+
+.cb-content .cb-list-table.cb-list-table>thead>tr>th {
+	vertical-align:bottom;
+}
+
+.cb-content .intra-list .cb-list-table.cb-list-table>tbody>tr>td {
+	padding-top:.4rem;
+	padding-bottom:.4rem;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * PRODUCT TRANSFER — its buttons in Atum's roles with Atum's icons: Export and Import now as the
+ * success action, Import a package and Check as info, Cancel and Close as danger.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-pt-import .btn.btn {
+	--cb-skin-btn-bg:       var(--atum-btn-info-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-info-bg-hvr, #2a69b8);
+	--cb-skin-btn-border:   var(--atum-btn-info-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-info-icon, #2a69b8);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-info-icon-hvr, #fff);
+	color:var(--atum-btn, #495057);
+	background:var(--cb-skin-btn-bg);
+	border:var(--cb-skin-btn-border);
+	border-radius:var(--border-radius, .25rem);
+	box-shadow:none;
+	padding:.25rem .9rem;
+	font-size:.9375rem;
+	font-weight:400;
+	line-height:1.75rem;
+}
+
+.cb-content .cb-pt-import .btn.btn:hover,
+.cb-content .cb-pt-import .btn.btn:focus-visible {
+	--cb-skin-btn-icon: var(--cb-skin-btn-icon-hvr);
+	color:var(--atum-btn-hvr, #fff);
+	background:var(--cb-skin-btn-bg-hvr);
+}
+
+.cb-content .cb-pt-import .btn.btn.btn-primary {
+	--cb-skin-btn-bg:       var(--atum-btn-success-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-success-bg-hvr, #457d54);
+	--cb-skin-btn-border:   var(--atum-btn-success-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-success-icon, #457d54);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-success-icon-hvr, #fff);
+}
+
+.cb-content .cb-pt-import .btn.btn.trigger-pt-cancel,
+.cb-content .cb-pt-import .btn.btn.trigger-pt-import-close {
+	--cb-skin-btn-bg:       var(--atum-btn-danger-bg, #fff);
+	--cb-skin-btn-bg-hvr:   var(--atum-btn-danger-bg-hvr, #c52827);
+	--cb-skin-btn-border:   var(--atum-btn-danger-border, 1px solid hsl(214, 20%, 80%));
+	--cb-skin-btn-icon:     var(--atum-btn-danger-icon, #c52827);
+	--cb-skin-btn-icon-hvr: var(--atum-btn-danger-icon-hvr, #fff);
+}
+
+.cb-content .cb-pt-import .btn.btn:disabled {
+	opacity:.55;
+}
+
+.cb-content .cb-task-buttons .btn.trigger-pt-export:before,
+.cb-content .cb-task-buttons .btn.trigger-pt-import-open:before,
+.cb-content .cb-pt-import .btn.btn:before {
+	display:inline-block;
+	width:1.25em;
+	margin-right:.5rem;
+	text-align:center;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	color:var(--cb-skin-btn-icon);
+}
+
+.cb-content .cb-task-buttons .btn.trigger-pt-export:before        { content:'\f019'; }
+.cb-content .cb-task-buttons .btn.trigger-pt-import-open:before   { content:'\f093'; }
+.cb-content .cb-pt-import .btn.btn.trigger-pt-check:before        { content:'\f00c'; }
+.cb-content .cb-pt-import .btn.btn.trigger-pt-start:before        { content:'\f093'; }
+.cb-content .cb-pt-import .btn.btn.trigger-pt-cancel:before,
+.cb-content .cb-pt-import .btn.btn.trigger-pt-import-close:before { content:'\f00d'; }
+
+.cb-content .cb-task-buttons .btn.trigger-pt-export:disabled {
+	opacity:.55;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * ROUND 9 — headings, lists, calculation editors, Settings.
+ * ------------------------------------------------------------------------------------------------- */
+
+/* An embedded list's own heading (titleInListToolbar) in the section-heading style Settings uses. */
+.cb-content .intra-list .cb-title.cb-title--list-heading {
+	color:var(--template-special-color, #001b4c);
+}
+
+[data-color-scheme="dark"] .cb-content .intra-list .cb-title.cb-title--list-heading {
+	color:var(--body-color);
+}
+
+/* Headings and buttons share a centre line: a list's toolbar, and an edit screen's title beside its
+ * floated buttons (the title is as tall as a button row, and becomes its own column beside them). */
+.cb-content .cb-toolbar {
+	align-items:center;
+}
+
+.cb-content .cb-toolbar:has(>.cb-toolbar-text) {
+	align-items:flex-start;
+}
+
+.cb-content .cb-form>.cb-title {
+	display:flex;
+	align-items:center;
+	min-height:2.5625rem;
+	margin:0;
+}
+
+/* Edit screens: room between the heading row and the first field. */
+.cb-content .cb-form>.cb-messages {
+	margin-bottom:0;
+}
+
+.cb-content .cb-form>.cb-fields:first-of-type {
+	padding-top:1.25rem;
+}
+
+/* Lists: the checkboxes line up with the heading and the pagination - the table reaches out by its
+ * cell padding on both sides, so the row hover tint still has room around the content. Rows are a
+ * little tighter again; an embedded list drops its own table fill and sits on its box. */
+.cb-content .cb-list-table-scroll {
+	margin-left:-.6rem;
+	margin-right:-.6rem;
+}
+
+.cb-content .cb-list-table.cb-list-table>thead>tr>th,
+.cb-content .cb-list-table.cb-list-table>tbody>tr>td {
+	padding-left:.6rem;
+	padding-right:.6rem;
+}
+
+.cb-content .cb-list-table.cb-list-table>tbody>tr>td {
+	padding-top:.4rem;
+	padding-bottom:.4rem;
+}
+
+.cb-content .intra-list .cb-list-table.cb-list-table>tbody>tr>td {
+	padding-top:.35rem;
+	padding-bottom:.35rem;
+}
+
+.cb-content .cb-list-table {
+	--cb-row-hover: hsla(214, 40%, 45%, .07);
+}
+
+[data-color-scheme="dark"] .cb-content .cb-list-table {
+	--cb-row-hover: rgba(255, 255, 255, .045);
+}
+
+/* Atum also darkens the hovered row element itself (rgba(0,0,0,.075)); one tint is enough. */
+.cb-content .cb-list-table.cb-list-table>tbody>tr:hover {
+	background-color:transparent;
+}
+
+.cb-content .cb-list-table.cb-list-table>tbody>tr:hover>* {
+	--bs-table-bg-state: var(--cb-row-hover);
+	--bs-table-accent-bg: var(--cb-row-hover);
+}
+
+.cb-content .intra-list .cb-list-table {
+	--bs-table-bg: transparent;
+}
+
+/* An embedded list's box: a little more room above its toolbar. */
+.cb-content .cb-fields>.property-type-childentries>.property-body.property-body,
+.cb-content .cb-form .cb-field.cb-field.property-type-childentries:not(.cb-fields>*) {
+	padding-top:1.1rem;
+}
+
+/* Calculation editors sit on a field box: the formula editor (canvas, term picker and all), the
+ * matrix with its import link, and the code field whose textarea spans the box. The formula canvas
+ * stays in view while the picker scrolls, so it is painted with the box colour over the page's. */
+.cb-content .cb-calc-subview #calc-editor,
+.cb-content .cb-calc-subview .cb-matrix-area {
+	margin:0 0 var(--cb-field-gap, .75rem);
+	padding:.75rem var(--cb-field-inset, 1.35rem) 1rem;
+	background:var(--cb-field-box);
+	border-radius:var(--border-radius, .25rem);
+}
+
+.cb-content .cb-calc-subview .cb-matrix-area {
+	width:fit-content;
+	min-width:min(100%, 40rem);
+	max-width:100%;
+}
+
+.cb-content .cb-calc-subview #calc-editor .cb-editor-canvas {
+	margin:0 calc(-1 * var(--cb-field-inset, 1.35rem));
+	padding:.25rem var(--cb-field-inset, 1.35rem) .75rem;
+	background:linear-gradient(var(--cb-field-box), var(--cb-field-box)), var(--cb-editor-backdrop, var(--body-bg, #fff));
+}
+
+/* The box colour is a tint, so "the box colour over the page's" needs to know what is behind the
+ * box. On a page that is the page; in a dialog (a calculation opened from a question or an answer)
+ * it is the dialog's surface - painted with the page colour there, the canvas stood out as a
+ * near-black band around the drop zone in dark. */
+.view-admin .modal-content .cb-calc-subview #calc-editor {
+	--cb-editor-backdrop:var(--cb-surface);
+}
+
+/* The editors' question filters: as small as the list filters, one width, the same in the formula
+ * and the rule editor. */
+.cb-content .cb-editor-question-picker .cb-editor-page-filter select,
+.cb-content .cb-editor-question-picker #question-filter {
+	width:100%;
+	min-height:0;
+	height:auto;
+	margin:0 0 .4rem;
+	padding:.25rem .6rem;
+	font-size:.875rem;
+	line-height:1.5;
+}
+
+.cb-content .cb-editor-question-picker .cb-editor-page-filter select {
+	padding-right:2rem;
+	background-position:right .6rem center;
+}
+
+.cb-content .cb-editor-question-picker .cb-editor-page-filter .ts-wrapper {
+	min-height:0;
+}
+
+.cb-content .cb-editor-question-picker .cb-editor-page-filter .ts-control {
+	min-height:0;
+	padding:.25rem 2rem .25rem .6rem;
+	font-size:.875rem;
+	line-height:1.5;
+}
+
+/* Settings > Connectors: the list was pulled up into the group heading (a margin from the classic
+ * layout, where it made room for a hidden title). */
+.cb-content .view-adminconfig .cb-field-group-connectors_start .cb-field-group-body {
+	margin-top:0;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * ROUND 10
+ * ------------------------------------------------------------------------------------------------- */
+
+/* Product tree search: its text and placeholder read like the product-list dropdown above it. */
+.view-adminmainmenu .view-adminproducttree #product-tree-title {
+	font-size:.875rem;
+}
+
+.view-adminmainmenu .view-adminproducttree #product-tree-title::placeholder {
+	font-style:normal;
+	color:inherit;
+	opacity:1;
+}
+
+/* Rule editor: "Show / Hide the question if …" is a dropdown, drawn as one - a form field's fill
+ * and border with its caret - not in the buttons' colours beside it. */
+.view-adminruleeditor .cb-editor-heading select.cb-rule-negated.cb-rule-negated {
+	color:var(--form-control-color, var(--body-color, #212529));
+	background-color:var(--form-control-bg, #fff);
+	border:var(--form-control-border, 1px solid hsl(214, 40%, 80%));
+}
+
+/* Group headings a step larger; the chevron keeps its size, so fields stay under the heading text. */
+.cb-content .cb-field-group--toggles>.cb-field-group-legend,
+.cb-content .cb-field-group--toggles.cb-field-group--open>.cb-field-group-legend,
+.cb-content .cb-field-group--toggles.cb-field-group--closed>.cb-field-group-legend {
+	font-size:1.0625rem;
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-legend:before,
+.cb-content .cb-field-group--open.cb-field-group--toggles>.cb-field-group-legend:before,
+.cb-content .cb-field-group--closed.cb-field-group--toggles>.cb-field-group-legend:before {
+	font-size:.8rem;
+}
+
+/* Formula editor box: less room under the term picker. */
+.cb-content .cb-calc-subview #calc-editor {
+	padding-bottom:.5rem;
+}
+
+.cb-content .cb-calc-subview #calc-editor .cb-editor-subject-list:last-child,
+.cb-content .cb-calc-subview #calc-editor #item-picker {
+	margin-bottom:0;
+	padding-bottom:0;
+}
+
+/* Selection overview, in Settings and on a product: Regular and Recurring Prices are plain
+ * sub-headings (no frame), their fields aligned with the group's other fields. */
+.cb-content :is(.view-adminconfig, .view-adminproduct) .cb-field-group-price_module_start_regular.cb-field-group,
+.cb-content :is(.view-adminconfig, .view-adminproduct) .cb-field-group-price_module_start_recurring.cb-field-group {
+	margin:.5rem 0 0;
+	padding:0;
+	border:0;
+	background:none;
+}
+
+.cb-content :is(.view-adminconfig, .view-adminproduct) :is(.cb-field-group-price_module_start_regular, .cb-field-group-price_module_start_recurring)>.cb-field-group-legend {
+	margin:0 0 .5rem;
+	padding:0;
+}
+
+.cb-content :is(.view-adminconfig, .view-adminproduct) :is(.cb-field-group-price_module_start_regular, .cb-field-group-price_module_start_recurring) :is(.cb-field-group-content, .cb-field-group-body) {
+	margin:0;
+	padding:0;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * ROUND 11
+ * ------------------------------------------------------------------------------------------------- */
+
+/* The menu card's first item starts on the content card's first line (both 1rem in). */
+.view-admin .configbox-mainmenu {
+	padding-top:calc(1rem - 1px);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * ROUND 12
+ * ------------------------------------------------------------------------------------------------- */
+
+/* Form-field dropdowns as tall as the text fields (42px), their text on the same 1rem inset. The
+ * compact ones inside a field - list filters, the editors' question pickers - keep their own size. */
+.cb-content :where(.cb-form .cb-field) .ts-wrapper.single:not(:where(.cb-filter *, .cb-editor-question-picker *)) .ts-control {
+	padding-top:.5rem;
+	padding-bottom:.5rem;
+	padding-left:1rem;
+}
+
+.cb-content :where(.cb-form .cb-field) select.form-select:not(:where(.cb-filter *, .cb-editor-question-picker *)) {
+	padding-top:.5rem;
+	padding-bottom:.5rem;
+	padding-left:1rem;
+}
+
+/* The rule field: its buttons get the room below them the other fields' inputs have. */
+.cb-content .cb-field.property-type-rule.property-type-rule {
+	padding-bottom:1.1rem;
+}
+
+/* Tree add links (Add product / page / question): the "+" takes the place and size of an item's
+ * open/close toggle - 13px, its 4px margin and the row's .3rem gap - so "Add ..." starts where the
+ * names above it do; a full 20px row, set off from the items by a little room above. */
+.view-adminmainmenu .view-adminproducttree .cb-tree-add-link {
+	display:inline-flex;
+	align-items:center;
+	height:1.25rem;
+	margin-top:.4rem;
+	line-height:1.25rem;
+}
+
+.view-adminmainmenu .view-adminproducttree .cb-tree-add-link:before {
+	flex:0 0 13px;
+	width:13px;
+	margin-right:calc(4px + .3rem);
+	padding-left:0;
+	font-size:.8125rem;
+	text-align:center;
+}

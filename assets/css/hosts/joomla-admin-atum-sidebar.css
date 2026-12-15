@@ -1,0 +1,281 @@
+/* ===================================================================================================
+ * The CBX menu in Joomla's admin sidebar (Atum).
+ *
+ * Loaded only while the System - ConfigBox plugin's "ConfigBox menu in the admin sidebar" option is on
+ * (ConfigboxViewAdmin::isMenuInHostSidebar()). An inline script in views/admin/tmpl/default.php moves
+ * .configbox-mainmenu into the sidebar's Components > CBX entry and marks it .cb-host-sidebar-menu;
+ * nothing here applies before that move, so a page where it does not happen keeps the menu column.
+ *
+ * The sidebar is dark in both colour schemes, so this maps the menu onto Atum's own sidebar tokens
+ * (--sidebar-item-*, --main-nav-*) instead of the page's. #sidebarmenu scoping outranks the skin's
+ * .view-adminmainmenu rules (joomla-admin-atum-native.css), which style the menu as a column.
+ * ================================================================================================= */
+
+/* The menu column is empty now: the content takes the full width. */
+.cb-menu-in-host-sidebar>.row>.cb-admin-menu-col {
+	display:none;
+}
+
+.cb-menu-in-host-sidebar>.row>.cb-admin-content-col {
+	flex:0 0 100%;
+	width:100%;
+	max-width:100%;
+}
+
+/* The CBX entry is the open parent of the menu below it, not the current item: the current screen
+ * is marked inside the menu. */
+#sidebarmenu .cb-host-sidebar-item>a.mm-active {
+	background-color:transparent;
+	font-weight:500;
+}
+
+/* With the menu and the product tree in it, the sidebar can be far taller than the window: it scrolls
+ * on its own while it stays in view (Atum's sticky sidebar would otherwise cut off its lower part).
+ * Its scrolling chains on to the page's at the end on purpose: at the top of the page the 68px
+ * header pushes the sidebar's last strip below the window, and that brings it up. */
+.cb-has-host-sidebar-menu:not(.closed) #sidebarmenu {
+	max-height:100vh;
+	overflow-y:auto;
+	scrollbar-width:thin;
+}
+
+/* Atum's sidebar is meant to be sticky, but .sidebar-wrapper has overflow:hidden - which makes it a
+ * scroll container of its own, so the sticky #sidebarmenu never sticks and the capped box above
+ * scrolled away with the page. clip cuts off the same overflow without being a scroll container. */
+.cb-has-host-sidebar-menu:not(.closed) .sidebar-wrapper {
+	overflow:clip;
+}
+
+/* The content column beside the open sidebar may shrink below its content's widest line. As a flex
+ * item it would not (min-width:auto): on a tablet one wide table, chart or chip row pushed the whole
+ * screen past the window's edge (768px wide: the dashboard 980px, Customer webhooks 1120px). The wide
+ * parts scroll in their own boxes instead. */
+.cb-has-host-sidebar-menu>.container-main {
+	min-width:0;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * The menu: Atum's level-3 rows - 40px, indented under the CBX entry, sidebar colours.
+ * ------------------------------------------------------------------------------------------------- */
+#sidebarmenu .cb-host-sidebar-menu {
+	flex-basis:100%;
+	margin:0;
+	padding:0;
+	background:var(--main-nav-ul-bg);
+	color:var(--sidebar-item-color);
+	font-size:.95rem;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .view-adminmainmenu {
+	margin:0;
+	padding:0;
+	background:transparent;
+	color:inherit;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-list {
+	margin:0;
+	padding:0;
+	border-bottom:1px solid var(--main-nav-divider-bg);
+}
+
+#sidebarmenu .cb-host-sidebar-menu .view-adminmainmenu>.cb-menu-list:last-child {
+	border-bottom:0;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-subitems .cb-menu-list {
+	border-bottom:0;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-list .cb-menu-item {
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-link,
+#sidebarmenu .cb-host-sidebar-menu .trigger-toggle-sub-items {
+	display:flex;
+	align-items:center;
+	min-height:40px;
+	margin:0;
+	padding:0 1rem 0 3.75rem;
+	border-radius:0;
+	font-size:inherit;
+	font-weight:400;
+	line-height:1.4;
+	color:var(--sidebar-item-color);
+	background:transparent;
+	text-decoration:none;
+	cursor:pointer;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-link:hover,
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-link:focus-visible,
+#sidebarmenu .cb-host-sidebar-menu .trigger-toggle-sub-items:hover {
+	color:var(--sidebar-item-color-hvr);
+	background:var(--sidebar-item-bg-hvr);
+}
+
+/* The screen on show: Atum's active-item fill. */
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-item--current>.cb-menu-link,
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-item--current>.cb-menu-link:hover {
+	color:var(--sidebar-item-color);
+	background:var(--main-nav-mm-active-bg);
+	font-weight:500;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-item--has-current>.trigger-toggle-sub-items {
+	font-weight:500;
+}
+
+/* Group chevrons on the right, like Atum's has-arrow entries. */
+#sidebarmenu .cb-host-sidebar-menu .trigger-toggle-sub-items:after {
+	opacity:.85;
+}
+
+/* Sub-items: one indent step further, no guide line (Atum's own levels have none). */
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-subitems.opened {
+	margin:0;
+	padding:0;
+	border-left:0;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .cb-menu-subitems .cb-menu-link {
+	min-height:36px;
+	padding-left:4.5rem;
+	font-size:.875rem;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * The product tree, under Products.
+ * ------------------------------------------------------------------------------------------------- */
+#sidebarmenu .cb-host-sidebar-menu .item-adminproducttree>.cb-menu-subitems.opened {
+	padding:.25rem .75rem .5rem 3.75rem;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .cb-tree-wrapper {
+	font-size:.9375rem;
+	color:var(--sidebar-item-color);
+}
+
+/* Tree links: no fill of their own - Atum's sidebar gives every link (.item a) a hover fill, and a
+ * row's div holds its whole open subtree, so a fill there would paint the product and all its pages.
+ * A hovered name takes a light blue tint instead; the last clicked item keeps the tree's own bold. */
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree a,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree a:hover,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree a:focus,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree li>div>* {
+	color:var(--sidebar-item-color);
+	background-color:transparent;
+	text-decoration:none;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree a.cb-tree-edit-link,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree a.cb-tree-add-link {
+	transition:color .15s ease-in-out;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree a.cb-tree-edit-link:hover,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree a.cb-tree-add-link:hover {
+	color:hsl(205, 90%, 80%);
+}
+
+/* An open product draws no block in the sidebar - the indent shows what belongs to it. */
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree li.cb-tree-product>div:has(>.cb-tree-trigger.trigger-opened) {
+	margin-bottom:0;
+	background:none;
+	box-shadow:none;
+}
+
+/* The tree's list filter and title search: fields drawn on the dark sidebar in both schemes. */
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree input.form-control,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper.single .ts-control {
+	color:var(--sidebar-item-color);
+	background-color:rgba(255, 255, 255, .08);
+	border:1px solid rgba(255, 255, 255, .25);
+}
+
+/* The list filter and the title search read like the tree below them - its size, its font - and
+ * like each other: white once they filter something, dimmed while they do not (no list chosen - the
+ * "no filter" option is value 0 - or nothing typed). */
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree input.form-control,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree input.form-control::placeholder,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper .ts-control,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper .ts-control .item {
+	font-family:inherit;
+	font-size:.9375rem;
+	font-style:normal;
+	font-weight:400;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree input.form-control::placeholder {
+	color:var(--sidebar-item-color);
+	opacity:.6;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper .ts-control .item[data-value="0"] {
+	opacity:.6;
+}
+
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper .ts-control .item,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper .ts-control input {
+	color:var(--sidebar-item-color);
+}
+
+/* Text tokens on the sidebar's colour. Every view in the menu (the menu itself, the product tree) is a
+ * .cb-content token root that re-declares them, hence the selector on each. */
+#sidebarmenu .cb-host-sidebar-menu .cb-content {
+	--cb-text:var(--sidebar-item-color);
+	--cb-text-strong:var(--sidebar-item-color);
+	--cb-text-muted:var(--sidebar-item-color);
+	--cb-surface:transparent;
+}
+
+/* The list filter's open dropdown: drawn on the sidebar's own panel colour. */
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-dropdown {
+	font-size:.875rem;
+	color:var(--sidebar-item-color);
+	background:var(--main-nav-ul-bg);
+	border-color:rgba(255, 255, 255, .25);
+}
+
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-dropdown .option.active,
+#sidebarmenu .cb-host-sidebar-menu .view-adminproducttree .ts-dropdown .option:hover {
+	color:var(--sidebar-item-color-hvr);
+	background:var(--sidebar-item-bg-hvr);
+}
+
+/* Collapsed sidebar (icons only): no room for the menu. Atum only hides its submenus' visibility, which
+ * would leave the menu's full height in the page. */
+.closed #sidebarmenu .cb-host-sidebar-menu {
+	display:none;
+}
+
+/* Without its menu column the page fills the content area like Atum's own screens, instead of
+ * sitting centred in a capped container. */
+.view-admin.container.cb-menu-in-host-sidebar {
+	max-width:none;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * A wider sidebar on ConfigBox screens: 22rem instead of Atum's 18rem, for the product tree's names.
+ * Atum sets the width in three places without a variable - the sidebar, its nav list and the header's
+ * logo cell (which lines up with it) - so all three are matched. Keyed on .cb-menu-in-host-sidebar,
+ * which the inline script sets while the page is still being read, so the first paint is already
+ * wide. Not for the collapsed sidebar, and not on phones, where the sidebar is a full-width overlay.
+ * ------------------------------------------------------------------------------------------------- */
+@media (min-width:576px) {
+	#wrapper:not(.closed):has(.cb-menu-in-host-sidebar) .sidebar-wrapper {
+		flex-basis:22rem;
+		max-width:22rem;
+	}
+
+	#wrapper:not(.closed):has(.cb-menu-in-host-sidebar) .main-nav {
+		width:22rem;
+	}
+
+	body:has(#wrapper:not(.closed) .cb-menu-in-host-sidebar) #header .logo {
+		width:22rem;
+	}
+}

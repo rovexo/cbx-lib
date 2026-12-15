@@ -1,0 +1,50 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/tax-class.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one tax-class record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "default_tax_rate": {
+            "description": "Default rate — Rate applied where no zone-specific rate matches, as a percentage.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "id_external": {
+            "description": "External id — Identifier used by an external tax or accounting system for this class.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "title": {
+            "description": "Name — Identifies the tax class where products and methods select one.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "default_tax_rate",
+        "title"
+    ],
+    "title": "tax-class (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "tax-class",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/tax-class.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

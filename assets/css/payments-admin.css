@@ -1,0 +1,330 @@
+/**
+ * The payments ledger's own admin screens: one payment's detail page (facts, action bar, event
+ * timeline) and the recent-events log. Both are hand-written views rather than Kenedo forms — they
+ * show a record nobody may edit — so they bring their own layout instead of inheriting the form
+ * chrome. The timeline table is shared by the two, which is why one file serves both.
+ *
+ * Colours come from the admin theme tokens (--cb-*, see admin-theme.css) so the screens follow the
+ * light/dark switch. The state hues are the one exception: a payment state means the same thing in
+ * either scheme, so each state owns a hue and the fills are color-mix()ed down to a tint that reads
+ * on a white and on a near-black surface alike (the chatadvisorjournal.css pattern).
+ */
+
+.cbx-payment-detail,
+.cbx-payment-eventlog {
+	max-width: 1100px;
+	color: var(--cb-text);
+}
+
+/* ---- header: what payment this is, and what state it is in ---------------------------------- */
+
+.cbx-payment-back {
+	display: inline-block;
+	margin-bottom: calc(.5 * var(--cbx-rem, 1rem));
+	font-size: 13px;
+	color: var(--cb-text-muted);
+	text-decoration: none;
+}
+
+.cbx-payment-back:hover {
+	color: var(--cb-link-hover);
+	text-decoration: underline;
+}
+
+.cbx-payment-detail h1,
+.cbx-payment-eventlog h1 {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 0 0 calc(.25 * var(--cbx-rem, 1rem));
+	font-size: 26px;
+	color: var(--cb-text-strong);
+}
+
+.cbx-eventlog-intro {
+	margin: 0 0 calc(1.25 * var(--cbx-rem, 1rem));
+	max-width: 70ch;
+	color: var(--cb-text-muted);
+	font-size: 13px;
+}
+
+/* Each state owns a hue; the pill is a tinted fill of it so the word carries its meaning at a
+   glance without shouting louder than the heading it sits next to. */
+.cbx-state-pill {
+	--cbx-pay-hue: #6a7480;
+	display: inline-block;
+	padding: 3px 12px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--cbx-pay-hue) 45%, transparent);
+	background: color-mix(in srgb, var(--cbx-pay-hue) 16%, transparent);
+	color: var(--cbx-pay-hue);
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	line-height: 1.5;
+	vertical-align: middle;
+}
+
+.cbx-state-pill.state-created   { --cbx-pay-hue: #6a7480; }
+.cbx-state-pill.state-pending   { --cbx-pay-hue: #c98a00; }
+.cbx-state-pill.state-settled   { --cbx-pay-hue: #1a8754; }
+.cbx-state-pill.state-failed    { --cbx-pay-hue: #c81e3a; }
+.cbx-state-pill.state-canceled  { --cbx-pay-hue: #6a7480; }
+.cbx-state-pill.state-expired   { --cbx-pay-hue: #8a7250; }
+.cbx-state-pill.state-refunded  { --cbx-pay-hue: #7a4bd6; }
+
+/* Test mode is a warning about the whole row, not a state — outline only, so it never competes
+   with the state pill next to it. */
+.cbx-testmode-pill {
+	display: inline-block;
+	padding: 3px 12px;
+	border-radius: 999px;
+	border: 1px dashed color-mix(in srgb, #c98a00 60%, transparent);
+	color: #c98a00;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	line-height: 1.5;
+	vertical-align: middle;
+}
+
+/* ---- the facts ------------------------------------------------------------------------------ */
+
+/* A label column and a value column. The label used to sit flush against its value ("Provider
+   referenceDP-6-CC9280") because the table had no cell padding at all. */
+.cbx-payment-facts {
+	width: 100%;
+	max-width: 640px;
+	margin: 0 0 calc(1.25 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--cb-border);
+	border-radius: 10px;
+	border-collapse: separate;
+	border-spacing: 0;
+	background: var(--cb-surface);
+	overflow: hidden;
+}
+
+.cbx-payment-facts th,
+.cbx-payment-facts td {
+	padding: 9px 16px;
+	border-bottom: 1px solid var(--cb-border-subtle);
+	text-align: left;
+	vertical-align: baseline;
+}
+
+.cbx-payment-facts tr:last-child th,
+.cbx-payment-facts tr:last-child td {
+	border-bottom: 0;
+}
+
+.cbx-payment-facts th {
+	width: 200px;
+	font-size: 12px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: .04em;
+	color: var(--cb-text-muted);
+	white-space: nowrap;
+	background: var(--cb-surface-2);
+}
+
+.cbx-payment-facts td {
+	color: var(--cb-text);
+}
+
+.cbx-payment-facts code {
+	padding: 1px 6px;
+	border-radius: 5px;
+	background: var(--cb-surface-3);
+	color: var(--cb-text-strong);
+	font-size: 13px;
+	word-break: break-all;
+}
+
+/* ---- the action bar ------------------------------------------------------------------------- */
+
+.cbx-payment-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 calc(.75 * var(--cbx-rem, 1rem));
+	padding: 12px 16px;
+	border: 1px solid var(--cb-border);
+	border-radius: 10px;
+	background: var(--cb-surface-2);
+}
+
+.cbx-payment-actions .cbx-payment-note-input {
+	flex: 1 1 280px;
+	max-width: 420px;
+}
+
+/* Every action posts and reloads, so a click has a visible wait. The button says so instead of
+   only going dim. */
+.cbx-payment-actions .btn[disabled] {
+	cursor: progress;
+	opacity: .65;
+}
+
+.cbx-payment-messages:empty {
+	display: none;
+}
+
+.cbx-payment-message {
+	margin: 0 0 6px;
+	padding: 9px 14px;
+	border-radius: 8px;
+	border: 1px solid color-mix(in srgb, #1a8754 35%, transparent);
+	background: color-mix(in srgb, #1a8754 10%, transparent);
+	font-size: 13px;
+}
+
+.cbx-payment-message-error {
+	border-color: color-mix(in srgb, #c81e3a 40%, transparent);
+	background: color-mix(in srgb, #c81e3a 10%, transparent);
+	font-weight: 600;
+}
+
+/* ---- the event timeline --------------------------------------------------------------------- */
+
+.cbx-payment-detail h2 {
+	margin: calc(1.5 * var(--cbx-rem, 1rem)) 0 calc(.5 * var(--cbx-rem, 1rem));
+	font-size: 18px;
+	color: var(--cb-text-strong);
+}
+
+/* The timeline is wider than the admin's content column on a laptop; it scrolls in its own box
+   rather than being cut off at the panel edge. */
+.cbx-timeline-scroll {
+	overflow-x: auto;
+	border: 1px solid var(--cb-border);
+	border-radius: 10px;
+	background: var(--cb-surface);
+}
+
+.cbx-payment-timeline {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+.cbx-payment-timeline th {
+	padding: 9px 14px;
+	border-bottom: 2px solid var(--cb-border);
+	background: var(--cb-surface-2);
+	text-align: left;
+	font-size: 12px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: .04em;
+	color: var(--cb-text-muted);
+	white-space: nowrap;
+}
+
+.cbx-payment-timeline td {
+	padding: 9px 14px;
+	border-bottom: 1px solid var(--cb-border-subtle);
+	vertical-align: top;
+}
+
+.cbx-payment-timeline tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.cbx-payment-timeline tbody tr:hover td {
+	background: var(--cb-surface-2);
+}
+
+/* Timestamps line up as a column of numbers, and never wrap into two lines. */
+.cbx-payment-timeline .event-time {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	color: var(--cb-text-muted);
+}
+
+.cbx-payment-timeline .event-actor,
+.cbx-payment-timeline .event-type {
+	white-space: nowrap;
+}
+
+/* The state transition is the line a reader is looking for — it is what actually changed. */
+.cbx-payment-timeline .event-transition {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var(--cb-surface-3);
+	color: var(--cb-text-strong);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+/* A thin hue rail on the left of the row: what kind of event this was, readable down the column
+   without reading a word of it. */
+.cbx-payment-timeline tbody tr {
+	--cbx-pay-hue: #6a7480;
+	box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cbx-pay-hue) 70%, transparent);
+}
+
+.cbx-payment-timeline tbody tr.event-type-state          { --cbx-pay-hue: #1a8754; }
+.cbx-payment-timeline tbody tr.event-type-error          { --cbx-pay-hue: #c81e3a; }
+.cbx-payment-timeline tbody tr.event-type-note           { --cbx-pay-hue: #2673c9; }
+.cbx-payment-timeline tbody tr.event-type-channel_report { --cbx-pay-hue: #7a4bd6; }
+.cbx-payment-timeline tbody tr.event-type-api_response   { --cbx-pay-hue: #148a8a; }
+
+.cbx-payment-timeline .event-message {
+	min-width: 260px;
+}
+
+/* The host admin template (Joomla's Atum) paints bare <details> as a dark padded card with a 32px
+   bottom margin, which inside a table row reads as an unexplained gap under every payload. The
+   disclosure is a one-line control here, so it is reset to one. */
+.cbx-payment-timeline details {
+	margin: 6px 0 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+/* No display override: a <summary> is display:list-item, and that marker is the only thing saying
+   the row opens. */
+.cbx-payment-timeline summary {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	color: var(--cb-link);
+	font-size: 12px;
+}
+
+.cbx-payment-timeline summary:hover {
+	color: var(--cb-link-hover);
+	text-decoration: underline;
+}
+
+.cbx-payment-timeline .event-payload {
+	max-height: 320px;
+	margin: 6px 0 0;
+	padding: 10px 12px;
+	overflow: auto;
+	border: 1px solid var(--cb-border-subtle);
+	border-radius: 8px;
+	background: var(--cb-surface-2);
+	color: var(--cb-text);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12px;
+	line-height: 1.45;
+	white-space: pre;
+}
+
+/* An empty ledger, an empty timeline: say so rather than showing a headed table with no rows. */
+.cbx-payment-empty {
+	padding: 24px 16px;
+	color: var(--cb-text-muted);
+	font-style: italic;
+}

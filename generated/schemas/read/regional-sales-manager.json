@@ -1,0 +1,130 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/regional-sales-manager.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one regional-sales-manager record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "created_at": {
+            "description": "Created at — When the record was created (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "display_name": {
+            "default": "",
+            "description": "Name — First and last name together. Written by the system from the two name fields. Read-only.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "email": {
+            "description": "E-mail — The manager's e-mail address, shown to the partners they look after.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "first_name": {
+            "default": "",
+            "description": "First name — The manager's first name.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "last_name": {
+            "default": "",
+            "description": "Last name — The manager's last name.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "notes": {
+            "description": "Notes — Internal notes about the manager. Never shown to partners.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "phone": {
+            "description": "Phone — The manager's phone number.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "platform_user_id": {
+            "description": "Back-office user — ID of the host's back-office user who is this manager (Joomla user, WordPress user, Magento admin user - not a storefront customer). While set, that user sees only this manager's sales partners in the back office, unless they hold the host's highest privilege. Empty for a contact who does not sign in. A user can be linked to one manager.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "backofficeuser"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether the manager can be chosen for a sales partner.",
+            "type": "integer",
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "updated_at": {
+            "description": "Updated at — When the record was last changed (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "required": [
+        "created_at",
+        "display_name",
+        "email",
+        "first_name",
+        "id",
+        "last_name",
+        "notes",
+        "phone",
+        "platform_user_id",
+        "published",
+        "updated_at"
+    ],
+    "title": "regional-sales-manager",
+    "type": "object",
+    "x-configbox": {
+        "entity": "regional-sales-manager",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

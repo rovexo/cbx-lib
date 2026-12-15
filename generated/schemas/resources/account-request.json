@@ -1,0 +1,184 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/account-request.json",
+    "title": "Account request",
+    "description": "A person's request for a company account: to become a sales partner, or to buy as a company (requestType). Pending until the store approves or declines it; approved, the person belongs to companyId.",
+    "type": "object",
+    "required": [
+        "id",
+        "requestType",
+        "status",
+        "person",
+        "companyAsTyped",
+        "companyInfo",
+        "companyId",
+        "decisionNote",
+        "decidedById",
+        "requestedAt",
+        "decidedAt",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The request's id."
+        },
+        "requestType": {
+            "type": "string",
+            "enum": [
+                "sales_partner",
+                "direct_customer"
+            ],
+            "description": "sales_partner (to sell on) or direct_customer (a company account to buy with)."
+        },
+        "status": {
+            "type": "string",
+            "enum": [
+                "pending",
+                "approved",
+                "rejected"
+            ],
+            "description": "pending, approved or rejected."
+        },
+        "person": {
+            "description": "Who asked.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/PartyRef"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "companyAsTyped": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The company name as the person typed it - not the company's record."
+        },
+        "companyInfo": {
+            "type": "object",
+            "description": "The other answers of the request form, by field name (informative)."
+        },
+        "companyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The company the person belongs to once approved."
+        },
+        "decisionNote": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "What the store wrote with its decision."
+        },
+        "decidedById": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The back-office user who decided."
+        },
+        "requestedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the person asked. ISO 8601, UTC."
+        },
+        "decidedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the store decided. ISO 8601, UTC."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the record was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "PartyRef": {
+            "type": "object",
+            "title": "Party reference",
+            "description": "A person or organization as another resource names it. The whole party is GET /commerce/parties/{id}.",
+            "required": [
+                "id",
+                "kind",
+                "name",
+                "email",
+                "phone",
+                "taxId",
+                "companyId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "The party's id."
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "person",
+                        "organization"
+                    ],
+                    "description": "person or organization."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "The name shown for the party."
+                },
+                "email": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "E-mail address - the party's own, or its shop account's."
+                },
+                "phone": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Phone number."
+                },
+                "taxId": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Tax / VAT number."
+                },
+                "companyId": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The company the party belongs to (or is), if any."
+                }
+            }
+        }
+    }
+}

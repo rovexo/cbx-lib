@@ -1,0 +1,95 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/party-relationship.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one party-relationship record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "from_party_id": {
+            "description": "Person — The person (contact).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "party",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+            }
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_primary": {
+            "default": 0,
+            "description": "Primary contact — Whether this person is the main contact for the organization. At most one relationship per organization should carry it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "relation": {
+            "default": "works_at",
+            "description": "Relationship type — How the person relates to the organization, e.g. employee or authorised buyer.",
+            "enum": [
+                "contact_of",
+                "parent_of",
+                "works_at"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "to_party_id": {
+            "description": "Organization — The organization the person is related to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "party",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+            }
+        },
+        "updated_at": {
+            "description": "Last changed — When this record was last written. Maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "valid_from": {
+            "description": "Valid from — Date the relationship takes effect. Empty means it is already in effect.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "valid_to": {
+            "description": "Valid until — Date the relationship lapses. Empty means it does not lapse.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "from_party_id",
+        "to_party_id"
+    ],
+    "title": "party-relationship (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "party-relationship",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/party-relationship.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

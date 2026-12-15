@@ -1,0 +1,78 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/materials-reference.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one materials-reference record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "last_result": {
+            "default": "",
+            "description": "Last result — Read-only. `pass`, `differs`, `error`, `stale`, or empty before the first run.",
+            "enum": [
+                "",
+                "differs",
+                "error",
+                "pass",
+                "stale"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "last_run_at": {
+            "description": "Last run at — Read-only. When the reference last ran.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product whose materials list this reference checks.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "title": {
+            "description": "Title — What this configuration stands for, in the admin's words.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "product_id",
+        "title"
+    ],
+    "title": "materials-reference (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-reference",
+        "kind": "write",
+        "notWritable": {
+            "expected": "json",
+            "last_diff": "json",
+            "selections": "json"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-reference.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

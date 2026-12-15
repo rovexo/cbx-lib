@@ -1,0 +1,118 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/payment-provider.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one payment-provider record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "default": "0",
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "provider_key": {
+            "description": "Provider key — Identifier of the connector implementation this record configures. Must match a connector the store ships.",
+            "enum": [
+                "adyen",
+                "authorizenet",
+                "banktransfer",
+                "braintree",
+                "callbacktest",
+                "invoice",
+                "mollie",
+                "paypal",
+                "payu",
+                "saferpay",
+                "sandbox",
+                "stripe"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(64) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "published": {
+            "default": "0",
+            "description": "Published — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "integer",
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "settings": {
+            "description": "Settings — The provider's credentials and options (API keys, webhook secret, test mode), as the provider's form sets them. Sensitive: accepted on writes, never returned by the API.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "writeOnly": true,
+            "x-configbox-datatype": "longtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "commerce2providersettings"
+        },
+        "test_mode": {
+            "default": "1",
+            "description": "Test mode — Whether the provider runs against its sandbox. Payments taken in test mode are not real.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "title": {
+            "description": "Name — Identifies the provider in the admin. Not shown to customers.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "updated_at": {
+            "description": "Last changed — When this record was last written. Maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "required": [
+        "created_at",
+        "id",
+        "ordering",
+        "provider_key",
+        "published",
+        "test_mode",
+        "title",
+        "updated_at"
+    ],
+    "title": "payment-provider",
+    "type": "object",
+    "x-configbox": {
+        "entity": "payment-provider",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

@@ -1,0 +1,75 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/calculation-code.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one calculation-code record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "code": {
+            "description": "Code — The PHP expression evaluated to produce the result. Runs on the server for every price calculation, so keep it side-effect free.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "question_id_a": {
+            "description": "Placeholder A — Question whose value is available in the code as placeholder A. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_b": {
+            "description": "Placeholder B — Question whose value is available in the code as placeholder B. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_c": {
+            "description": "Placeholder C — Question whose value is available in the code as placeholder C. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_d": {
+            "description": "Placeholder D — Question whose value is available in the code as placeholder D. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        }
+    },
+    "patternProperties": [],
+    "required": [],
+    "title": "calculation-code (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "calculation-code",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/calculation-code.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

@@ -1,0 +1,69 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/partner-product-rate.json",
+    "title": "Partner product rate",
+    "description": "A sales partner's own commission and overage share for one product - the first thing the commission resolution looks at.",
+    "type": "object",
+    "required": [
+        "id",
+        "salesPartnerId",
+        "productId",
+        "commissionPercent",
+        "overagePercent",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The rate's id."
+        },
+        "salesPartnerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The sales partner (a company id)."
+        },
+        "productId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The product."
+        },
+        "commissionPercent": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "Commission in percent of the net value at the store's price; null leaves it to the next rule. A decimal string."
+        },
+        "overagePercent": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "The partner's share of what it charges above the store's price, in percent; null leaves it to the next rule. A decimal string."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

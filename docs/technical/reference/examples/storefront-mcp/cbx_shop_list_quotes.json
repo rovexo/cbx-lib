@@ -1,0 +1,76 @@
+{
+    "arguments": {
+        "limit": 3
+    },
+    "answer": {
+        "quotes": [
+            {
+                "quoteId": 5873,
+                "quoteNumber": "Q-000037",
+                "status": "draft",
+                "pricesReleased": true,
+                "acceptable": true,
+                "expired": false,
+                "validUntil": "2027-01-13",
+                "createdAt": "2026-12-14 17:46:52",
+                "updatedAt": "2026-12-14 17:46:53",
+                "approvalRequestedAt": null,
+                "customer": {
+                    "partyId": 944,
+                    "name": "Katharina Leitner"
+                },
+                "customerReference": "PO-4711-B",
+                "orderId": null,
+                "totalNet": "2660.00",
+                "totalGross": "3165.40",
+                "currency": "EUR"
+            },
+            {
+                "quoteId": 5872,
+                "quoteNumber": "Q-000036",
+                "status": "draft",
+                "pricesReleased": true,
+                "acceptable": true,
+                "expired": false,
+                "validUntil": "2027-01-13",
+                "createdAt": "2026-12-14 17:41:11",
+                "updatedAt": "2026-12-14 17:41:12",
+                "approvalRequestedAt": null,
+                "customer": {
+                    "partyId": 944,
+                    "name": "Katharina Leitner"
+                },
+                "customerReference": "PO-4711-B",
+                "orderId": null,
+                "totalNet": "3154.00",
+                "totalGross": "3753.26",
+                "currency": "EUR"
+            },
+            {
+                "quoteId": 5871,
+                "quoteNumber": "Q-000035",
+                "status": "draft",
+                "pricesReleased": true,
+                "acceptable": true,
+                "expired": false,
+                "validUntil": "2027-01-13",
+                "createdAt": "2026-12-14 17:40:27",
+                "updatedAt": "2026-12-14 17:40:28",
+                "approvalRequestedAt": null,
+                "customer": {
+                    "partyId": 944,
+                    "name": "Katharina Leitner"
+                },
+                "customerReference": "PO-4711-B",
+                "orderId": null,
+                "totalNet": "3154.00",
+                "totalGross": "3753.26",
+                "currency": "EUR"
+            }
+        ],
+        "total": 9,
+        "returned": 3,
+        "nextOffset": 3,
+        "note": "There are more: call again with offset 3. Newest first."
+    }
+}

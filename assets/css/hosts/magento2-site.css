@@ -1,0 +1,74 @@
+/**
+ * Host adaptation — Magento 2 storefront (any theme).
+ *
+ * Loaded on Magento 2 site-area requests that render a ConfigBox view (see
+ * KenedoPlatformMagento2::getHostStyleSheetUrls() and
+ * docs/technical/com_configbox_host_stylesheets.md).
+ */
+
+/* Anchor ConfigBox's rem unit to an absolute 16px — the storefront twin of the same rule in
+ * magento2-admin.css.
+ *
+ * ConfigBox's Bootstrap is designed against the 16px browser default, but the host decides the
+ * root font-size and Magento themes do not agree on it:
+ *
+ *     Blank / Luma descendants   html { font-size: 62.5% }  ->  1rem = 10px
+ *     Hyvä (Tailwind preflight)  no font-size rule          ->  1rem = 16px
+ *
+ * The bundle's lengths are compiled as calc(n * var(--cbx-rem, 1rem)) by
+ * build/scope-bootstrap-rem.sh; this declares what that unit is worth. Stating it as an
+ * absolute 16px makes it correct under EITHER root — a relative 1.6rem is only correct while
+ * the 62.5% holds, and lands at 25.6px on a Hyvä storefront, which blows the configurator up
+ * by 60%.
+ *
+ * The deliberate trade-off: an absolute unit no longer tracks the reader's browser font-size
+ * setting. ConfigBox stays at its designed scale while the surrounding theme still scales.
+ * Chosen because a single value that is right everywhere beats one that is right only on the
+ * themes we happened to test, and because "which root does this theme use" is not knowable
+ * from PHP.
+ *
+ * On :root, NOT .cb-content — modals, tooltips and popovers are imported outside the .cb-content
+ * block in bootstrap-namespaced.scss and get appended to <body>, so a container-scoped property
+ * would never reach them. Only ConfigBox's own CSS reads --cbx-rem, so :root is harmless here. */
+:root {
+	--cbx-rem: 16px;
+}
+
+/* One image per configurator, not two.
+ *
+ * ConfigBox renders its visualization INTO Magento's `.product.media` column, and Magento's own
+ * gallery (fotorama) stays right below it — so a product with a visualization showed the live,
+ * configured image and then the static catalog thumbnail underneath it. On the demo car that is
+ * a 707x531 rendering followed by a 700x700 photo of the same car.
+ *
+ * Scoped with :has() so it only applies where ConfigBox actually painted something: a CBX product
+ * WITHOUT a visualization (most of them) has no .visualization-frame, keeps its gallery, and is
+ * untouched. Hiding the gallery unconditionally would leave those products with no image at all.
+ *
+ * :has() is Chrome 105 / Safari 15.4 / Firefox 121; on anything older the rule simply does not
+ * match and the duplicate comes back, which is the pre-existing behaviour rather than a break.
+ *
+ * Both gallery containers are targeted on purpose. `.gallery-placeholder` is what Magento renders
+ * server-side, but fotorama MOVES the images out of it on init and paints them in a
+ * `.fotorama-item` sibling — leaving the placeholder itself display:none. Hiding only the
+ * placeholder therefore looks correct in the markup and changes nothing on screen.
+ *
+ * TESTING THIS: the visualization is NOT in the server HTML. It is injected by a single ajax call
+ * (m2configurator::getConfiguratorHtml) that does not fire until several seconds after the load
+ * event and then takes seconds more — measured at 12s and 20s to appear on a busy dev site. Wait
+ * for `.visualization-frame` to exist rather than for a fixed delay, or you will sample the empty
+ * placeholder and conclude the visualization is broken. It is not; it is late. */
+.catalog-product-view .product.media:has(.visualization-frame) .gallery-placeholder,
+.catalog-product-view .product.media:has(.visualization-frame) [data-gallery-role="gallery-placeholder"],
+.catalog-product-view .product.media:has(.visualization-frame) .fotorama-item,
+.catalog-product-view .product.media:has(.visualization-frame) .fotorama {
+	display: none;
+}
+
+/* Fields get their height from ConfigBox's padding and line height. Magento's themes set every select and
+ * input to 32px, which cuts the text of a ConfigBox dropdown in half (the filters on the Quotes page).
+ * :where() keeps the rule weaker than the pages that set a height of their own (the quote page's 44px). */
+.cb-content select.form-select:where(:not([multiple], [size])),
+.cb-content input.form-control:where(:not(.form-control-color)) {
+	height: auto;
+}

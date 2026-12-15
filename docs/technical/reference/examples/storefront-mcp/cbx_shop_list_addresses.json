@@ -1,0 +1,21 @@
+{
+    "arguments": {},
+    "answer": {
+        "partyId": 944,
+        "addresses": [
+            {
+                "addressId": 510,
+                "label": "Billing",
+                "recipientName": "Katharina Leitner",
+                "organization": "Nordwerk Anlagenbau GmbH",
+                "line1": "Dragonerstraße 38",
+                "line2": "",
+                "postalCode": "4600",
+                "city": "Wels",
+                "countryCode": "AT",
+                "isDefaultBilling": true,
+                "isDefaultShipping": true
+            }
+        ]
+    }
+}

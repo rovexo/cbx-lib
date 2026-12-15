@@ -1,0 +1,81 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/punchout-account.json",
+    "title": "PunchOut account",
+    "description": "A purchasing system that punches out into the shop (OCI or cXML) and the customer account it shops as. The secret is never shown.",
+    "type": "object",
+    "required": [
+        "id",
+        "title",
+        "protocol",
+        "identity",
+        "customerId",
+        "active",
+        "lastUsedAt",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The account's id."
+        },
+        "title": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "A name for the purchasing system."
+        },
+        "protocol": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "oci or cxml."
+        },
+        "identity": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The user name (OCI) or identity (cXML) the system logs in with."
+        },
+        "customerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The customer account its carts belong to."
+        },
+        "active": {
+            "type": "boolean",
+            "description": "Whether the account may log in."
+        },
+        "lastUsedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the system last punched out. ISO 8601, UTC."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the account was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

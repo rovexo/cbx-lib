@@ -1,0 +1,761 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/question.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one question record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "asproducttitle": {
+            "default": 0,
+            "description": "Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "behavior_on_activation": {
+            "default": "none",
+            "description": "On becoming applicable — What the engine does to this question's selection when its rule starts holding: `none` leaves it unanswered, `select_default` picks the answer flagged default, `select_any` picks the first available one.",
+            "enum": [
+                "none",
+                "select_any",
+                "select_default"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "rules": {
+                    "any": true
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "behavior_on_changes": {
+            "default": "silent",
+            "description": "On engine-driven change — Whether the customer is asked to confirm when the engine changes this question's selection as a side effect of another choice. `silent` changes it and reports the change in `autoChanges`; `confirm` returns `needsConfirmation` and changes nothing until the call is repeated with `confirmed=1`.",
+            "enum": [
+                "confirm",
+                "silent"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "behavior_on_inconsistency": {
+            "default": "deselect",
+            "description": "On selection becoming impossible — What happens to an existing selection that a later choice has made invalid: `deselect` clears it, `replace_with_default` substitutes the default answer, `replace_with_any` substitutes the first available one. The result is reported in `autoChanges`.",
+            "enum": [
+                "deselect",
+                "replace_with_any",
+                "replace_with_default"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "calcmodel": {
+            "description": "Price calculation — Calculation producing this question's price from the customer's input. Applies to free-input questions - answer-based questions price through their answers. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calcmodel_id_max_val": {
+            "description": "Maximum calculation — Calculation producing the upper bound, when `set_max_value` is `calculated`. Re-evaluated as the customer changes other answers, so the bound can move during a configuration. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "set_max_value": {
+                    "in": [
+                        "calculated"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calcmodel_id_min_val": {
+            "description": "Minimum calculation — Calculation producing the lower bound, when `set_min_value` is `calculated`. Re-evaluated as the customer changes other answers, so the bound can move during a configuration. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "set_min_value": {
+                    "in": [
+                        "calculated"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calcmodel_recurring": {
+            "description": "Recurring price calculation — Calculation producing the recurring (subscription) price. Only used when the product has recurring pricing enabled. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "question_type": {
+                    "in": [
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calcmodel_weight": {
+            "description": "Weight calculation — Calculation producing this question's contribution to the configuration's total weight, used for shipping. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calendar_days_max": {
+            "description": "Maximum date offset — Days from today for the latest selectable date. 0 is today, 1 is tomorrow.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "calendar_validation_type_max": {
+                    "in": [
+                        "days"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "calendar_days_min": {
+            "description": "Minimum date offset — Days from today for the earliest selectable date. 0 is today, 1 is tomorrow.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "calendar_validation_type_min": {
+                    "in": [
+                        "days"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "calendar_first_day": {
+            "default": "locale",
+            "description": "First day of week — Which weekday the calendar picker starts on. Presentation only; it does not constrain what a customer may pick.",
+            "enum": [
+                "locale",
+                "monday",
+                "sunday"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "calendar"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "calendar_validation_type_max": {
+            "default": "none",
+            "description": "Maximum date mode — How the latest selectable date is determined. `days` counts forward from today by `calendar_days_max`; `none` sets no upper bound.",
+            "enum": [
+                "days",
+                "none"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "calendar"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "calendar_validation_type_min": {
+            "default": "none",
+            "description": "Minimum date mode — How the earliest selectable date is determined. `days` counts forward from today by `calendar_days_min`; `none` sets no lower bound.",
+            "enum": [
+                "days",
+                "none"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "calendar"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "choices": {
+            "description": "Choice list — Newline-separated values for a `choices` question, rendered as radio buttons. Unlike answer-based questions these carry no price, no rules and no ids - the stored selection is the literal text.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "choices"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "default_value": {
+            "description": "Default value — Pre-filled value for a free-input question, applied when the configuration starts. Only used when `prefill_on_init` is set. For an answer-based question use the answer's own default flag instead.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "prefill_on_init": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "desc_display_method": {
+            "default": 1,
+            "description": "Description placement — How the question's description is presented - inline under the title, or behind a tooltip.",
+            "enum": [
+                "1",
+                "2",
+                "3"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "description": {
+            "description": "Description — Explanatory text shown with the question in the configurator. Write one language per key, in the flat form `description_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 14,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "display_while_disabled": {
+            "default": "hide",
+            "description": "Rendering while inapplicable — Whether a question whose rule does not hold is hidden entirely or shown greyed out. Affects the storefront only - the API always reports it with `applies:false`.",
+            "enum": [
+                "grey_out",
+                "hide"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "rules": {
+                    "any": true
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "drives_cart_quantity": {
+            "default": 0,
+            "description": "Entry is the quantity ordered — Text box only. When set, the entry (a whole number, at least 1) is the cart line's quantity: the cart line follows it, a quantity change in the cart writes it back through the engine, and calculations read it as the question's number. Prices stay per piece; the cart multiplies by the quantity.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "input_restriction": {
+            "default": "plaintext",
+            "description": "Accepted input — What a free-input question accepts: `integer`, `decimal`, or `plaintext` for unrestricted text. Only enforced when `validate` is set.",
+            "enum": [
+                "decimal",
+                "integer",
+                "plaintext"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "validate": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "internal_name": {
+            "description": "Internal name — Stable identifier for this question, used in calculation formulas and rule conditions instead of the numeric id. Not shown to customers. Changing it breaks any formula that refers to it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "is_shapediver_control": {
+            "default": 0,
+            "description": "Drives a ShapeDiver parameter — Whether selections here are pushed to the 3D model. Requires `shapediver_parameter_id` and a page whose visualization type is `shapediver`.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "joinedby_page_id_to_pages_visualization_type": {
+                    "in": [
+                        "shapediver"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "maxval": {
+            "description": "Maximum value — Highest value accepted, when `set_max_value` is `static`.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "set_max_value": {
+                    "in": [
+                        "static"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "minval": {
+            "description": "Minimum value — Lowest value accepted, when `set_min_value` is `static`.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "set_min_value": {
+                    "in": [
+                        "static"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "multiplicator": {
+            "default": 1,
+            "description": "Price multiplier — Factor applied to the result of `calcmodel`. 1 leaves the calculated price unchanged.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "calcmodel": {
+                    "any": true
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "ordering": {
+            "description": "Pos. — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "page_id": {
+            "description": "Configurator page — The page this question belongs to. A question's product is the product of its page; moving a question between products is not supported.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "page",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/page.json"
+            }
+        },
+        "prefill_on_init": {
+            "default": 0,
+            "description": "Prefill on start — Whether `default_value` is written into the configuration when it starts. Off leaves the question unanswered.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "choices",
+                        "colorpicker",
+                        "ralcolorpicker",
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — With this setting you can add the question, but have it disabled for now.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "question_css_classes": {
+            "description": "CSS classes — Space-separated classes added to this question's wrapper element in the storefront. Presentation only.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "question_custom_1": {
+            "default": "",
+            "description": "Custom field 1 — Free-text slot for integrations. Not interpreted by ConfigBox; readable in templates and formulas as `question_custom_1`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "question_custom_2": {
+            "default": "",
+            "description": "Custom field 2 — Free-text slot for integrations. Not interpreted by ConfigBox; readable as `question_custom_2`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "question_custom_3": {
+            "default": "",
+            "description": "Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox; readable as `question_custom_3`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "question_custom_4": {
+            "default": "",
+            "description": "Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox; readable as `question_custom_4`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "question_custom_translatable_1": {
+            "description": "Custom translatable field 1 — Free-text slot carrying one value per active language. Not interpreted by ConfigBox. Write one language per key, in the flat form `question_custom_translatable_1_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 50,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "question_custom_translatable_2": {
+            "description": "Custom translatable field 2 — Free-text slot carrying one value per active language. Not interpreted by ConfigBox. Write one language per key, in the flat form `question_custom_translatable_2_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 51,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "question_type": {
+            "default": "textbox",
+            "description": "Input type — Which input the configurator renders, and therefore what a selection means. `radiobuttons`, `dropdown`, `images` and `checkbox` take an answer id; `textbox`, `textarea`, `slider`, `calendar`, `colorpicker`, `ralcolorpicker` and `choices` take a literal value; `upload` takes a file. This list may be extended by installed CUSTOM types (their values come from the customization's views/question_* folders); a custom type declares its own selection semantics — read the question projection's `selectionFormat`/`selectionSchema` for the exact value shape. Fields that apply only to one type are ignored for the others. Fixed once the question is saved: a saved question can only change to a type that reads the same kind of selection and declares the same fields - `radiobuttons`, `dropdown`, `images` and `checkbox` among themselves, `textbox`, `textarea` and `choices` among themselves, a custom type whatever its class declares - because the question's rules, formulas and settings are written against what its selection is. Any other change is refused; create a new question instead.",
+            "enum": [
+                "calendar",
+                "checkbox",
+                "choices",
+                "colorpicker",
+                "dropdown",
+                "images",
+                "radiobuttons",
+                "ralcolorpicker",
+                "slider",
+                "textarea",
+                "textbox",
+                "upload"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "required": {
+            "default": 0,
+            "description": "Required — Whether the configuration can be completed while this question is unanswered. A required question that a rule has disabled does not block completion - only questions that currently apply do.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "rules": {
+            "$comment": "Rule authoring vocabulary. Runtime consumers splice the live schema here (the MCP tool cbx_describe_rules returns it).",
+            "description": "Visibility rule — Condition deciding whether this question applies. Empty means it always applies. Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available. Read `GET /configuratorpage/explainQuestion` to see why a rule currently holds or fails. — Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available too. Reading a record returns the same form. Omit or send an empty value for \"no rule\", which means the question or answer always applies.",
+            "title": "Visibility rule",
+            "x-configbox-property-type": "rule"
+        },
+        "set_max_value": {
+            "default": "none",
+            "description": "Maximum source — Where the upper bound comes from. `static` uses `maxval`; `calculated` uses the calculation in `calcmodel_id_max_val` and is re-evaluated as other answers change; `none` sets no upper bound.",
+            "enum": [
+                "calculated",
+                "none",
+                "static"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "input_restriction": {
+                    "in": [
+                        "decimal",
+                        "integer"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "set_min_value": {
+            "default": "none",
+            "description": "Minimum source — Where the lower bound comes from. `static` uses `minval`; `calculated` uses the calculation in `calcmodel_id_min_val` and is re-evaluated as other answers change; `none` sets no lower bound.",
+            "enum": [
+                "calculated",
+                "none",
+                "static"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "input_restriction": {
+                    "in": [
+                        "decimal",
+                        "integer"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "shapediver_parameter_id": {
+            "description": "ShapeDiver parameter — The parameter name in the ShapeDiver model that this question's value is written to.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "is_shapediver_control": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "shapediverparameter"
+        },
+        "show_in_overview": {
+            "default": 1,
+            "description": "Show in summaries — Whether this question appears in cart lines, quotes and order confirmations. `GET /cart/getCart` returns only the questions with this set - read `getConfiguration` for the complete configuration.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "show_unit": {
+            "default": 0,
+            "description": "Show unit — Whether the `unit` text is rendered next to the input.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "choices",
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "slider_steps": {
+            "default": "1",
+            "description": "Slider step — Increment the slider moves in. With a range of 0-100 and a step of 25 the customer can pick 0, 25, 50, 75 or 100.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "slider"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "text_calcmodel": {
+            "default": 1,
+            "description": "Show in configurator — Whether this question is rendered at all. Off makes it a computed value that still prices and still participates in rules, but that the customer never sees.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "calcmodel": {
+                    "any": true
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "title": {
+            "description": "Title — The question as the customer reads it, shown as its heading and in summaries. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 4,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "title_display": {
+            "default": "heading",
+            "description": "Title placement — Where the question's title is rendered relative to its input, or whether it is rendered at all.",
+            "enum": [
+                "heading",
+                "label",
+                "none"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "unit": {
+            "description": "Unit of measurement — Unit rendered beside the input, e.g. `mm` or `kg`. Display only - it does not convert or validate anything. Shown only when `show_unit` is set. Write one language per key, in the flat form `unit_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "show_unit": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 54,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "upload_extensions": {
+            "default": "png, gif, jpg, jpeg",
+            "description": "Allowed extensions — Comma-separated file extensions accepted by an `upload` question, e.g. `gif, jpg, png`. Empty allows any extension - validate on your own side if that matters.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "upload"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "upload_mime_types": {
+            "default": "image/pjpeg, image/jpg, image/jpeg, image/gif, image/tif, image/bmp, image/png, image/x-png",
+            "description": "Allowed MIME types — Comma-separated MIME types accepted by an `upload` question, e.g. `image/gif, image/jpeg`. Checked in addition to the extension list.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "upload"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "upload_size_mb": {
+            "default": 0,
+            "description": "Maximum upload size — Largest accepted file, in megabytes. 0 or empty means no limit from ConfigBox - the host's PHP upload limits still apply and are usually lower.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "upload"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "validate": {
+            "default": 0,
+            "description": "Restrict input — Whether free-input values are checked against `input_restriction` and the min/max settings. With this off those fields are ignored.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "choices",
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        }
+    },
+    "patternProperties": {
+        "^description_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `description`, in the flat form an admin form posts. Equivalent to a key inside `description`, and takes precedence over it.",
+            "x-configbox-derived-from": "description"
+        },
+        "^question_custom_translatable_1_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `question_custom_translatable_1`, in the flat form an admin form posts. Equivalent to a key inside `question_custom_translatable_1`, and takes precedence over it.",
+            "x-configbox-derived-from": "question_custom_translatable_1"
+        },
+        "^question_custom_translatable_2_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `question_custom_translatable_2`, in the flat form an admin form posts. Equivalent to a key inside `question_custom_translatable_2`, and takes precedence over it.",
+            "x-configbox-derived-from": "question_custom_translatable_2"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",
+            "x-configbox-derived-from": "title"
+        },
+        "^unit_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `unit`, in the flat form an admin form posts. Equivalent to a key inside `unit`, and takes precedence over it.",
+            "x-configbox-derived-from": "unit"
+        }
+    },
+    "required": [
+        "page_id",
+        "title"
+    ],
+    "title": "question (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "question",
+        "kind": "write",
+        "notWritable": {
+            "assignments": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "el_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/question.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

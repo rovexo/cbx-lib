@@ -1,0 +1,92 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/payment-provider.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one payment-provider record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "default": 0,
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "provider_key": {
+            "description": "Provider key — Identifier of the connector implementation this record configures. Must match a connector the store ships.",
+            "enum": [
+                "adyen",
+                "authorizenet",
+                "banktransfer",
+                "braintree",
+                "callbacktest",
+                "invoice",
+                "mollie",
+                "paypal",
+                "payu",
+                "saferpay",
+                "sandbox",
+                "stripe"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "published": {
+            "default": 0,
+            "description": "Published — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "test_mode": {
+            "default": 1,
+            "description": "Test mode — Whether the provider runs against its sandbox. Payments taken in test mode are not real.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "title": {
+            "description": "Name — Identifies the provider in the admin. Not shown to customers.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "updated_at": {
+            "description": "Last changed — When this record was last written. Maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "provider_key"
+    ],
+    "title": "payment-provider (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "payment-provider",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": {
+            "settings": "commerce2providersettings — harvests the setting keys the selected `provider_key` declares"
+        },
+        "readSchema": "https://rovexo.com/configbox/schemas/read/payment-provider.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

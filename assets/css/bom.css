@@ -1,0 +1,486 @@
+/**
+ * Materials (BOM) admin screens: the preview, and the materials tab of an order.
+ *
+ * Short on purpose - Bootstrap 5 and the .cb-toolbar / .cb-filters chrome do the work, and every
+ * colour is a --cb-* token from admin-theme.css so the screens hold up in both colour schemes.
+ */
+
+.cb-bom-intro {
+	max-width: 90ch;
+	color: var(--cb-text-muted);
+}
+
+/* The rows list's "how many" cell: the scrap and rounding after the amount, quieter. */
+.cb-muted {
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-bom-intro {
+	margin-bottom: calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-position {
+	max-width: calc(8 * var(--cbx-rem, 1rem));
+}
+
+/* The answer form: a compact grid, a page heading per page. */
+.cb-bom-answers {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(calc(18 * var(--cbx-rem, 1rem)), 1fr));
+	gap: calc(0.75 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+	align-items: end;
+	margin-bottom: calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-answers .cb-bom-page {
+	grid-column: 1 / -1;
+	margin: calc(0.75 * var(--cbx-rem, 1rem)) 0 0;
+	font-size: calc(0.85 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--cb-text-muted);
+}
+
+/* admin.css flattens Bootstrap's .form-label; restored inside this form only. */
+.cb-content .cb-bom-answers .form-label {
+	display: block;
+	margin-bottom: calc(0.25 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+}
+
+.cb-bom-answers .cb-bom-actions {
+	grid-column: 1 / -1;
+}
+
+.cb-bom-summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(0.5 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+	align-items: center;
+	margin: calc(0.5 * var(--cbx-rem, 1rem)) 0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-heading {
+	font-size: calc(1.1 * var(--cbx-rem, 1rem));
+	margin: calc(1.5 * var(--cbx-rem, 1rem)) 0 calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+/* A materials list runs to dozens of rows: the column heads stay on screen while it scrolls, and
+ * a table wider than a phone scrolls sideways inside its own box instead of being cut. */
+.cb-bom-table thead th {
+	position: sticky;
+	top: var(--cb-bom-sticky-top, 0);
+	z-index: 2;
+	background: var(--cb-surface);
+	box-shadow: inset 0 -1px 0 var(--cb-border-strong);
+}
+
+.cb-bom-scroll {
+	overflow-x: auto;
+}
+
+/* Sideways scrolling turns the box into the sticky heads' scroll container - only on narrow screens,
+ * where a wide table needs it more than a fixed head. */
+@media (min-width: 768px) {
+	.cb-bom-scroll {
+		overflow-x: visible;
+	}
+}
+
+/* On a phone the columns keep a readable width and the box scrolls sideways - squeezed into 350px,
+ * every "why" ran one word per line and a row grew a screen tall. */
+@media (max-width: 767.98px) {
+	.cb-bom-scroll > .cb-bom-table {
+		min-width: 44rem;
+	}
+}
+
+.cb-bom-table .cb-bom-num {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.cb-bom-part-number {
+	font-family: var(--bs-font-monospace);
+	font-weight: 600;
+}
+
+.cb-bom-part-title {
+	color: var(--cb-text-muted);
+}
+
+.cb-bom-why {
+	font-size: calc(0.85 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted);
+	max-width: 40ch;
+}
+
+.cb-bom-problem {
+	color: var(--bs-danger);
+	font-weight: 600;
+}
+
+.cb-bom-line-problem td {
+	background: var(--bs-danger-bg-subtle);
+}
+
+.cb-bom-problems ul {
+	margin: 0;
+	padding-left: calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-empty {
+	color: var(--cb-text-muted);
+}
+
+.cb-bom-save-reference {
+	max-width: calc(40 * var(--cbx-rem, 1rem));
+	margin: calc(1.5 * var(--cbx-rem, 1rem)) 0 0;
+}
+
+.cb-bom-references {
+	margin-top: 2rem;
+}
+
+.cb-bom-references-head {
+	display: flex;
+	align-items: baseline;
+	gap: calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-references-head form {
+	margin: 0;
+}
+
+.cb-bom-reference-current td {
+	background: var(--bs-primary-bg-subtle);
+}
+
+.cb-bom-reference-actions form {
+	margin: 0;
+}
+
+.cb-bom-finding-list {
+	list-style: none;
+	padding: 0;
+	margin: 0 0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-finding {
+	display: flex;
+	align-items: baseline;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+	padding: calc(0.35 * var(--cbx-rem, 1rem)) 0;
+	border-bottom: 1px solid var(--cb-border);
+}
+
+.cb-bom-finding .badge {
+	flex: 0 0 auto;
+	width: calc(0.75 * var(--cbx-rem, 1rem));
+	height: calc(0.75 * var(--cbx-rem, 1rem));
+	padding: 0;
+	border-radius: 50%;
+}
+
+.cb-bom-finding-link {
+	white-space: nowrap;
+}
+
+.cb-bom-tools {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(calc(22 * var(--cbx-rem, 1rem)), 1fr));
+	gap: 0 calc(2 * var(--cbx-rem, 1rem));
+	margin-top: calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-tools .cb-filters {
+	margin-bottom: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-uses {
+	padding-left: calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-toolbar .cb-task-buttons form {
+	margin: 0;
+}
+
+.cb-bom-tools .cb-filters {
+	justify-content: flex-start;
+}
+
+/* The order's Materials section */
+.cb-order-materials .cb-bom-position-heading {
+	margin: calc(1 * var(--cbx-rem, 1rem)) 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size: calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-summary-actions {
+	margin-left: auto;
+	display: flex;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-inline-form {
+	display: inline-flex;
+	align-items: center;
+	gap: calc(0.25 * var(--cbx-rem, 1rem));
+	margin: 0;
+}
+
+.cb-bom-qty-input {
+	width: calc(6.5 * var(--cbx-rem, 1rem));
+	text-align: right;
+}
+
+.cb-bom-line-removed td {
+	opacity: 0.5;
+	text-decoration: line-through;
+}
+
+.cb-bom-line-removed td.cb-bom-reference-actions {
+	text-decoration: none;
+	opacity: 1;
+}
+
+.cb-bom-add-line {
+	max-width: calc(40 * var(--cbx-rem, 1rem));
+	margin: calc(0.25 * var(--cbx-rem, 1rem)) 0 calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+/* The part source form's import buttons: idle and busy labels, toggled by the form task */
+.cb-part-source-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-part-source-actions .btn .cb-busy-label {
+	display: none;
+}
+
+.cb-part-source-actions .btn.cb-busy .cb-idle {
+	display: none;
+}
+
+.cb-part-source-actions .btn.cb-busy .cb-busy-label {
+	display: inline;
+}
+
+/* ---- The grid of a "chosen by answer" row: answers down the side, parts in the cells ---- */
+
+/* Four kinds (plus any custom ones), four sources, on one radio row each: the field takes the
+   whole form width, and a label never breaks away from its button - the row wraps between
+   options, not inside one. */
+.cb-content .view-adminbomitem .property-name-kind,
+.cb-content .view-adminbomitemattribute .property-name-source {
+	width: 100%;
+}
+
+.cb-content .view-adminbomitem .property-name-kind .radio-button-label,
+.cb-content .view-adminbomitemattribute .property-name-source .radio-button-label {
+	display: inline-block;
+	white-space: nowrap;
+	margin-right: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+/* The grid gets the whole form width, as a child-entries list does; a field is half by default. */
+.cb-content .cb-field.property-name-choices {
+	width: 100%;
+}
+
+.cb-bom-grid-wrap {
+	overflow-x: auto;
+	max-width: 100%;
+}
+
+.cb-bom-grid {
+	width: auto;
+	margin-bottom: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-grid th,
+.cb-bom-grid td {
+	white-space: nowrap;
+	vertical-align: middle;
+	border-color: var(--cb-border);
+}
+
+.cb-bom-grid thead th {
+	color: var(--cb-text-muted);
+	font-weight: 600;
+}
+
+.cb-bom-grid tbody th {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+.cb-bom-grid select {
+	min-width: calc(16 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-grid td.cb-bom-grid-undecided {
+	background: var(--cb-warning-bg);
+}
+
+.cb-bom-grid td.cb-bom-grid-undecided select {
+	border-color: var(--cb-warning);
+}
+
+/* ---- The roll-ups on the order screen ---- */
+
+.cb-bom-rollups {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	column-gap: calc(1 * var(--cbx-rem, 1rem));
+	row-gap: calc(0.25 * var(--cbx-rem, 1rem));
+	margin: calc(0.75 * var(--cbx-rem, 1rem)) 0 calc(1 * var(--cbx-rem, 1rem));
+	max-width: calc(40 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-rollups dt {
+	color: var(--cb-text-muted);
+	font-weight: 500;
+}
+
+.cb-bom-rollups dd {
+	margin: 0;
+	font-weight: 600;
+}
+
+.cb-bom-rollups dd .cb-bom-why {
+	display: inline;
+	margin-left: calc(0.5 * var(--cbx-rem, 1rem));
+	font-weight: 400;
+}
+
+.cb-bom-position-total {
+	margin-left: calc(0.75 * var(--cbx-rem, 1rem));
+	font-size: 0.8em;
+	font-weight: 400;
+	color: var(--cb-text-muted);
+}
+
+/* ---- Attributes a line carries to production, and the configuration code ---- */
+
+.cb-bom-attributes {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	column-gap: calc(0.5 * var(--cbx-rem, 1rem));
+	row-gap: 0;
+	margin: calc(0.25 * var(--cbx-rem, 1rem)) 0 0;
+	font-size: 0.85em;
+}
+
+.cb-bom-attributes dt {
+	color: var(--cb-text-muted);
+	font-weight: 500;
+}
+
+.cb-bom-attributes dt::after {
+	content: ':';
+}
+
+.cb-bom-attributes dd {
+	margin: 0;
+	font-family: var(--bs-font-monospace);
+}
+
+.cb-bom-configuration-code {
+	display: inline-block;
+	margin-left: calc(0.75 * var(--cbx-rem, 1rem));
+	padding: calc(0.1 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--cb-border);
+	border-radius: calc(0.25 * var(--cbx-rem, 1rem));
+	background: var(--cb-surface-2);
+	color: var(--cb-text);
+	font-family: var(--bs-font-monospace);
+	font-size: 0.7em;
+	font-weight: 500;
+	vertical-align: middle;
+}
+
+/* ---- The spreadsheet round trip on the materials check ---- */
+
+.cb-bom-spreadsheet {
+	margin: calc(1 * var(--cbx-rem, 1rem)) 0;
+	padding: calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--cb-border);
+	border-radius: calc(0.375 * var(--cbx-rem, 1rem));
+	background: var(--cb-surface-2);
+}
+
+.cb-bom-subheading {
+	font-size: calc(1 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	margin: 0 0 calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-import {
+	display: flex;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+	align-items: center;
+	max-width: calc(40 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-import .btn {
+	white-space: nowrap;
+}
+
+.cb-bom-diff td:last-child {
+	font-family: var(--bs-font-monospace);
+}
+
+.cb-bom-seed {
+	margin: calc(0.5 * var(--cbx-rem, 1rem)) 0 calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-seed .form-text {
+	display: block;
+	margin-top: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+/* The hand-over to the ERP on the order's Materials tab: one button per source, the log below */
+.cb-bom-push-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+	margin: calc(0.25 * var(--cbx-rem, 1rem)) 0 calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-push-message {
+	margin-left: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-bom-push-log td {
+	vertical-align: top;
+}
+
+/* A materials-tab form on its way: the button says so and takes no second click */
+.cb-bom-push-form .cb-busy,
+.cb-bom-inline-form .cb-busy,
+.cb-bom-add-line .cb-busy {
+	pointer-events: none;
+	opacity: 0.75;
+}
+
+.cb-bom-push-form .cb-busy::before,
+.cb-bom-inline-form .cb-busy::before,
+.cb-bom-add-line .cb-busy::before {
+	content: '';
+	display: inline-block;
+	width: 0.75em;
+	height: 0.75em;
+	margin-right: 0.4em;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	vertical-align: -0.1em;
+	animation: cb-bom-spin 0.75s linear infinite;
+}
+
+@keyframes cb-bom-spin {
+	to { transform: rotate(360deg); }
+}

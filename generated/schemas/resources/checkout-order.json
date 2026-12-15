@@ -1,0 +1,354 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/checkout-order.json",
+    "title": "Checkout order (classic)",
+    "description": "An order of the classic checkout (the one in use while Commerce is off): status, customer addresses, positions and net total.",
+    "type": "object",
+    "required": [
+        "id",
+        "status",
+        "paid",
+        "paidAt",
+        "comment",
+        "storeId",
+        "customerId",
+        "currency",
+        "customer",
+        "positions",
+        "totalNet",
+        "createdAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The order's id."
+        },
+        "status": {
+            "type": "integer",
+            "description": "The order status id (the store's own list of statuses)."
+        },
+        "paid": {
+            "type": "boolean",
+            "description": "Whether it is paid."
+        },
+        "paidAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was paid. ISO 8601, UTC."
+        },
+        "comment": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The customer's comment."
+        },
+        "storeId": {
+            "type": "integer",
+            "description": "The store it was placed in."
+        },
+        "customerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The customer account."
+        },
+        "currency": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "ISO 4217 code of the base currency."
+        },
+        "customer": {
+            "type": "object",
+            "description": "The customer as frozen with the order.",
+            "required": [
+                "billing",
+                "shipping",
+                "vatNumber",
+                "language"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "billing": {
+                    "type": "object",
+                    "description": "An address of the order.",
+                    "required": [
+                        "company",
+                        "firstName",
+                        "lastName",
+                        "line1",
+                        "line2",
+                        "postalCode",
+                        "city",
+                        "countryCode",
+                        "email",
+                        "phone"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                        "company": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Company."
+                        },
+                        "firstName": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "First name."
+                        },
+                        "lastName": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Last name."
+                        },
+                        "line1": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Street and number."
+                        },
+                        "line2": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Second line."
+                        },
+                        "postalCode": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Postal code."
+                        },
+                        "city": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "City."
+                        },
+                        "countryCode": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "ISO 3166-1 alpha-2."
+                        },
+                        "email": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "E-mail."
+                        },
+                        "phone": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Phone."
+                        }
+                    }
+                },
+                "shipping": {
+                    "type": "object",
+                    "description": "An address of the order.",
+                    "required": [
+                        "company",
+                        "firstName",
+                        "lastName",
+                        "line1",
+                        "line2",
+                        "postalCode",
+                        "city",
+                        "countryCode",
+                        "email",
+                        "phone"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                        "company": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Company."
+                        },
+                        "firstName": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "First name."
+                        },
+                        "lastName": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Last name."
+                        },
+                        "line1": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Street and number."
+                        },
+                        "line2": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Second line."
+                        },
+                        "postalCode": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Postal code."
+                        },
+                        "city": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "City."
+                        },
+                        "countryCode": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "ISO 3166-1 alpha-2."
+                        },
+                        "email": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "E-mail."
+                        },
+                        "phone": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Phone."
+                        }
+                    }
+                },
+                "vatNumber": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "VAT number."
+                },
+                "language": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "The customer's language."
+                }
+            }
+        },
+        "positions": {
+            "type": "array",
+            "description": "The configured products ordered.",
+            "items": {
+                "type": "object",
+                "description": "One position.",
+                "required": [
+                    "id",
+                    "productId",
+                    "productTitle",
+                    "sku",
+                    "quantity",
+                    "priceNet",
+                    "lineNet",
+                    "weight"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "The position's id."
+                    },
+                    "productId": {
+                        "type": "integer",
+                        "description": "The product."
+                    },
+                    "productTitle": {
+                        "type": "string",
+                        "description": "The product title as frozen with the order."
+                    },
+                    "sku": {
+                        "type": "string",
+                        "description": "SKU."
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "description": "How many."
+                    },
+                    "priceNet": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "Unit price, net, base currency. A decimal string."
+                    },
+                    "lineNet": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "Line total, net. A decimal string."
+                    },
+                    "weight": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "description": "Weight of one unit."
+                    }
+                }
+            }
+        },
+        "totalNet": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "Net total of the positions. A decimal string."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was placed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

@@ -1,0 +1,126 @@
+/*
+ * Styling for the admincharsetfixer view (Database Character Set page).
+ * Declared by ConfigboxViewAdmincharsetfixer::getStyleSheetUrls(). Uses the --cb-* / --bs-* tokens
+ * so it follows light/dark mode.
+ */
+
+.view-admincharsetfixer .cb-charset-intro {
+	max-width:720px;
+	margin-bottom:18px;
+	color:var(--cb-text);
+}
+
+.view-admincharsetfixer .cb-charset-intro p {
+	margin:0 0 8px;
+}
+
+.view-admincharsetfixer .cb-charset-progress {
+	max-width:720px;
+	margin:16px 0;
+}
+
+.view-admincharsetfixer .cb-charset-progress .progress {
+	height:18px;
+	border-radius:9px;
+	background:var(--cb-surface-3);
+}
+
+.view-admincharsetfixer .cb-charset-progress-bar {
+	background:var(--cb-primary);
+	color:var(--cb-text-inverse);
+	font-size:11px;
+	line-height:18px;
+	transition:width .2s ease;
+}
+
+.view-admincharsetfixer .cb-charset-progress-text {
+	margin-top:6px;
+	font-size:13px;
+	color:var(--cb-text-muted);
+	font-variant-numeric:tabular-nums;
+}
+
+.view-admincharsetfixer .cb-charset-alldone {
+	max-width:720px;
+	margin:16px 0;
+	padding:12px 14px;
+	border-radius:6px;
+	background:var(--cb-success-bg);
+	color:var(--cb-text-strong);
+	font-weight:600;
+}
+
+.view-admincharsetfixer .cb-charset-alldone .fa {
+	color:var(--cb-success);
+	margin-right:6px;
+}
+
+.view-admincharsetfixer .cb-charset-error {
+	max-width:720px;
+	margin:16px 0;
+	padding:12px 14px;
+	border-radius:6px;
+	background:var(--cb-danger-bg);
+	color:var(--cb-text-strong);
+}
+
+.view-admincharsetfixer .cb-charset-list-heading {
+	font-size:13px;
+	font-weight:600;
+	color:var(--cb-text-muted);
+	text-transform:uppercase;
+	letter-spacing:.06em;
+	margin:20px 0 8px;
+}
+
+.view-admincharsetfixer .cb-charset-list {
+	list-style:none;
+	margin:0;
+	padding:0;
+	max-width:720px;
+	columns:2;
+	column-gap:32px;
+}
+
+.view-admincharsetfixer .cb-charset-list-item {
+	font-family:var(--bs-font-monospace, monospace);
+	font-size:12px;
+	padding:3px 0 3px 20px;
+	position:relative;
+	color:var(--cb-text);
+	break-inside:avoid;
+}
+
+.view-admincharsetfixer .cb-charset-list-item::before {
+	content:"";
+	position:absolute;
+	left:2px;
+	top:8px;
+	width:8px;
+	height:8px;
+	border-radius:2px;
+	border:1px solid var(--cb-border-strong);
+}
+
+.view-admincharsetfixer .cb-charset-list-item--done {
+	color:var(--cb-text-muted);
+	text-decoration:line-through;
+}
+
+.view-admincharsetfixer .cb-charset-list-item--done::before {
+	content:"\f00c";
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	font-size:9px;
+	line-height:1;
+	color:var(--cb-success);
+	border:none;
+	top:6px;
+	left:1px;
+}
+
+@media (max-width: 700px) {
+	.view-admincharsetfixer .cb-charset-list {
+		columns:1;
+	}
+}

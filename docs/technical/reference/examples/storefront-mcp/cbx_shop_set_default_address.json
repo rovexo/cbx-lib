@@ -1,0 +1,24 @@
+{
+    "arguments": {
+        "address_id": 513,
+        "use": "shipping"
+    },
+    "answer": {
+        "partyId": 944,
+        "addresses": [
+            {
+                "addressId": 513,
+                "label": "Warehouse Hamburg",
+                "recipientName": "Goods receipt",
+                "organization": "Nordwerk Anlagenbau GmbH",
+                "line1": "Hafenstrasse 12",
+                "line2": "",
+                "postalCode": "20457",
+                "city": "Hamburg",
+                "countryCode": "DE",
+                "isDefaultBilling": true,
+                "isDefaultShipping": true
+            }
+        ]
+    }
+}

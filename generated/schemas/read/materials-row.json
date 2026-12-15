@@ -1,0 +1,792 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/materials-row.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one materials-row record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "choices": {
+            "description": "Grid — For kind `choice`: the cells, one per answer (or pair of answers) - `{row_answer_id, column_answer_id, part_id}`. `column_answer_id` is 0 without a second question. A `part_id` of null says the combination needs no part; an answer with no cell is undecided and resolves to a problem line. Sending the field replaces every cell; leaving it out keeps them.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "row_answer_id": {
+                        "type": "integer",
+                        "description": "An answer of the row question (`row_question_id`)."
+                    },
+                    "column_answer_id": {
+                        "type": "integer",
+                        "description": "An answer of the column question (`column_question_id`), or 0 when the row has none."
+                    },
+                    "part_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "The part this combination needs, or null for \"no part needed\". A combination with no cell at all is undecided."
+                    }
+                },
+                "required": [
+                    "row_answer_id",
+                    "column_answer_id",
+                    "part_id"
+                ],
+                "additionalProperties": false
+            },
+            "type": "array",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "choice"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "bomchoices",
+            "x-configbox-storage": "derived"
+        },
+        "column_question_id": {
+            "description": "Second question to choose by — For kind `choice`, optional: a second question - the grid's columns. Empty for a one-dimensional grid.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "choice"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "column_question_id_display_value": {
+            "description": "Display name of the question record that `column_question_id` points at. Read-only and joined; NULL when the reference is unset. Write `column_question_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "column_question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "cut_length": {
+            "description": "Cut length — Length of one piece in `cut_unit`. `cut_length_calculation_id` wins when set; one of the two is required for a cut row.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "cut_length_calculation_id": {
+            "description": "Cut length calculation — A calculation giving the length of one piece in `cut_unit`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "cut_length_calculation_id_display_value": {
+            "description": "Display name of the calculation record that `cut_length_calculation_id` points at. Read-only and joined; NULL when the reference is unset. Write `cut_length_calculation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "cut_length_calculation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "cut_pieces": {
+            "description": "Pieces — Number of pieces per configured unit, for a cut row. Empty means one; `cut_pieces_calculation_id` wins when set.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "cut_pieces_calculation_id": {
+            "description": "Pieces calculation — A calculation giving the number of pieces. Empty means the fixed `cut_pieces`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "cut_pieces_calculation_id_display_value": {
+            "description": "Display name of the calculation record that `cut_pieces_calculation_id` points at. Read-only and joined; NULL when the reference is unset. Write `cut_pieces_calculation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "cut_pieces_calculation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "cut_unit": {
+            "default": "mm",
+            "description": "Cut unit — The unit the cut dimensions are given in: `mm`, `cm`, `m` or `in`. The consumption is converted to the part's own unit (m, m2, ...).",
+            "enum": [
+                "cm",
+                "in",
+                "m",
+                "mm"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(10) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "cut_width": {
+            "description": "Cut width — Width of one piece in `cut_unit`, for sheet material. Empty for a length-only cut.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "cut_width_calculation_id": {
+            "description": "Cut width calculation — A calculation giving the width of one piece in `cut_unit`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "cut_width_calculation_id_display_value": {
+            "description": "Display name of the calculation record that `cut_width_calculation_id` points at. Read-only and joined; NULL when the reference is unset. Write `cut_width_calculation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "cut_width_calculation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "group_id": {
+            "description": "Group — The group this row sits in, or empty. The group must belong to the same product.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "materials-group",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/materials-group.json"
+            }
+        },
+        "group_id_display_value": {
+            "description": "Display name of the materials-group record that `group_id` points at. Read-only and joined; NULL when the reference is unset. Write `group_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "group_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "group_published": {
+            "description": "Column carried onto the record by the `group_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "group_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "group_rules": {
+            "description": "Column carried onto the record by the `group_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "group_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "group_title": {
+            "description": "Column carried onto the record by the `group_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "group_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_finished_item": {
+            "default": "0",
+            "description": "Is the finished item — When true and the row applies, the part IS the configured product as the ERP stocks it; the other lines become informational.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "part"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "kind": {
+            "default": "part",
+            "description": "Kind — How the part is chosen: `part` (a fixed part, `part_id`), `choice` (a grid over the answers of `row_question_id` and optionally `column_question_id`, see `choices`), `pattern` (the part whose number `part_number_pattern` yields from the chosen answers' SKUs), `kit` (every part of `kit_id`, times the kit's quantities), or the key of a custom kind this install ships (a class under bom_row_kinds - `runlength` comes with the component); a custom kind takes its settings through `ksetting_<kind>_<field>` fields.",
+            "enum": [
+                "choice",
+                "kit",
+                "part",
+                "pattern",
+                "runlength"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "kind_settings": {
+            "description": "Kind settings — For a custom kind: its settings, written through the `ksetting_<kind>_<field>` fields the kind declares (see the row form) - the blob itself is not written directly.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "bomkindsettings"
+        },
+        "kit_id": {
+            "description": "Kit — For kind `kit`: the kit whose parts this row needs. A product transfer matches it by name on the target install.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "kit"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "materials-kit",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/materials-kit.json"
+            }
+        },
+        "kit_id_display_value": {
+            "description": "Display name of the materials-kit record that `kit_id` points at. Read-only and joined; NULL when the reference is unset. Write `kit_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "kit_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "kit_name": {
+            "description": "Column carried onto the record by the `kit_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "kit_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "measure": {
+            "default": "quantity",
+            "description": "Measure — `quantity` - a number or a calculation - or `cut` - pieces x length (x width) in `cut_unit`, with the consumption in the part's unit derived from them.",
+            "enum": [
+                "cut",
+                "quantity"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "note": {
+            "description": "Note — A maintainer's note. Never on an order.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "part_id": {
+            "description": "Part — The part this row needs, by its catalogue id. Required for kind `part`, ignored otherwise.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "part"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "part",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/part.json"
+            }
+        },
+        "part_id_display_value": {
+            "description": "Display name of the part record that `part_id` points at. Read-only and joined; NULL when the reference is unset. Write `part_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "part_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "part_number": {
+            "description": "Column carried onto the record by the `part_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "part_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "part_pack_size": {
+            "description": "Column carried onto the record by the `part_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "part_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "part_status": {
+            "description": "Column carried onto the record by the `part_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "part_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "part_title": {
+            "description": "Column carried onto the record by the `part_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "part_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "part_unit": {
+            "description": "Column carried onto the record by the `part_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "part_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "part_number_pattern": {
+            "description": "Part number pattern — For kind `pattern`: the part number with placeholders in braces naming the product's questions by internal name - `PRF-{frame}-{width}`. Each is replaced by the chosen answer's SKU (or the typed value for a question without answers); the part with the resulting number is the line's part.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "pattern"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_id": {
+            "description": "Product — The product whose materials list this row belongs to. A row cannot move between products.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "product_id_display_value": {
+            "description": "Display name of the product record that `product_id` points at. Read-only and joined; NULL when the reference is unset. Write `product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "product_title": {
+            "description": "Column carried onto the record by the `product_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — An inactive row is ignored by the resolver.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "quantity": {
+            "default": "1",
+            "description": "Quantity — Fixed quantity per configured unit, in the part's unit. Overridden by `quantity_calculation_id` when that is set.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "quantity"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "quantity_calculation_id": {
+            "description": "Quantity calculation — A calculation of this product whose result is the quantity per configured unit. Empty means the fixed `quantity` is used.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "quantity"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "quantity_calculation_id_display_value": {
+            "description": "Display name of the calculation record that `quantity_calculation_id` points at. Read-only and joined; NULL when the reference is unset. Write `quantity_calculation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "quantity_calculation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "rounding": {
+            "default": "none",
+            "description": "Rounding — `none`, `whole` (up to a whole unit) or `pack` (up to a multiple of the part's pack size). Applied once, on the line total.",
+            "enum": [
+                "none",
+                "pack",
+                "whole"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "row_question_id": {
+            "description": "Question to choose by — For kind `choice`: the question whose answers pick the part - the grid's rows. Must be a question of the product with predefined answers.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "choice"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "row_question_id_display_value": {
+            "description": "Display name of the question record that `row_question_id` points at. Read-only and joined; NULL when the reference is unset. Write `row_question_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "row_question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "rules": {
+            "description": "Condition — Condition over the configuration deciding whether this row applies. Empty means always. Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "json",
+            "x-configbox-property-type": "rule"
+        },
+        "scrap_percent": {
+            "default": "0",
+            "description": "Scrap percent — Percentage added to the quantity for waste, applied before rounding. 0 for none.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "valid_from": {
+            "description": "Valid from — Date from which the row applies, or empty. For a part changeover on a known date.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "date NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "valid_to": {
+            "description": "Valid to — Last date on which the row applies, or empty.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "date NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "required": [
+        "choices",
+        "column_question_id",
+        "column_question_id_display_value",
+        "cut_length",
+        "cut_length_calculation_id",
+        "cut_length_calculation_id_display_value",
+        "cut_pieces",
+        "cut_pieces_calculation_id",
+        "cut_pieces_calculation_id_display_value",
+        "cut_unit",
+        "cut_width",
+        "cut_width_calculation_id",
+        "cut_width_calculation_id_display_value",
+        "group_id",
+        "group_id_display_value",
+        "group_published",
+        "group_rules",
+        "group_title",
+        "id",
+        "is_finished_item",
+        "kind",
+        "kind_settings",
+        "kit_id",
+        "kit_id_display_value",
+        "kit_name",
+        "measure",
+        "note",
+        "ordering",
+        "part_id",
+        "part_id_display_value",
+        "part_number",
+        "part_number_pattern",
+        "part_pack_size",
+        "part_status",
+        "part_title",
+        "part_unit",
+        "product_id",
+        "product_id_display_value",
+        "product_title",
+        "published",
+        "quantity",
+        "quantity_calculation_id",
+        "quantity_calculation_id_display_value",
+        "rounding",
+        "row_question_id",
+        "row_question_id_display_value",
+        "rules",
+        "scrap_percent",
+        "valid_from",
+        "valid_to"
+    ],
+    "title": "materials-row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-row",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

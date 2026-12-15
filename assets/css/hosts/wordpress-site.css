@@ -1,0 +1,33 @@
+/**
+ * Host adaptation — WordPress frontend (block themes).
+ *
+ * Loaded on WordPress site-area requests that render a ConfigBox view (see
+ * KenedoPlatformWordpress::getHostStyleSheetUrls() and
+ * docs/technical/com_configbox_host_stylesheets.md).
+ *
+ * These rules correct the host block theme (Ollie and block themes generally) bleeding into the
+ * ConfigBox frontend. They were formerly the WordPress adapter plugin's assets/css/adapter.css;
+ * folded in here so all host CSS adaptation lives in one platform-driven mechanism.
+ */
+
+/*
+ * Block themes ship a bare `label { width: 100%; display: block }`. ConfigBox's namespaced
+ * Bootstrap resets `display` back to inline-block on `.cb-content label`, but nothing
+ * opposes the 100% width. That stray full-width label fills its line and pushes the
+ * right-floated answer price (`.answer-price-display { float: right }` in configurator.css)
+ * onto a second row, and doubles the height of the collapsed dropdown trigger. `width: auto`
+ * is the label default; restoring it lets the price sit inline and the trigger stay one line.
+ */
+.cb-content label {
+	width: auto;
+}
+
+/*
+ * The configurator is a two-column application view, not prose, but the block theme squeezes
+ * every ConfigBox page (CPT `cb_page`) into its narrow content-size (~740px). That cramps the
+ * layout and wraps the page-navigation buttons (Back / Add to cart) onto staggered rows.
+ * Give the configurator pages the theme's wide width so the columns and button bar have room.
+ */
+body.single-cb_page .wp-block-post-content {
+	max-width: var(--wp--style--global--wide-size, 1260px);
+}

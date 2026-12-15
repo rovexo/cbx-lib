@@ -1,0 +1,15 @@
+/**
+ * Host adaptation — Joomla backend, Isis admin template (the J3 default).
+ *
+ * Loaded (in addition to joomla-admin.css) only when Isis is the active admin template (see
+ * KenedoPlatformJoomla::getHostStyleSheetUrls() and docs/technical/com_configbox_host_stylesheets.md).
+ * Kept because the installer still declares Joomla 3.0 as the minimum supported version.
+ */
+
+/* Isis renders its own page heading block above the component output; ConfigBox draws its own
+ * heading and menu, so the host's is redundant. This used to live in joomla-admin.css and
+ * matched Atum's #header as well, which suppressed the whole J4/J5 top bar (logo, user menu,
+ * site preview) on every ConfigBox screen. Scoped to Isis, it no longer does. */
+.admin.com_configbox .header {
+	display:none;
+}

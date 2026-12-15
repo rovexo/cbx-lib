@@ -1,0 +1,67 @@
+---
+sidebar_label: Orders & daily operations
+sidebar_position: 1
+description: Process orders, send the right emails, manage customers and moderate reviews.
+---
+
+# Orders & daily operations
+
+> **Audience:** store admins, back-office staff · **Scope:** running the store once customers use it · **Last reviewed:** 2026-12-12
+
+**TL;DR** — Orders arrive as **frozen snapshots** — you don't edit their content, you move them
+through a **status lifecycle** (Ordered → Paid → Confirmed → Shipped …). Status changes trigger
+the **notification emails**; invoices and manufacturing slips generate from the order screen.
+Alongside orders you manage **customer records** and moderate **reviews**.
+
+> **Platform note (Magento 2):** this whole system does **not apply** on Magento-hosted stores —
+> orders, customers, reviews and all emails are Magento's, and CBX keeps no order records
+> there (the screens described here are hidden). See
+> [CBX on Magento 2](../magento2/README.md).
+
+## Articles
+
+1. **[Process an order](process-an-order.md)** — find it, read it, change its status, produce
+   invoice and manufacturing slip.
+2. **[Issue invoices](issue-invoices.md)** — when invoices are made, numbering, payment term,
+   and what the invoice PDF says.
+3. **[Set up the order emails](set-up-order-emails.md)** — the status-triggered templates and
+   their placeholders.
+4. **[Manage customers](manage-customers.md)** — addresses, VAT numbers, group membership,
+   guest accounts.
+5. **[Moderate reviews](moderate-reviews.md)** — the approval queue for product reviews.
+6. **[Handle quotations and saved carts](quotations-and-saved-carts.md)** — the non-purchase
+   flows: Request Quote and Save Cart, and how they land in Orders.
+7. **[Track payments](track-payments.md)** — what was paid, settling bank transfers, a payment that
+   went wrong.
+8. **[Approve orders placed by AI agents](approve-orders-placed-by-ai-agents.md)** — have orders
+   from customers' AI assistants wait for your approval.
+
+## The screens
+
+- **Orders** — every order, quotation and saved cart; the **Filters** button brings up the
+  customer search and the date and status filters:
+
+  ![The Orders list](./img/orders-list.jpeg)
+
+- **Customers** — the customer records behind orders: billing/delivery addresses, VAT number,
+  customer group, language, newsletter opt-in.
+- **Reviews** — the moderation queue; new reviews arrive unpublished and go live when you
+  activate them.
+- **Notifications** — the status-triggered email templates (to the customer and/or the shop
+  manager, with placeholders for order and customer data).
+
+## The status lifecycle
+
+| Status | Meaning |
+|---|---|
+| Not ordered / In Checkout | a cart that hasn't been submitted (yet) |
+| **Ordered** | placed, awaiting payment |
+| **Paid** | payment received (Incorrect amount paid flags a mismatch) |
+| **Confirmed** | accepted by you |
+| **Shipped** | dispatched |
+| Cancelled / Refunded | terminated |
+| Saved | a saved-for-later cart |
+| Quotation requested / Quotation sent | the request-a-quote flow |
+
+Each status change can fire its matching notification email — which is why you drive orders by
+status instead of emailing manually.

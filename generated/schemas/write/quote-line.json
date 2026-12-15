@@ -1,0 +1,163 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/quote-line.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one quote-line record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "line_total_net": {
+            "default": 0,
+            "description": "Line total — Unit price times quantity, before tax. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "overridden_by_party_id": {
+            "description": "Overridden by party — Internal reference, set programmatically rather than through a form.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "override_reason": {
+            "description": "Override reason — Why the manual price was applied. Free text, for audit.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "price_override_net": {
+            "default": 0,
+            "description": "Manual price — Unit price set by hand, replacing the configured one. Empty means the configured price stands.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "product_id": {
+            "description": "Product — The product this line sells. A reference for reporting only - the line carries its own frozen price and configuration, so changing the product does not alter it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "quantity": {
+            "default": 1,
+            "description": "Quantity — Units ordered on this line.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "quote_id": {
+            "description": "Quote — The quote this line belongs to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "quote",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/quote.json"
+            }
+        },
+        "tax_amount": {
+            "default": 0,
+            "description": "Tax amount — Tax charged on this line. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "tax_behavior": {
+            "default": "exclusive",
+            "description": "Tax behaviour — Whether the stored prices are net of tax or inclusive of it.",
+            "enum": [
+                "exclusive",
+                "inclusive"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "tax_category": {
+            "description": "Tax category — Category deciding which rate applies, as used by the tax engine.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tax_rate": {
+            "default": 0,
+            "description": "Tax rate — Rate applied to this line, as a percentage.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "tax_status": {
+            "default": "taxable",
+            "description": "Tax status — Whether the line is taxable, exempt or zero-rated.",
+            "enum": [
+                "exempt",
+                "nontaxable",
+                "reverse",
+                "taxable",
+                "zero"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "taxability_reason": {
+            "description": "Taxability reason — Why the line was taxed as it was - the exemption or rule the tax engine applied.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "taxable_amount": {
+            "default": 0,
+            "description": "Taxable amount — Portion of the line the tax rate was applied to. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "unit_price_net": {
+            "default": 0,
+            "description": "Unit price — Price of one unit before tax. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "updated_at": {
+            "description": "Last changed — When this record was last written. Maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "quote_id"
+    ],
+    "title": "quote-line (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "quote-line",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/quote-line.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

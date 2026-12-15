@@ -1,0 +1,3012 @@
+/* Host-specific admin CSS (Joomla/Magento/WordPress chrome fixes, anti-bleed counters) lives in
+ * assets/css/hosts/ and loads per platform + host theme via the platforms' getHostStyleSheetUrls().
+ * See docs/technical/com_configbox_host_stylesheets.md. Only platform-neutral rules belong here. */
+
+.view-admin {
+	margin-top:25px;
+	padding-top:20px;
+	color:var(--cb-text);
+}
+
+.view-admin .modal-content {
+	background:var(--cb-surface);
+	color:var(--cb-text);
+}
+
+.view-admin {
+	font-size:13px;
+	line-height:1.2em;
+	font-family:Arial, Helvetica, sans-serif;
+}
+
+.mce-btn button:hover {
+	border:none;
+	background:inherit;
+}
+
+.cb-content .form-control {
+	margin-bottom:0;
+}
+
+.cb-content .required {
+	color:inherit!important;
+	font-weight:inherit!important;
+}
+
+.cb-content .order-property,
+.cb-content .cb-list-link {
+	text-decoration:none;
+}
+
+
+
+
+/* POPUPS - START */
+
+.kenedo-popup-trigger {
+	display:inline;
+	position:relative;
+	white-space: normal;
+}
+
+.kenedo-popup-trigger-content {
+	display:inline;
+	cursor:pointer;
+}
+
+.kenedo-popup {
+	display:none;
+	position:absolute;
+	z-index:30000;
+	min-width:100px;
+}
+
+.kenedo-popup-internal-positioner {
+	position:relative;
+}
+
+.kenedo-popup-content {
+	display:block;
+	width:100%;
+	text-align:left;
+}
+
+.kenedo-popup-content-inner {
+	padding:15px 10px 15px;
+	background:inherit;
+	position:relative;
+}
+
+.kenedo-popup-content-inner>*:first-child {
+	margin-top:0;
+}
+
+.kenedo-popup-content-inner>*:last-child {
+	margin-bottom:0;
+}
+
+.kenedo-popup.position-top .kenedo-popup-content {
+	bottom:17px;
+}
+
+.kenedo-popup.position-bottom .kenedo-popup-content {
+	top:17px;
+}
+
+.kenedo-popup-arrow {
+	display:block;
+	z-index:2001;
+	background-repeat:no-repeat;
+	height:17px;
+	width:100%;
+}
+
+.kenedo-popup.position-top .kenedo-popup-arrow {
+	bottom:0px;
+}
+
+.kenedo-popup.position-bottom .kenedo-popup-arrow {
+	top:0px;
+}
+
+.kenedo-popup-content {
+	background:var(--cb-surface);
+	/* Explicit, token-driven text colour: the popup lives on <body> after KenedoPopup.open()
+	   re-parents it, so inheriting would take the HOST page's body colour, not the scheme's. */
+	color:var(--cb-text);
+	/* --cb-shadow is a complete shadow value; prepending offsets/blur to it is invalid and
+	   dropped the shadow entirely. --cb-overlay is the scheme's black-alpha, used as colour. */
+	box-shadow: 0px 0px 57px var(--cb-overlay);
+	border-radius:5px;
+}
+
+.kenedo-popup .kenedo-popup-content:after {
+	content: " ";
+	display:block;
+	width: 26px;
+	height: 26px;
+	margin:-26px auto 0px;
+	bottom:-13px;
+	transform: rotate(45deg);
+	background:inherit;
+	position: relative;
+}
+
+.kenedo-popup.position-bottom .kenedo-popup-content:after {
+	display:none;
+}
+
+.kenedo-popup.position-bottom .kenedo-popup-content:before {
+	content: " ";
+	display:block;
+	width: 26px;
+	height: 26px;
+	margin:0 auto -26px;
+	top:-13px;
+	transform: rotate(45deg);
+	background:inherit;
+	position: relative;
+}
+/* POPUPS - END */
+
+/* GENERAL STYLING - START */
+
+.cb-clearfix:after {
+	content: " ";
+	visibility: hidden;
+	display: block;
+	height: 0;
+	clear: both;
+}
+
+.ui-tooltip {
+	background:var(--cb-surface);
+	box-shadow: 0 0 60px 1px var(--cb-shadow);
+	border:none;
+	border-radius:5px;
+}
+
+.ui-tooltip .arrow {
+	width: 70px;
+	height: 16px;
+	overflow: hidden;
+	position: absolute;
+	left: 50%;
+	margin-left: -35px;
+	bottom: -16px;
+}
+
+.ui-tooltip .arrow:after {
+	content: "";
+	position: absolute;
+	left: 20px;
+	top: -20px;
+	width: 25px;
+	height: 25px;
+
+	-webkit-transform: rotate(45deg);
+	-moz-transform: rotate(45deg);
+	-ms-transform: rotate(45deg);
+	-o-transform: rotate(45deg);
+	transform: rotate(45deg);
+}
+
+.ui-tooltip, .arrow:after {
+	background: var(--cb-surface);
+}
+
+.cb-content legend {
+	height:auto;
+	visibility:visible;
+}
+
+.cb-content form {
+	padding:0px;
+	margin:0px;
+}
+
+.cb-content th {
+	border:none;
+	background:none;
+	color:inherit;
+	padding:0px;
+	text-align:left;
+}
+
+.cb-content td {
+	border:none;
+	background:none;
+}
+
+.cb-content legend {
+	width:auto;
+	margin:0px;
+	padding:0px 5px;
+	border:none;
+	background:none;
+	font-size:inherit;
+}
+
+.cb-content a {
+	cursor:pointer;
+}
+
+.cb-content a img {
+	border: none;
+}
+
+.cb-content ul li {
+	padding-left:0px;
+}
+
+.cb-content fieldset {
+	border:1px solid var(--cb-border-strong);
+	padding:5px;
+	margin-top:10px;
+	margin-bottom:10px;
+}
+
+/* The list of accounts keeps its height while a search runs, so the dialog does not move. */
+.view-admin .cb-account-picker-modal .modal-body {
+	min-height:min(60vh, 520px);
+}
+
+.cb-content .badge-enterprise-feature {
+	color: var(--cb-accent);
+	border: 1px solid var(--cb-node-blue);
+	background: var(--cb-node-blue-soft);
+	padding:7px 5px;
+	font-size:14px;
+	margin:5px 0;
+	text-align:center;
+}
+
+/* GENERAL STYLING - END */
+
+
+/* CONVENIENCE CLASSES - START */
+
+.cb-content .floatright {
+	float:right;
+}
+
+.cb-content .floatleft {
+	float:left;
+}
+
+.cb-content .clearright {
+	clear:right;
+}
+
+.cb-content .clearleft {
+	clear:left;
+}
+
+.cb-content .clear {
+	clear:both;
+}
+
+/* CONVENIENCE CLASSES - END */
+
+/* KENEDO ADMIN - START */
+
+.cb-content .cb-hidden-fields {
+	height:1px;
+}
+
+.cb-content .force-wrap {
+	word-wrap:break-word;
+}
+
+/* ---- BUTTON CONVENTION (groundwork for host-matched admin theming) --------------------------------
+ * Every admin button uses the Bootstrap 5 button family - no bespoke button classes:
+ *   - Task-bar buttons (lists and forms, incl. forms in modals): .btn .btn-primary for the primary
+ *     task, .btn .btn-outline-secondary for the rest (rendered by KenedoViewHelper::renderTaskItems).
+ *   - Inline buttons (inside form properties, editors, tables, filter input-groups): the same
+ *     variants with .btn-sm.
+ * Styling rides on the --bs-btn-* tokens of the namespaced Bootstrap, so a future host/platform
+ * theme can restyle every admin button by re-defining tokens in one place instead of chasing
+ * one-off classes. Keep it that way: pick a variant, don't invent new button CSS.
+ * ------------------------------------------------------------------------------------------------ */
+
+/* .btn-outline-secondary is the admin's only non-primary button variant, so its two stock greys are
+ * worth re-pointing at theme tokens - Bootstrap generates the outline variants from $secondary and
+ * does not recolour them per scheme, which is what made them read wrong on dark:
+ *
+ *   - Border: the stock #6c757d reads too heavy next to the vanilla form fields; soften the resting
+ *     border to the strong input-border grey (light #ccc / dark #5c636a).
+ *   - Text: the stock #6c757d is also Bootstrap's own --bs-btn-disabled-color for this variant, i.e.
+ *     enabled and disabled were painted the SAME colour - on the dark panel (#212529) that is 3.3:1,
+ *     so every task button, filter and editor button looked disabled. --cb-text-muted is #6c757d in
+ *     light (identical to stock, so light mode is untouched) and #adb5bd on dark (7.4:1), matching
+ *     Bootstrap 5.3's own dark secondary text and clearly reads as enabled. One scheme-agnostic token
+ *     rather than a [data-bs-theme="dark"] block, which would have to be repeated for the
+ *     prefers-color-scheme fallback too (see admin-theme.css).
+ *
+ * The hover/active fill keeps its stock values (#fff on #6c757d is legible on either scheme), and so
+ * does --bs-btn-disabled-color: at Bootstrap's .65 disabled opacity it now sits well below the
+ * resting label instead of on top of it. */
+.cb-content .btn-outline-secondary {
+	--bs-btn-border-color: var(--cb-border-strong);
+	--bs-btn-color: var(--cb-text-muted);
+}
+
+
+/* ---- LIST (modernized slice 1: cb-* + Bootstrap 5, scoped under .cb-content) ---- */
+
+.cb-content .cb-toolbar {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(1.25 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-title {
+	flex:1;
+	margin:0;
+	font-size:calc(2 * var(--cbx-rem, 1rem));
+	color:var(--cb-brand);
+}
+
+.cb-content .cb-task-buttons {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(.5 * var(--cbx-rem, 1rem));
+}
+
+/* On a narrow screen the buttons wrap to a new row rather than each squeezing its label onto two
+ * lines and the row running off the page. */
+.cb-content .cb-task-buttons .btn {
+	white-space:nowrap;
+}
+
+/* Right-align the toolbar task buttons via flexbox. margin-left:auto pushes them
+   to the far edge regardless of whether the title is present/visible, so the
+   alignment no longer depends on the .cb-title acting as a flex:1 spacer (which
+   matters for intra-lists, where the title is hidden). */
+.cb-content .cb-toolbar .cb-task-buttons {
+	margin-left:auto;
+}
+
+/* Nothing in the toolbar pushes the buttons onto a row of their own just by being long: the title
+ * and an intra-list's text (tooltipAsText) ask for 16rem and grow into whatever the buttons leave,
+ * wrapping inside it; everything sits at the top. Only a toolbar too narrow for 16rem plus the
+ * buttons wraps them below. A flex basis, not a media query: the toolbar's width is the content
+ * column's (or a group's, or a modal's), not the window's. */
+.cb-content .cb-toolbar {
+	align-items:flex-start;
+}
+
+.cb-content .cb-toolbar>.cb-title,
+.cb-content .cb-toolbar>.cb-toolbar-text {
+	flex:1 1 16rem;
+	min-width:min(16rem, 100%);
+}
+
+.cb-content .cb-toolbar>.cb-task-buttons {
+	flex:0 1 auto;
+	justify-content:flex-end;
+}
+
+.cb-content .cb-toolbar-text {
+	font-size:.875rem;
+	line-height:1.5;
+	color:var(--cb-text-muted);
+}
+
+.cb-content .cb-toolbar-text p:last-child {
+	margin-bottom:0;
+}
+
+.cb-content .cb-filters {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(.75 * var(--cbx-rem, 1rem));
+	align-items:center;
+	justify-content:flex-end;
+	margin:calc(.75 * var(--cbx-rem, 1rem)) 0;
+}
+
+/* Each filter is one control: a text filter is input + Filter button in an input-group, a dropdown
+ * filter is a Tom Select on its own. Groups size to their content instead of a fixed grid. */
+.cb-content .cb-filter {
+	width:auto;
+	flex:0 0 auto;
+}
+
+.cb-content .cb-filter > .form-control {
+	width:200px;
+	flex:0 0 auto;
+}
+
+/* Dropdown filters: room enough that option labels stay on one line - never wrap in the control */
+.cb-content .cb-filter > .ts-wrapper {
+	width:auto;
+	min-width:230px;
+}
+
+.cb-content .cb-filter .ts-control {
+	flex-wrap:nowrap;
+	white-space:nowrap;
+}
+
+/* The Filter button borrows the input border so the group reads as one control (its resting
+ * button border would otherwise be darker than the input's) */
+.cb-content .cb-filter .cb-list-filter-btn {
+	--bs-btn-border-color: var(--bs-border-color);
+}
+
+/* One focus ring around the whole group - the stock per-control ring stopped at the input edge
+ * and never wrapped the appended button */
+.cb-content .cb-filter:focus-within {
+	border-radius:var(--bs-border-radius);
+	box-shadow:0 0 0 var(--bs-focus-ring-width) var(--bs-focus-ring-color);
+}
+
+.cb-content .cb-filter .form-control:focus,
+.cb-content .cb-filter .cb-list-filter-btn:focus,
+.cb-content .cb-filter .ts-wrapper.focus .ts-control {
+	box-shadow:none;
+}
+
+.cb-content .trigger-order-list {
+	text-decoration:none;
+	cursor:pointer;
+}
+
+.cb-content .trigger-order-list.inactive .fa {
+	display:none;
+}
+
+/* The ordering heading's grip stays visible while another column sorts - it is the way back to the
+ * hand-made order (KenedoPropertyOrdering). Muted until it is the active sort. */
+.cb-content .trigger-order-list.cb-ordering-sort .fa,
+.cb-content .trigger-order-list.cb-ordering-sort.inactive .fa {
+	display:inline-block;
+}
+
+.cb-content .trigger-order-list.cb-ordering-sort.inactive {
+	opacity:.5;
+}
+
+.cb-content .trigger-order-list.cb-ordering-sort.inactive:hover {
+	opacity:1;
+}
+
+/* Intra-lists (a list embedded inside a detail form) are stripped down; their task buttons take
+ * the .btn-sm token values (same small size as inline buttons - see the button convention above). */
+.cb-content .intra-list .cb-task-buttons .btn {
+	--bs-btn-padding-y: calc(0.25 * var(--cbx-rem, 1rem));
+	--bs-btn-padding-x: calc(0.5 * var(--cbx-rem, 1rem));
+	--bs-btn-font-size: calc(0.875 * var(--cbx-rem, 1rem));
+	--bs-btn-border-radius: var(--bs-border-radius-sm);
+}
+
+.cb-content .intra-list .cb-title {
+	/* Out of the toolbar's flow too: in flow it took a flex share and a gap beside the text. */
+	position:absolute;
+	height:0;
+	margin:0;
+	line-height:0;
+	visibility:hidden;
+}
+
+/* An intra-list shows its filters under its buttons, like a list of its own; only the filter on the
+ * parent record's key is hidden (default-table.php marks it), and the row goes when nothing else is in it. */
+.cb-content .intra-list .cb-filter--fixed,
+.cb-content .intra-list .cb-filters--all-fixed {
+	display:none;
+}
+
+.cb-content .intra-list .cb-filters {
+	margin:0 0 calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .intra-list .cb-list {
+	background:none;
+	margin:0;
+	padding:0;
+}
+
+.view-admin .configbox-modals .modal-content {
+	padding:calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+@media (min-width:768px) {
+	.view-admin .configbox-modals .modal>.modal-dialog {
+		width:90%;
+		max-width:1200px;
+	}
+}
+
+/* A dialog that holds one short form or a list to pick from is no wider than what it shows. */
+@media (min-width:768px) {
+	.view-admin .configbox-modals .modal.cb-account-picker-modal>.modal-dialog,
+	.view-admin .configbox-modals .modal.cb-welcome-modal>.modal-dialog,
+	.view-admin .configbox-modals .modal.cb-invite-modal>.modal-dialog,
+	.view-admin .configbox-modals .modal.cb-record-modal:has(.view-regionalsalesmanager)>.modal-dialog,
+	.view-admin .configbox-modals .modal.intra-list-modal:has(.view-party)>.modal-dialog,
+	.view-admin .configbox-modals .modal.intra-list-modal:has(.view-address)>.modal-dialog,
+	.view-admin .configbox-modals .modal.intra-list-modal:has(.view-salespartnerproduct)>.modal-dialog,
+	.view-admin .configbox-modals .modal.intra-list-modal-nested:has(.view-party)>.modal-dialog,
+	.view-admin .configbox-modals .modal.intra-list-modal-nested:has(.view-address)>.modal-dialog,
+	.view-admin .configbox-modals .modal.intra-list-modal-nested:has(.view-salespartnerproduct)>.modal-dialog {
+		max-width:760px;
+	}
+
+	/* PunchOut and purchase orders: New PunchOut account, New secret, Revoke. */
+	.view-admin .configbox-modals .modal.cb-punchout-modal>.modal-dialog {
+		max-width:560px;
+	}
+}
+
+/* ... and its fields take the dialog's width instead of half of it. */
+.cb-content .intra-list-modal .view-party .cb-field,
+.cb-content .intra-list-modal .view-address .cb-field,
+.cb-content .intra-list-modal .view-salespartnerproduct .cb-field,
+.cb-content .intra-list-modal-nested .view-party .cb-field,
+.cb-content .intra-list-modal-nested .view-address .cb-field,
+.cb-content .intra-list-modal-nested .view-salespartnerproduct .cb-field {
+	width:100%;
+}
+
+.view-admin .configbox-modals .cb-account-picker-modal .modal-header,
+.view-admin .configbox-modals .cb-invite-modal .modal-header,
+.view-admin .configbox-modals .cb-welcome-modal .modal-header,
+.view-admin .configbox-modals .cb-punchout-modal .modal-header {
+	padding:0 0 .75rem;
+}
+
+.view-admin .configbox-modals .cb-account-picker-modal .modal-body,
+.view-admin .configbox-modals .cb-invite-modal .modal-body,
+.view-admin .configbox-modals .cb-welcome-modal .modal-body,
+.view-admin .configbox-modals .cb-punchout-modal .modal-body {
+	padding:1rem 0;
+}
+
+.view-admin .configbox-modals .cb-account-picker-modal .modal-footer,
+.view-admin .configbox-modals .cb-invite-modal .modal-footer,
+.view-admin .configbox-modals .cb-welcome-modal .modal-footer,
+.view-admin .configbox-modals .cb-punchout-modal .modal-footer {
+	padding:.75rem 0 0;
+	gap:.5rem;
+}
+
+/* The invitation dialog's header, body and footer sit in its form: the form takes no box of its
+ * own, so the three are laid out as the dialog's (a scrolling body between a fixed header and footer). */
+.view-admin .configbox-modals .cb-invite-modal .cb-invite-form {
+	display:contents;
+}
+
+/* The list of invitations while it is read again. */
+.view-admin .cb-invitations-list.cb-invitations-loading {
+	opacity:.55;
+}
+
+.view-admin .cb-account-picker-modal .cb-account-list {
+	max-height:22rem;
+	overflow-y:auto;
+}
+
+.view-admin .cb-welcome-modal .cb-welcome-body {
+	font-family:inherit;
+	line-height:1.45;
+	/* What the window leaves after the dialog's other fields (about 36rem of them, margins included),
+	   so the dialog shows whole on a laptop screen - no scrollbar in the dialog or on the page. A
+	   longer text scrolls inside the field, which can still be dragged taller. */
+	height:clamp(7rem, calc(100vh - 37.5rem), 19rem);
+	min-height:7rem;
+}
+
+/* A payment provider's own fields sit inside the form's settings field: full width of that field. */
+.cb-content .commerce2-provider-settings .cb-field {
+	width:100%;
+}
+
+/* ... and that settings field is only their holder: no box, padding or label space of its own, so
+   a look that boxes or insets every field (the native skins do) keeps the provider's fields on the
+   form's one left edge instead of nesting a box in a box. */
+.cb-content .cb-form .cb-field.cb-field:has(.commerce2-provider-settings) {
+	padding:0;
+	background:none;
+	margin-bottom:0;
+}
+
+/* The label takes whatever weight the form's labels have in the current look. */
+.cb-content .commerce2-provider-settings .property-label label {
+	margin:0;
+	font-weight:inherit;
+}
+
+.cb-content .cb-form .cb-task-buttons {
+	float:right;
+}
+
+/* The title beside the floated buttons needs room for a few words. Without a minimum, a narrow
+ * column (a tablet beside the sidebar, a phone) squeezed it to nothing and its words ran over the
+ * Save buttons; with it, a title that does not fit beside them goes below them. */
+.cb-content .cb-form>.cb-title {
+	min-width:min(calc(16 * var(--cbx-rem, 1rem)), 100%);
+}
+
+/* Field-group note callouts (groupstart 'notes') stay hidden: the Help task button that used to
+ * reveal them (.show-help toggle) is removed. Drop this rule if the notes should become always-on. */
+.cb-content .cb-form .help-text {
+	display:none;
+}
+
+/* ...except where the group asks for it (groupstart 'showNotes'): plain lead-in text, no callout box. */
+.cb-content .cb-form .help-text.help-text--shown {
+	display:block;
+	max-width:60rem;
+	margin:0 0 1rem;
+	padding:0;
+	border:0;
+	background:none;
+	color:var(--cb-text-muted);
+	line-height:1.5;
+}
+
+/* A listing with many columns is wider than the admin's content column on a laptop. It scrolls in
+ * this box instead of running out of the panel with its right-hand columns unreachable. The box sits
+ * around the TABLE, not around .cb-list, because .cb-list also holds the filter row and a scroll
+ * container there would clip the filter dropdowns as they open. */
+.cb-content .cb-list-table-scroll,
+.cb-content .table-responsive {
+	/* relative: a .visually-hidden text in a cell (absolutely placed) stays inside the scrolling box.
+	 * Placed against the page instead, it made a phone's page 700px wide (API keys, Customer webhooks). */
+	position:relative;
+}
+
+.cb-content .cb-list-table-scroll {
+	overflow-x:auto;
+	/* A query container: the list's own width decides which columns show (listHideBelow, below).
+	 * It also keeps a wide table from widening its column's flex/grid ancestors through its
+	 * min-content - the table scrolls in here instead. */
+	container-type:inline-size;
+}
+
+/* The id column shows its number only where the number is the edit link; otherwise only the row
+ * checkboxes remain (see KenedoPropertyId). The id stays readable as the edit links' title. */
+.cb-content .cb-list-table th.cb-cell-id .cb-list-id--plain,
+.cb-content .cb-list-table td.cb-cell-id .cb-list-id--plain {
+	display:none;
+}
+
+/* Property definition 'listHideBelow' => 'sm'|'md'|'lg'|'xl' (see external/kenedo/tmpl/
+ * default-table.php): the column is dropped while the list is narrower than Bootstrap's breakpoint of
+ * that name. Measured on the list, not the viewport - an embedded list in a form column is narrow
+ * on a desktop too. */
+@container (max-width:575.98px) {
+	.cb-content .cb-list-table .cb-list-hide-below-sm { display:none; }
+}
+
+@container (max-width:767.98px) {
+	.cb-content .cb-list-table .cb-list-hide-below-md { display:none; }
+}
+
+@container (max-width:991.98px) {
+	.cb-content .cb-list-table .cb-list-hide-below-lg { display:none; }
+}
+
+@container (max-width:1199.98px) {
+	.cb-content .cb-list-table .cb-list-hide-below-xl { display:none; }
+}
+
+/* The table itself uses Bootstrap .table; only CB-specific column tweaks remain. */
+.cb-content .cb-list-table {
+	margin-top:calc(.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-list-table th {
+	vertical-align:bottom;
+}
+
+.cb-content .cb-list-table .cb-sort-handle {
+	display:none;
+}
+
+.cb-content .cb-list-table.cb-list--sortable .cb-sort-handle {
+	display:inline-block;
+	cursor:move;
+	font-size:calc(1 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+}
+
+.cb-content .cb-list-table .cb-cell-ordering {
+	width:1px;
+	white-space:nowrap;
+}
+
+.cb-content .cb-list-table.cb-list--static .cb-cell-ordering {
+	width:40px;
+}
+
+.cb-content .cb-list-table .cb-cell-published {
+	white-space:nowrap;
+}
+
+.cb-content .cb-list-table .cb-cell-published .trigger-toggle-record-activation {
+	text-decoration:none;
+	cursor:pointer;
+}
+
+.cb-content .cb-list-table .cb-cell-published .fa {
+	color:var(--cb-text-muted);
+	line-height:1em;
+}
+
+.cb-content .cb-list-table th.cb-cell-id,
+.cb-content .cb-list-table td.cb-cell-id {
+	width:1px;
+	white-space:nowrap;
+}
+
+/* The checkbox column and the ordering column are as narrow as their controls. The checkbox needs
+ * no gap of its own - the id beside it (where shown) carries its own padding. */
+.cb-content .cb-list-table .cb-cell-id input {
+	margin:0;
+}
+
+.cb-content .cb-list-table th.cb-cell-ordering,
+.cb-content .cb-list-table td.cb-cell-ordering {
+	width:1px;
+	white-space:nowrap;
+	text-align:center;
+}
+
+/* The ordering heading is its sort icon; the label stays for screen readers and in the tooltip. */
+.cb-content .cb-list-table .cb-ordering-header .property-listing-label {
+	position:absolute;
+	width:1px;
+	height:1px;
+	overflow:hidden;
+	clip:rect(0 0 0 0);
+	white-space:nowrap;
+}
+
+/* Rule column: a small icon per rule (the rule is its tooltip); the eye in the header shows the full
+ * texts instead (admin.js, .trigger-toggle-list-rules). */
+.cb-content .cb-list-table .cb-list-rule {
+	display:inline-flex;
+	align-items:baseline;
+	gap:.35em;
+}
+
+.cb-content .cb-list-table .cb-list-rule-text {
+	display:none;
+}
+
+/* One row's eye shows that row's rule; the heading's eye shows them all (and hides the row eyes). */
+.cb-content .cb-list-table .cb-list-rule--shown .cb-list-rule-text,
+.cb-content .cb-list-table.cb-list--rules-shown .cb-list-rule-text {
+	display:inline-block;
+	min-width:12em;
+	vertical-align:top;
+}
+
+.cb-content .cb-list-table.cb-list--rules-shown .cb-list-rule-toggle {
+	display:none;
+}
+
+.cb-content .cb-list-table .cb-list-rules-header {
+	white-space:nowrap;
+}
+
+.cb-content .cb-list-table .cb-list-rules-toggle,
+.cb-content .cb-list-table .cb-list-rule-toggle {
+	margin:0 0 0 .3em;
+	padding:0 .2em;
+	border:0;
+	background:none;
+	color:var(--cb-link, var(--bs-link-color));
+	font-size:.85em;
+	line-height:1;
+	cursor:pointer;
+	vertical-align:baseline;
+}
+
+.cb-content .cb-list-table td.cb-cell-id span {
+	padding-left:calc(.25 * var(--cbx-rem, 1rem));
+	display:inline-block;
+	text-align:right;
+}
+
+.cb-content .cb-list-table .cb-cell-id input {
+	display:inline-block;
+}
+
+.cb-content .cb-list-table .cb-cell-weight,
+.cb-content .cb-list-table .cb-cell-price_recurring,
+.cb-content .cb-list-table .cb-cell-price,
+.cb-content .cb-list-table .cb-cell-amount_minor {
+	text-align:right;
+	white-space:nowrap;
+}
+
+/* ONE LONG TOKEN USED TO DECIDE THE WHOLE TABLE'S WIDTH. A cell's minimum width is its longest
+ * unbreakable word, so a single 66-character Stripe session id in the payments ledger pushed that
+ * column to 471px and the table 314px past the panel it sits in — every other column paid for it.
+ * A provider's reference may break mid-token; it is an opaque identifier, not a word. Deliberately
+ * NOT applied to every cell: with `anywhere` everywhere, a squeezed table breaks real words too
+ * ("instruc/tions", "Settle/d"), which is worse than the scrolling it saves. */
+.cb-content .cb-list-table .cb-cell-provider_ref,
+.cb-content .cb-list-table .cb-cell-transfer_reference {
+	overflow-wrap:anywhere;
+}
+
+/* An article number is one token, not prose: wrapped, "CBX-DEMO-0001" becomes two lines and every
+ * row in the products list grows to match. */
+.cb-content .cb-list-table .cb-cell-sku {
+	white-space:nowrap;
+}
+
+/* Timestamps read as one line or not at all — wrapped, "2026-08-14 22:01:28" doubles every row's
+ * height for nothing. */
+.cb-content .cb-list-table .cb-cell-created,
+.cb-content .cb-list-table .cb-cell-settled_at {
+	white-space:nowrap;
+	font-variant-numeric:tabular-nums;
+}
+
+/* Pagination: Bootstrap .pagination for the page list, a small flex bar for the limit selector. */
+.cb-content .cb-pagination {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(1 * var(--cbx-rem, 1rem));
+	margin-top:calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-pagination-limit {
+	display:flex;
+	align-items:center;
+	gap:calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-pagination-limit .form-label {
+	margin:0;
+	white-space:nowrap;
+}
+
+.cb-content .cb-pagination-limit .cb-pagination-limit-select {
+	width:auto;
+}
+
+/* Many pages wrap onto a second line - in one row, 20 pages made a phone's page 880px wide. */
+.cb-content .cb-pagination-pages {
+	min-width:0;
+	max-width:100%;
+}
+
+.cb-content .cb-pagination-pages .pagination {
+	margin:0;
+	flex-wrap:wrap;
+	row-gap:calc(.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-pagination-pages .page-link {
+	cursor:pointer;
+}
+
+.cb-content .cb-fields {
+	margin-top:20px;
+}
+
+.cb-content .cb-item-usage {
+	margin-top:10px;
+}
+
+.cb-content .cb-field-group {
+	margin:10px 0;
+	clear:both;
+	border:none;
+	padding:0;
+}
+
+.cb-content .cb-field-group:last-child {
+	margin-bottom:0;
+}
+
+.cb-content .cb-field-group-legend {
+	font-size:16px;
+	font-weight: bold;
+	border-bottom:none;
+	width:auto;
+	line-height:1em;
+	color:var(--cb-brand);
+	margin-top:0px;
+	margin-bottom:10px;
+	padding-left:0px;
+}
+
+.cb-content .cb-field-group-legend:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f0c8';
+	color:var(--cb-brand);
+	padding-right:6px;
+	padding-left:1px;
+	cursor:pointer;
+}
+
+/* Overrides for standard Wordpress 5 theme */
+.cb-content .cb-field-group-legend:before {
+	background: transparent;
+	height:auto;
+	display:inline;
+	margin:0;
+	width:auto;
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-legend {
+	cursor:pointer;
+	display:inline-block;
+}
+
+.cb-content .cb-field-group--open.cb-field-group--toggles>.cb-field-group-legend:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f146';
+	color:var(--cb-brand);
+	padding-right:7px;
+}
+
+.cb-content .cb-field-group--closed.cb-field-group--toggles>.cb-field-group-legend:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f0fe';
+	color:var(--cb-brand);
+	padding-right:7px;
+	padding-left:0px;
+}
+
+.cb-content .cb-field-group--closed {
+	border:none;
+	margin-left:1px;
+	margin-bottom:15px;
+}
+
+.cb-content .cb-field-group--closed .cb-field-group-legend {
+	margin:0px;
+}
+
+/* Opened groups give their heading more air, but ONLY below it: a wider gap to the fields and a
+ * bigger bottom margin. The TOP margin is deliberately left at the base value (same as closed) -
+ * if it grew on open, expanding a group would shift its own heading downward (a visible "jump"
+ * under the cursor you just clicked). Keeping the top constant means expanding only reveals the
+ * fields below; closed groups keep their tight heading-to-heading rhythm unchanged. */
+.cb-content .cb-field-group--open {
+	margin-bottom:24px;
+}
+
+.cb-content .cb-field-group--open .cb-field-group-legend {
+	margin:0px 0px 16px;
+}
+
+.cb-content .cb-field-group--closed .cb-field-group-content {
+	display:none;
+}
+
+.cb-content .invisible-field {
+	display:none;
+}
+
+.cb-content .cb-field {
+	margin-bottom:10px;
+	width:calc(50% - 15px);
+}
+
+@media (max-width:768px) {
+	.cb-content .cb-field {
+		width:100%;
+	}
+}
+
+/* Property-specific CSS for 'childentries' moved to assets/css/properties/childentries.css. */
+
+.cb-content .cb-field .required-flag {
+	display:none;
+}
+
+.cb-content .cb-field .property-label {
+	text-align:left;
+	color: var(--cb-text-strong);
+	width:auto;
+	padding:0px;
+	float:none;
+	margin-bottom:4px;
+	font-weight:bold;
+}
+
+.cb-content .cb-field .property-body {
+	margin-left:0px;
+	padding:0px;
+}
+
+/*
+Chosen containers have JS that measures things, but that fails on selects that are initially hidden. So we assign a
+width ourselves
+*/
+.cb-content .ts-wrapper {
+	width:100%;
+}
+
+/*
+Make a Tom Select match the vanilla BS5 .form-control it sits between in a form, in height and type.
+
+Tom Select inherits the 13px .view-admin body font while .form-control declares the Bootstrap body
+type (calc(1 * var(--cbx-rem, 1rem)) / 1.5). Padding and border are already identical (Tom Select's bootstrap5 theme), so
+matching font-size and line-height via the same tokens lands the control on the same 38px height.
+The dropdown takes the same size so the options match the control they came from.
+
+admin.css loads after tom-select.bootstrap5.css, so equal specificity is enough here.
+*/
+.cb-content .ts-wrapper .ts-control,
+.cb-content .ts-dropdown {
+	font-size: var(--bs-body-font-size);
+	line-height: var(--bs-body-line-height);
+}
+
+.cb-content .cb-field select {
+	width:100%;
+}
+
+/* Property-specific CSS for 'calculation'/'calculationOverride' moved to assets/css/properties/ -
+   loaded via KenedoProperty::getStyleSheetUrls() on the respective property classes. */
+
+.cb-content .cb-field .join-links .btn {
+	width:95px;
+}
+
+.cb-content .cb-field .property-label .kenedo-popup {
+	font-weight:normal;
+}
+
+/* Property-specific CSS for 'translatable' moved to assets/css/properties/translatable.css -
+   loaded via KenedoPropertyTranslatable::getStyleSheetUrls(). */
+
+/* Property-specific CSS for 'file' and 'image' moved to assets/css/properties/file.css + image.css -
+   loaded via KenedoPropertyFile/Image::getStyleSheetUrls(). */
+
+/* Property-specific CSS for 'multiselect' moved to assets/css/properties/multiselect.css -
+   loaded via KenedoPropertyMultiselect::getStyleSheetUrls(). */
+
+/* Property-specific CSS for 'published' and 'boolean' moved to assets/css/properties/boolean.css
+   (both types load it). */
+
+.cb-content .clear-left {
+	clear:left;
+}
+
+.cb-content .clear-right {
+	clear:right;
+}
+
+/* Property-specific CSS for 'dropdown' moved to assets/css/properties/dropdown.css -
+   loaded via KenedoPropertyDropdown::getStyleSheetUrls(). */
+
+.cb-content fieldset textarea,
+.cb-content fieldset select,
+.cb-content fieldset img,
+.cb-content fieldset button {
+	float: none;
+	width: auto;
+	margin: 0px;
+}
+
+.cb-content textarea:focus,
+.cb-content select:focus {
+	background-color:inherit;
+}
+
+.cb-content input[type=radio] {
+	float: none;
+	width: auto;
+	margin:2px;
+	border:none;
+}
+
+/* A Bootstrap radio in the PunchOut dialogs keeps its circle and its place (the rule above is for the
+   generated forms' plain radios). */
+.cb-content .cb-punchout-modal input[type=radio].form-check-input {
+	float:left;
+	width:1em;
+	margin:.25em 0 0 -1.5em;
+	border:var(--bs-border-width) solid var(--bs-border-color);
+}
+
+.cb-content label {
+	float: none;
+	clear: none;
+	display: inline;
+	margin: 0;
+	line-height:inherit;
+	font-size:inherit;
+	color:inherit;
+}
+
+body>#footer {
+	display:none;
+}
+
+.cb-content .cb-usage-message {
+	margin:10px 0;
+	font-weight:bold;
+}
+
+/* ---- MESSAGES (modernized slice 1: Bootstrap 5 .alert, scoped) ----
+   The error/notice divs carry .alert.alert-danger / .alert-success in markup but stay hidden
+   until JS (kenedo.js showResponseMessages / server-rendered messages) populates + .show()s them. */
+
+.cb-content .cb-messages {
+	margin:calc(.75 * var(--cbx-rem, 1rem)) 0;
+}
+
+/* ---- SCHEDULED JOB NOTICE --------------------------------------------------
+   Under a screen's title when the job behind the feature is not on a schedule
+   (ConfigboxScheduledJobsHelper::renderNotice). The same family as the journal's
+   .cadv-schedule line: a Bootstrap warning alert, compact, colours from the alert. */
+
+.cb-content .cb-job-notice {
+	margin:calc(.5 * var(--cbx-rem, 1rem)) 0 var(--cbx-rem, 1rem);
+	padding:calc(.5 * var(--cbx-rem, 1rem)) calc(.85 * var(--cbx-rem, 1rem));
+	font-size:.875em;
+	color:var(--bs-alert-color);
+}
+
+.cb-content .cb-job-notice-help {
+	white-space:nowrap;
+}
+
+/* The link takes the alert's colour: the admin's link colour is unreadable on it in dark.
+   (The selector's weight is what beats the host template's own rule for links in alerts.) */
+.cb-content .cb-job-notice.alert .cb-job-notice-help a,
+.cb-content .cb-job-notice.alert .cb-job-notice-help a:hover {
+	color:inherit;
+	text-decoration:underline;
+}
+
+.cb-content .cb-messages .cb-messages-error,
+.cb-content .cb-messages .cb-messages-notice {
+	display:none;
+}
+
+.cb-content .cb-messages ul {
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+.cb-content .cb-messages li {
+	margin:0;
+}
+
+.cb-content .cb-messages .cb-candelete-message {
+	display:inline-block;
+}
+
+.cb-content .cb-messages .cb-usage-entries {
+	margin-left:calc(1.7 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-messages .cb-messages-error li:before {
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	content:"\f06a";
+	padding-right:calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-messages .cb-messages-notice li:before {
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	content:"\f05a";
+	padding-right:calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-messages .flash {
+	animation:cb-message-flash 0.5s forwards linear normal;
+}
+
+@keyframes cb-message-flash {
+	0%   { filter:none; }
+	4%   { filter:brightness(1.15); }
+	100% { filter:none; }
+}
+
+.cb-content .translation .kenedo-popup-trigger-content:after,
+.cb-content .property-label .kenedo-popup-trigger-content:after {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content: "\f059";
+	padding-left:7px;
+	color:var(--cb-text-strong);
+}
+
+.cb-content .cb-field.required .property-label {
+	color:var(--cb-required);
+}
+
+.cb-content .cb-field.required .property-label:after {
+	content:'*';
+	color:var(--cb-required);
+}
+
+.cb-content .cb-field.required .property-label .kenedo-popup {
+	color:var(--cb-text);
+}
+
+.cb-content .bs-callout {
+	padding: 10px;
+	margin: 10px 0;
+	border: 1px solid var(--cb-border-subtle);
+	border-left-width: 5px;
+	border-radius: 3px;
+}
+.cb-content .bs-callout h4 {
+	margin-top: 0;
+	margin-bottom: 5px;
+}
+.cb-content .bs-callout p:last-child {
+	margin-bottom: 0;
+}
+.cb-content .bs-callout code {
+	border-radius: 3px;
+}
+.cb-content .bs-callout+.bs-callout {
+	margin-top: -5px;
+}
+.cb-content .bs-callout-default {
+	border-left-color: var(--cb-text-muted);
+}
+.cb-content .bs-callout-default h4 {
+	color: var(--cb-text-muted);
+}
+.cb-content .bs-callout-primary {
+	border-left-color: var(--cb-info);
+}
+.cb-content .bs-callout-primary h4 {
+	color: var(--cb-info);
+}
+.cb-content .bs-callout-success {
+	border-left-color: var(--cb-success);
+}
+.cb-content .bs-callout-success h4 {
+	color: var(--cb-success);
+}
+.cb-content .bs-callout-danger {
+	border-left-color: var(--cb-danger);
+}
+.cb-content .bs-callout-danger h4 {
+	color: var(--cb-danger);
+}
+.cb-content .bs-callout-warning {
+	border-left-color: var(--cb-warning);
+}
+.cb-content .bs-callout-warning h4 {
+	color: var(--cb-warning);
+}
+.cb-content .bs-callout-info {
+	border-left-color: var(--cb-brand);
+}
+.cb-content .bs-callout-info h4 {
+	color: var(--cb-info);
+}
+
+
+/* KENEDO ADMIN - END */
+
+/* Colorbox removed (Slice 5): .trigger-open-modal now opens a Bootstrap 5 iframe modal (.cb-iframe-modal). */
+
+
+
+
+/* CONFIGBOX BACKEND - START */
+
+
+.view-admin .configbox-heading {
+	min-height:60px;
+}
+
+.view-admin .configbox-heading .configbox-logo {
+	background:url('../images/configbox-logo.png') no-repeat center center;
+	background-size:250px auto;
+	width:280px;
+	height:45px;
+	float:left;
+}
+
+.view-admin .configbox-heading .right-part {
+	float:right;
+	margin-right:22px;
+	text-align:right;
+}
+
+.view-admin .configbox-heading .right-part div {
+	line-height:16px;
+}
+/* Property-specific CSS for 'shapedivermodel' / 'shapedivergeometry' / 'shapediverparameter' moved to
+   assets/css/properties/shapediver*.css. The property-NAME-specific rule below stays (it targets a field by name). */
+
+.cb-content .cb-field.property-name-shapediver_parameter_id {
+	width:100%;
+}
+
+.cb-content .cb-field.property-name-shapediver_parameter_id select,
+.cb-content .cb-field.property-name-shapediver_parameter_id .ts-wrapper {
+	width:calc(50% - 13px)!important;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.view-admincustomer .view-customerform {
+	padding:0px;
+	clear:both;
+	margin-top:20px;
+}
+
+.cb-content .view-adminproduct .cb-field-group-detail_panes_start .cb-field-group-body {
+	float:none;
+}
+
+.cb-content .view-adminproduct .property-name-product_list_ids .cb-multiselect-toggles {
+	display:none;
+}
+
+.cb-content .view-adminconfig .intra-list .cb-title {
+	clear: none;
+	height: auto;
+	line-height: inherit;
+	visibility: visible;
+	font-size: 16px;
+	margin-top:5px;
+	font-weight:bold;
+}
+
+.cb-content .view-adminconfig .intra-list .cb-title:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content: '\f0c8';
+	color: var(--cb-brand);
+	padding-right: 6px;
+	padding-left: 1px;
+}
+
+.cb-content .view-adminconfig .property-name-connectors .cb-title {
+	display:none;
+}
+
+.cb-content .view-adminconfig .cb-field-group-connectors_start .cb-field-group-body {
+	float:none;
+	margin-top:-30px;
+}
+
+.cb-content .view-adminconfig .property-name-currencies .property-body,
+.cb-content .view-adminconfig .property-name-connectors .property-body {
+	margin-left:0px;
+}
+
+.view-adminoptionassignment .cb-optassign-xref>h2,
+.view-adminoptionassignment .cb-optassign-option>h2{
+	font-size:20px;
+}
+
+.cb-content .view-adminoptionassignment .cb-field {
+	width:auto;
+}
+
+.cb-content .view-adminoptionassignment .cb-optassign-fields-target .cb-fields {
+	margin-top:0;
+}
+
+.cb-content .view-adminelement .cb-field-group-assignments_group .cb-field-group-body {
+	float:none;
+}
+
+.cb-content .view-adminelement .element-option-assignments .cb-field-group-content {
+	padding-top:10px;
+}
+
+.view-admincounties .cb-filter.admincounties_state_id,
+.view-admincounties .cb-filter.adminstates_name {
+	display:none;
+}
+
+.cb-content .cb-item-usage .cb-usage-entry-link {
+	text-decoration:underline;
+}
+
+/* Property-specific CSS for 'rule' moved to assets/css/properties/rule.css -
+   loaded via KenedoPropertyRule::getStyleSheetUrls(). */
+
+.cb-content .view-admincalculation .cb-calc-subview .kenedo-view {
+	padding:0;
+}
+
+.cb-content .view-admincalculation .cb-calc-subview .panel {
+	border:none;
+}
+
+.cb-content .view-admincalculation .calculation-table-notes {
+	float:right;
+	width:350px;
+	padding-left:10px;
+	padding-right:10px;
+	margin-top:-106px;
+}
+
+.cb-content .view-admincalculation .property-name-matrix .property-label {
+	display:none;
+}
+
+.cb-content .join-link-modal .view-admincalculation .task-store {
+	display:block;
+}
+
+.cb-content .view-admintemplates .cb-task-buttons {
+	float:right;
+}
+
+.cb-content .view-admintemplates ul {
+	margin:0px;
+	padding:0px;
+	list-style:none;
+}
+
+.cb-content .view-admintemplate .CodeMirror {
+	margin-top:20px;
+}
+
+.cb-content .view-admintemplate .file-name {
+	font-size:13px;
+	word-break:break-all;
+	margin-top:20px;
+}
+
+.cb-content .view-config .cb-field-group-custom_fields_start .property-label {
+	width:250px;
+}
+
+.cb-content .view-config .cb-field-group-custom_fields_start .property-body {
+	margin-left:260px;
+}
+
+.view-adminpaymentmethod .cb-field-group-desc_start.cb-field-group--open {
+	clear:both;
+}
+
+.view-adminpaymentmethod .cb-field-group-desc_start.cb-field-group--closed {
+	clear:none;
+}
+
+.view-adminpaymentmethod .property-type-paymentmethodparams .cb-field {
+	width:100%;
+}
+
+.view-adminpaymentmethod .property-type-paymentmethodparams input[type=text] {
+	width:100%;
+}
+
+.view-adminpaymentmethod .property-type-paymentmethodparams .payment-class-settings-heading {
+	font-weight:bold;
+	margin-bottom:10px;
+}
+
+.view-adminpaymentmethod .property-type-paymentmethodparams .notification_url_textfield {
+	width:90%;
+}
+
+.cb-content .view-adminshopdata .cb-field-group-invoicestart .cb-field-group-notes {
+	margin-left:0px;
+	float:none;
+	width:auto;
+}
+
+.cb-content .view-adminshopdata .property-name-invoice .property-label {
+	float:none;
+	text-align:left;
+	padding-bottom:5px;
+	margin-left:0px;
+	width:auto;
+}
+
+.cb-content .view-adminshopdata .property-name-invoice .property-body {
+	float:none;
+	padding-top:0px;
+	padding-left:0px;
+	margin-left:0px;
+}
+
+.cb-content .view-adminshopdata .cb-field-group-notes li {
+	margin:0px;
+	padding:0px;
+}
+
+.cb-content .view-adminshopdata .cb-field-group-invoicestart .shop-data-keyword-group {
+	display:inline-block;
+	width:180px;
+	vertical-align:top;
+}
+
+.cb-content .view-adminshopdata .cb-field-group-invoicestart .shop-data-keyword-group ul {
+	list-style:none;
+	margin:0px;
+	padding:0px;
+}
+
+/* Property-specific CSS for 'taxclassrates' moved to assets/css/properties/taxclassrates.css. */
+
+.cb-content .view-adminorder .cb-order-meta {
+	margin-top:10px;
+	margin-bottom:10px;
+}
+
+.cb-content .view-adminorders .cb-date-input {
+	width:auto;
+}
+
+.cb-content .view-adminorders .cb-title {
+	margin-top:0px;
+	float:left;
+}
+
+.cb-content .view-adminorders .cb-list-table th.cb-cell-id,
+.cb-content .view-adminorders .cb-list-table td.cb-cell-id {
+	width:auto;
+	min-width:50px;
+	padding-right:10px;
+}
+
+.cb-content .view-adminorder .order-overview-table {
+	width:100%;
+}
+
+.cb-content .view-adminorder fieldset {
+	padding:10px;
+}
+
+.cb-content .view-adminorder .cb-order-custom-values .key {
+	font-weight:bold;
+	margin-top:5px;
+}
+
+.cb-content .view-adminorder .cb-order-overview td {
+	vertical-align:top;
+}
+
+.cb-content .view-adminorder .cb-order-overview ul {
+	margin:0px;
+	padding:0px;
+}
+
+.cb-content .view-adminorder .cb-order-overview li {
+	margin:0px;
+	padding:0px;
+	list-style:none;
+}
+
+.cb-content .view-adminorder .cb-order-status {
+	padding-bottom: 7px;
+}
+
+.cb-content .view-adminorder .cb-order-status .ts-wrapper {
+	width:300px!important;
+}
+
+.cb-content .view-adminorder .cb-order-invoice {
+	padding-bottom: 7px;
+}
+
+.cb-content .view-adminorder .cb-order-invoice .form-item {
+	margin:5px 0px;
+}
+
+.cb-content .view-adminorder .cb-order-invoice label {
+	display:inline-block;
+	min-width:150px;
+	margin-right:10px;
+}
+
+.cb-content .view-adminorder .cb-order-invoice input[type=text] {
+	width:90px;
+	padding-top:2px;
+	padding-bottom:2px;
+}
+
+.cb-content .view-adminorder .cb-order-status select {
+	clear:none;
+	float:left;
+	margin-right:5px;
+	line-height:25px;
+	height:25px;
+}
+
+.cb-content .view-adminorder .cb-order-address h4 {
+	margin-top:10px;
+	margin-bottom:10px;
+}
+
+.cb-content .view-adminorder .cb-order-info th,
+.cb-content .view-adminorder .cb-order-info td {
+	padding:1px 10px 1px 0;
+}
+
+.view-adminuser .cb-field-group-billing_start {
+	float:left;
+	clear:none;
+	margin-right:60px;
+}
+
+.view-adminuser .cb-field-group-delivery_start {
+	float:left;
+	clear:none;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table {
+	border-collapse:collapse;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table th {
+	padding:5px 5px;
+	border:1px solid var(--cb-border-strong);
+	text-align:center;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table td {
+	padding:1px 5px;
+	text-align:center;
+	border:1px solid var(--cb-border-strong);
+	min-width:20px;
+	line-height:18px;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table input[type=checkbox] {
+	margin:0;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table th a {
+	color:var(--cb-text);
+	text-decoration:none;
+	cursor:default;
+}
+
+.cb-content .view-adminuserfields .cb-userfields-table .cb-userfields-name {
+	text-align:left;
+}
+
+.cb-content .view-adminusergroup .cb-field-group-discounts_start>.cb-field-group-content>.cb-field-group-body {
+	float:none;
+}
+
+.cb-content .view-adminusergroup .cb-field-group-discounts_regular_start,
+.cb-content .view-adminusergroup .cb-field-group-discounts_recurring_start {
+	float:left;
+	clear:none;
+	margin-right:30px;
+}
+
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .translation input {
+	width:180px;
+}
+
+.cb-content .view-adminusergroup .cb-field-group-discounts_start .cb-field-group {
+	border:1px solid var(--cb-border-strong);
+	padding:10px;
+}
+
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .price {
+	margin-top:5px;
+}
+
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .discount {
+	margin-top:5px;
+}
+
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .discount-title label,
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .price label,
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .discount label {
+	display:block;
+	text-align:left;
+	width:auto;
+	margin-bottom:3px;
+	font-weight:bold;
+}
+
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .discount-label {
+	position:relative;
+	top:10px;
+}
+
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .translation label {
+	font-weight:normal;
+}
+
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .price input,
+.cb-content .view-adminusergroup .property-type-usergroupdiscount .discount input {
+	width:60px;
+	float:none;
+}
+
+.cb-content .view-adminemail .cb-fields {
+	float:left;
+}
+
+.cb-content .view-adminemail #notifications-keys {
+	float:left;
+	width:200px;
+	margin-left:10px;
+	background:var(--cb-surface);
+	border-radius:5px;
+	padding:10px;
+}
+
+.cb-content .view-adminemail #notifications-keys b {
+	display:block;
+	margin-top:5px;
+	margin-bottom:5px;
+}
+
+.cb-content .view-adminemail #notifications-keys ul {
+	list-style:none;
+	margin:0px;
+	padding:0px;
+}
+
+.cb-content .view-adminemail #notifications-keys li {
+	margin:0px;
+	padding:0px;
+}
+
+/* BACKEND - END */
+
+.view-admin .configbox-ajax-target>.kenedo-view {
+	display:block;
+	border:1px solid var(--cb-border);
+	box-shadow:0px 0px 1px 1px var(--cb-border-subtle);
+	background:var(--cb-surface);
+	padding: 15px 15px 10px;
+}
+
+.cb-content .configbox-ajax-target .view-adminshopdata .task-cancel,
+.cb-content .configbox-ajax-target .view-adminshopdata .task-store,
+
+.cb-content .configbox-ajax-target .view-adminproduct .task-cancel,
+.cb-content .configbox-ajax-target .view-adminproduct .task-store,
+
+.cb-content .configbox-ajax-target .view-adminpage .task-cancel,
+.cb-content .configbox-ajax-target .view-adminpage .task-store,
+
+.cb-content .configbox-ajax-target .view-adminelement .task-cancel,
+.cb-content .configbox-ajax-target .view-adminelement .task-store,
+
+.cb-content .configbox-ajax-target .view-adminxrefelementoption .task-cancel,
+.cb-content .configbox-ajax-target .view-adminxrefelementoption .task-store {
+	display:none;
+}
+
+.cb-content .configbox-ajax-target .view-adminoptionassignment .task-cancel,
+.cb-content .configbox-ajax-target .view-adminoptionassignment .task-store {
+	display:inline-block;
+}
+
+.view-admin .configbox-mainmenu {
+	font-size:15px;
+	padding:15px 15px 10px;
+	border-radius:0px;
+	border:1px solid var(--cb-border);
+	box-shadow:0px 0px 1px 1px var(--cb-border-subtle);
+	background:var(--cb-surface);
+}
+
+.view-adminmainmenu .cb-menu-list {
+	margin: 0 0 16px;
+	padding:0px;
+	list-style:none;
+}
+
+.view-adminmainmenu .cb-menu-list .cb-menu-item {
+	margin:0 0 8px;
+	padding:0px;
+	list-style:none;
+}
+
+.view-adminmainmenu .trigger-toggle-sub-items {
+	font-size: 16px;
+	border-bottom: none;
+	width: auto;
+	margin-bottom: 8px;
+	line-height: 1em;
+	color: var(--cb-brand);
+	font-weight:bold;
+	cursor:pointer;
+}
+
+.view-adminmainmenu .trigger-toggle-sub-items:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f0fe';
+	padding-right:5px;
+}
+
+.view-adminmainmenu .cb-menu-subitems {
+	display:none;
+}
+
+.view-adminmainmenu .cb-menu-subitems.opened {
+	display:block;
+	margin-left:22px;
+}
+
+.view-adminmainmenu .cb-tree-wrapper {
+	margin-left:-19px;
+	font-size:14px;
+}
+
+.view-adminmainmenu .trigger-toggle-sub-items.opened:before {
+	content:'\f146';
+}
+
+.view-adminmainmenu .cb-menu-link {
+	font-size: 16px;
+	border-bottom: none;
+	width: auto;
+	margin-bottom: 0px;
+	line-height: 1.1em;
+	color: var(--cb-brand);
+	font-weight:bold;
+	cursor:pointer;
+	text-decoration:none;
+}
+
+.view-adminmainmenu .cb-menu-link:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f0c8';
+	color:var(--cb-brand);
+	padding-right:5px;
+}
+
+.view-adminproducttree .cb-tree-product-list {
+	margin:12px 0 15px;
+	padding-left:0px;
+}
+
+.view-adminproducttree a:hover {
+	text-decoration: none;
+}
+
+.view-adminproducttree ul {
+	list-style:none;
+}
+
+.view-adminproducttree li {
+	cursor:pointer;
+	margin-top:0px;
+	margin-bottom:2px;
+	white-space: nowrap;
+}
+
+.view-adminproducttree .cb-tree-sublist {
+	padding-left:17px;
+}
+
+.view-adminproducttree .cb-tree-edit-link:before {
+	display:none;
+}
+
+.view-adminproducttree .cb-tree-product>.cb-tree-edit-link {
+	max-width:210px;
+}
+
+.view-adminproducttree .cb-tree-page>.cb-tree-edit-link {
+	max-width:190px;
+}
+
+.view-adminproducttree .cb-tree-question>.cb-tree-edit-link {
+	max-width:170px;
+}
+
+.view-adminproducttree .cb-tree-answer>.cb-tree-edit-link {
+	max-width:169px;
+}
+
+.view-adminproducttree .ui-state-highlight {
+	height:15px;
+	margin-top:2px;
+	margin-bottom:2px;
+}
+
+.view-adminproducttree {
+	position:relative;
+}
+
+.view-adminproducttree .trigger-remove {
+	text-decoration:none;
+	cursor:pointer;
+	color:var(--cb-text-strong);
+	margin-left:2px;
+	vertical-align:top;
+	line-height:1em;
+	font-size:15px;
+	position: relative;
+	left: -25px;
+	background:var(--cb-surface);
+}
+
+.view-adminproducttree .trigger-remove:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:"\f057";
+}
+
+.view-adminproducttree .trigger-remove.processing {
+	animation: fa-spin 2s infinite linear;
+}
+
+.view-adminproducttree .trigger-remove.processing:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:"\f110";
+}
+
+.view-adminproducttree .trigger-copy {
+	font-size:15px;
+	text-decoration: none;
+	cursor: pointer;
+	color: var(--cb-text-strong);
+	margin-left: 2px;
+	vertical-align: top;
+	line-height: 1.0em;
+	position: relative;
+	left: -40px;
+	background:var(--cb-surface);
+}
+
+.view-adminproducttree .product_tree_list_id,
+.view-adminproducttree .ts-wrapper {
+	width:100%!important;
+	margin-bottom:5px;
+}
+
+.view-adminproducttree .trigger-copy:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:"\f0c5";
+	font-size:12px;
+}
+
+.view-adminproducttree .trigger-copy.processing {
+	animation: fa-spin 2s infinite linear;
+}
+
+.view-adminproducttree .trigger-copy.processing:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:"\f110";
+}
+
+.view-adminproducttree .cb-tree-edit-link {
+	color:var(--cb-text-strong);
+	text-decoration:none;
+}
+
+.view-adminproducttree .inactive>.cb-tree-edit-link {
+	color:var(--cb-text-faint);
+}
+
+.view-adminproducttree .cb-tree-add {
+	margin-top:-1px;
+}
+
+.view-adminproducttree .cb-tree-add-link {
+	color:var(--cb-text-strong);
+	text-decoration:none;
+	display:inline-block;
+	line-height:1.2em;
+}
+
+.view-adminproducttree .cb-tree-answer-list {
+	padding-left:35px;
+}
+
+.view-adminproducttree .cb-tree-sublist {
+	display:none;
+}
+
+.view-adminproducttree .cb-tree-sublist.cb-tree-open {
+	display:block;
+	margin:5px 0;
+}
+
+.view-adminproducttree .cb-tree-edit-link {
+	overflow:hidden;
+	text-overflow:ellipsis;
+	white-space:nowrap;
+	display:inline-block;
+	margin:0px;
+	padding:0px;
+	line-height:1.1em;
+	vertical-align:top;
+}
+
+.view-adminproducttree .cb-tree-product > div > .cb-tree-edit-link {
+	width:calc(100% - 5px);
+}
+
+.view-adminproducttree .cb-tree-page > div > .cb-tree-edit-link {
+	width:calc(100% - 5px);
+}
+
+.view-adminproducttree .cb-tree-question > div > .cb-tree-edit-link {
+	width:calc(100% - 5px);
+}
+
+.view-adminproducttree .cb-tree-trigger {
+	float:left;
+	margin-right:4px;
+	vertical-align:top;
+}
+
+.view-adminproducttree .cb-tree-trigger.cb-tree-has-children:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f055';
+	display:inline-block;
+	width:13px;
+	color:var(--cb-text-strong);
+	line-height:1.1em;
+	font-size:14px;
+	vertical-align:top;
+}
+
+.view-adminproducttree .cb-tree-trigger.cb-tree-no-children:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f055';
+	display:inline-block;
+	width:13px;
+	color:var(--cb-text-strong);
+	line-height:1.1em;
+	vertical-align:top;
+}
+
+.view-adminproducttree .cb-tree-question-title.cb-tree-trigger:before {
+	content:'\f111';
+}
+
+.view-adminproducttree .cb-tree-add-link:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f067';
+	display:inline-block;
+	width:17px;
+	padding-left:1px;
+}
+
+.view-adminproducttree .cb-tree-trigger.trigger-opened:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f056';
+}
+
+.view-adminproducttree .cb-tree-answer-list {
+	padding-left:20px;
+}
+
+.view-adminproducttree .cb-tree-answer-list .cb-tree-edit-link:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f111';
+	display:inline-block;
+	width:19px;
+}
+
+.view-adminproducttree .kenedo-view {
+	background:none;
+	padding:0px;
+	font-size: inherit;
+	position:relative;
+}
+
+.view-adminproducttree li.active>div>.cb-tree-edit-link,
+.view-adminproducttree li.active>.cb-tree-add-link {
+	font-weight:bold;
+}
+
+.view-adminproducttree .trigger-remove {
+	left: -40px;
+}
+
+.view-adminproducttree .trigger-copy:before {
+	content:"\f0c5";
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+}
+
+/* BACKEND - END */
+
+/* Property-specific CSS for 'groupPrice' and 'calculationOverride' moved to assets/css/properties/ -
+   loaded via KenedoProperty::getStyleSheetUrls() on the respective property classes. */
+
+.view-adminpostinstall .cube {
+	background:var(--cb-surface);
+	color:var(--cb-text);
+}
+
+.view-adminpostinstall h2 {
+	margin: 0;
+	padding: 0;
+	text-align: left;
+	color: var(--cb-brand);
+	font-size: 18px;
+	line-height: 1.5em;
+}
+
+.view-adminpostinstall .form-group select {
+	width: 100%;
+	background-color: var(--cb-surface);
+	border-color: var(--cb-border-strong);
+	color: var(--cb-text);
+	height: 35px;
+	padding-left: 8px;
+}
+
+.view-adminpostinstall .form-group label {
+	display:inline-block;
+	font-weight:bold;
+	margin:5px 0;
+}
+
+.view-adminpostinstall p {
+	line-height:1.5em;
+}
+
+/* Tom Select's Bootstrap 5 theme styles the multi-select natively; the former Chosen multi-select
+   overrides (.chosen-choices / .search-field / .search-choice) were removed in Slice 5. */
+
+.cb-content.view-adminpostinstall .wrapper-currencies .validation-placeholder {
+	color:var(--cb-required);
+}
+
+.view-adminpostinstall .blueprint-currency {
+	display:none;
+}
+
+.view-adminpostinstall {
+	perspective: 200000px;
+	perspective-origin: 50% 50%;
+}
+
+.view-adminpostinstall .cube {
+	position: relative;
+	height: 720px;
+	width: 720px;
+	transition: transform 0.75s linear;
+	transform-style: preserve-3d;
+	transform: rotateX(0deg) rotateY(0deg);
+	margin:40px auto;
+}
+
+.view-adminpostinstall .cube-step {
+	position: absolute;
+	height: 720px;
+	width: 100%;
+	padding: 20px;
+	background-color: var(--cb-surface);
+	border: 1px solid var(--cb-border);
+	box-shadow: 0 0 1px 1px var(--cb-border-subtle);
+}
+
+.view-adminpostinstall .cube-step:after,
+.view-adminpostinstall .cube-step:before {
+	display: table;
+	content: "";
+	line-height: 0;
+}
+
+.view-adminpostinstall .cube#step-1 {
+	transform: rotateX(0deg) rotateY(0deg);
+}
+
+.view-adminpostinstall .cube#step-2 {
+	transform: rotateX(0deg) rotateY(-90deg);
+}
+
+.view-adminpostinstall .cube#step-3 {
+	transform: rotateX(0deg) rotateY(-180deg);
+}
+
+.view-adminpostinstall .cube#step-4 {
+	transform: rotateX(0deg) rotateY(-270deg);
+}
+
+.view-adminpostinstall .cube#step-5 {
+	transform: rotateX(-90deg) rotateY(0deg);
+}
+
+.view-adminpostinstall .cube#step-6 {
+	transform: rotateX(90deg) rotateY(0deg);
+}
+
+.view-adminpostinstall .cube.fallen {
+	transition-duration: 1s;
+	transform: rotateX(55deg) rotateY(55deg) rotateZ(55deg) translateX(1500px) translateY(800px) !important;
+}
+
+.view-adminpostinstall .cube-step[data-step="1"] {
+	transform: translateZ(360px);
+}
+
+.view-adminpostinstall .cube-step[data-step="2"] {
+	transform: rotateY(90deg) translateZ(360px);
+}
+
+.view-adminpostinstall .cube-step[data-step="3"] {
+	transform: rotateY(180deg) translateZ(360px);
+}
+
+.view-adminpostinstall .cube-step[data-step="4"] {
+	transform: rotateY(-90deg) translateZ(360px);
+}
+
+.view-adminpostinstall .cube-step[data-step="5"] {
+	transform: rotateX(90deg) translateZ(360px);
+}
+
+.view-adminpostinstall .cube-step[data-step="6"] {
+	transform: rotateX(-90deg) translateZ(360px);
+}
+
+.view-adminproducttour .tour-stops,
+.view-adminproducttour .popover-blueprint {
+	display:none;
+}
+
+.cb-content .product-tour-popover {
+	display:block;
+}
+
+.cb-content .arrow:after {
+	background:none;
+}
+
+.cb-content .tox-tinymce .tox-promotion {
+	display:none;
+}
+
+.cb-content .tox-tinymce {
+	border-radius:0;
+	border:1px solid var(--cb-border-subtle);
+}
+/* Product delete confirmation dialog. @see configbox/adminProducts
+   Colours come from the --cb-* tokens throughout, never from literals or Bootstrap's bg-* helpers:
+   the admin is run in dark mode as often as in light, and a hardcoded light fill renders as a white
+   box there. Every token below has a dark counterpart in admin-theme.css. */
+.cb-product-delete-modal .cb-delete-lead {
+	color:var(--cb-text-strong);
+	font-weight:600;
+}
+
+.cb-product-delete-modal .cb-delete-items,
+.cb-product-delete-modal .cb-delete-blockers {
+	margin:0 0 1rem;
+	padding:0.75rem 1rem 0.75rem 2rem;
+	border-radius:4px;
+}
+
+.cb-product-delete-modal .cb-delete-items {
+	background:var(--cb-surface-2);
+}
+
+.cb-product-delete-modal .cb-delete-blockers {
+	background:var(--cb-warning-bg);
+	color:var(--cb-text);
+}
+
+.cb-product-delete-modal .cb-delete-kept {
+	color:var(--cb-text-muted);
+	font-size:0.9em;
+}
+
+.cb-product-delete-modal .cb-delete-irreversible {
+	color:var(--cb-danger);
+	font-weight:600;
+}
+
+.cb-product-delete-modal .cb-delete-prompt {
+	display:block;
+	margin:1rem 0 0;
+	color:var(--cb-text);
+}
+
+.cb-product-delete-modal .cb-delete-confirmation {
+	margin-top:0.35rem;
+	/* Retyping a word is the whole safeguard, so the field must not autocorrect or capitalise it. */
+	text-transform:none;
+}
+
+/* A read-only record (a log row): values where a form would have inputs. @see KenedoModel::isRecordReadOnly */
+.cb-content .cb-form-readonly .cb-field-readonly .cb-readonly-value {
+	padding: 0.375rem 0;
+	min-height: 2.25rem;
+	white-space: pre-wrap;
+	word-break: break-word;
+	color: var(--cb-text);
+}
+
+.cb-content .cb-form-readonly .cb-field-readonly .cb-readonly-value pre {
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+.cb-content .cb-form-readonly .cb-readonly-empty {
+	opacity: 0.5;
+}
+
+/* The invisible-field class hides internals on an edit form; a read-only record shows them all */
+.cb-content .cb-form-readonly .invisible-field.cb-field-readonly {
+	display: block;
+}
+
+/* One field the current user may see and not change (property definition `readOnly`): its value, and why */
+/* A boolean's body is a flex row for its two buttons - a locked one has none and stacks. The
+ * doubled class outranks the host style sheets, which load after this file. */
+.cb-content .cb-field.cb-field-locked .property-body.property-body,
+.cb-content .cb-field-locked .property-body {
+	display: block;
+}
+
+.cb-content .cb-field-locked .cb-locked-value {
+	padding: 0.375rem 0 0;
+	word-break: break-word;
+	color: var(--cb-text);
+}
+
+.cb-content .cb-field-locked .cb-locked-empty {
+	opacity: 0.5;
+}
+
+.cb-content .cb-field-locked .cb-locked-hint {
+	margin-top: 0.125rem;
+}
+
+/* What applies while a field leaves it to the level above (KenedoProperty::getInheritedHintHtml()).
+ * Its own line under the field, also where the field's body is a flex row (the Yes / No toggle). */
+.cb-content .cb-field .property-inherited-hint,
+.cb-content .cb-field .property-inherited-warning {
+	flex: 0 0 100%;
+	margin-top: 0.25rem;
+}
+
+/* A field that is one level of a cascade: the chain of levels, the deciding one marked. */
+.cb-content .property-inherited-cascade .property-cascade-title {
+	font-weight: 600;
+	margin-bottom: 0.15rem;
+}
+
+.cb-content .property-inherited-cascade .property-cascade {
+	margin: 0 0 0.25rem;
+	padding-left: 1.4rem;
+}
+
+.cb-content .property-inherited-cascade .property-cascade-step {
+	color: var(--bs-secondary-color);
+}
+
+.cb-content .property-inherited-cascade .property-cascade-step.is-deciding {
+	color: var(--bs-body-color);
+	font-weight: 600;
+}
+
+.cb-content .property-inherited-cascade .property-cascade-step.is-self .property-cascade-level {
+	font-style: italic;
+}
+
+.cb-content .property-inherited-cascade .property-cascade-decides {
+	font-weight: 500;
+	font-size: 0.75em;
+	vertical-align: middle;
+}
+
+.cb-content .property-inherited-cascade .property-cascade-result {
+	color: var(--bs-body-color);
+}
+
+.cb-content .cb-field.property-type-boolean .property-body:has(.property-inherited-hint),
+.cb-content .cb-field.property-type-boolean .property-body:has(.property-inherited-warning),
+.cb-content .cb-field.property-type-published .property-body:has(.property-inherited-hint),
+.cb-content .cb-field.property-type-published .property-body:has(.property-inherited-warning) {
+	flex-wrap: wrap;
+}
+
+.cb-content .cb-json-value {
+	font-size: 0.85em;
+	max-height: 32rem;
+	overflow: auto;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--cb-border);
+	border-radius: 0.375rem;
+	background: var(--cb-surface);
+	color: var(--cb-text);
+}
+
+/* ------------------------------------------------------------------ a company's record */
+
+/* The card above the form: a notch below the form's own text, not two. */
+/* One size for everything in it but the company's name - badges, labels and buttons included. */
+.cb-sales-partner-summary .card-body,
+.cb-sales-partner-summary .cb-summary-text,
+.cb-sales-partner-summary .badge,
+.cb-sales-partner-summary .form-label,
+.cb-sales-partner-summary .btn,
+.cb-sales-partner-summary .form-select,
+.cb-sales-partner-summary .cb-territory-chip,
+.cb-sales-partner-summary .alert {
+	font-size: .9375rem;
+}
+
+.cb-sales-partner-summary .card-body {
+	line-height: 1.7;
+}
+
+.cb-sales-partner-summary .badge {
+	font-weight: 400;
+	line-height: 1.3;
+}
+
+.cb-sales-partner-summary .cb-sales-partner-company {
+	font-size: 1.35rem;
+}
+
+/* A record opened from another record: its dialog lies over whichever dialog is open already. */
+.modal.cb-form-modal-stacked,
+.modal.cb-record-modal {
+	z-index: 1075;
+}
+
+/* A long name or address breaks inside its column instead of running under "Remove". */
+.cb-sales-partner-summary .cb-person-text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Until its form has arrived. */
+.cb-sales-partner-summary a.cb-record-loading {
+	opacity: .55;
+	cursor: progress;
+}
+
+/* A state the store keeps no counties for has no county to choose. !important: the form shows its
+   fields with an inline display (kenedo.setPropertyVisibility), which a plain rule loses against. */
+.view-company .cb-field.cb-no-counties {
+	display: none !important;
+}
+
+/* The company's own data - what it is, where it is, who to talk to - in two columns, so that what
+   belongs together stands side by side (e-mail and phone, postal code and city, first and last
+   name) and the form is half as long. One column on a narrow screen, as every form. */
+@media (min-width: 769px) {
+
+	.cb-content .view-company .cb-field-group-company_start > .cb-field-group-content > .cb-field-group-body,
+	.cb-content .view-company .cb-field-group-address_start > .cb-field-group-content > .cb-field-group-body,
+	.cb-content .view-company .cb-field-group-contact_start > .cb-field-group-content > .cb-field-group-body {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 30px;
+		align-items: start;
+	}
+
+	.cb-content .view-company .cb-field-group-company_start .cb-field,
+	.cb-content .view-company .cb-field-group-address_start .cb-field,
+	.cb-content .view-company .cb-field-group-contact_start .cb-field {
+		width: 100%;
+	}
+
+	/* A row of its own: the street lines. The selector is as long as it is to outrank the host
+	   look's cap on a field's width (hosts/joomla-admin-atum-native.css); the inset is that look's
+	   too - a field's box reaches back under its group's caret - and nothing elsewhere. */
+	.cb-content .view-company .cb-form .cb-field-group-body > .cb-field.cb-field.property-name-address_line1,
+	.cb-content .view-company .cb-form .cb-field-group-body > .cb-field.cb-field.property-name-address_line2 {
+		grid-column: 1 / -1;
+		width: calc(100% + var(--cb-field-inset, 0px));
+	}
+
+	/* These start a row, whatever is hidden before them (the partner code of a direct customer). */
+	.cb-content .view-company .cb-field.property-name-company_name,
+	.cb-content .view-company .cb-field.property-name-company_email,
+	.cb-content .view-company .cb-field.property-name-tax_id,
+	.cb-content .view-company .cb-field.property-name-sales_region,
+	.cb-content .view-company .cb-field.property-name-postal_code,
+	.cb-content .view-company .cb-field.property-name-country_id,
+	.cb-content .view-company .cb-field.property-name-contact_first_name,
+	.cb-content .view-company .cb-field.property-name-contact_role {
+		grid-column: 1;
+	}
+}
+
+/* Somebody who signs in for a company already: there, but not what one is looking for. */
+.cb-account-picker-modal .cb-account.cb-account-taken .cb-account-name,
+.cb-account-picker-modal .cb-account.cb-account-taken .cb-account-email,
+.cb-account-picker-modal .cb-account.cb-account-taken .cb-account-where {
+	opacity: .55;
+}
+
+.cb-account-picker-modal .cb-account.cb-account-taken {
+	background: var(--cb-surface-2, var(--bs-tertiary-bg));
+}
+
+/* Account requests: the company dropdown takes the row, its button keeps its size. */
+.view-admin .cb-approval-existing .ts-wrapper,
+.view-admin .cb-approval-existing select {
+	flex:1 1 auto;
+	min-width:0;
+}
+
+.view-admin .cb-approval-existing .btn {
+	flex:0 0 auto;
+}
+
+.view-admin .cb-approval-card .card-body {
+	padding:1.25rem 1.5rem;
+	font-size:1rem;
+	line-height:1.5;
+}
+
+.view-admin .cb-sales-partner-approvals .cb-requests-intro {
+	font-size:1rem;
+}
+
+/* An intra-list that is not inside a group gets a group's heading: its label toggles the list open
+ * and closed (admin.js, .cb-field--collapsed). Open by default; the state is not remembered. */
+.cb-content .cb-fields>.property-type-childentries>.property-label {
+	cursor:pointer;
+	user-select:none;
+}
+
+.cb-content .cb-fields>.property-type-childentries>.property-label:before {
+	display:inline-block;
+	text-align:center;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	content:'\f054';
+	transform:rotate(90deg);
+	transition:transform .15s ease-in-out;
+}
+
+.cb-content .cb-fields>.property-type-childentries.cb-field--collapsed>.property-label:before {
+	transform:none;
+}
+
+.cb-content .cb-fields>.property-type-childentries.cb-field--collapsed>.property-body {
+	display:none;
+}
+
+/* The rule editor and the formula editor take the whole viewport less an even margin, and only their
+ * content scrolls - not the content and the modal around it. */
+@media (min-width:768px) {
+	.view-admin .configbox-modals .rule-editor-modal>.modal-dialog,
+	.view-admin .configbox-modals .join-link-modal.cb-modal--editor>.modal-dialog {
+		width:auto;
+		max-width:none;
+		height:calc(100% - 3rem);
+		margin:1.5rem;
+	}
+
+	.view-admin .configbox-modals .rule-editor-modal>.modal-dialog>.modal-content,
+	.view-admin .configbox-modals .join-link-modal.cb-modal--editor>.modal-dialog>.modal-content {
+		height:100%;
+		overflow:auto;
+	}
+}
+
+/* ---- Order view: an order line's Details link and its modal ------------------------------------------
+ * The link is a small button; the modal shows the line's picture (the frozen one, else the product's
+ * current one - ConfigboxViewPosition) beside the title, SKU and selections. Scoped to the admin's
+ * order view: the same record and position views render customer-facing records too. */
+.view-adminorder .trigger-show-position-modal {
+	display:inline-flex;
+	align-items:center;
+	gap:.35em;
+	margin-left:.5rem;
+	padding:.1rem .55rem;
+	font-size:.8125rem;
+	line-height:1.5;
+	color:var(--cb-link, var(--bs-link-color));
+	border:var(--bs-border-width) solid var(--cb-border-strong);
+	border-radius:var(--bs-border-radius, .25rem);
+	text-decoration:none;
+	white-space:nowrap;
+	cursor:pointer;
+	vertical-align:baseline;
+}
+
+.view-adminorder .trigger-show-position-modal:before {
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	content:'\f03a';
+	font-size:.85em;
+}
+
+.view-adminorder .trigger-show-position-modal:hover {
+	background:var(--cb-surface-2);
+}
+
+.view-adminorder .position-modals .modal-dialog {
+	max-width:min(960px, calc(100% - 2rem));
+}
+
+.view-adminorder .position-modals .modal-content {
+	position:relative;
+	padding:1.75rem;
+	border-radius:.5rem;
+}
+
+.view-adminorder .position-modals .modal-content>.close {
+	position:absolute;
+	top:.75rem;
+	right:.75rem;
+	width:2rem;
+	height:2rem;
+	padding:0;
+	border:0;
+	border-radius:50%;
+	background:none;
+	color:inherit;
+	font-size:1.5rem;
+	line-height:1;
+	opacity:.6;
+	cursor:pointer;
+}
+
+.view-adminorder .position-modals .modal-content>.close:hover {
+	background:var(--cb-surface-2);
+	opacity:1;
+}
+
+.view-adminorder .position-modals .modal-body {
+	padding:0;
+}
+
+.view-adminorder .position-details .position-product-title {
+	margin:0 2.5rem .25rem 0;
+	font-size:1.375rem;
+	font-weight:600;
+	line-height:1.3;
+}
+
+.view-adminorder .position-details .position-product-sku,
+.view-adminorder .position-details .position-tax-code-regular,
+.view-adminorder .position-details .position-tax-code-recurring {
+	color:var(--cb-text-muted);
+	font-size:.875rem;
+}
+
+.view-adminorder .position-details .position-selection-table {
+	margin-top:1.25rem;
+}
+
+.view-adminorder .position-details--with-image .position-record {
+	display:grid;
+	grid-template-columns:minmax(0, 300px) minmax(0, 1fr);
+	column-gap:2rem;
+	align-items:start;
+}
+
+.view-adminorder .position-details--with-image .position-record>* {
+	grid-column:2;
+}
+
+.view-adminorder .position-details--with-image .position-record>.position-image {
+	grid-column:1;
+	grid-row:1 / span 12;
+	margin:0;
+	padding:.75rem;
+	border:var(--bs-border-width) solid var(--cb-border-subtle);
+	border-radius:.5rem;
+	background:#fff;
+	text-align:center;
+}
+
+.view-adminorder .position-details--with-image .position-image img {
+	max-width:100%;
+	height:auto;
+}
+
+@media (max-width:767.98px) {
+	.view-adminorder .position-details--with-image .position-record {
+		display:block;
+	}
+
+	.view-adminorder .position-details--with-image .position-record>.position-image {
+		margin:1rem 0;
+	}
+}
+
+/* ---- List filters behind a toolbar button --------------------------------------------------------------
+ * Every list with a filter to show (default-table.php, the orders and product transfer screens) marks its
+ * filters .cb-filters--collapsible and gets a Filters button (KenedoViewHelper::addFilterToggle). They
+ * show when the user opened them (.cb-filters--shown, kept per list by admin.js) or when one is in use
+ * (.cb-filters--active). */
+.cb-content .cb-filters--collapsible:not(.cb-filters--shown):not(.cb-filters--active) {
+	display:none;
+}
+
+/* A rule column with no rule on the page has nothing for its "show all rules" eye to show. */
+.cb-content .cb-list-rules-none .trigger-toggle-list-rules {
+	display:none;
+}
+
+.cb-filters-toggle .fa {
+	margin-right:.35rem;
+	font-size:.85em;
+}
+
+/* A filter is in use: the button says so even while the filters are folded away. */
+.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle--in-use:not(:hover) {
+	color:var(--cb-link, var(--bs-link-color));
+	border-color:currentColor;
+}
+
+/* A field's help tooltip wraps the label text and takes keyboard focus; the browser's default ring
+ * drew a hard box around the whole label. A rounded ring, only for keyboard focus. */
+.cb-content .kenedo-popup-trigger-content:focus {
+	outline:none;
+}
+
+.cb-content .kenedo-popup-trigger-content:focus-visible {
+	outline:2px solid var(--cb-focus-ring, var(--cb-link, #2a69b8));
+	outline-offset:2px;
+	border-radius:.25rem;
+}
+
+/* An embedded list whose property sets titleInListToolbar names itself at the left of its toolbar
+ * (KenedoView::getListToolbarTitle), so the form needs no group or label around it. */
+.cb-content .intra-list .cb-title.cb-title--list-heading {
+	position:static;
+	height:auto;
+	margin:0;
+	line-height:1.4;
+	visibility:visible;
+	font-size:1.125rem;
+	font-weight:500;
+	align-self:center;
+}
+
+/* A fixed group whose only content is an embedded list naming itself in its toolbar (Predefined
+ * Answers) needs no legend or box: the list's heading is the section's heading. */
+.cb-content .cb-field-group:not(.cb-field-group--toggles):has(>.cb-field-group-content>.cb-field-group-body>.cb-field.property-type-childentries:only-child .cb-title--list-heading)>.cb-field-group-legend {
+	display:none;
+}
+
+.cb-content .cb-field-group.cb-field-group:not(.cb-field-group--toggles):has(>.cb-field-group-content>.cb-field-group-body>.cb-field.property-type-childentries:only-child .cb-title--list-heading) {
+	margin:0;
+	padding:0;
+	border:0;
+	background:none;
+}
+
+.cb-content .cb-field-group:not(.cb-field-group--toggles):has(>.cb-field-group-content>.cb-field-group-body>.cb-field.property-type-childentries:only-child .cb-title--list-heading) :is(.cb-field-group-content, .cb-field-group-body) {
+	margin:0;
+	padding:0;
+}
+
+.cb-content .cb-field-group:not(.cb-field-group--toggles):has(>.cb-field-group-content>.cb-field-group-body>.cb-field.property-type-childentries:only-child .cb-title--list-heading) .cb-field-group-body>.cb-field.cb-field.cb-field {
+	width:auto;
+	margin-left:0;
+}
+
+/* Native selects draw their caret in the muted tone tom-select uses for its dropdowns, so every
+ * dropdown on a screen has the same caret (Bootstrap's default is near-black / near-white). */
+.cb-content select.form-select {
+	--bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236c757d' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+[data-color-scheme="dark"] .cb-content select.form-select,
+[data-bs-theme="dark"] .cb-content select.form-select,
+.cb-content[data-bs-theme="dark"] select.form-select {
+	--bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23adb5bd' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+/* Editor button rows (rule and formula editor): spaced like any toolbar's buttons. */
+.view-adminruleeditor #buttons .floatright,
+.view-admincalcformula .cb-editor-canvas .floatright {
+	display:flex;
+	flex-wrap:wrap;
+	justify-content:flex-end;
+	gap:.5rem;
+}
+
+/* An embedded list ends at its last row: the table's own bottom margin doubled the box's padding. */
+.cb-content .intra-list .cb-list-table {
+	margin-bottom:0;
+}
+
+/* Account requests: the notice's link reads on the notice's own colour in both schemes. */
+.view-admin .cb-requests-nobody-notified .alert-link {
+	color:inherit;
+	text-decoration:underline;
+}
+
+/* A count beside a screen's title is a marker, not a second title. */
+.view-admin .cb-title .badge {
+	font-size:.8125rem;
+	font-weight:600;
+}
+
+/* Product form: the links to the product's page in the shop, under the title. */
+.cb-product-shop-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .5rem;
+	align-items: center;
+	margin: .25rem 0 1rem;
+}
+
+.cb-product-shop-links-note {
+	font-size: .875rem;
+}
+
+.cb-product-shortcode {
+	margin-bottom: 1rem;
+}
+
+/* A sales partner's change request above the company form (views/company/tmpl/changerequest.php):
+   below the floated Save buttons, across the form's width. */
+.view-company .cb-company-change-panel {
+	clear: both;
+}
+
+.view-company .cb-company-change-panel .cb-change-was {
+	color: var(--bs-secondary-color);
+}
+
+.view-company .cb-company-change-panel.is-declined {
+	border-color: var(--bs-border-color) !important;
+}
+
+/* "How to use the API" on the API keys screens (views/adminapitokens/tmpl/usage.php): the header reads as
+   something to open - a chevron and the link colour, on both colour schemes - not as a plain card title. */
+.cb-api-usage > .cb-api-usage-summary {
+	display: flex;
+	align-items: center;
+	gap: .5rem;
+	list-style: none;
+	cursor: pointer;
+	color: var(--bs-link-color);
+	background-color: var(--bs-tertiary-bg);
+}
+.cb-api-usage > .cb-api-usage-summary::-webkit-details-marker {
+	display: none;
+}
+.cb-api-usage > .cb-api-usage-summary:hover,
+.cb-api-usage > .cb-api-usage-summary:focus-visible {
+	color: var(--bs-link-hover-color);
+	text-decoration: underline;
+}
+.cb-api-usage-chevron {
+	flex: none;
+	width: .55rem;
+	height: .55rem;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: rotate(-45deg);
+	transition: transform .15s ease-in-out;
+}
+.cb-api-usage[open] .cb-api-usage-chevron {
+	transform: rotate(45deg);
+}
+/* The API keys overview: many columns - kind and owner given room, status and action kept on one line. */
+.view-adminapitokens .cb-list-table td.cb-cell-owner_type {
+	min-width: calc(10 * var(--cbx-rem, 1rem));
+	overflow-wrap: anywhere;
+}
+.view-adminapitokens .cb-list-table td.cb-cell-key_kind {
+	min-width: calc(10 * var(--cbx-rem, 1rem));
+}
+.view-adminapitokens .cb-api-key-scopes {
+	overflow-wrap: anywhere;
+}
+.view-adminapitokens .cb-list-table td.cb-cell-status {
+	min-width: calc(8 * var(--cbx-rem, 1rem));
+}
+.view-adminapitokens .cb-list-table td.cb-cell-row_actions {
+	white-space: nowrap;
+}
+.cb-api-key-revoke-list {
+	max-height: calc(16 * var(--cbx-rem, 1rem));
+	overflow-y: auto;
+}
+
+/* Closed, the header is the whole card: no divider line under it (it separates header and body). */
+.cb-api-usage:not([open]) > .cb-api-usage-summary {
+	border-bottom: 0;
+	border-radius: inherit;
+}
+.cb-api-usage .cb-api-usage-copied {
+	color: var(--bs-success-text-emphasis);
+	border-color: var(--bs-success-border-subtle);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FORM SECTIONS, PLAIN GROUPS AND NOTES (the Settings screen, 2026-12-13)
+ *
+ * A section heading (groupstart 'sectionTitle') stands above the groups of a section, outside
+ * their boxes. A plain group (groupClass cb-field-group--plain) only gathers fields so they show
+ * and hide together: no frame, no heading, no indent of its own. A note row (type note with
+ * noteText) is one line of explanation without the box a field has.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-form .cb-form-section-head {
+	margin:2rem 0 .5rem;
+	padding:0 .25rem;
+}
+
+.cb-content .cb-form .cb-form-section-title {
+	margin:0 0 .2rem;
+	font-size:1.25rem;
+	font-weight:600;
+	line-height:1.3;
+	color:var(--cb-text-strong);
+}
+
+.cb-content .cb-form .cb-form-section-intro {
+	margin:0;
+	font-size:.875rem;
+	color:var(--cb-text-muted);
+	max-width:48rem;
+}
+
+.cb-content .cb-form .cb-form-section-note {
+	max-width:48rem;
+	margin:.5rem 0 0;
+}
+
+.cb-content .cb-form .cb-field-group--plain.cb-field-group--plain.cb-field-group--open.cb-field-group {
+	margin:0;
+	padding:0;
+	border:0;
+	background:none;
+}
+
+.cb-content .cb-form .cb-field.cb-field.cb-field--note {
+	background:none;
+	padding-top:0;
+	padding-bottom:0;
+}
+
+.cb-content .cb-form .cb-field--note .cb-field-note {
+	margin:0;
+	color:var(--cb-text-muted);
+}
+
+.cb-content .cb-form .cb-field--note .cb-field-note-link,
+.cb-content .cb-form .cb-form-section-note-link {
+	margin-left:.25rem;
+	white-space:nowrap;
+}

@@ -1,0 +1,50 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/zone.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one zone record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "countries": {
+            "description": "Countries — The countries in this zone, as `country` ids. Shipping methods and tax rates refer to zones. The COMPLETE set of referenced ids - storing replaces the existing set rather than adding to it. Omit the field to leave the relationship untouched; send an empty array to clear it.",
+            "items": {
+                "type": "integer"
+            },
+            "type": "array",
+            "x-configbox-property-type": "multiselect",
+            "x-configbox-references": {
+                "entity": "country",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+            }
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "label": {
+            "description": "Name — Identifies the zone where delivery and tax settings select one. A zone groups countries, states or counties.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "label"
+    ],
+    "title": "zone (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "zone",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/zone.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

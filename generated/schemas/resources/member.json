@@ -1,0 +1,205 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/member.json",
+    "title": "Member",
+    "description": "A person's place in a company: the company, the role (buyer, approver, admin) and what they may order alone (per order, per month, net). Sales partners' people carry no role.",
+    "type": "object",
+    "required": [
+        "id",
+        "companyId",
+        "companyPartyId",
+        "partyId",
+        "person",
+        "role",
+        "partnerRole",
+        "orderLimitNet",
+        "orderLimitMonthNet",
+        "primary",
+        "validFrom",
+        "validTo",
+        "suspendedAt",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The membership's id."
+        },
+        "companyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The company."
+        },
+        "companyPartyId": {
+            "type": "integer",
+            "description": "The company's organization party."
+        },
+        "partyId": {
+            "type": "integer",
+            "description": "The person."
+        },
+        "person": {
+            "description": "The person.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/PartyRef"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "role": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "enum": [
+                "buyer",
+                "approver",
+                "admin",
+                null
+            ],
+            "description": "buyer, approver or admin in a direct-customer company; null for a sales partner's people."
+        },
+        "partnerRole": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "enum": [
+                "employee",
+                "supervisor",
+                null
+            ],
+            "description": "A sales partner's person: employee, or supervisor (sees every quote and order of the partner, invites, suspends and takes colleagues out); null in a direct-customer company."
+        },
+        "orderLimitNet": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "What the person may order alone per order (net); null for no limit. A decimal string."
+        },
+        "orderLimitMonthNet": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "What the person may order alone per calendar month (net); null for no limit. A decimal string."
+        },
+        "primary": {
+            "type": "boolean",
+            "description": "Whether this is the person's main company."
+        },
+        "validFrom": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "From when the membership counts. ISO 8601, UTC."
+        },
+        "validTo": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "Until when it counts; null for open-ended. ISO 8601, UTC."
+        },
+        "suspendedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When an administrator of the company (or the store) suspended the person; null while they are active. A suspended person cannot sign in, and their API keys and AI agent connections are refused until the suspension is lifted. ISO 8601, UTC."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the person was added. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When role or limits last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "PartyRef": {
+            "type": "object",
+            "title": "Party reference",
+            "description": "A person or organization as another resource names it. The whole party is GET /commerce/parties/{id}.",
+            "required": [
+                "id",
+                "kind",
+                "name",
+                "email",
+                "phone",
+                "taxId",
+                "companyId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "The party's id."
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "person",
+                        "organization"
+                    ],
+                    "description": "person or organization."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "The name shown for the party."
+                },
+                "email": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "E-mail address - the party's own, or its shop account's."
+                },
+                "phone": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Phone number."
+                },
+                "taxId": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Tax / VAT number."
+                },
+                "companyId": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The company the party belongs to (or is), if any."
+                }
+            }
+        }
+    }
+}

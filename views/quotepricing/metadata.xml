@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<view title="Quotes (pricing)">
+		<message><![CDATA[All quotes for the people who price them, with filters, and the page to price one. Set the menu item's access level to "Quote pricing" so only they see it.]]></message>
+	</view>
+</metadata>

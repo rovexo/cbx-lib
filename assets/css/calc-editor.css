@@ -1,0 +1,267 @@
+#calc-editor fieldset {
+	border:1px solid var(--cb-border-strong);
+	padding:5px;
+	margin-top:5px;
+	margin-bottom:5px;
+}
+
+#calc-editor #compability-rule {
+	padding-top:10px;
+	min-height:50px;
+}
+
+#calc-editor {
+	margin:0px;
+}
+
+#calc-editor select {
+	float:none;
+	margin:0px;
+}
+
+#calc-editor #buttons {
+	margin:0px 0px 10px;
+	float:right;
+}
+
+#calc-editor {
+	font-size:13px;
+}
+
+.editor-heading,
+.heading-conditions {
+	font-size:20px;
+}
+
+#calc-editor .cb-editor-drop-area,
+#calc-editor .item {
+	display:inline-block;
+	border:1px solid var(--cb-node-condition);
+	background:var(--cb-node-condition-soft);
+	color:var(--cb-text);
+	border-radius:15px;
+	margin:2px 2px;
+	padding:5px 7px;
+	cursor:pointer;
+}
+
+#calc-editor .cb-editor-parameter-drop-area {
+	display:inline-block;
+	border: 2px dashed var(--cb-dropzone-border);
+	border-radius:0px;
+    padding: 4px 5px;
+	background:var(--cb-surface);
+	min-width:15px;
+	line-height:1em;
+}
+
+#calc-editor .parameter:after {
+	content:',';
+}
+
+#calc-editor .parameter:last-child:after {
+	content:'';
+}
+
+#calc-editor .cb-editor-drop-area {
+	border: 2px dashed var(--cb-dropzone-border);
+	border-radius:0px;
+	padding-top:4px;
+	padding-bottom:4px;
+	background:var(--cb-surface);
+	min-width:15px;
+}
+
+/* The formula canvas is the drag target - same treatment as the rule editor's .cb-rule-area.
+ * While a drag is in progress, .cb-editor-drag-active (set by calc-editor.js) intensifies it. */
+#calc-editor #terms {
+	clear:both;
+	/* No margin below: the canvas ends with the drop zone, and its own padding plus the picker's
+	 * heading margin are the one gap to the terms underneath. */
+	margin:10px 0 0;
+	padding:14px 12px;
+	min-height:64px;
+	background:var(--cb-surface-2);
+	border:2px solid var(--cb-dropzone-border);
+	border-radius:6px;
+}
+
+#calc-editor #terms.cb-editor-drag-active {
+	border-color:var(--cb-node-selected);
+	background:var(--cb-surface-3);
+}
+
+/* An empty formula: the hint IS the drop target, and it spans the canvas so there is nothing to aim
+ * for. The same shape stands in while a drag is in progress over an empty canvas (calc-editor.js
+ * swaps the hint for a .cb-editor-drop-area--empty). */
+#calc-editor .cb-editor-drop-area.initial,
+#calc-editor .cb-editor-drop-area--empty {
+	display:block;
+	width:auto;
+	min-height:52px;
+	margin:0;
+	padding:14px 10px;
+	border:2px dashed var(--cb-dropzone-border);
+	border-radius:6px;
+	background:transparent;
+	text-align:center;
+	font-size:14px;
+	color:var(--cb-text-muted);
+}
+
+#calc-editor .cb-editor-drop-area.initial.drag-over,
+#calc-editor .cb-editor-drop-area--empty.drag-over {
+	background:var(--cb-surface);
+}
+
+/* The canvas - buttons and the terms area - stays in view while the picker below scrolls with the
+ * page; the offset leaves room for the host's sticky admin header. */
+#calc-editor .cb-editor-canvas {
+	position:sticky;
+	top:var(--cb-editor-sticky-top, 0);
+	z-index:20;
+	display:flow-root;
+	background:var(--cb-surface);
+	padding-top:4px;
+	padding-bottom:12px;
+}
+
+/* The chip being dragged is jQuery UI's helper clone, positioned inside the picker column; without
+ * a z-index of its own it would slide UNDER the sticky canvas it is being dragged onto. */
+#calc-editor .ui-draggable-dragging {
+	z-index:1060;
+}
+
+#calc-editor .term input {
+	float:none;
+	margin:0px;
+	padding:0px 2px;
+	width:60px;
+}
+
+#calc-editor #terms.squeeze .term {
+	max-width:120px;
+	text-align:center;
+	overflow:hidden;
+}
+	
+#calc-editor .term.selected {
+	background:var(--cb-node-condition);
+	color:var(--cb-text-inverse);
+}
+
+#calc-editor .item.function,
+#calc-editor .bracket {
+	border:1px solid var(--cb-node-yellow-edge);
+	background:var(--cb-node-yellow-soft);
+	border-radius:10px;
+	padding:5px 10px;
+	cursor:pointer;
+	margin:5px 2px;
+}
+
+#calc-editor .item.function.selected {
+	color:var(--cb-text-strong);
+	background:var(--cb-node-yellow);
+}
+
+#calc-editor .bracket.selected {
+	background:var(--cb-node-yellow);
+}
+
+#calc-editor .item.operator {
+	border:1px solid var(--cb-node-orange);
+	background:var(--cb-node-orange-soft);
+	color:var(--cb-text);
+	border-radius:15px;
+	padding:5px 7px;
+	cursor:pointer;
+	margin:2px 2px;
+	text-transform:uppercase;
+}
+
+#calc-editor .item.operator.selected {
+	background:var(--cb-node-orange);
+	color:var(--cb-text-inverse);
+}
+
+#calc-editor .item .input[type=text] {
+	display:inline-block;
+	margin:0 5px;
+	/* A plain field on the chip's tint, as in the rule editor: neutral border, the field surface */
+	background:var(--cb-surface);
+	border:1px solid var(--cb-border-strong);
+	border-radius:3px;
+	width:20px;
+	height:15px;
+	min-height:unset;
+	line-height:15px;
+	outline:none;
+	color:var(--cb-text);
+	padding-left:0px;
+	padding-right:0px;
+	transition-property:width;
+	transition-duration: 0.3s;
+}
+
+/* A number term IS its value: the chip is the field */
+#calc-editor .item.number .input[type=text] {
+	background:none;
+	border:none;
+	width:60px;
+	box-shadow:none;
+}
+
+#calc-editor .cb-editor-drop-area.drag-over {
+	border-color:var(--cb-node-selected);
+}
+
+#calc-editor #custom-term-blueprints,
+#calc-editor #operator-blueprints {
+	display:inline-block;
+}
+
+/* With the canvas's bottom padding this is the gap between the drop zone and the terms: enough to
+ * read as two areas, not so much that the terms look like another form section. */
+#calc-editor .cb-editor-picker {
+	margin-top:8px;
+}
+
+#calc-editor h2 {
+	font-weight:normal;
+	font-size:1.2em;
+	margin-top:0px;
+}
+
+#calc-editor .notes {
+	float:right;
+	width:310px;
+	margin-left:10px;
+}
+
+#calc-editor ::-webkit-input-placeholder {
+	color:var(--cb-text-strong);
+}
+#calc-editor :-moz-placeholder {
+	color:var(--cb-text-strong);
+}
+#calc-editor ::-moz-placeholder {
+	color:var(--cb-text-strong);
+}
+#calc-editor :-ms-input-placeholder {
+	color:var(--cb-text-strong);
+}
+
+#calc-editor .cb-editor-hidden-helpers {
+	visibility:hidden;
+}
+
+/* A question that offers nothing a formula can use (an upload, a text area …) says so where its
+ * terms would be, instead of showing an empty column. */
+#calc-editor .cb-editor-no-terms {
+	padding:12px 14px;
+	border:1px dashed var(--cb-border-strong);
+	border-radius:6px;
+	color:var(--cb-text-muted);
+	font-size:13px;
+}

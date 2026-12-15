@@ -1,0 +1,85 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/materials-change.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one materials-change record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "action": {
+            "description": "Action — `create`, `update` or `delete`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "changed_at": {
+            "description": "Changed at — When the change was saved.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "product_id": {
+            "description": "Product — The product whose materials list changed.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "record_id": {
+            "default": 0,
+            "description": "Record id — The changed record's id. Still recorded after the record is gone.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "record_type": {
+            "description": "Record type — `row`, `group`, `reference` or `product` (a change to the list's status or code pattern).",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "revision": {
+            "default": 0,
+            "description": "Revision — The product's materials-list revision after this change.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "summary": {
+            "description": "Summary — One line saying what changed, in the admin's words.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "user_id": {
+            "description": "User id — The platform user who saved the change, or empty for a change made by the system.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "product_id"
+    ],
+    "title": "materials-change (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-change",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-change.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

@@ -1,0 +1,72 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/commerce-settings.json",
+    "title": "Commerce settings",
+    "description": "How Commerce is set up in this store: whether it is on, how quotes are priced and how long they are valid, whether partners must name their customers, how company accounts and AI agents are handled. One resource, id 1. Written in the back office and through the settings entity.",
+    "type": "object",
+    "required": [
+        "id",
+        "mode",
+        "quotePricingMode",
+        "quoteValidityDays",
+        "salesPartnersEnabled",
+        "customerDisclosure",
+        "territoriesEnabled",
+        "companyAccountMode",
+        "agentAccessMode",
+        "agentOrdersHeld",
+        "invitationValidityDays"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "Always 1."
+        },
+        "mode": {
+            "type": "string",
+            "enum": [
+                "off",
+                "eval",
+                "live"
+            ],
+            "description": "off (classic checkout only), eval (both) or live."
+        },
+        "quotePricingMode": {
+            "type": "string",
+            "description": "auto or on_request - how quotes are priced unless a company says otherwise."
+        },
+        "quoteValidityDays": {
+            "type": "integer",
+            "description": "How many days a quote can be accepted."
+        },
+        "salesPartnersEnabled": {
+            "type": "boolean",
+            "description": "Whether sales partners are switched on."
+        },
+        "customerDisclosure": {
+            "type": "string",
+            "description": "required or optional - whether partners' documents must name the customer."
+        },
+        "territoriesEnabled": {
+            "type": "boolean",
+            "description": "Whether territories are switched on."
+        },
+        "companyAccountMode": {
+            "type": "string",
+            "description": "How company accounts come about (off, self-service or on request)."
+        },
+        "agentAccessMode": {
+            "type": "string",
+            "description": "Who may shop through an AI agent."
+        },
+        "agentOrdersHeld": {
+            "type": "boolean",
+            "description": "Whether orders AI agents place wait for the store's approval."
+        },
+        "invitationValidityDays": {
+            "type": "integer",
+            "description": "How many days an invitation link works."
+        }
+    },
+    "additionalProperties": false
+}

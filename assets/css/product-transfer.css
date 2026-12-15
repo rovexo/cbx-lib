@@ -1,0 +1,169 @@
+/**
+ * Product Transfer admin page.
+ *
+ * SHORT ON PURPOSE. The Joomla admin this renders into ships Bootstrap 5, and the screen is built out
+ * of it - card, alert, form-control, form-check, progress, badge, the .cb-toolbar/.cb-filters chrome
+ * every other CBX list screen uses. What is left here is only the handful of things Bootstrap has no
+ * opinion about: the product table's column widths and the status pill.
+ *
+ * It used to be four times this size, styling a bespoke panel, a bespoke file field, a bespoke radio
+ * group and four bespoke finding levels - all of which Bootstrap already does better, and none of
+ * which matched the admin around it. If you are about to add a rule here, check for a BS5 class first.
+ *
+ * NO HARDCODED COLOURS. Every colour is a `--cb-*` token from admin-theme.css, which re-defines them
+ * per colour scheme (data-bs-theme, or prefers-color-scheme when the host sets nothing). This file
+ * previously held a dozen fixed light-mode hex values - #f8fafd panel, #eee borders, #666 headings,
+ * #e6f4ea badge - and the summary card was Bootstrap's `bg-light`. On a dark admin those render as
+ * bright white boxes with near-invisible text, which is exactly how this screen was reported three
+ * times running. If a colour is needed and no token fits, add the token to admin-theme.css.
+ */
+
+.cb-pt-intro {
+	max-width: 90ch;
+	color: var(--cb-text-muted);
+}
+
+/* The intro line is a sentence about the screen, not a caption for the panel below it - it needs
+   clear air, or the panel reads as belonging to the paragraph. */
+.cb-content .cb-pt-intro {
+	margin-bottom: calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+/* admin.css sets `.cb-content label { display: inline; margin: 0 }`, which flattens Bootstrap's
+   `.form-label` - its whole job is to be a block with space under it. Restored inside this panel
+   only, so nothing else in the admin shifts. Without it the "Package file" caption sat directly on
+   top of the file input. */
+.cb-content .cb-pt-import .form-label {
+	display: block;
+	margin-bottom: calc(0.375 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+}
+
+/* The package summary inside the review step: a slightly inset surface, both scheme-aware. */
+.cb-content .cb-pt-summary {
+	background: var(--cb-surface-2);
+	border-color: var(--cb-border);
+}
+
+/* ------------------------------------------------------------------------------- import modes
+ *
+ * Laid out here because these are PLAIN radios - Bootstrap's `.form-check-input` draws itself with
+ * `appearance: none` and CSS variables this admin theme does not define, so the circles came out
+ * invisible. See the note in the view template.
+ *
+ * Scoped under .cb-content because admin.css declares `.cb-content label { display: inline }` - one
+ * class plus a type, which outranks a bare `.cb-pt-mode`. Unscoped, the grid silently did nothing and
+ * the title ran into its own help text.
+ */
+
+.cb-content .cb-pt-mode {
+	display: grid;
+	/* auto, not a fixed 1.25rem: the radio's rendered width is the browser's, and guessing it is what
+	   left the control sitting off-centre from its own label. */
+	grid-template-columns: auto 1fr;
+	gap: calc(0.15 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	align-items: start;
+	margin-bottom: calc(0.75 * var(--cbx-rem, 1rem));
+	cursor: pointer;
+}
+
+/* Optically centred on the TITLE's cap height rather than on the line box, which is what "misaligned
+   with the labels" was: `align-items: start` alone puts the circle at the very top of a two-line
+   block, above the text it belongs to. */
+.cb-content .cb-pt-mode input {
+	margin: 0;
+	align-self: center;
+	justify-self: center;
+}
+
+/* Title and radio share the first row; the help text spans the second, indented under the title. */
+.cb-content .cb-pt-mode-title {
+	align-self: center;
+	line-height: 1.3;
+	font-weight: 600;
+}
+
+.cb-content .cb-pt-mode-help {
+	grid-column: 2;
+	color: var(--cb-text-muted);
+	font-size: 0.875em;
+}
+
+/* The mode that overwrites and deletes says so before it is picked, not only in the findings. */
+.cb-content .cb-pt-mode-destructive .cb-pt-mode-title {
+	color: var(--cb-danger);
+}
+
+/* ----------------------------------------------------------------------------------- filters
+ *
+ * NOTHING HERE. The filter row carries `.cb-filters` and each control `.cb-filter`, which admin.css
+ * already lays out for every generated list screen (flex, right-aligned, 200px text filters, Tom
+ * Select widths). This file used to re-declare that with slightly different numbers and fight it -
+ * the reason the filters looked almost, but not quite, like the ones on Questions.
+ */
+
+/* ------------------------------------------------------------------------------------- table */
+
+.cb-pt-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.cb-pt-table th,
+.cb-pt-table td {
+	padding: calc(0.5 * var(--cbx-rem, 1rem));
+	text-align: left;
+	border-bottom: 1px solid var(--cb-border-subtle);
+}
+
+.cb-pt-table th {
+	font-size: 0.85em;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--cb-text-muted);
+}
+
+.cb-pt-check {
+	width: calc(2.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-pt-id {
+	width: calc(6 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-faint);
+	/* Tabular figures so a column of IDs lines up instead of shimmering. */
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-pt-badge {
+	display: inline-block;
+	padding: calc(0.1 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	border-radius: 10px;
+	font-size: 0.8em;
+}
+
+.cb-pt-badge-on {
+	background: var(--cb-success-bg);
+	color: var(--cb-text);
+}
+
+.cb-pt-badge-off {
+	background: var(--cb-surface-3);
+	color: var(--cb-text-muted);
+}
+
+.cb-pt-empty {
+	color: var(--cb-text-muted);
+}
+
+.cb-pt-listbar {
+	display: flex;
+	gap: calc(1 * var(--cbx-rem, 1rem));
+	margin-top: calc(0.75 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted);
+	font-size: 0.9em;
+}
+
+.cb-pt-selected-count {
+	font-weight: 600;
+	color: var(--cb-accent);
+}

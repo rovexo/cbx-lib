@@ -1,0 +1,79 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/materials-group.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one materials-group record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "expect": {
+            "default": "",
+            "description": "Expectation — What the group promises about its rows for any configuration: empty (nothing), `exactly_one` or `at_least_one`. A configuration that breaks the promise is reported, never silently accepted.",
+            "enum": [
+                "",
+                "at_least_one",
+                "exactly_one"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product whose materials list this group belongs to. A group cannot move between products.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — An inactive group and its rows are ignored by the resolver.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "rules": {
+            "$comment": "Rule authoring vocabulary. Runtime consumers splice the live schema here (the MCP tool cbx_describe_rules returns it).",
+            "description": "Condition — Condition over the configuration deciding whether this group's rows are considered. Empty means always. Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available. — Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available too. Reading a record returns the same form. Omit or send an empty value for \"no rule\", which means the question or answer always applies.",
+            "title": "Condition",
+            "x-configbox-property-type": "rule"
+        },
+        "title": {
+            "description": "Title — What this set of parts is, e.g. \"Drawer set, four drawers\". Carried onto frozen order lines as the group title.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "product_id",
+        "title"
+    ],
+    "title": "materials-group (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-group",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-group.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

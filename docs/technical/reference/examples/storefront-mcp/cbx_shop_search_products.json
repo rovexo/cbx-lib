@@ -1,0 +1,84 @@
+{
+    "arguments": {
+        "query": "Workbench",
+        "limit": 3
+    },
+    "answer": {
+        "query": "Workbench",
+        "products": [
+            {
+                "id": 1,
+                "title": "Workbench",
+                "sku": "CBX-DEMO-0001",
+                "isConfigurable": true,
+                "firstPageId": 1,
+                "priceDependsOnConfiguration": false,
+                "basePrice": {
+                    "net": "1400.00",
+                    "gross": "1666.00",
+                    "tax": "266.00",
+                    "currency": "EUR",
+                    "formatted": "€ 1,400.00"
+                },
+                "priceStatus": "shown",
+                "description": "A workshop workbench built to order: two or four drawers, a steel or aluminium frame, an oiled beech, powder-coated or stainless steel top, three widths, flat-packed or assembled on site.",
+                "lists": [
+                    "Products"
+                ],
+                "url": "https://shop.example.com/en/products/workbench.html",
+                "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/product_images/cbx-demo-0001-43050b16.jpg",
+                "imageAlt": "Workbench"
+            },
+            {
+                "id": 705899,
+                "title": "Workbench",
+                "sku": "CBX-DEMO-0001",
+                "isConfigurable": true,
+                "firstPageId": 716929,
+                "priceDependsOnConfiguration": false,
+                "basePrice": {
+                    "net": "1400.00",
+                    "gross": "1666.00",
+                    "tax": "266.00",
+                    "currency": "EUR",
+                    "formatted": "€ 1,400.00"
+                },
+                "priceStatus": "shown",
+                "description": "A workshop workbench built to order: two or four drawers, a steel or aluminium frame, an oiled beech, powder-coated or stainless steel top, three widths, flat-packed or assembled on site.",
+                "lists": [
+                    "Products"
+                ],
+                "url": "https://shop.example.com/en/products/workbench-2.html",
+                "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/product_images/705899-9460.jpg",
+                "imageAlt": "Workbench"
+            },
+            {
+                "id": 705889,
+                "title": "Workshop stool",
+                "sku": "CBX-DEMO-0014",
+                "isConfigurable": true,
+                "firstPageId": 716909,
+                "priceDependsOnConfiguration": false,
+                "basePrice": {
+                    "net": "149.00",
+                    "gross": "177.31",
+                    "tax": "28.31",
+                    "currency": "EUR",
+                    "formatted": "€ 149.00"
+                },
+                "priceStatus": "shown",
+                "description": "A swivel stool on a steel tripod, with a gas lift and a seat of beech or foam. The high version reaches the workbench and can have a foot ring.",
+                "lists": [
+                    "Products"
+                ],
+                "url": "https://shop.example.com/en/products/workshop-stool.html",
+                "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/product_images/cbx-demo-0014-647fe8db.jpg",
+                "imageAlt": "Workshop stool",
+                "leadTimeDays": 0
+            }
+        ],
+        "total": 3,
+        "searchedBy": "joomla-finder",
+        "matchedLanguage": "en-GB"
+    }
+}

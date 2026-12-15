@@ -1,0 +1,78 @@
+{
+    "arguments": {
+        "limit": 3
+    },
+    "answer": {
+        "products": [
+            {
+                "id": 1,
+                "title": "Workbench",
+                "sku": "CBX-DEMO-0001",
+                "isConfigurable": true,
+                "firstPageId": 1,
+                "priceDependsOnConfiguration": false,
+                "basePrice": {
+                    "net": "1400.00",
+                    "gross": "1666.00",
+                    "tax": "266.00",
+                    "currency": "EUR",
+                    "formatted": "€ 1,400.00"
+                },
+                "priceStatus": "shown",
+                "description": "A workshop workbench built to order: two or four drawers, a steel or aluminium frame, an oiled beech, powder-coated or stainless steel top, three widths, flat-packed or assembled on site.",
+                "lists": [
+                    "Products"
+                ],
+                "url": "https://shop.example.com/en/products/workbench.html",
+                "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/product_images/cbx-demo-0001-43050b16.jpg",
+                "imageAlt": "Workbench"
+            },
+            {
+                "id": 2,
+                "title": "Tool cabinet",
+                "sku": "CBX-DEMO-0002",
+                "isConfigurable": true,
+                "firstPageId": 2,
+                "priceDependsOnConfiguration": false,
+                "basePrice": {
+                    "net": "890.00",
+                    "gross": "1059.10",
+                    "tax": "169.10",
+                    "currency": "EUR",
+                    "formatted": "€ 890.00"
+                },
+                "priceStatus": "shown",
+                "description": "A steel tool cabinet with two or four doors, a cylinder lock if you want one, in anthracite or traffic red.",
+                "lists": [
+                    "Products"
+                ],
+                "url": "https://shop.example.com/en/products/tool-cabinet.html",
+                "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/product_images/cbx-demo-0002-aafc405f.jpg",
+                "imageAlt": "Tool cabinet"
+            },
+            {
+                "id": 25,
+                "title": "E2E fixture product",
+                "sku": "CBX-E2E-FIXTURE",
+                "isConfigurable": true,
+                "firstPageId": 3,
+                "priceDependsOnConfiguration": false,
+                "basePrice": {
+                    "net": "100.00",
+                    "gross": "119.00",
+                    "tax": "19.00",
+                    "currency": "EUR",
+                    "formatted": "€ 100.00"
+                },
+                "priceStatus": "shown",
+                "url": "https://shop.example.com/en/products/e2e-fixture.html",
+                "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/default_images/default_prod_image.jpg",
+                "imageAlt": "E2E fixture product"
+            }
+        ],
+        "total": 39,
+        "limit": 3,
+        "offset": 0,
+        "nextOffset": 3
+    }
+}

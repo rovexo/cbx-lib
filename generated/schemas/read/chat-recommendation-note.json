@@ -1,0 +1,97 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/chat-recommendation-note.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one chat-recommendation-note record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "created_at": {
+            "description": "Created at — When the note was written.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "note": {
+            "description": "Note — The note text, as the team member wrote it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "recommendation_id": {
+            "description": "Recommendation — The recommendation this note discusses.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-recommendation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-recommendation.json"
+            }
+        },
+        "recommendation_id_display_value": {
+            "description": "Display name of the chat-recommendation record that `recommendation_id` points at. Read-only and joined; NULL when the reference is unset. Write `recommendation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "recommendation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "user_id": {
+            "default": "0",
+            "description": "Author user id — Platform user id of the author; 0 when the platform had none to give.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "user_name": {
+            "default": "",
+            "description": "Author name — Display name of the author, denormalized so the thread survives account deletion.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "created_at",
+        "id",
+        "note",
+        "recommendation_id",
+        "recommendation_id_display_value",
+        "user_id",
+        "user_name"
+    ],
+    "title": "chat-recommendation-note",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-recommendation-note",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

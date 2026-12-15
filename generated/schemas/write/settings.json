@@ -1,0 +1,3045 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/settings.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one settings record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "acp_enabled": {
+            "default": 0,
+            "description": "Agentic Commerce Protocol — `1`: the ACP endpoints answer (/.well-known/acp.json, /cbx-api/acp/checkout_sessions, the product feed). `0` (default): they answer 404. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "active_languages": {
+            "description": "Active Languages — Choose the languages you like to have translations for. Use this to enter translations before you activate the language in your platform. Missing translations result in empty titles etc. if the customer can choose that language. The COMPLETE set of referenced ids - storing replaces the existing set rather than adding to it. Omit the field to leave the relationship untouched; send an empty array to clear it. Platform-dependent: this field only applies on joomla, magento2, standalone. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "items": {
+                "type": "integer"
+            },
+            "type": "array",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone"
+            ],
+            "x-configbox-property-type": "multiselect",
+            "x-configbox-references": {
+                "entity": null,
+                "property": "id",
+                "schema": null
+            }
+        },
+        "add_requirejs_onload": {
+            "default": 1,
+            "description": "Loading method for requirejs — \"Immediately\" leads to earlier readiness of JS functionality. \"At onload\" safeguards against problems with anonymous define modules.",
+            "enum": [
+                "0",
+                "1"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_access_company": {
+            "default": "everyone",
+            "description": "AI agents for company accounts — The same as `agent_access_personal`, for the members of an approved company account (a direct-customer company). Kept in the Commerce settings store (key `agent_access_company`). Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "everyone",
+                "none",
+                "on_request"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_access_partners": {
+            "description": "AI agents for sales partners — The same as `agent_access_personal`, for the people of an approved sales partner. Kept in the Commerce settings store (key `agent_access_partners`). Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "everyone",
+                "none",
+                "on_request"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_access_personal": {
+            "default": "everyone",
+            "description": "AI agents for personal accounts — What the decision whether an AI agent may act for a customer starts with, for customers who neither belong to an approved company account nor work for an approved sales partner: `everyone` (always allowed), `on_request` (not until a request is approved) or `none` (not allowed). The customer group (`agent_access`), the company or sales partner (`agent_access`) and the customer (`agent_use`) can each say otherwise; the most specific one that says something decides. Kept in the Commerce settings store (key `agent_access_personal`; before 3.8.95 `agent_access_mode` for everybody). Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "everyone",
+                "none",
+                "on_request"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_activity_retention_days": {
+            "default": 90,
+            "description": "Agent activity: days kept — How many days entries of the agent activity log are kept before the clean-up removes them. 0 keeps them for good. Default 90.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "agent_allow_anonymous": {
+            "default": "1",
+            "description": "Allow browsing without a customer account — Lets an assistant that is not signed in as anybody look at your catalog - products and their structure, priced exactly as your default customer group is allowed to see them (Customer Groups decides that, including whether prices are shown at all). It is READ-ONLY and always will be: everyone browsing anonymously shares one account, so configuring or using a cart would let them see each other's work. Turn this off to require a signed-in customer for everything.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "agent_card_payments": {
+            "default": 1,
+            "description": "Agent payments — `1` (default): ACP and UCP offer the payment handlers derived from the published payment providers that charge delegated credentials, and completing a checkout with one charges it. `0`: only invoice is offered. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "agent_connection_days": {
+            "default": 30,
+            "description": "Days a connection lasts — How long an assistant stays connected after the customer approves it. It renews quietly while in use, so this is really \"how long an unused connection survives before the customer has to approve it again\". The customer can always turn one off sooner from their account page. Must be at least 1; for one that effectively never lapses, use a large number such as 3650.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "agent_consent_note": {
+            "description": "Extra note on the consent screen — Shown to the customer on the screen where they approve an assistant, under the standard explanation of what it will be able to do. Leave empty for the standard text alone. This one is per language, because a customer reads it. Write one language per key, in the flat form `agent_consent_note_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 130,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "agent_enabled": {
+            "default": "1",
+            "description": "Let customers connect their own AI assistant — Opens this store to a customer's own AI assistant, which can then browse your catalog, configure products through your rules and fill that customer's cart. Turning it off closes the door for everyone: existing connections stop working on their next call, and no new one can be granted. It does not affect the assistant on your own configurator pages, nor an AI assistant you connect to the back office.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "agent_feedback_required": {
+            "default": "1",
+            "description": "Agent feedback before adding to the cart — Whether an AI agent has to say how configuring went before it adds a configuration to the cart or asks for a quote. `1` (default): the adding tools refuse a call without a `feedback` object (ease 1-5, foundWhatWasNeeded yes/partly/no, problems, missing, confidence 1-5). `0`: the argument is optional.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "agent_host_orders": {
+            "default": 0,
+            "description": "AI agents may place shop orders — Magento only. `1`: a quote an AI agent accepts becomes a Magento order by itself (at staff approval when agent orders are held), with `agent_host_payment_method` and `agent_host_shipping_method`; it needs both, and the customer a Magento account. `0` (default): the agent prepares a quote and the customer checks out in the shop. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on magento2. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "magento2"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "agent_host_payment_method": {
+            "default": "",
+            "description": "Payment method for agent orders — Magento only. The code of an enabled offline payment method (`purchaseorder`, `banktransfer`, `checkmo`, `cashondelivery`) used for orders AI agents place. The quote's customer reference becomes the purchase order number. Kept in the Commerce settings store. Platform-dependent: this field only applies on magento2. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "agent_host_orders": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "magento2"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_host_shipping_method": {
+            "default": "",
+            "description": "Shipping method for agent orders — Magento only. The carrier_method code (e.g. `flatrate_flatrate`) used for orders AI agents place. Kept in the Commerce settings store. Platform-dependent: this field only applies on magento2. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "agent_host_orders": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "magento2"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_house_rules": {
+            "description": "House rules for customers' assistants — Your own instructions, added to the briefing every connecting assistant receives - shop-specific facts, what to emphasise, what never to promise. One per line. Applies on top of the \"Advice for AI assistants\" you can set per product. Deliberately not per language: an assistant reads this, not a customer, and it applies your instructions whatever language it then speaks. Write \"answer in the customer's language\" here if that is what you want. A change reaches an assistant on its NEXT connection, not mid-conversation.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "agent_invoice_for": {
+            "default": "companies",
+            "description": "Invoice through agent commerce protocols — `companies` (default: company and sales partner accounts), `everyone`, or `nobody`. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "companies",
+                "everyone",
+                "nobody"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_journal_enabled": {
+            "default": "1",
+            "description": "Agent journal — Whether sessions of AI agents are journalled next to the visitor conversations: per connection and day the counts, the feedback, the problems the agent reported and the refused or failed calls the agent activity log did not keep. `1` (default) or `0`. Turned off, the tool `cbx_shop_report_problem` is refused and nothing is collected.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "agent_key_directories": {
+            "description": "Trusted agent key directories — https URLs of JWK sets (Web Bot Auth key directories, UCP profiles), one per line; {keyid} is replaced with the key id for a store with one address per key. Only these are fetched. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "agent_signatures": {
+                    "in": [
+                        "require",
+                        "verify"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "agent_log_detail_retention_days": {
+            "default": 14,
+            "description": "Agent activity: days the finest entries are kept — How many days the entries only the third recording choice writes (single configurator selections, previews, look-ups) are kept. 0 keeps them as long as the rest; never longer than the rest. Default 14.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "agent_log_level": {
+            "default": 2,
+            "description": "Agent activity: what is recorded — Which actions of AI agents are written to the agent activity log: 1 = what binds somebody (orders, quotes, approvals, account requests, deletions), 2 = also what changes something (default: the cart, configurations started, addresses, back-office records), 3 = everything, also each configurator selection and every look-up (product details, information, lists, the cart). What the lists then SHOW is chosen by each reader in their \"Show\" menu.",
+            "enum": [
+                "1",
+                "2",
+                "3"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_may_use_cart": {
+            "default": "1",
+            "description": "Assistants may use the customer's cart — With this off an assistant can still browse and configure, and tell the customer what a configuration costs, but adding to the cart and everything after it - quantities, copying a line, removing one, saving a cart - is withheld. The customer finishes in the shop themselves.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "agent_network_tokens": {
+            "default": 0,
+            "description": "Card network agent tokens — `1`: UCP offers a `<store>.network_token` handler when a published payment provider charges network tokens. `0` (default): not offered. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "agent_card_payments": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "agent_notify_emails": {
+            "description": "Recipients of AI agent requests and waiting agent orders (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `ai_agent` of `approval_recipients`, separated by line breaks; writing it sets the rows `ai_agent`, `agent_order` and `machine_access` (an address of no account is refused, 3.8.285). Empty: those of the row `default` are told. Kept for clients of before - use `approval_recipients`. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "agent_order_approval": {
+            "default": "auto",
+            "description": "Orders placed by AI agents — What happens to an order an AI agent places: `auto` - it is accepted like any order; `hold` - it waits as a quote until staff approve it. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "auto",
+                "hold"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_payment_terms": {
+            "default": "net_30",
+            "description": "Payment terms for agent commerce — `immediate`, `net_15`, `net_30` (default), `net_60` or `net_90`. Announced in ACP checkouts and as UCP payment terms; a longer term an agent asks for is refused. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "immediate",
+                "net_15",
+                "net_30",
+                "net_60",
+                "net_90"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_request_approver": {
+            "default": "staff",
+            "description": "Who decides requests to use an AI agent — Who is told about a request to use an AI agent and decides it: `staff` (default) - the recipients in `agent_notify_emails`; `manager` - the regional sales manager of the account's company (falls back to `staff` where the company has none or the manager has no e-mail address). Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "manager",
+                "staff"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "agent_signatures": {
+            "default": "off",
+            "description": "Agent signatures — `off` (default), `verify` (check signed requests, refuse bad ones, record the agent) or `require` (ACP and UCP checkouts need a valid RFC 9421 signature). Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "off",
+                "require",
+                "verify"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "ai_admin_enabled": {
+            "default": "0",
+            "description": "Enable the authoring assistant — Adds an assistant panel to every ConfigBox admin screen. Describe a product and it builds it - pages, questions, answers, rules and prices - showing each step and opening what it just changed. It writes to your live store immediately and there is no undo, so it is off until you switch it on. It also needs the Anthropic API key from the AI group above. Only users who may manage ConfigBox can see or use it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_admin_follow_along": {
+            "default": "1",
+            "description": "Let the assistant move your screen — While the assistant works, your admin screen follows it to whatever it has just built or changed, so you watch the work happen in the real interface instead of reading about it. Each step is listed with a link either way, and the panel has its own switch for this that you can flip mid-conversation.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_admin_max_tokens": {
+            "default": "8000",
+            "description": "Maximum reply length — In tokens, roughly three quarters of a word each. It caps ONE step of the assistant's work, not the whole job - and a step is a short plan plus the records it writes, so this needs far more room than a chat reply. Too low and a step is cut off before it produces anything, which ends the work with nothing done.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "ai_admin_model": {
+            "default": "claude-sonnet-5",
+            "description": "Model — Building a product is long work with many steps in a row. Smaller models lose the thread of a twenty-step build more often; the setting is here for simple catalogs and for trying.",
+            "enum": [
+                "",
+                "claude-haiku-4-5-20251001",
+                "claude-opus-5",
+                "claude-sonnet-5"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ai_admin_reach": {
+            "default": "catalog",
+            "description": "What the assistant may change — Deliberately narrower than what you can change by hand. Anyone who can open this panel could already edit a tax rate themselves; the point is that a conversation about building a product should not be one misread sentence away from doing so. Catalog covers everything the assistant exists for. Code calculations are outside all three - PHP the engine runs is not something a dropdown grants.",
+            "enum": [
+                "catalog",
+                "everything",
+                "store"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ai_admin_snapshot_keep": {
+            "default": "10",
+            "description": "Safety copies to keep per product — Before the assistant changes a product that already exists, it exports the whole product to a package you can import back. One is kept per conversation turn that touches the product, and older ones are deleted once there are more than this. Packages you exported yourself from the Product Transfer screen are never touched.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "ai_advisor_enabled": {
+            "default": "0",
+            "description": "Enable the configurator advisor — Shows the advisor panel on configurator pages, where it helps the visitor configure the product they are on - and on the cart, so a conversation is not abandoned when a configuration is added. It also needs an API key below - without one the panel stays hidden.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_analysis_model": {
+            "default": "claude-sonnet-5",
+            "description": "Model for the journal analysis — Used for the per-conversation lessons and the Insights reports. These run rarely and their quality decides what the team works on, so a bigger model than the chat one usually pays off.",
+            "enum": [
+                "claude-haiku-4-5-20251001",
+                "claude-opus-5",
+                "claude-sonnet-5"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ai_api_key": {
+            "default": "",
+            "description": "Anthropic API key — The Claude API key of the AI assistants. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "ai_auto_analyze": {
+            "default": "1",
+            "description": "Analyse finished conversations — Lets the scheduled task write the lessons-learned review (one API call per conversation). Turn off to analyse only on demand from the journal.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_catalog_advisor_enabled": {
+            "default": "0",
+            "description": "Enable the product finder on product list pages — Shows the advisor panel on product list pages, where it helps the visitor work out WHICH product suits them and then takes them to its configurator or adds it to the cart. It knows your whole catalog, not just the products on the list being viewed. Uses the same key, model and persona as the setting above; needs an API key either way.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_contact_catalog_email": {
+            "default": "",
+            "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_catalog_name": {
+            "default": "",
+            "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_developers_email": {
+            "default": "",
+            "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_developers_name": {
+            "default": "",
+            "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_product_owner_email": {
+            "default": "",
+            "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_product_owner_name": {
+            "default": "",
+            "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_team_email": {
+            "default": "",
+            "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_team_name": {
+            "default": "",
+            "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_vendor_email": {
+            "default": "",
+            "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_contact_vendor_name": {
+            "default": "",
+            "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_greeting": {
+            "description": "Greeting — The first message in the panel, in each language you run. Leave empty for the built-in greeting, which is already translated. Write one language per key, in the flat form `ai_greeting_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 131,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "ai_house_rules": {
+            "description": "House rules for the assistant — Your own instructions, added to the assistant's briefing - shop-specific facts, what to emphasise, what never to promise. One per line.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_journal_enabled": {
+            "default": "1",
+            "description": "Keep the diagnostic journal — Records every conversation with its reasoning, actions and outcomes for the Chat Advisor journal. Turning it off blinds the journal and the lessons-learned analysis.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_journal_retention_days": {
+            "default": "0",
+            "description": "Delete journalled conversations after (days) — The journal stores what visitors typed, so it should not be kept forever. Conversations older than this are deleted, with their turns and events, when the scheduled analysis runs. 0 keeps everything, which is the default so nothing is ever deleted without being asked for.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_journal_to_file": {
+            "default": "0",
+            "description": "Also write the journal to a log file — The journal lives in the database; this additionally mirrors each turn into custom_chatadvisor.log for grepping. Off by default.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_may_add_to_cart": {
+            "default": "1",
+            "description": "Assistant may add the configuration to the cart — With this off the assistant advises and selects, but the visitor completes the purchase themselves.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_may_drive_page": {
+            "default": "1",
+            "description": "Assistant may navigate the configurator — Lets the assistant switch configurator pages and scroll to a question - useful when a visitor asks to be shown something.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_may_edit_cart": {
+            "default": "1",
+            "description": "Assistant may change the cart — Lets the assistant change a line item's quantity, remove it, copy it, or reopen it for editing when the visitor asks - the same things the buttons on the cart page do. It always asks before removing anything, and it can never touch a cart that has become an order.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_model": {
+            "default": "claude-sonnet-5",
+            "description": "Model — Smaller models are cheaper and faster; larger ones follow instructions more reliably and give better advice.",
+            "enum": [
+                "claude-haiku-4-5-20251001",
+                "claude-opus-5",
+                "claude-sonnet-5"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ai_persona": {
+            "default": "advisor",
+            "description": "Persona — How the assistant carries itself: a neutral advisor, a sales agent that moves towards the purchase, or a technical consultant.",
+            "enum": [
+                "advisor",
+                "consultant",
+                "sales"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ai_rate_limit_per_hour": {
+            "default": 60,
+            "description": "Messages per visitor per hour — A lid on API spend. A visitor who reaches it is asked to wait a while.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "ai_vendor_relay": {
+            "default": "0",
+            "description": "Send vendor recommendations to the software vendor — After each analysis run, sends the recommendations addressed to the software vendor - feature proposals and capability gaps, including the visitor quotes that back them - to the endpoint below. Each send also names this site's address and its usage totals (orders, conversations, products), so the vendor can weigh a request against the size of the shop. This helps the vendor build what your visitors actually asked for. Off by default; nothing leaves this site until you turn it on.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_vendor_relay_url": {
+            "default": "https://insights.rovexo.com",
+            "description": "Vendor endpoint URL — Where the vendor recommendations are sent - an https:// address. Leave at the default unless the vendor tells you otherwise.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ai_vendor_relay_verbatim": {
+            "default": "1",
+            "description": "Include the visitor quotes — Sends the visitors' own words alongside each recommendation - what someone actually typed when they hit the gap, and the question that sums it up. Without them the vendor still gets the recommendation and the numbers behind it, but not the wording that makes the case. Turn this off if your privacy policy does not cover sharing customer wording with the software vendor; recommendations already sent are then sent again without it, which replaces the wording the vendor holds.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "alternate_shipping_preset": {
+            "default": 0,
+            "description": "Show delivery address fields by default — Choose yes to show delivery address form by default, customers can select -same as billing- to hide it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "ap2_enabled": {
+            "default": 0,
+            "description": "AP2 checkout mandates — `1`: UCP checkouts carry ap2.merchant_authorization and completing needs ap2.checkout_mandate (AP2 v0.2). `0` (default): no mandates. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "ucp_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "approval_recipients": {
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "users": {
+                        "type": "array",
+                        "items": {
+                            "type": [
+                                "number",
+                                "string"
+                            ]
+                        }
+                    }
+                }
+            },
+            "description": "Row => the accounts that decide it. Rows: `default` (every kind that names nobody of its own) and the kinds of approval (sales_partner, direct_customer, company_change, ai_agent, machine_access, agent_order). `users`: platform user ids - any account of the site; being listed lets the account decide and puts it into the website group for approvers. Groups and e-mail addresses are not accepted (since 3.8.285). The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "object",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "approvalrecipients"
+        },
+        "b2b_show_gross": {
+            "default": 0,
+            "description": "Show gross prices to B2B customers too — Whether customer groups in B2B mode see gross prices too (`1`) or net prices with the tax added on top (`0`, the default). B2C groups always see gross prices. Decides the displayed price everywhere, including `formatted` in the runtime API. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "bom_email_status": {
+            "default": 0,
+            "description": "Materials list email status — The order status at which the shop manager notification carries the materials list as CSV attachments; 0 for never.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "bom_push_status": {
+            "default": 0,
+            "description": "Materials push status — The order status at which the frozen materials list is pushed to every part source that can take orders; 0 for manual pushes only.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "company_accounts_mode": {
+            "description": "Company accounts for direct customers — How a customer who buys for themselves gets a company account: `open` lets any signed-in customer set one up at once, `request` makes them apply and wait for staff to approve the request in the Account requests queue. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "open",
+                "request"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "customers_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "company_request_notify_emails": {
+            "description": "Recipients of new company account requests (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `direct_customer` of `approval_recipients`, separated by line breaks; writing it sets that row (an address of no account is refused, 3.8.285). Empty: those of the row `default` are told. Kept for clients of before - use `approval_recipients`. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "company_accounts_mode": {
+                    "in": [
+                        "request"
+                    ]
+                },
+                "customers_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "configurator_requires_login": {
+            "default": 0,
+            "description": "Configurator for signed-in customers only — Choose yes to let only signed-in customers use the configurator. A guest sees a note asking them to sign in instead of the configurator, and the configurator endpoints refuse a guest. Staff in the admin area are never affected.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "continue_list_id": {
+            "description": "Product List for continue shopping — Choose a product list to which customers go when they click continue shopping links. Optional: send null to clear it (not 0 — these are real foreign keys). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product-list",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product-list.json"
+            }
+        },
+        "customer_webhooks": {
+            "default": 1,
+            "description": "Customer webhooks — Whether customers and sales partner people may register their own webhooks (AI agents tab, /cbx-api/v1/my/webhooks). `1` (default) or `0`. Needs the account to be allowed AI agents and API keys too. Off, their webhooks get no deliveries and none can be added. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "customer_webhooks_max": {
+            "default": 5,
+            "description": "Customer webhooks per person — How many webhooks one customer or sales partner person may have, 1 to 50. Default 5. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "customer_webhooks": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "customers_enabled": {
+            "default": 1,
+            "description": "Direct customers enabled — Whether the store sells to direct customers - people and companies who buy for themselves, not through a sales partner (`1`) - or through its sales partners only (`0`). Switched off, company accounts are neither set up nor requested any more and the storefront stops offering to open a customer account; existing customers, their companies, quotes and orders stay as they are. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "customers_may_switch_currency": {
+            "default": 1,
+            "description": "Customers may switch currency — Whether the storefront offers the currency switcher. Off, a signed-in customer sees their preferred currency (company first, then account) and everybody else the default currency.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "default_country_id": {
+            "description": "Default Country — Choose the country a new customer should have, when automatic determination failed or is not available. Optional: send null to clear it (not 0 — these are real foreign keys). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "country",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+            }
+        },
+        "default_customer_group_id": {
+            "description": "Default Customer Group — Choose the customer group a new customer should be put in. Optional: send null to clear it (not 0 — these are real foreign keys). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": null,
+                "property": "id",
+                "schema": null
+            }
+        },
+        "disable_delivery": {
+            "default": 0,
+            "description": "Disable Shipping — Choose yes to disable shipping functionality in the system. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "enable_geolocation": {
+            "default": 0,
+            "description": "Enable IP Geolocation tracking — Whether a new visitor's city, postal code and country are preset from their IP address (through the service in `geolocation_type`), so taxes and delivery can be estimated before they enter an address. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "enable_invoicing": {
+            "default": "1",
+            "description": "Enable Invoicing — Choose yes to offer invoices for download by the customer in the customer account page. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "enable_performance_tracking": {
+            "default": 0,
+            "description": "Enable profiling for selection XHR calls — Choose yes to display various analytical information in the JSON response of configurator selection XHR calls. Do not leave it activated on production sites for performance and security reasons.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "enable_reviews_products": {
+            "default": 0,
+            "description": "Reviews for Products — Choose yes to to let customers review products. You can override this setting for selected products at the product edit screen. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "explicit_agreement_rp": {
+            "default": 0,
+            "description": "Explicit agreement to refund policy — Choose yes to let the customer agree to the refund policy before placing an order. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "explicit_agreement_terms": {
+            "default": 0,
+            "description": "Explicit agreement to terms — Choose yes to let the customer agree to the terms and conditions before placing an order. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "ga_behavior_offline_psps": {
+            "default": "conversion_when_paid",
+            "description": "Conversion tracking for offline payments — <p><b>You can disregard this if you do not use bank transfer or cash on delivery as payment method.</b></p><p>CBX tracks a conversion and transaction once a payment was recorded. If you use an offline payment method like \"Bank Transfer\" there is no near-immediate payment recording.</p><p>You can choose to track conversion and transaction once the customer clicked \"Buy Now\" in the checkout. Caveat is that customers may change their minds and actually never pay - distorting statistics.</p><p>Alternatively, you can have the system track the conversion and transaction when you manually change the order status to \"paid\". Caveat is that your transaction will be recorded and shown in GA, but the conversion in checkout behavior will not show up unless you mark the order as paid within the standard 30 minutes Google Analytics user session time.</p><p>This is due to limitations in GA and may or may not be addressed by Google in the future. Once a better method becomes available, we will start using it.</p>. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "conversion_when_ordered",
+                "conversion_when_paid"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "use_ga_ecommerce": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "ga_property_id": {
+            "description": "Property Tracking ID — Enter the Property Tracking ID. It is the ID usually starting with UA - you find this ID in the GA admin panel at the property under \"Property Settings\". Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "use_ga_ecommerce": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "geolocation_type": {
+            "default": 0,
+            "description": "Geolocation Service Type — Local - use local file. WebService - use MaxMind Web Service. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "maxmind_geoip2_db",
+                "maxmind_geoip2_web"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "google_pay_merchant_id": {
+            "description": "Google Pay merchant ID — The merchant id announced in the UCP com.google.pay handler (merchant_info.merchant_id). Optional in test mode. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "agent_card_payments": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 1,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "intervals": {
+            "default": 24,
+            "description": "Maintenance Intervals — Intervals to run the maintenance scripts",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "invitation_validity_days": {
+            "default": 7,
+            "description": "Invitation validity in days — How many days the link of a newly sent invitation works, 1 to 90. Invitations already sent keep the expiry they were sent with. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "invoice_generation": {
+            "default": 0,
+            "description": "Invoice Generation — Automatic means that the system generates the invoice and offers it as soon as the order has the status PAID. Automatic after Clearance means that the shop manager has to set clearance in the order details page for the order. After Manual Upload means that the shop manager uploads a PDF before the invoice is offered. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "invoice_number_prefix": {
+            "default": "",
+            "description": "Invoice Number Prefix — A text that is prepended to the invoice number. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "invoice_number_start": {
+            "default": "1",
+            "description": "Invoice Number Start — The invoice number the system should start with. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "invoice_payment_days": {
+            "default": "0",
+            "description": "Invoice payment term in days — Days between the invoice date and the due date printed on an invoice of an order that is not paid yet. `0` prints no due date: the invoice asks for payment on receipt. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "label_assignment_custom_1": {
+            "default": "",
+            "description": "Label for custom answer field 1 — The name of the answer custom field 1 (`assignment_custom_1`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_assignment_custom_2": {
+            "default": "",
+            "description": "Label for custom answer field 2 — The name of the answer custom field 2 (`assignment_custom_2`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_assignment_custom_3": {
+            "default": "",
+            "description": "Label for custom answer field 3 — The name of the answer custom field 3 (`assignment_custom_3`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_assignment_custom_4": {
+            "default": "",
+            "description": "Label for custom answer field 4 — The name of the answer custom field 4 (`assignment_custom_4`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_option_custom_1": {
+            "default": "",
+            "description": "Label for custom global answer field 1 — The name of the global answer custom field 1 (`option_custom_1`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_option_custom_2": {
+            "default": "",
+            "description": "Label for custom global answer field 2 — The name of the global answer custom field 2 (`option_custom_2`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_option_custom_3": {
+            "default": "",
+            "description": "Label for custom global answer field 3 — The name of the global answer custom field 3 (`option_custom_3`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_option_custom_4": {
+            "default": "",
+            "description": "Label for custom global answer field 4 — The name of the global answer custom field 4 (`option_custom_4`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_option_custom_5": {
+            "default": "",
+            "description": "Label for custom global answer field 5 — The name of the global answer custom field 5 (`option_custom_5`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_option_custom_6": {
+            "default": "",
+            "description": "Label for custom global answer field 6 — The name of the global answer custom field 6 (`option_custom_6`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_product_custom_1": {
+            "default": "",
+            "description": "Label for product custom field 1 — The name of the product custom field 1 (`product_custom_1`) in the product form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_product_custom_2": {
+            "default": "",
+            "description": "Label for product custom field 2 — The name of the product custom field 2 (`product_custom_2`) in the product form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_product_custom_3": {
+            "default": "",
+            "description": "Label for product custom field 3 — The name of the product custom field 3 (`product_custom_3`) in the product form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_product_custom_4": {
+            "default": "",
+            "description": "Label for product custom field 4 — The name of the product custom field 4 (`product_custom_4`) in the product form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_product_custom_5": {
+            "default": "",
+            "description": "Label for product custom field 5 — The name of the product custom field 5 (`product_custom_5`) in the product form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_product_custom_6": {
+            "default": "",
+            "description": "Label for product custom field 6 — The name of the product custom field 6 (`product_custom_6`) in the product form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_question_custom_1": {
+            "default": "",
+            "description": "Label for question custom field 1 — The name of the question custom field 1 (`question_custom_1`) in the question form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_question_custom_2": {
+            "default": "",
+            "description": "Label for question custom field 2 — The name of the question custom field 2 (`question_custom_2`) in the question form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_question_custom_3": {
+            "default": "",
+            "description": "Label for question custom field 3 — The name of the question custom field 3 (`question_custom_3`) in the question form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_question_custom_4": {
+            "default": "",
+            "description": "Label for question custom field 4 — The name of the question custom field 4 (`question_custom_4`) in the question form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_question_custom_translatable_1": {
+            "default": "",
+            "description": "Label for question custom field 5 — The name of the translatable question custom field 1 (`question_custom_translatable_1`) in the question form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "label_question_custom_translatable_2": {
+            "default": "",
+            "description": "Label for question custom field 6 — The name of the translatable question custom field 2 (`question_custom_translatable_2`) in the question form. Empty keeps the field under its generic name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "labelexpiry": {
+            "default": 28,
+            "description": "Old Alias Lifetime — How long old aliases should be remembered. Recommended time is the interval of search engine indexings. If you are not sure, use 21 days.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "language_tag": {
+            "description": "Shop Manager default language — Choose a language that is used when the language for the shop manager cannot be determined. For instance for email notifications. Optional: send null to clear it (not 0 — these are real foreign keys). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": null,
+                "property": "tag",
+                "schema": null
+            }
+        },
+        "license_manager_satellites": {
+            "default": "licenses.configbox.at",
+            "description": "License Manager Satellites — Part of the licence check. Leave as shipped.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "login_page": {
+            "default": "configbox",
+            "description": "Sign-in page — Which page customers are sent to when they need to sign in: `configbox` is ConfigBox's own sign-in page (view user, layout login), which signs into the host platform too; `platform` is the host platform's own login page (Joomla com_users, WordPress wp-login, Magento customer login). Every login link, login redirect and LOGIN_REQUIRED answer follows it. A platform without a login page of its own always uses ConfigBox's. Platform-dependent: this field only applies on joomla, magento2, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "configbox",
+                "platform"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "manager_may_commission": {
+            "description": "Regional sales managers may: commission — Whether a back-office user who is a regional sales manager may change a sales partner's own commission, on its record and per product (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "manager_may_conditions": {
+            "description": "Regional sales managers may: conditions — Whether a back-office user who is a regional sales manager may change a sales partner's customer group, quote pricing, whether it may place orders and whether it must name its customers (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "manager_may_invite": {
+            "description": "Regional sales managers may: invite — Whether a back-office user who is a regional sales manager may send, re-send and withdraw invitations into a sales partner's account (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "manager_may_overage": {
+            "description": "Regional sales managers may: overage — Whether a back-office user who is a regional sales manager may change the share of the overage a sales partner keeps, on its record and per product (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "manager_may_release_prices": {
+            "description": "Regional sales managers may: release prices — Whether a back-office user who is a regional sales manager may release the prices of a quote that waits for them (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "manager_may_requests": {
+            "description": "Regional sales managers may: requests — Whether a back-office user who is a regional sales manager may approve and decline account requests (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "manager_may_security_reset": {
+            "description": "Regional sales managers may: security reset — Whether a back-office user who is a regional sales manager may reset the second sign-in step (authenticator apps, backup codes, passkeys) of a sales partner's people; off by default (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "manager_may_status": {
+            "description": "Regional sales managers may: status — Whether a back-office user who is a regional sales manager may suspend a sales partner and set it active again (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "manager_may_territories": {
+            "description": "Regional sales managers may: territories — Whether a back-office user who is a regional sales manager may assign and remove a sales partner's territories (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "maxmind_license_key": {
+            "description": "MaxMind licence key — The key the store downloads the MaxMind GeoLite2 database with. Accepted on writes, never returned; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "maxmind_user_id": {
+            "description": "MaxMind User ID — Enter your MaxMind user ID (account ID) here. It identifies your account for the GeoIP City/ISP/Organization Webservice, alongside the licence key below. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "newsletter_preset": {
+            "default": 0,
+            "description": "Preselect newsletter opt-in — Choose yes to preselect the newsletter opt-in on any forms in the system. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "page_nav_block_on_missing_selections": {
+            "default": 0,
+            "description": "Block continuing if selections are missing — Choose yes to disable the next and finish button if there are required unselected questions on the configurator page. This setting can be overridden for each configuration page.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "page_nav_cart_button_last_page_only": {
+            "default": 0,
+            "description": "Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "page_nav_show_buttons": {
+            "default": 1,
+            "description": "Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "page_nav_show_tabs": {
+            "default": 0,
+            "description": "Show page navigation using tabs — Choose yes to show page tabs above the page questions.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_application_fields": {
+            "additionalProperties": {
+                "type": "string",
+                "enum": [
+                    "required",
+                    "optional",
+                    "hidden"
+                ]
+            },
+            "description": "Company field name => required | optional | hidden. A field left out follows its default; the company name is always required. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "object",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "partnerapplicationfields"
+        },
+        "partner_area_list_id": {
+            "description": "Partner area product list — The id of the product list the partner area's \"Configure a product\" button leads to; 0 for none, which leaves the button out. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "partner_colleague_approval": {
+            "description": "Approve colleagues invited by a supervisor — Whether somebody a sales partner's supervisor invited joins at once on accepting (`0`, default) or waits under Account requests for the store's approval (`1`). Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_commission_percent": {
+            "description": "Store-wide partner commission (percent) — The commission a sales partner earns on the net value of what it sells at the store's prices, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "partner_customer_disclosure": {
+            "description": "Partner customer disclosure — Whether a sales partner's quote or order has to name the customer it is for: `required` or `optional`. A partner company can override this on its own record. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "optional",
+                "required"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "partner_employee_visibility": {
+            "description": "What a sales partner's employees see — The store's default for what a sales partner's employees (not its supervisors) see: `own` (the quotes and orders they raised or bought themselves) or `all` (every document of the partner). Default `own`. A partner company overrides it with `employee_visibility`. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "all",
+                "own"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "partner_line_prices": {
+            "description": "Sales partners may change prices for their customers — The store's word on whether sales partners may set what they charge their customers per quote line (`1`) or not (`0`). Default `1`. A customer group (`partner_line_prices` of the group) and a sales partner company (`partner_line_prices`) can say `allow` or `deny` instead; the most specific level that is not `inherit` decides. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_notify_emails": {
+            "description": "Recipients of new partner account requests (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `default` of `approval_recipients`, separated by line breaks; writing it sets that row - each address becomes the account with that address, an address of no account is refused (3.8.285). Kept for clients of before - use `approval_recipients`. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "partner_overage_percent": {
+            "description": "Store-wide partner share of the overage (percent) — The share a sales partner keeps of what it sells for above the store's price, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "partner_territories_enabled": {
+            "description": "Sales territories enabled — Whether sales partners are assigned territories - countries, or single states and provinces (`1`) - or not (`0`). Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_welcome_auto": {
+            "description": "Send the partner welcome e-mail on approval — Whether the welcome e-mail goes out by itself when a company is approved as a sales partner (`1`), or only when staff send it from the company record (`0`). Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_welcome_texts": {
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "subject": {
+                        "type": "string",
+                        "description": "The e-mail's subject line. Empty sends the built-in subject."
+                    },
+                    "body": {
+                        "type": "string",
+                        "description": "The e-mail's text. Empty sends the built-in text."
+                    }
+                }
+            },
+            "description": "Language tag (e.g. en-GB) => the welcome e-mail in that language. An empty subject or body sends the built-in text. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "object",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "partnerwelcometexts"
+        },
+        "partners_enabled": {
+            "default": 1,
+            "description": "Sales partners enabled — Whether the store works with sales partners at all (`1`) or not (`0`). Switched off, nobody can apply, the partner screens and tools are withheld, and what is stored about partners is kept. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_recurring_expand_categories": {
+            "default": 2,
+            "description": "Expand Configurator Pages — Whether the page groups in the overview of the recurring prices start opened. The store default; a product can decide otherwise.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_recurring_show_cart_button": {
+            "default": 0,
+            "description": "Show cart button — Whether the overview of the recurring prices carries its own add-to-cart button. The store default; a product can decide otherwise. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_recurring_show_categories": {
+            "default": 1,
+            "description": "Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_recurring_show_overview": {
+            "default": 1,
+            "description": "Show overview — Whether the configurator page shows the price overview of the recurring prices at all. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_recurring_show_prices": {
+            "default": 1,
+            "description": "Show Prices — Whether the overview of the recurring prices shows prices, or only lists what was selected. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_recurring_show_questionprices": {
+            "default": 1,
+            "description": "Show question prices — Whether the overview of the recurring prices shows a price per question. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_recurring_show_questions": {
+            "default": 1,
+            "description": "Show questions — Whether the overview of the recurring prices names the question of each selection. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_recurring_show_taxes": {
+            "default": 0,
+            "description": "Show taxes — Whether the overview of the recurring prices shows the tax lines. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_regular_expand_categories": {
+            "default": 2,
+            "description": "Expand Configurator Pages — Whether the page groups in the overview of the one-off (regular) prices start opened. The store default; a product can decide otherwise.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_show_cart_button": {
+            "default": 0,
+            "description": "Show cart button — Whether the overview of the one-off (regular) prices carries its own add-to-cart button. The store default; a product can decide otherwise. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_regular_show_categories": {
+            "default": 1,
+            "description": "Show Configurator Pages — Whether the overview of the one-off (regular) prices groups its lines by configurator page. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_regular_show_overview": {
+            "default": 1,
+            "description": "Show overview — Whether the configurator page shows the price overview of the one-off (regular) prices at all. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_regular_show_prices": {
+            "default": 1,
+            "description": "Show Prices — Whether the overview of the one-off (regular) prices shows prices, or only lists what was selected. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_regular_show_questionprices": {
+            "default": 1,
+            "description": "Show question prices — Whether the overview of the one-off (regular) prices shows a price per question. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_regular_show_questions": {
+            "default": 1,
+            "description": "Show questions — Whether the overview of the one-off (regular) prices names the question of each selection. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_regular_show_taxes": {
+            "default": 0,
+            "description": "Show taxes — Whether the overview of the one-off (regular) prices shows the tax lines. The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_show_delivery_options": {
+            "default": 0,
+            "description": "Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. The store default; a product can decide otherwise. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_show_net_in_b2c": {
+            "default": 0,
+            "description": "Show net in B2C mode — Whether the price overview shows net amounts as well in a store that shows gross prices (B2C mode). The store default; a product can decide otherwise.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_show_payment_options": {
+            "default": 0,
+            "description": "Show payment option — Whether the price overview shows the payment line. The store default; a product can decide otherwise. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "pm_show_regular_first": {
+            "default": 1,
+            "description": "Overview to show first — The order in which to show the 2 overviews.",
+            "enum": [
+                "0",
+                "1"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "product_key": {
+            "description": "Licence key — The ConfigBox licence key of this store. Accepted on writes, never returned; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "punchout_host_orders": {
+            "default": 0,
+            "description": "Purchase orders from purchasing systems become shop orders — Magento only. `1`: a cXML OrderRequest for a PunchOut cart becomes a Magento order, with `punchout_host_payment_method` and `punchout_host_shipping_method`; it needs both. `0` (default): an OrderRequest is answered 450. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on magento2. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "magento2"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "punchout_host_payment_method": {
+            "default": "",
+            "description": "Payment method for purchase orders — Magento only. The code of an enabled offline payment method used for the orders purchasing systems send; with `purchaseorder` the order number of the purchasing system is the purchase order number. Kept in the Commerce settings store. Platform-dependent: this field only applies on magento2. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "punchout_host_orders": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "magento2"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "punchout_host_shipping_method": {
+            "default": "",
+            "description": "Shipping method for purchase orders — Magento only. The carrier_method code (e.g. `freeshipping_freeshipping`) used for the orders purchasing systems send. Its cost comes on top of the purchase order's total. Kept in the Commerce settings store. Platform-dependent: this field only applies on magento2. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "punchout_host_orders": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "magento2"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "quote_own_line_prices": {
+            "default": 1,
+            "description": "Approvers and staff may set their own line prices — Whether pricers, approvers and back-office users may set their own unit price on quote lines and a quote discount (`1`) or quotes always keep the calculated (list) prices (`0`). Default `1`. The list price is kept on each line either way. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "quote_pricers": {
+            "description": "Platform user ids of the accounts that price requested quotes - any account of the site; being listed lets the account price quotes and puts it into the website group for quote pricing. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "items": {
+                "type": "number"
+            },
+            "type": "array",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "quotepricers"
+        },
+        "quote_pricers_mode": {
+            "default": "manager",
+            "description": "Who prices requested quotes — Who is told about a quote that waits for prices (manual pricing): `manager` = the regional sales manager of the quote's sales partner when they may price quotes, else (and for quotes without a sales partner) the accounts in `quote_pricers`; `accounts` = always the accounts in `quote_pricers`. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "accounts",
+                "manager"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "quote_pricing_mode": {
+            "default": "auto",
+            "description": "Quote pricing mode — How a new quote gets its prices: `auto` (automatic pricing) shows the calculated prices to the customer at once, `on_request` (manual pricing) withholds them until staff set and release them on the quote. A sales partner company can override this on its own record. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "auto",
+                "on_request"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "quote_validity_days": {
+            "default": 30,
+            "description": "Quote validity in days — How many days a newly issued quote stays valid, 1 to 3650. Existing quotes keep the expiry date they were issued with. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "recommendation_recipients": {
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "users": {
+                        "type": "array",
+                        "items": {
+                            "type": [
+                                "number",
+                                "string"
+                            ]
+                        }
+                    }
+                }
+            },
+            "description": "Audience => the accounts that get its recommendations. Audiences: catalog, product-owner, developers, team (the software vendor's go to the Insights Hub relay, not to people). `users`: platform user ids - any account of the site. Writing replaces the whole map. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched.",
+            "type": "object",
+            "x-configbox-property-type": "recommendationrecipients"
+        },
+        "recommendation_supervised": {
+            "default": "0",
+            "description": "Recommendations go through a supervisor — 1: new recommendations go to `recommendation_supervisor` only, who dismisses or assigns them (with a deadline) and completes what is ready for review. 0: each audience's accounts in `recommendation_recipients` get theirs directly. Needs a supervisor to take effect.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "recommendation_supervisor": {
+            "description": "A platform user id - any account of the site; 0 or empty for nobody. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched.",
+            "type": [
+                "number",
+                "string"
+            ],
+            "x-configbox-applies-when": {
+                "recommendation_supervised": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "account"
+        },
+        "recommendation_vendor_reviewer": {
+            "description": "A platform user id - any account of the site; 0 or empty for nobody. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched.",
+            "type": [
+                "number",
+                "string"
+            ],
+            "x-configbox-applies-when": {
+                "ai_vendor_relay": {
+                    "not": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "account"
+        },
+        "review_notification_email": {
+            "default": "",
+            "description": "Review notification email address — The system sends a notification to this email address when a new review was created. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "selections_shown_limit": {
+            "description": "Selections shown before \"Show all\" — How many of a line's selections quote, order and cart pages show before a \"Show all\" button reveals the rest, 0 to 999 (6 until it is set); 0 shows every selection. Mails show the same number and name how many more there are; PDF documents always list every selection. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "send_invoice": {
+            "default": "1",
+            "description": "Send invoice via email — Choose yes to send the invoice to the customer via email. The email is sent as soon as the invoice is released. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "show_configuration_code": {
+            "default": 0,
+            "description": "Show configuration codes on documents — Whether quote, order and invoice PDFs and the order overview in e-mails print each line's configuration code - the product's configuration code pattern filled from the selections and frozen with the line (`1`) - or not (`0`). Lines of products without a pattern have no code either way.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "show_conversion_table": {
+            "default": 0,
+            "description": "Display conversion table — Choose yes to display a currency conversion table below the currency module. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "show_recurring_login_cart": {
+            "default": 1,
+            "description": "Show recurring customer login — Choose yes to show a login form in forms for quotation requests and save order forms. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "signin_second_step_company": {
+            "default": "optional",
+            "description": "Second sign-in step: company — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. Members of a direct customer's company account. Default `optional`. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "optional",
+                "recommended",
+                "required"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "signin_second_step_partner": {
+            "default": "optional",
+            "description": "Second sign-in step: partner — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. People of a sales partner. Default `optional`. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "optional",
+                "recommended",
+                "required"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "signin_second_step_personal": {
+            "default": "optional",
+            "description": "Second sign-in step: personal — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. Every other customer account. Default `optional`. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "optional",
+                "recommended",
+                "required"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "signin_second_step_staff": {
+            "default": "recommended",
+            "description": "Second sign-in step: staff — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. Back-office users signing in on the storefront. Default `recommended`. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "optional",
+                "recommended",
+                "required"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "sku_in_order_record": {
+            "default": 0,
+            "description": "Show SKU in checkout record — Choose yes to show the product SKU and SKUs of selected options in the checkout page, order overview in notification emails and the shop manager order overview. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "structureddata": {
+            "default": 1,
+            "description": "Show Structured Data on Shop-Pages — Structured Data helps search engines to understand your products better and can improve your ranking and presentation in search engine results. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "structureddata_in": {
+            "default": "configurator",
+            "description": "Where should the system show product structured data — According to best practices, each product's structured data should be shown on one central page. This is to give clarity what the most relevant URL for each product is. Choose here to either show the structured data on configurator pages or product detail pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "configurator",
+                "product"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "structureddata": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "timezone_default": {
+            "default": "",
+            "description": "Default time zone — IANA time zone name (e.g. `Europe/Vienna`) times are shown in when nothing about the reader decides it, and for e-mails to the store. Empty: the website's own zone. Stored times are always UTC.",
+            "enum": [
+                "",
+                "Africa/Abidjan",
+                "Africa/Accra",
+                "Africa/Addis_Ababa",
+                "Africa/Algiers",
+                "Africa/Asmara",
+                "Africa/Bamako",
+                "Africa/Bangui",
+                "Africa/Banjul",
+                "Africa/Bissau",
+                "Africa/Blantyre",
+                "Africa/Brazzaville",
+                "Africa/Bujumbura",
+                "Africa/Cairo",
+                "Africa/Casablanca",
+                "Africa/Ceuta",
+                "Africa/Conakry",
+                "Africa/Dakar",
+                "Africa/Dar_es_Salaam",
+                "Africa/Djibouti",
+                "Africa/Douala",
+                "Africa/El_Aaiun",
+                "Africa/Freetown",
+                "Africa/Gaborone",
+                "Africa/Harare",
+                "Africa/Johannesburg",
+                "Africa/Juba",
+                "Africa/Kampala",
+                "Africa/Khartoum",
+                "Africa/Kigali",
+                "Africa/Kinshasa",
+                "Africa/Lagos",
+                "Africa/Libreville",
+                "Africa/Lome",
+                "Africa/Luanda",
+                "Africa/Lubumbashi",
+                "Africa/Lusaka",
+                "Africa/Malabo",
+                "Africa/Maputo",
+                "Africa/Maseru",
+                "Africa/Mbabane",
+                "Africa/Mogadishu",
+                "Africa/Monrovia",
+                "Africa/Nairobi",
+                "Africa/Ndjamena",
+                "Africa/Niamey",
+                "Africa/Nouakchott",
+                "Africa/Ouagadougou",
+                "Africa/Porto-Novo",
+                "Africa/Sao_Tome",
+                "Africa/Tripoli",
+                "Africa/Tunis",
+                "Africa/Windhoek",
+                "America/Adak",
+                "America/Anchorage",
+                "America/Anguilla",
+                "America/Antigua",
+                "America/Araguaina",
+                "America/Argentina/Buenos_Aires",
+                "America/Argentina/Catamarca",
+                "America/Argentina/Cordoba",
+                "America/Argentina/Jujuy",
+                "America/Argentina/La_Rioja",
+                "America/Argentina/Mendoza",
+                "America/Argentina/Rio_Gallegos",
+                "America/Argentina/Salta",
+                "America/Argentina/San_Juan",
+                "America/Argentina/San_Luis",
+                "America/Argentina/Tucuman",
+                "America/Argentina/Ushuaia",
+                "America/Aruba",
+                "America/Asuncion",
+                "America/Atikokan",
+                "America/Bahia",
+                "America/Bahia_Banderas",
+                "America/Barbados",
+                "America/Belem",
+                "America/Belize",
+                "America/Blanc-Sablon",
+                "America/Boa_Vista",
+                "America/Bogota",
+                "America/Boise",
+                "America/Cambridge_Bay",
+                "America/Campo_Grande",
+                "America/Cancun",
+                "America/Caracas",
+                "America/Cayenne",
+                "America/Cayman",
+                "America/Chicago",
+                "America/Chihuahua",
+                "America/Ciudad_Juarez",
+                "America/Costa_Rica",
+                "America/Coyhaique",
+                "America/Creston",
+                "America/Cuiaba",
+                "America/Curacao",
+                "America/Danmarkshavn",
+                "America/Dawson",
+                "America/Dawson_Creek",
+                "America/Denver",
+                "America/Detroit",
+                "America/Dominica",
+                "America/Edmonton",
+                "America/Eirunepe",
+                "America/El_Salvador",
+                "America/Fort_Nelson",
+                "America/Fortaleza",
+                "America/Glace_Bay",
+                "America/Goose_Bay",
+                "America/Grand_Turk",
+                "America/Grenada",
+                "America/Guadeloupe",
+                "America/Guatemala",
+                "America/Guayaquil",
+                "America/Guyana",
+                "America/Halifax",
+                "America/Havana",
+                "America/Hermosillo",
+                "America/Indiana/Indianapolis",
+                "America/Indiana/Knox",
+                "America/Indiana/Marengo",
+                "America/Indiana/Petersburg",
+                "America/Indiana/Tell_City",
+                "America/Indiana/Vevay",
+                "America/Indiana/Vincennes",
+                "America/Indiana/Winamac",
+                "America/Inuvik",
+                "America/Iqaluit",
+                "America/Jamaica",
+                "America/Juneau",
+                "America/Kentucky/Louisville",
+                "America/Kentucky/Monticello",
+                "America/Kralendijk",
+                "America/La_Paz",
+                "America/Lima",
+                "America/Los_Angeles",
+                "America/Lower_Princes",
+                "America/Maceio",
+                "America/Managua",
+                "America/Manaus",
+                "America/Marigot",
+                "America/Martinique",
+                "America/Matamoros",
+                "America/Mazatlan",
+                "America/Menominee",
+                "America/Merida",
+                "America/Metlakatla",
+                "America/Mexico_City",
+                "America/Miquelon",
+                "America/Moncton",
+                "America/Monterrey",
+                "America/Montevideo",
+                "America/Montserrat",
+                "America/Nassau",
+                "America/New_York",
+                "America/Nome",
+                "America/Noronha",
+                "America/North_Dakota/Beulah",
+                "America/North_Dakota/Center",
+                "America/North_Dakota/New_Salem",
+                "America/Nuuk",
+                "America/Ojinaga",
+                "America/Panama",
+                "America/Paramaribo",
+                "America/Phoenix",
+                "America/Port-au-Prince",
+                "America/Port_of_Spain",
+                "America/Porto_Velho",
+                "America/Puerto_Rico",
+                "America/Punta_Arenas",
+                "America/Rankin_Inlet",
+                "America/Recife",
+                "America/Regina",
+                "America/Resolute",
+                "America/Rio_Branco",
+                "America/Santarem",
+                "America/Santiago",
+                "America/Santo_Domingo",
+                "America/Sao_Paulo",
+                "America/Scoresbysund",
+                "America/Sitka",
+                "America/St_Barthelemy",
+                "America/St_Johns",
+                "America/St_Kitts",
+                "America/St_Lucia",
+                "America/St_Thomas",
+                "America/St_Vincent",
+                "America/Swift_Current",
+                "America/Tegucigalpa",
+                "America/Thule",
+                "America/Tijuana",
+                "America/Toronto",
+                "America/Tortola",
+                "America/Vancouver",
+                "America/Whitehorse",
+                "America/Winnipeg",
+                "America/Yakutat",
+                "Antarctica/Casey",
+                "Antarctica/Davis",
+                "Antarctica/DumontDUrville",
+                "Antarctica/Macquarie",
+                "Antarctica/Mawson",
+                "Antarctica/McMurdo",
+                "Antarctica/Palmer",
+                "Antarctica/Rothera",
+                "Antarctica/Syowa",
+                "Antarctica/Troll",
+                "Antarctica/Vostok",
+                "Arctic/Longyearbyen",
+                "Asia/Aden",
+                "Asia/Almaty",
+                "Asia/Amman",
+                "Asia/Anadyr",
+                "Asia/Aqtau",
+                "Asia/Aqtobe",
+                "Asia/Ashgabat",
+                "Asia/Atyrau",
+                "Asia/Baghdad",
+                "Asia/Bahrain",
+                "Asia/Baku",
+                "Asia/Bangkok",
+                "Asia/Barnaul",
+                "Asia/Beirut",
+                "Asia/Bishkek",
+                "Asia/Brunei",
+                "Asia/Chita",
+                "Asia/Colombo",
+                "Asia/Damascus",
+                "Asia/Dhaka",
+                "Asia/Dili",
+                "Asia/Dubai",
+                "Asia/Dushanbe",
+                "Asia/Famagusta",
+                "Asia/Gaza",
+                "Asia/Hebron",
+                "Asia/Ho_Chi_Minh",
+                "Asia/Hong_Kong",
+                "Asia/Hovd",
+                "Asia/Irkutsk",
+                "Asia/Jakarta",
+                "Asia/Jayapura",
+                "Asia/Jerusalem",
+                "Asia/Kabul",
+                "Asia/Kamchatka",
+                "Asia/Karachi",
+                "Asia/Kathmandu",
+                "Asia/Khandyga",
+                "Asia/Kolkata",
+                "Asia/Krasnoyarsk",
+                "Asia/Kuala_Lumpur",
+                "Asia/Kuching",
+                "Asia/Kuwait",
+                "Asia/Macau",
+                "Asia/Magadan",
+                "Asia/Makassar",
+                "Asia/Manila",
+                "Asia/Muscat",
+                "Asia/Nicosia",
+                "Asia/Novokuznetsk",
+                "Asia/Novosibirsk",
+                "Asia/Omsk",
+                "Asia/Oral",
+                "Asia/Phnom_Penh",
+                "Asia/Pontianak",
+                "Asia/Pyongyang",
+                "Asia/Qatar",
+                "Asia/Qostanay",
+                "Asia/Qyzylorda",
+                "Asia/Riyadh",
+                "Asia/Sakhalin",
+                "Asia/Samarkand",
+                "Asia/Seoul",
+                "Asia/Shanghai",
+                "Asia/Singapore",
+                "Asia/Srednekolymsk",
+                "Asia/Taipei",
+                "Asia/Tashkent",
+                "Asia/Tbilisi",
+                "Asia/Tehran",
+                "Asia/Thimphu",
+                "Asia/Tokyo",
+                "Asia/Tomsk",
+                "Asia/Ulaanbaatar",
+                "Asia/Urumqi",
+                "Asia/Ust-Nera",
+                "Asia/Vientiane",
+                "Asia/Vladivostok",
+                "Asia/Yakutsk",
+                "Asia/Yangon",
+                "Asia/Yekaterinburg",
+                "Asia/Yerevan",
+                "Atlantic/Azores",
+                "Atlantic/Bermuda",
+                "Atlantic/Canary",
+                "Atlantic/Cape_Verde",
+                "Atlantic/Faroe",
+                "Atlantic/Madeira",
+                "Atlantic/Reykjavik",
+                "Atlantic/South_Georgia",
+                "Atlantic/St_Helena",
+                "Atlantic/Stanley",
+                "Australia/Adelaide",
+                "Australia/Brisbane",
+                "Australia/Broken_Hill",
+                "Australia/Darwin",
+                "Australia/Eucla",
+                "Australia/Hobart",
+                "Australia/Lindeman",
+                "Australia/Lord_Howe",
+                "Australia/Melbourne",
+                "Australia/Perth",
+                "Australia/Sydney",
+                "Europe/Amsterdam",
+                "Europe/Andorra",
+                "Europe/Astrakhan",
+                "Europe/Athens",
+                "Europe/Belgrade",
+                "Europe/Berlin",
+                "Europe/Bratislava",
+                "Europe/Brussels",
+                "Europe/Bucharest",
+                "Europe/Budapest",
+                "Europe/Busingen",
+                "Europe/Chisinau",
+                "Europe/Copenhagen",
+                "Europe/Dublin",
+                "Europe/Gibraltar",
+                "Europe/Guernsey",
+                "Europe/Helsinki",
+                "Europe/Isle_of_Man",
+                "Europe/Istanbul",
+                "Europe/Jersey",
+                "Europe/Kaliningrad",
+                "Europe/Kirov",
+                "Europe/Kyiv",
+                "Europe/Lisbon",
+                "Europe/Ljubljana",
+                "Europe/London",
+                "Europe/Luxembourg",
+                "Europe/Madrid",
+                "Europe/Malta",
+                "Europe/Mariehamn",
+                "Europe/Minsk",
+                "Europe/Monaco",
+                "Europe/Moscow",
+                "Europe/Oslo",
+                "Europe/Paris",
+                "Europe/Podgorica",
+                "Europe/Prague",
+                "Europe/Riga",
+                "Europe/Rome",
+                "Europe/Samara",
+                "Europe/San_Marino",
+                "Europe/Sarajevo",
+                "Europe/Saratov",
+                "Europe/Simferopol",
+                "Europe/Skopje",
+                "Europe/Sofia",
+                "Europe/Stockholm",
+                "Europe/Tallinn",
+                "Europe/Tirane",
+                "Europe/Ulyanovsk",
+                "Europe/Vaduz",
+                "Europe/Vatican",
+                "Europe/Vienna",
+                "Europe/Vilnius",
+                "Europe/Volgograd",
+                "Europe/Warsaw",
+                "Europe/Zagreb",
+                "Europe/Zurich",
+                "Indian/Antananarivo",
+                "Indian/Chagos",
+                "Indian/Christmas",
+                "Indian/Cocos",
+                "Indian/Comoro",
+                "Indian/Kerguelen",
+                "Indian/Mahe",
+                "Indian/Maldives",
+                "Indian/Mauritius",
+                "Indian/Mayotte",
+                "Indian/Reunion",
+                "Pacific/Apia",
+                "Pacific/Auckland",
+                "Pacific/Bougainville",
+                "Pacific/Chatham",
+                "Pacific/Chuuk",
+                "Pacific/Easter",
+                "Pacific/Efate",
+                "Pacific/Fakaofo",
+                "Pacific/Fiji",
+                "Pacific/Funafuti",
+                "Pacific/Galapagos",
+                "Pacific/Gambier",
+                "Pacific/Guadalcanal",
+                "Pacific/Guam",
+                "Pacific/Honolulu",
+                "Pacific/Kanton",
+                "Pacific/Kiritimati",
+                "Pacific/Kosrae",
+                "Pacific/Kwajalein",
+                "Pacific/Majuro",
+                "Pacific/Marquesas",
+                "Pacific/Midway",
+                "Pacific/Nauru",
+                "Pacific/Niue",
+                "Pacific/Norfolk",
+                "Pacific/Noumea",
+                "Pacific/Pago_Pago",
+                "Pacific/Palau",
+                "Pacific/Pitcairn",
+                "Pacific/Pohnpei",
+                "Pacific/Port_Moresby",
+                "Pacific/Rarotonga",
+                "Pacific/Saipan",
+                "Pacific/Tahiti",
+                "Pacific/Tarawa",
+                "Pacific/Tongatapu",
+                "Pacific/Wake",
+                "Pacific/Wallis",
+                "UTC"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ucp_enabled": {
+            "default": 0,
+            "description": "Universal Commerce Protocol — `1`: the UCP endpoints answer (/.well-known/ucp, /cbx-api/ucp/checkout-sessions, /cbx-api/ucp/orders). `0` (default): they answer 404. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "unorderedtime": {
+            "default": 24,
+            "description": "Unordered Orders Lifetime — Time for unordered orders before deletion",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "url_segment_cart": {
+            "description": "URL Segment for Cart Page — Enter how the URL to your cart page should be like. Use only characters that can be in a URL. Write one language per key, in the flat form `url_segment_cart_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 100,
+            "x-configbox-platforms": [
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "url_segment_user": {
+            "description": "URL Segment for Account Page — Enter how the URL to your account page should be like. Use only characters that can be in a URL. Write one language per key, in the flat form `url_segment_user_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 105,
+            "x-configbox-platforms": [
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "use_assets_cache_buster": {
+            "default": 1,
+            "description": "Use assets cache buster query string — Be sure to keep this enabled on production systems. Sole purpose of this setting is JavaScript debugging with disabled browser cache.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "use_ga_ecommerce": {
+            "default": 0,
+            "description": "Use Google Analytics Ecommerce Tracking — Enables the integration with GA Ecommerce tracking. Mind the setup instructions in the <a href=\"https://docs.cbx-configurator.com\" target=\"_blank\">CBX Documentation</a>. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "use_ga_enhanced_ecommerce": {
+            "default": "0",
+            "description": "Use Google Analytics Enhanced Ecommerce Tracking — <b>CBX Enterprise Feature</b>. Mind the setup instructions in the <a href=\"https://docs.cbx-configurator.com\" target=\"_blank\">CBX Documentation</a>. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "use_ga_ecommerce": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "use_internal_answer_names": {
+            "default": 0,
+            "description": "Show internal answer names in backend. — Whether the admin lists and the calculation editors show answers by their internal name instead of their title.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "use_internal_question_names": {
+            "default": 0,
+            "description": "Show internal question names in backend. — Choose yes to show the internal question names in backend listings. Useful if you use duplicate question titles.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "use_minified_css": {
+            "default": 1,
+            "description": "Use minified CBX Stylesheet files — Whether the storefront loads the minified stylesheets. Turn off only to debug styles.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "use_minified_js": {
+            "default": 1,
+            "description": "Use minified CBX Javascript files — Whether the storefront loads the minified scripts. Turn off only to debug scripts.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "usertime": {
+            "default": 24,
+            "description": "User Lifetime — Time for unregistered users without orders before deletion",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "website_group_approvers": {
+            "description": "Website group for company approvers — The platform group company approvers and administrators are added to, on account creation and sign-in; the Approvals menu item's access level includes it. Empty: none. Stored as the system variable setup_platform_group_approvers. Platform-dependent: this field only applies on joomla, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "website_group_customers": {
+            "description": "Website group for direct customers — The platform group direct customers are added to, on account creation and sign-in. Empty: none. Not a ConfigBox customer group. Stored as the system variable setup_platform_group_customers. Platform-dependent: this field only applies on joomla, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "website_group_partners": {
+            "description": "Website group for sales partners — The platform group (Joomla user group, WordPress role) the people of approved sales partners are added to, on account creation and sign-in. Empty: none. Not a ConfigBox customer group. Stored as the system variable setup_platform_group_partners. Platform-dependent: this field only applies on joomla, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "website_group_pricers": {
+            "description": "Website group for quote pricing — The platform group (Joomla user group, WordPress role) the accounts in `quote_pricers` are added to - only for showing them the pricing menu item; being listed is what lets them price. The access level \"Quote pricing\" includes it. Empty: none. Stored as the system variable setup_platform_group_pricers. Platform-dependent: this field only applies on joomla, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "website_group_store_approvers": {
+            "description": "Website group for approvers — The platform group (Joomla user group, WordPress role) the accounts listed in `approval_recipients` are added to - only for showing them the Approvals menu item; being listed is what lets them decide. The access level \"Approvers\" includes it. Empty: none. Stored as the system variable setup_platform_group_store_approvers. Platform-dependent: this field only applies on joomla, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "weightunits": {
+            "default": "kg",
+            "description": "Weight Unit — The unit every weight in the store is given in, e.g. kg or lb - product and answer weights, and the weights shipping rates are matched against.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": {
+        "^agent_consent_note_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `agent_consent_note`, in the flat form an admin form posts. Equivalent to a key inside `agent_consent_note`, and takes precedence over it.",
+            "x-configbox-derived-from": "agent_consent_note"
+        },
+        "^ai_greeting_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `ai_greeting`, in the flat form an admin form posts. Equivalent to a key inside `ai_greeting`, and takes precedence over it.",
+            "x-configbox-derived-from": "ai_greeting"
+        },
+        "^url_segment_cart_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `url_segment_cart`, in the flat form an admin form posts. Equivalent to a key inside `url_segment_cart`, and takes precedence over it.",
+            "x-configbox-derived-from": "url_segment_cart"
+        },
+        "^url_segment_user_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `url_segment_user`, in the flat form an admin form posts. Equivalent to a key inside `url_segment_user`, and takes precedence over it.",
+            "x-configbox-derived-from": "url_segment_user"
+        }
+    },
+    "required": [
+        "active_languages",
+        "agent_access_company",
+        "agent_access_personal",
+        "agent_order_approval",
+        "agent_request_approver",
+        "intervals",
+        "invitation_validity_days",
+        "labelexpiry",
+        "license_manager_satellites",
+        "login_page",
+        "quote_pricers_mode",
+        "quote_pricing_mode",
+        "quote_validity_days",
+        "review_notification_email",
+        "selections_shown_limit",
+        "signin_second_step_company",
+        "signin_second_step_personal",
+        "signin_second_step_staff",
+        "unorderedtime",
+        "usertime"
+    ],
+    "title": "settings (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "settings",
+        "kind": "write",
+        "notWritable": {
+            "cities": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "commerce_payment_providers": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "connectors": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "counties": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "countries": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "currencies": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "customer_groups": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "defaultprodimage": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage",
+            "payment_methods": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "salutations": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "shippers": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "shipping_methods": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "shipping_zones": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "states": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "taxclasses": "childentries — assembles no value at all - child rows are stored through their own entity"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/settings.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

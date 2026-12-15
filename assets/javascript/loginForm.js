@@ -1,0 +1,570 @@
+/**
+ * @module configbox/loginForm
+ *
+ * The sign-in card (views/user/tmpl/loginform.php), wherever it stands: on the sign-in page and in
+ * the sign-in modal (configbox/loginModal). One handler for both, bound to the document:
+ *
+ *  - Sign in: sends the form to the loginUser task over XHR (server.submitForm), with a busy button.
+ *    Field problems come back as validationIssues and go next to their field (configbox/formissues).
+ *    On success the page goes where the answer says (`data.redirect`, checked by the server); in the
+ *    modal the card dispatches the native event `cb-login-success` (detail: the answer's data) and
+ *    the modal takes it from there.
+ *  - The eye shows and hides the password.
+ *  - "Forgot your password?": ConfigBox's code-by-e-mail flow (user/sendPasswordChangeVerificationCode,
+ *    user/changePasswordWithCode), which signs the customer in at the end.
+ *  - The second step, when the account has one (the answer carries `secondStep.methods`): the panel
+ *    asks for a code of the authenticator app, a backup code or the passkey (user/verifySecondStep),
+ *    or hands over to the platform's own page (user/continueSecondStepElsewhere).
+ *  - "Sign in with a passkey": the e-mail address, then the browser's passkey (user/getPasskeySignInOptions,
+ *    user/signInWithPasskey) - no password.
+ */
+define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys'], function(cbj, server, formIssues, passkeys) {
+
+	"use strict";
+
+	/** @returns {HTMLElement|null} the card's wrapper */
+	const getCard = (element) => element.closest('.cb-login');
+
+	/**
+	 * Busy state of a submit button: disabled, spinner, "Signing in...".
+	 * @param {HTMLButtonElement} button
+	 * @param {boolean} busy
+	 */
+	const setBusy = (button, busy) => {
+		if (!button) {
+			return;
+		}
+		const label = button.querySelector('.cb-login-submit-label');
+		const spinner = button.querySelector('.cb-login-spinner');
+		if (label && !button.dataset.idleLabel) {
+			button.dataset.idleLabel = label.textContent;
+		}
+		button.disabled = busy;
+		button.setAttribute('aria-busy', busy ? 'true' : 'false');
+		if (spinner) {
+			spinner.hidden = !busy;
+		}
+		if (label) {
+			label.textContent = (busy && button.dataset.busyLabel) ? button.dataset.busyLabel : button.dataset.idleLabel;
+		}
+	};
+
+	/** @returns {Object<string, string>} validationIssues as formissues takes them: field => message */
+	const toIssueMap = (validationIssues) => {
+		const issues = {};
+		(validationIssues || []).forEach((issue) => {
+			if (issue && issue.field && !issues[issue.field]) {
+				issues[issue.field] = issue.message;
+			}
+		});
+		return issues;
+	};
+
+	/** Says what went wrong in a recover step's alert. */
+	const showRecoverError = (form, message) => {
+		const box = form.querySelector('.cb-login-recover-error');
+		if (box) {
+			box.textContent = message;
+			box.hidden = (message === '');
+		}
+	};
+
+	/**
+	 * Reads one of the legacy JSON answers of the password recovery tasks.
+	 * @returns {{ok: boolean, errors: Array<{fieldName: string, message: string}>, message: string}}
+	 */
+	const readLegacy = (response) => {
+		let body = {};
+		try {
+			body = JSON.parse(response.raw) || {};
+		}
+		catch (e) {
+			body = {};
+		}
+		const errors = Array.isArray(body.errors) ? body.errors.filter((error) => error && typeof error === 'object') : [];
+		return {
+			ok: response.ok && body.success !== false,
+			secondStep: body.secondStep || null,
+			errors: errors,
+			message: body.errorMessage || errors.map((error) => error.message).join(' ') || response.errors.join(' ')
+		};
+	};
+
+	const module = {
+
+		/** Once per page: the handlers, bound to the document so the modal's card is covered too. */
+		initLoginForms: function() {
+
+			if (document.documentElement.dataset.cbLoginFormsBound === '1') {
+				module.watchForms();
+				return;
+			}
+			document.documentElement.dataset.cbLoginFormsBound = '1';
+
+			cbj(document).on('submit', '.cb-login-form', module.onSubmitLogin);
+			cbj(document).on('click', '.cb-login-reveal', module.onReveal);
+			cbj(document).on('click', '.cb-login-forgot', module.onForgot);
+			cbj(document).on('click', '.cb-login-back', module.onBack);
+			cbj(document).on('submit', '.cb-login-recover-request', module.onRecoverRequest);
+				cbj(document).on('submit', '.cb-login-recover-change', module.onRecoverChange);
+			cbj(document).on('submit', '.cb-login-second-form', module.onSecondSubmit);
+			cbj(document).on('click', '.cb-login-second-switch', module.onSecondSwitch);
+			cbj(document).on('click', '.cb-login-second-passkey', module.onSecondPasskey);
+			cbj(document).on('click', '.cb-login-second-elsewhere', module.onSecondElsewhere);
+			cbj(document).on('click', '.cb-login-second-back', module.onSecondBack);
+			cbj(document).on('click', '.cb-login-passkey', module.onPasskeySignIn);
+
+			module.watchForms();
+		},
+
+		/** Lets formissues check the forms on the page before they are sent (required, e-mail). */
+		watchForms: function() {
+			document.querySelectorAll('.cb-login-form[data-form-issues]').forEach((form) => formIssues.watch(form));
+		},
+
+		/**
+		 * @param {Event} event
+		 * @returns {Promise<void>}
+		 */
+		onSubmitLogin: async function(event) {
+
+			event.preventDefault();
+
+			const form = this;
+			const button = form.querySelector('.cb-login-submit');
+
+			if (button && button.disabled) {
+				return;
+			}
+
+			formIssues.clear(form);
+			setBusy(button, true);
+
+			let response;
+
+			try {
+				response = await server.submitForm(form);
+			}
+			catch (e) {
+				setBusy(button, false);
+				formIssues.show(form, null, e.message);
+				return;
+			}
+
+			if (!response.ok) {
+				setBusy(button, false);
+				formIssues.show(form, toIssueMap(response.validationIssues), response.errors.join(' '));
+				return;
+			}
+
+			if (response.data.secondStep) {
+				setBusy(button, false);
+				module.showSecondStep(getCard(form), response.data.secondStep.methods || []);
+				return;
+			}
+
+			module.finishSignIn(getCard(form), response.data);
+		},
+
+		/**
+		 * Signed in: the page goes where the answer says; in the modal the card tells the modal - unless
+		 * the store wants the account security set up first, then the page goes there either way.
+		 * @param {HTMLElement} card
+		 * @param {Object} data The answer's data
+		 */
+		finishSignIn: function(card, data) {
+
+			if (card && card.classList.contains('cb-login--modal') && !data.securityPrompt) {
+				// The modal decides what comes next; the button stays busy until it has.
+				card.dispatchEvent(new CustomEvent('cb-login-success', {bubbles: true, detail: data}));
+				return;
+			}
+
+			// The button stays busy: the page is on its way.
+			window.location.href = data.redirect || window.location.href;
+		},
+
+		/** @returns {string} Where the sign-in should go afterwards, as the sign-in form carries it */
+		getReturnUrl: function(card) {
+			return card.querySelector('.cb-login-form input[name=return_success]')?.value ?? '';
+		},
+
+		/**
+		 * The second step's panel, with the ways this account has.
+		 * @param {HTMLElement} card
+		 * @param {string[]} methods Of authenticator, backup_code, passkey, elsewhere
+		 */
+		showSecondStep: function(card, methods) {
+			const panel = card.querySelector('.cb-login-panel--second');
+			panel.dataset.methods = methods.join(' ');
+			card.querySelector('.cb-login-panel--signin').hidden = true;
+			card.querySelector('.cb-login-panel--recover').hidden = true;
+			panel.hidden = false;
+			panel.querySelector('.cb-login-second-elsewhere').hidden = !methods.includes('elsewhere');
+			const usable = methods.filter((method) => method !== 'passkey' || passkeys.isSupported());
+			const first = ['authenticator', 'passkey', 'backup_code'].find((method) => usable.includes(method));
+			module.setSecondMethod(card, first || 'authenticator');
+		},
+
+		/**
+		 * @param {HTMLElement} card
+		 * @param {string} method authenticator | backup_code | passkey
+		 */
+		setSecondMethod: function(card, method) {
+			const panel = card.querySelector('.cb-login-panel--second');
+			const methods = (panel.dataset.methods || '').split(' ');
+			const form = panel.querySelector('.cb-login-second-form');
+			const isPasskey = (method === 'passkey');
+			form.querySelector('input[name=method]').value = method;
+			const lead = panel.querySelector('.cb-login-second-lead');
+			lead.textContent = lead.getAttribute('data-text-' + method) || '';
+			const label = panel.querySelector('.cb-login-second-code label');
+			label.textContent = label.getAttribute('data-text-' + method) || label.textContent;
+			panel.querySelector('.cb-login-second-code').hidden = isPasskey;
+			form.querySelector('.cb-login-second-submit').hidden = isPasskey;
+			form.querySelector('.cb-login-second-passkey').hidden = !isPasskey;
+			panel.querySelectorAll('.cb-login-second-switch').forEach((button) => {
+				button.hidden = (button.dataset.method === method || !methods.includes(button.dataset.method) || (button.dataset.method === 'passkey' && !passkeys.isSupported()));
+			});
+			module.showSecondError(card, '');
+			const input = form.querySelector('input[name=code]');
+			input.value = '';
+			if (isPasskey) {
+				form.querySelector('.cb-login-second-passkey').focus();
+			}
+			else {
+				input.focus();
+			}
+		},
+
+		showSecondError: function(card, message) {
+			const box = card.querySelector('.cb-login-second-error');
+			if (box) {
+				box.textContent = message;
+				box.hidden = (message === '');
+			}
+		},
+
+		/**
+		 * The second step's answer was "start again" (took too long, too many wrong codes): back to
+		 * the password, with the reason.
+		 */
+		restartSignIn: function(card, message) {
+			card.querySelector('.cb-login-panel--second').hidden = true;
+			card.querySelector('.cb-login-panel--signin').hidden = false;
+			const form = card.querySelector('.cb-login-form');
+			const password = form.querySelector('input[name=password]');
+			password.value = '';
+			formIssues.show(form, {}, message);
+			password.focus();
+		},
+
+		/**
+		 * Sends a code (or the passkey's answer) of the second step.
+		 * @param {HTMLElement} card
+		 * @param {Object} data method, code | response
+		 * @param {HTMLButtonElement} button
+		 */
+		sendSecondStep: async function(card, data, button) {
+
+			setBusy(button, true);
+			module.showSecondError(card, '');
+
+			let response;
+			try {
+				response = await server.sendRequest('user', 'verifySecondStep', Object.assign({return_success: module.getReturnUrl(card)}, data));
+			}
+			catch (e) {
+				setBusy(button, false);
+				module.showSecondError(card, e.message);
+				return;
+			}
+
+			if (!response.ok) {
+				setBusy(button, false);
+				if (response.code === 'SECOND_STEP_EXPIRED' || response.code === 'SECOND_STEP_LOCKED') {
+					module.restartSignIn(card, response.errors.join(' '));
+					return;
+				}
+				module.showSecondError(card, response.errors.join(' '));
+				const input = card.querySelector('.cb-login-second-form input[name=code]');
+				if (input && data.method !== 'passkey') {
+					input.select();
+				}
+				return;
+			}
+
+			module.finishSignIn(card, response.data);
+		},
+
+		/** @param {Event} event */
+		onSecondSubmit: function(event) {
+			event.preventDefault();
+			const form = this;
+			const card = getCard(form);
+			const button = form.querySelector('.cb-login-second-submit');
+			const method = form.querySelector('input[name=method]').value;
+			const input = form.querySelector('input[name=code]');
+			const code = input.value.replace(/[\s-]/g, '');
+			if (button.disabled || method === 'passkey') {
+				return;
+			}
+			if (code === '') {
+				module.showSecondError(card, card.querySelector('.cb-login-form')?.dataset.msgRequired ?? '');
+				input.focus();
+				return;
+			}
+			module.sendSecondStep(card, {method: method, code: code}, button);
+		},
+
+		onSecondSwitch: function() {
+			module.setSecondMethod(getCard(this), this.dataset.method);
+		},
+
+		/** The passkey as the second step. */
+		onSecondPasskey: async function() {
+
+			const button = this;
+			const card = getCard(button);
+
+			if (button.disabled) {
+				return;
+			}
+
+			setBusy(button, true);
+			module.showSecondError(card, '');
+
+			let answer;
+			try {
+				const optionsResponse = await server.sendRequest('user', 'getSecondStepPasskeyOptions', {});
+				if (!optionsResponse.ok) {
+					setBusy(button, false);
+					module.restartSignIn(card, optionsResponse.errors.join(' '));
+					return;
+				}
+				answer = await passkeys.getAssertion(optionsResponse.data.options);
+			}
+			catch (e) {
+				setBusy(button, false);
+				module.showSecondError(card, passkeys.isCancelled(e) ? (button.dataset.msgCancelled || e.message) : e.message);
+				return;
+			}
+
+			module.sendSecondStep(card, {method: 'passkey', response: answer}, button);
+		},
+
+		/** A factor only the platform's own page checks: signed in there. */
+		onSecondElsewhere: async function() {
+			const button = this;
+			const card = getCard(button);
+			button.disabled = true;
+			const response = await server.sendRequest('user', 'continueSecondStepElsewhere', {return_success: module.getReturnUrl(card)});
+			if (!response.ok) {
+				button.disabled = false;
+				module.restartSignIn(card, response.errors.join(' '));
+				return;
+			}
+			window.location.href = response.data.redirect;
+		},
+
+		/** "Back to sign in" from the second step. */
+		onSecondBack: function() {
+			const card = getCard(this);
+			server.sendRequest('user', 'cancelSecondStep', {});
+			card.querySelector('.cb-login-panel--second').hidden = true;
+			card.querySelector('.cb-login-panel--signin').hidden = false;
+			card.querySelector('.cb-login-form input[name=password]').value = '';
+			card.querySelector('.cb-login-form input[name=email]')?.focus();
+		},
+
+		/** "Sign in with a passkey": the e-mail address above, then the browser's passkey. */
+		onPasskeySignIn: async function() {
+
+			const button = this;
+			const card = getCard(button);
+			const form = card.querySelector('.cb-login-form');
+			const email = form.querySelector('input[name=email]').value.trim();
+
+			if (button.disabled) {
+				return;
+			}
+
+			formIssues.clear(form);
+
+			if (!passkeys.isSupported()) {
+				formIssues.show(form, {}, button.dataset.msgUnsupported || '');
+				return;
+			}
+
+			setBusy(button, true);
+
+			try {
+				const optionsResponse = await server.sendRequest('user', 'getPasskeySignInOptions', {email: email});
+				if (!optionsResponse.ok) {
+					setBusy(button, false);
+					formIssues.show(form, toIssueMap(optionsResponse.validationIssues), optionsResponse.errors.join(' '));
+					return;
+				}
+				const answer = await passkeys.getAssertion(optionsResponse.data.options);
+				const response = await server.sendRequest('user', 'signInWithPasskey', {response: answer, return_success: module.getReturnUrl(card)});
+				if (!response.ok) {
+					setBusy(button, false);
+					formIssues.show(form, {}, response.errors.join(' '));
+					return;
+				}
+				module.finishSignIn(card, response.data);
+			}
+			catch (e) {
+				setBusy(button, false);
+				formIssues.show(form, {}, passkeys.isCancelled(e) ? (button.dataset.msgCancelled || e.message) : e.message);
+			}
+		},
+
+		/** The eye: shows the password as text and back. */
+		onReveal: function() {
+			const button = this;
+			const input = document.getElementById(button.getAttribute('aria-controls'));
+			if (!input) {
+				return;
+			}
+			const show = (input.type === 'password');
+			input.type = show ? 'text' : 'password';
+			button.setAttribute('aria-pressed', show ? 'true' : 'false');
+			button.setAttribute('aria-label', show ? button.dataset.labelHide : button.dataset.labelShow);
+			const icon = button.querySelector('.fa');
+			if (icon) {
+				icon.classList.toggle('fa-eye', !show);
+				icon.classList.toggle('fa-eye-slash', show);
+			}
+			input.focus();
+		},
+
+		/** "Forgot your password?": the recover panel, with the address typed so far. */
+		onForgot: function() {
+			const card = getCard(this);
+			const email = card.querySelector('.cb-login-form input[name=email]')?.value ?? '';
+			card.querySelector('.cb-login-panel--signin').hidden = true;
+			const panel = card.querySelector('.cb-login-panel--recover');
+			panel.hidden = false;
+			panel.querySelector('.cb-login-recover-request').hidden = false;
+			panel.querySelector('.cb-login-recover-change').hidden = true;
+			const field = panel.querySelector('input[name=recover_email]');
+			// The recovery code goes to an e-mail address - a username typed to sign in is not one.
+			field.value = email.includes('@') ? email : '';
+			field.focus();
+		},
+
+		/** "Back to sign in". */
+		onBack: function() {
+			const card = getCard(this);
+			card.querySelector('.cb-login-panel--recover').hidden = true;
+			card.querySelector('.cb-login-panel--signin').hidden = false;
+			card.querySelector('.cb-login-form input[name=email]')?.focus();
+		},
+
+		/**
+		 * Step one of recovery: the code by e-mail.
+		 * @param {Event} event
+		 */
+		onRecoverRequest: async function(event) {
+
+			event.preventDefault();
+
+			const form = this;
+			const button = form.querySelector('.cb-login-submit');
+			const email = form.querySelector('input[name=recover_email]').value.trim();
+
+			if (button.disabled) {
+				return;
+			}
+
+			if (email === '') {
+				showRecoverError(form, getCard(form).querySelector('.cb-login-form')?.dataset.msgRequired ?? '');
+				return;
+			}
+
+			showRecoverError(form, '');
+			setBusy(button, true);
+
+			try {
+				const answer = readLegacy(await server.request('user', 'sendPasswordChangeVerificationCode', {email: email}));
+				if (!answer.ok) {
+					showRecoverError(form, answer.message);
+					return;
+				}
+				const next = getCard(form).querySelector('.cb-login-recover-change');
+				form.hidden = true;
+				next.hidden = false;
+				next.querySelector('input[name=verification_code]').focus();
+			}
+			catch (e) {
+				showRecoverError(form, e.message);
+			}
+			finally {
+				setBusy(button, false);
+			}
+		},
+
+		/**
+		 * Step two of recovery: code and new password - which signs the customer in. Then the page
+		 * goes on (or the modal is told), as after a sign-in.
+		 * @param {Event} event
+		 */
+		onRecoverChange: async function(event) {
+
+			event.preventDefault();
+
+			const form = this;
+			const button = form.querySelector('.cb-login-submit');
+
+			if (button.disabled) {
+				return;
+			}
+
+			showRecoverError(form, '');
+			setBusy(button, true);
+
+			let answer;
+
+			try {
+				answer = readLegacy(await server.request('user', 'changePasswordWithCode', {
+					code: form.querySelector('input[name=verification_code]').value,
+					password: form.querySelector('input[name=new_password]').value,
+					login: '1'
+				}));
+			}
+			catch (e) {
+				answer = {ok: false, errors: [], message: e.message};
+			}
+
+			if (!answer.ok) {
+				setBusy(button, false);
+				showRecoverError(form, answer.message);
+				return;
+			}
+
+			const card = getCard(form);
+
+			// The new password is set; the account's second step still has to pass.
+			if (answer.secondStep) {
+				setBusy(button, false);
+				module.showSecondStep(card, answer.secondStep.methods || []);
+				return;
+			}
+
+			const loginForm = card.querySelector('.cb-login-form');
+			const target = loginForm?.querySelector('input[name=return_success]')?.value || window.location.href;
+
+			if (card.classList.contains('cb-login--modal')) {
+				card.dispatchEvent(new CustomEvent('cb-login-success', {bubbles: true, detail: {loggedIn: true, redirect: target}}));
+				return;
+			}
+
+			window.location.href = target;
+		}
+
+	};
+
+	return module;
+
+});

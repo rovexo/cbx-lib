@@ -1,0 +1,51 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/shipper.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one shipper record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Name — The carrier's name, shown to customers with the delivery options. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 44,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        }
+    },
+    "patternProperties": {
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "required": [
+        "title"
+    ],
+    "title": "shipper (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "shipper",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/shipper.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

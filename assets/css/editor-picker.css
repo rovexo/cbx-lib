@@ -1,0 +1,127 @@
+/* The subject picker both the rule editor and the formula editor use below their canvas: a list of
+ * the product's questions (plus the sources that are not a question) on the left, and the picked
+ * subject's chips on the right. Everything here is the picker; the canvas, the chips and the
+ * operator picker stay in rule-editor.css / calc-editor.css. */
+
+.cb-editor-picker > .row {
+	margin-top:12px;
+}
+
+/* The two halves of the picker - the question list and the chips of the picked subject - are quiet
+ * panels on the same surface as the canvas above them, so an editor reads as three areas of one
+ * tool rather than as loose lists on a blank sheet. Tokens only: the admin runs dark as well. */
+.cb-editor-picker .cb-editor-panel {
+	height:100%;
+	padding:12px;
+	background:var(--cb-surface-2);
+	border:1px solid var(--cb-border);
+	border-radius:6px;
+}
+
+/* The subject entries stay INSIDE their panel. They used to be tabs running out to the panel's right
+ * edge (no right padding, no right border), which read as rows overflowing the panel - over its
+ * border, and long titles past it. */
+.cb-editor-picker .cb-editor-subject-picker .cb-editor-panel {
+	overflow:hidden;
+}
+
+.cb-editor-picker .cb-editor-panel > :last-child,
+.cb-editor-picker .cb-editor-panel .cb-editor-group ul:last-child {
+	margin-bottom:0;
+}
+
+.cb-editor-picker .cb-editor-note-pick,
+.cb-editor-picker .cb-editor-note-drag {
+	font-weight:normal;
+	font-size:14px;
+	margin:0 0 10px;
+}
+
+.cb-editor-picker .cb-editor-note-drag {
+	color:var(--cb-text-muted);
+}
+
+.cb-editor-picker .cb-editor-note-other {
+	margin-top:18px;
+	font-weight:bold;
+}
+
+/* The page filter (form-select) and title filter (form-control) get their look from the
+ * namespaced Bootstrap; here only spacing. */
+.cb-editor-picker .cb-editor-page-filter,
+.cb-editor-picker #question-filter {
+	margin:0 0 6px;
+}
+
+.cb-editor-picker .cb-editor-subject-list {
+	list-style:none;
+	margin:0;
+	padding:0;
+}
+
+/* --cb-surface: a step up from the panel the entries sit on */
+.cb-editor-picker .cb-editor-subject-list li {
+	border:1px solid var(--cb-border-strong);
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	border-radius:15px;
+	padding:5px 10px;
+	overflow-wrap:anywhere;
+	cursor:pointer;
+	margin:5px 0;
+	display:none;
+}
+
+.cb-editor-picker .cb-editor-subject-list li.shown {
+	display:list-item;
+}
+
+/* Its own token rather than --cb-node-selected, the canvas's selection outline: that one is near-white
+ * in dark, right for an outline, but as a fill it made the picked subject a white chip in a dark list. */
+.cb-editor-picker .cb-editor-subject-list li.picked {
+	background:var(--cb-node-picked);
+	border-color:var(--cb-node-picked);
+	color:var(--cb-text-inverse);
+}
+
+.cb-editor-picker .cb-editor-subject-list li.picked .kenedo-popup {
+	color:var(--cb-text-inverse);
+}
+
+.cb-editor-picker .cb-editor-question-list .cb-editor-hidden-by-question-filter,
+.cb-editor-picker .cb-editor-question-list .cb-editor-hidden-by-question-filter.shown {
+	display:none;
+}
+
+/* The right column shows nothing until a subject is picked, then exactly that subject's group */
+.cb-editor-picker .cb-editor-groups {
+	display:none;
+}
+
+.cb-editor-picker .cb-editor-group {
+	display:none;
+}
+
+.cb-editor-picker .cb-editor-group h3 {
+	font-weight:bold;
+	font-size:14px;
+	margin:5px 0 5px 10px;
+}
+
+.cb-editor-picker .cb-editor-group ul {
+	list-style:none;
+	margin:0 0 10px;
+	padding:0;
+}
+
+.cb-editor-picker .cb-editor-group ul li {
+	width:100%;
+	padding:0;
+	margin:0;
+	list-style:none;
+}
+
+.cb-editor-picker .cb-editor-group .no-conditions {
+	color:var(--cb-text-muted);
+	padding:5px 10px;
+}

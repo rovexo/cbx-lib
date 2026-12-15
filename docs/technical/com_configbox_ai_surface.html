@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConfigBox and AI — the MCP surface</title>
+<style>
+/* -------------------------------------------------------------------------------------------
+   Same visual family as com_configbox_api_wiring.html: warm paper, cool ink, hairline rules,
+   serif headings against a sans body, monospace for every identifier. Colour is spent on ONE
+   thing - the MCP violet marks the parts of every picture that are this surface's own.
+   ------------------------------------------------------------------------------------------- */
+:root{
+  --paper:#FCFCFA; --surface:#F4F4F0; --ink:#14171B; --muted:#69707A;
+  --rule:#E4E5E1; --rule-strong:#CFD1CC; --accent:#2A4A7F; --code-bg:#F0F0EC;
+  --mcp:#5B3E8E; --mcp-soft:#EEE8F7; --warn:#8A5A12; --danger:#9C4137;
+  --ok:#1F7A4C;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#101317; --surface:#171B21; --ink:#E8EBEF; --muted:#99A2AD;
+    --rule:#232830; --rule-strong:#333B45; --accent:#8FB3E8; --code-bg:#1B2027;
+    --mcp:#B79CE6; --mcp-soft:#241C33; --warn:#D9A441; --danger:#E0776A; --ok:#4ECB86;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#101317; --surface:#171B21; --ink:#E8EBEF; --muted:#99A2AD;
+  --rule:#232830; --rule-strong:#333B45; --accent:#8FB3E8; --code-bg:#1B2027;
+  --mcp:#B79CE6; --mcp-soft:#241C33; --warn:#D9A441; --danger:#E0776A; --ok:#4ECB86;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+body{
+  margin:0; padding:38px 28px 110px; background:var(--paper); color:var(--ink);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.wrap{max-width:1120px;margin:0 auto}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;
+  background:var(--code-bg);padding:.12em .38em;border-radius:3px}
+pre{background:var(--code-bg);border:1px solid var(--rule);border-radius:4px;padding:12px 14px;
+  overflow-x:auto;font-size:12.5px;line-height:1.55;margin:0 0 14px}
+pre code{background:none;padding:0;font-size:inherit}
+a{color:var(--accent)}
+h1{font-family:ui-serif,Georgia,"Times New Roman",serif;font-size:31px;font-weight:600;
+  letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lede{font-size:17px;color:var(--muted);margin:0 0 6px;max-width:66ch;text-wrap:balance}
+.note{font-size:13.5px;color:var(--muted);margin:0 0 34px;max-width:74ch}
+h2{font-family:ui-serif,Georgia,"Times New Roman",serif;font-size:21px;font-weight:600;
+  margin:52px 0 6px;letter-spacing:-.01em;padding-top:20px;border-top:2px solid var(--rule-strong)}
+h2:first-of-type{border-top:0;padding-top:0}
+h2+p{margin:0 0 20px;color:var(--muted);max-width:72ch}
+p{max-width:78ch}
+.kicker{font-size:11px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--mcp);margin:0 0 6px}
+
+/* ---- glossary ---------------------------------------------------------------------------- */
+.terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:0 0 8px}
+.term{border:1px solid var(--rule-strong);border-radius:4px;background:var(--surface);padding:12px 14px 13px}
+.term b{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:var(--mcp);margin-bottom:5px}
+.term span{font-size:13px;color:var(--muted);line-height:1.5}
+.term span em{color:var(--ink);font-style:normal;font-weight:600}
+
+/* ---- figures ----------------------------------------------------------------------------- */
+figure{margin:18px 0 26px;border:1px solid var(--rule-strong);border-radius:4px;background:var(--surface);padding:18px 18px 12px;overflow-x:auto}
+figure svg{display:block;width:100%;height:auto;min-width:640px;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+figcaption{font-size:13px;color:var(--muted);margin-top:12px;padding-top:10px;border-top:1px solid var(--rule);min-width:640px;max-width:none}
+figcaption b{color:var(--ink);font-weight:650}
+.ln{stroke:currentColor;stroke-width:1.4;fill:none}
+.ln-soft{stroke:currentColor;stroke-width:1.2;fill:none;opacity:.45}
+.ln-mcp{stroke:var(--mcp);stroke-width:1.6;fill:none}
+.box{fill:var(--paper);stroke:var(--rule-strong);stroke-width:1.2}
+.box-mcp{fill:var(--mcp-soft);stroke:var(--mcp);stroke-width:1.4}
+.t{fill:currentColor;font-size:12.5px}
+.t-b{fill:currentColor;font-size:12.5px;font-weight:650}
+.t-s{fill:var(--muted);font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.t-m{fill:var(--mcp);font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600}
+.arrow{fill:currentColor}
+.arrow-mcp{fill:var(--mcp)}
+
+/* ---- tables ------------------------------------------------------------------------------ */
+.tbl-wrap{overflow-x:auto;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:600px}
+th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);
+  font-weight:700;border-bottom:1px solid var(--rule-strong);padding:7px 14px 7px 0;white-space:nowrap}
+td{padding:8px 14px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td:first-child{white-space:nowrap;font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.sc{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--mcp-soft);color:var(--mcp);padding:2px 7px;border-radius:3px;white-space:nowrap}
+.sc-floor{background:var(--code-bg);color:var(--muted)}
+.sc-danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+.risk{white-space:nowrap}
+.risk::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--ok)}
+.risk.mid::before{background:var(--warn)}
+.risk.high::before{background:var(--danger)}
+
+/* ---- token mini-grids -------------------------------------------------------------------- */
+.tokens{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:14px 0 6px}
+.token{border:1px solid var(--rule-strong);border-radius:4px;background:var(--surface);padding:12px 14px 13px}
+.token b{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--mcp);margin-bottom:2px}
+.token .job{font-size:13px;font-weight:650;margin:0 0 10px}
+.mini{display:grid;grid-template-columns:1fr 18px 18px;gap:5px 7px;align-items:center}
+.mini .h{font-size:9.5px;color:var(--muted);text-align:center;letter-spacing:.06em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mini .l{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--muted)}
+.mini i{display:block;width:16px;height:16px;border-radius:3px;border:1.5px solid var(--rule-strong)}
+.mini i.on{background:var(--mcp);border-color:var(--mcp)}
+.mini i.floor{background:var(--rule-strong)}
+.mini i.na{border-style:dashed;opacity:.5}
+.token p{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.5}
+.legend{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px solid var(--rule-strong);vertical-align:-2px;margin-right:5px}
+.legend i.on{background:var(--mcp);border-color:var(--mcp)}
+.legend i.floor{background:var(--rule-strong)}
+.legend i.na{border-style:dashed;opacity:.5}
+
+.rule-callout{
+  margin:20px 0 0;padding:13px 16px;border:1px solid var(--rule-strong);border-left:4px solid var(--mcp);
+  border-radius:4px;background:var(--surface);font-size:14px;max-width:78ch;
+}
+.rule-callout.danger{border-left-color:var(--danger)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.footer{margin-top:60px;padding-top:16px;border-top:1px solid var(--rule-strong);font-size:13px;color:var(--muted)}
+@media (max-width:760px){ body{padding:22px 15px 80px} }
+</style>
+</head>
+<body><div class="wrap">
+
+<p class="kicker">ConfigBox · the AI surface</p>
+<h1>ConfigBox and AI — the MCP surface</h1>
+<p class="lede">An AI assistant can work inside a ConfigBox store through 23 typed tools, over two
+transports, behind one permission model. This page is the picture; the reference behind it is
+<code>com_configbox_mcp_server.md</code>.</p>
+<p class="note">Everything drawn here is what the code does, not what it is meant to do: the tool
+counts, the scope grid and the refusals are pinned by <code>tests/specs/api/mcp-http-transport.spec.ts</code>,
+and <code>configbox:token:scopes</code> prints the vocabulary from the class that enforces it.</p>
+
+<!-- ============================================================================== -->
+<h2>What MCP is, in one minute</h2>
+<p>The Model Context Protocol is a standard way to let an AI model use someone else's system without
+anyone hand-writing glue for that pairing. Instead of describing ConfigBox to a model in prose and
+hoping it guesses the field names, ConfigBox <em>publishes</em> typed tools and the model calls them.
+The comparison that lands: MCP is to AI tooling what a device driver is to an operating system — the
+OS knows the driver interface, not your printer; the model knows how to list and call tools, not
+ConfigBox.</p>
+
+<div class="terms">
+  <div class="term"><b>host</b><span>The application the person talks to — <em>Claude Code</em>, Claude Desktop, an IDE. It decides which servers to connect and shows the results.</span></div>
+  <div class="term"><b>client</b><span>The connector inside the host that speaks the protocol. <em>One client per server</em>, so two servers never see each other's traffic.</span></div>
+  <div class="term"><b>server</b><span>The thing exposing capabilities. <em>ConfigBox is the server.</em> Not an AI — a plain program answering protocol messages.</span></div>
+  <div class="term"><b>tool</b><span>A callable with a name, a description and a JSON Schema for its arguments. <em>Model-controlled</em>: the model decides when to call one.</span></div>
+  <div class="term"><b>transport</b><span>How the bytes move. <em>stdio</em> (the server is a child process) or <em>streamable HTTP</em> (the server is a URL). Same messages either way.</span></div>
+  <div class="term"><b>scope</b><span>ConfigBox's own word: <em>what a token may touch</em>, as <code>area:level</code>. Not part of MCP — it is what the server decides with, before any tool runs.</span></div>
+</div>
+
+<!-- ============================================================================== -->
+<h2>A conversation</h2>
+<p>Three beats, whatever the transport. The second is where the credential shows: the tool list a
+caller receives depends on the scopes it presented.</p>
+
+<figure>
+<svg viewBox="0 0 900 300" role="img" aria-label="Sequence: the client sends initialize and receives capabilities; sends tools/list and receives only the tools its scopes allow; sends tools/call and receives a result or a correctable tool error.">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><polygon points="0,1 9,5 0,9" class="arrow"/></marker>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><polygon points="0,1 9,5 0,9" class="arrow-mcp"/></marker>
+  </defs>
+  <text x="140" y="26" text-anchor="middle" class="t-b">MCP client</text>
+  <text x="760" y="26" text-anchor="middle" class="t-b">ConfigBox server</text>
+  <line x1="140" y1="40" x2="140" y2="286" class="ln-soft" stroke-dasharray="4 5"/>
+  <line x1="760" y1="40" x2="760" y2="286" class="ln-soft" stroke-dasharray="4 5"/>
+
+  <line x1="140" y1="76" x2="754" y2="76" class="ln" marker-end="url(#a1)"/>
+  <text x="150" y="68" class="t-s">initialize</text>
+  <line x1="760" y1="110" x2="146" y2="110" class="ln-soft" stroke-dasharray="6 4" marker-end="url(#a1)"/>
+  <text x="750" y="102" text-anchor="end" class="t-s">protocol version · capabilities · instructions naming the scopes held</text>
+
+  <line x1="140" y1="158" x2="754" y2="158" class="ln" marker-end="url(#a1)"/>
+  <text x="150" y="150" class="t-s">tools/list</text>
+  <line x1="760" y1="192" x2="146" y2="192" class="ln-mcp" stroke-dasharray="6 4" marker-end="url(#a2)"/>
+  <text x="750" y="184" text-anchor="end" class="t-m">only the tools the scopes allow — each with annotations</text>
+
+  <line x1="140" y1="240" x2="754" y2="240" class="ln" marker-end="url(#a1)"/>
+  <text x="150" y="232" class="t-s">tools/call { name, arguments }</text>
+  <line x1="760" y1="274" x2="146" y2="274" class="ln-soft" stroke-dasharray="6 4" marker-end="url(#a1)"/>
+  <text x="750" y="266" text-anchor="end" class="t-s">result — or isError:true, which the model can correct and retry</text>
+</svg>
+<figcaption><b>Discovery is per connection, not baked in.</b> One server is a read-only catalog
+browser to a <code>catalog:read</code> token and an operations console to a
+<code>store:write,system:write</code> one. A tool withheld from the list is also refused when called
+by name — listing is a hint a client may ignore, and the gate is next to the work.</figcaption>
+</figure>
+
+<!-- ============================================================================== -->
+<h2>Two doors, one room</h2>
+<p>The stdio server the CLI starts and the HTTP endpoint a remote client reaches are the same server.
+Only who-is-calling differs, and that decides the grant.</p>
+
+<figure>
+<svg viewBox="0 0 900 420" role="img" aria-label="Both the stdio transport and the HTTP endpoint converge on handleMessage, then executeTool. One scope table both filters the tool listing and enforces each call, before the Kenedo models.">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><polygon points="0,1 9,5 0,9" class="arrow"/></marker></defs>
+  <rect x="20" y="20" width="300" height="82" rx="4" class="box"/>
+  <text x="170" y="46" text-anchor="middle" class="t-b">stdio</text>
+  <text x="170" y="66" text-anchor="middle" class="t-s">configbox:mcp [--scope … | --preset …]</text>
+  <text x="170" y="86" text-anchor="middle" class="t-s">trust = shell access · grant = every scope by default</text>
+
+  <rect x="580" y="20" width="300" height="82" rx="4" class="box"/>
+  <text x="730" y="46" text-anchor="middle" class="t-b">HTTP</text>
+  <text x="730" y="66" text-anchor="middle" class="t-s">POST /cbx-api/mcp</text>
+  <text x="730" y="86" text-anchor="middle" class="t-s">trust = bearer token · grant = the token's scopes</text>
+
+  <line x1="170" y1="104" x2="322" y2="154" class="ln" marker-end="url(#a3)"/>
+  <line x1="730" y1="104" x2="578" y2="154" class="ln" marker-end="url(#a3)"/>
+
+  <rect x="250" y="158" width="400" height="60" rx="4" class="box-mcp"/>
+  <text x="450" y="184" text-anchor="middle" class="t-m" style="font-size:13px">handleMessage()</text>
+  <text x="450" y="204" text-anchor="middle" class="t-s">the same call from both doors</text>
+  <line x1="450" y1="220" x2="450" y2="252" class="ln" marker-end="url(#a3)"/>
+  <rect x="250" y="256" width="400" height="60" rx="4" class="box-mcp"/>
+  <text x="450" y="282" text-anchor="middle" class="t-m" style="font-size:13px">executeTool()</text>
+  <text x="450" y="302" text-anchor="middle" class="t-s">one tool registry, one dispatcher, one audit line</text>
+
+  <rect x="700" y="164" width="182" height="146" rx="4" class="box" stroke-dasharray="5 4"/>
+  <text x="791" y="212" text-anchor="middle" class="t-m">getToolScopes()</text>
+  <text x="791" y="240" text-anchor="middle" class="t-b" style="font-size:12px">the one table</text>
+  <text x="791" y="262" text-anchor="middle" class="t-s">area:level per tool</text>
+  <line x1="698" y1="188" x2="654" y2="188" class="ln" marker-end="url(#a3)"/>
+  <text x="676" y="176" text-anchor="middle" class="t-s">filters</text>
+  <line x1="698" y1="286" x2="654" y2="286" class="ln" marker-end="url(#a3)"/>
+  <text x="676" y="274" text-anchor="middle" class="t-s">enforces</text>
+
+  <line x1="450" y1="318" x2="450" y2="350" class="ln" marker-end="url(#a3)"/>
+  <rect x="310" y="354" width="280" height="48" rx="4" class="box"/>
+  <text x="450" y="383" text-anchor="middle" class="t-b">Kenedo models · validation · MySQL</text>
+</svg>
+<figcaption><b>Only three things differ between the doors</b>, and all three live in the HTTP
+controller: authenticating the token and handing its scopes over, answering bare JSON-RPC rather
+than the REST envelope, and <code>202</code> for a notification. A test compares
+<code>tools/list</code> from both transports as data, so the two cannot drift apart unnoticed.</figcaption>
+</figure>
+
+<!-- ============================================================================== -->
+<h2>What a token may touch</h2>
+<p>A scope is <code>area:level</code>. Seven areas say <em>what</em>; read or write says
+<em>how</em>. Write covers read within an area; nothing carries across areas; every token reads
+the store area; <code>code:write</code> is never part of a preset.</p>
+
+<div class="tbl-wrap">
+<table>
+<thead><tr><th>Area</th><th>Holds</th><th>Read</th><th>Write</th></tr></thead>
+<tbody>
+<tr><td>catalog</td><td>Products, pages, questions, answers, lists, detail panes, examples, rules, formula and matrix calculations.</td><td><span class="sc">catalog:read</span></td><td><span class="sc">catalog:write</span></td></tr>
+<tr><td>store</td><td>Settings, store identity, currencies, tax classes, shipping, payment methods, notifications, geography.</td><td><span class="sc sc-floor">every token</span></td><td><span class="sc">store:write</span></td></tr>
+<tr><td>customers</td><td>Customer records, addresses, reviews, parties.</td><td><span class="sc">customers:read</span></td><td><span class="sc">customers:write</span></td></tr>
+<tr><td>orders</td><td>Sales orders, quotes, their lines and tax rates, payments. Frozen snapshots — changed only through operations.</td><td><span class="sc">orders:read</span></td><td><span class="sc">orders:write</span></td></tr>
+<tr><td>conversations</td><td>What visitors said to the advisor: conversations, turns, events, recommendations, outreaches.</td><td><span class="sc">conversations:read</span></td><td><span class="sc">conversations:write</span></td></tr>
+<tr><td>code</td><td>PHP the engine evaluates: code calculations, and transfer packages that carry them.</td><td><span class="sc sc-floor">via catalog</span></td><td><span class="sc sc-danger">code:write</span></td></tr>
+<tr><td>system</td><td>The install itself: migrations, charset, system variables, orphaned strings.</td><td><span class="sc">system:read</span></td><td><span class="sc">system:write</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="tokens">
+  <div class="token"><b>--preset=author</b><p class="job">The authoring assistant</p>
+    <div class="mini" role="img" aria-label="catalog write; store read floor; nothing else">
+      <span></span><span class="h">R</span><span class="h">W</span>
+      <span class="l">catalog</span><i class="on"></i><i class="on"></i>
+      <span class="l">store</span><i class="floor"></i><i></i>
+      <span class="l">customers</span><i></i><i></i>
+      <span class="l">orders</span><i></i><i></i>
+      <span class="l">conversations</span><i></i><i></i>
+      <span class="l">code</span><i class="na"></i><i></i>
+      <span class="l">system</span><i></i><i></i>
+    </div><p>16 tools. Builds every product; never sees a customer, never writes PHP.</p></div>
+  <div class="token"><b>--preset=fulfilment</b><p class="job">The fulfilment assistant</p>
+    <div class="mini" role="img" aria-label="orders write; customers read; store floor">
+      <span></span><span class="h">R</span><span class="h">W</span>
+      <span class="l">catalog</span><i></i><i></i>
+      <span class="l">store</span><i class="floor"></i><i></i>
+      <span class="l">customers</span><i class="on"></i><i></i>
+      <span class="l">orders</span><i class="on"></i><i class="on"></i>
+      <span class="l">conversations</span><i></i><i></i>
+      <span class="l">code</span><i class="na"></i><i></i>
+      <span class="l">system</span><i></i><i></i>
+    </div><p>5 tools. Moves orders through their statuses; the generic writers are withheld because no order entity is writable.</p></div>
+  <div class="token"><b>--preset=insights</b><p class="job">The insights analyst</p>
+    <div class="mini" role="img" aria-label="catalog read; conversations read; store floor">
+      <span></span><span class="h">R</span><span class="h">W</span>
+      <span class="l">catalog</span><i class="on"></i><i></i>
+      <span class="l">store</span><i class="floor"></i><i></i>
+      <span class="l">customers</span><i></i><i></i>
+      <span class="l">orders</span><i></i><i></i>
+      <span class="l">conversations</span><i class="on"></i><i></i>
+      <span class="l">code</span><i class="na"></i><i></i>
+      <span class="l">system</span><i></i><i></i>
+    </div><p>"What do visitors ask that the catalog can't answer?" — transcripts against products, no addresses.</p></div>
+  <div class="token"><b>--preset=operator</b><p class="job">The operator</p>
+    <div class="mini" role="img" aria-label="store write; system read and write">
+      <span></span><span class="h">R</span><span class="h">W</span>
+      <span class="l">catalog</span><i></i><i></i>
+      <span class="l">store</span><i class="floor"></i><i class="on"></i>
+      <span class="l">customers</span><i></i><i></i>
+      <span class="l">orders</span><i></i><i></i>
+      <span class="l">conversations</span><i></i><i></i>
+      <span class="l">code</span><i class="na"></i><i></i>
+      <span class="l">system</span><i class="on"></i><i class="on"></i>
+    </div><p>Migrations, charset, shipping rates. Maintains the install without seeing its business.</p></div>
+</div>
+<div class="legend"><span><i class="on"></i>granted</span><span><i class="floor"></i>the floor — every token</span><span><i class="na"></i>not a scope: reading code is catalog:read</span></div>
+
+<div class="rule-callout danger"><b>No preset includes <code>code:write</code>.</b> Not even
+<code>everything</code>. Permission to run PHP on the server is spelled out by hand —
+<code>--preset=author --scope=code:write</code> is the whole ceremony — and a code calculation
+needs <code>catalog:write</code> beside it, so <code>code:write</code> alone does nothing.</div>
+
+<!-- ============================================================================== -->
+<h2>Scope permits; annotation asks</h2>
+<p>Every tool carries MCP's standard annotations, so a host can confirm a destructive call with the
+person before sending it. That answers a different question from scopes — and neither can do the
+other's job.</p>
+
+<figure>
+<svg viewBox="0 0 900 210" role="img" aria-label="A call passes two gates: the host reads the tool's annotations and may ask the person; then the server checks the token's scope and the entity's area.">
+  <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><polygon points="0,1 9,5 0,9" class="arrow"/></marker></defs>
+  <rect x="16" y="70" width="150" height="70" rx="4" class="box"/>
+  <text x="91" y="100" text-anchor="middle" class="t-b">Model</text>
+  <text x="91" y="120" text-anchor="middle" class="t-s">proposes a call</text>
+  <line x1="168" y1="105" x2="222" y2="105" class="ln" marker-end="url(#a4)"/>
+  <rect x="228" y="46" width="220" height="118" rx="4" class="box-mcp"/>
+  <text x="338" y="72" text-anchor="middle" class="t-b">Host gate</text>
+  <text x="338" y="96" text-anchor="middle" class="t-s">reads destructiveHint</text>
+  <text x="338" y="116" text-anchor="middle" class="t-s">asks the person</text>
+  <text x="338" y="146" text-anchor="middle" class="t-m" style="font-size:12px">"should we?"</text>
+  <line x1="450" y1="105" x2="504" y2="105" class="ln" marker-end="url(#a4)"/>
+  <text x="477" y="92" text-anchor="middle" class="t-s">tools/call</text>
+  <rect x="510" y="46" width="220" height="118" rx="4" class="box-mcp"/>
+  <text x="620" y="72" text-anchor="middle" class="t-b">Server gate</text>
+  <text x="620" y="96" text-anchor="middle" class="t-s">the token's scope</text>
+  <text x="620" y="116" text-anchor="middle" class="t-s">then the entity's area</text>
+  <text x="620" y="146" text-anchor="middle" class="t-m" style="font-size:12px">"may it?"</text>
+  <line x1="732" y1="105" x2="786" y2="105" class="ln" marker-end="url(#a4)"/>
+  <rect x="792" y="70" width="92" height="70" rx="4" class="box"/>
+  <text x="838" y="110" text-anchor="middle" class="t-b">Runs</text>
+</svg>
+<figcaption><b>Two gates, two questions.</b> The host asks whether this call <em>should</em>
+happen — a judgement about this moment, made by a person. The server asks whether this token
+<em>may</em> make it at all — a policy set at mint time. That is why there is no <code>delete</code>
+scope: it would make a permission out of a confirmation.</figcaption>
+</figure>
+
+<!-- ============================================================================== -->
+<h2>The tools, by area</h2>
+<p>Twenty-three. The generic entity tools are opened by <em>any</em> scope at their level and gated
+per entity; the rest name their area.</p>
+
+<div class="tbl-wrap">
+<table>
+<thead><tr><th>Tool</th><th>Needs</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td>cbx_describe_entity · list_entities · get_entity</td><td><span class="sc">any read</span></td><td>Fields, records, one record. The entity enum lists only what the token may read.</td></tr>
+<tr><td>cbx_create_entity · update_entity · delete_entity</td><td><span class="sc">any write</span> → the entity's area</td><td>Generic writers; a token whose enum would be empty is not offered them.</td></tr>
+<tr><td>cbx_describe_rules · describe_calculations · get_calculation</td><td><span class="sc">catalog:read</span></td><td>The rule and calculation vocabularies, with ids.</td></tr>
+<tr><td>cbx_describe_customization</td><td><span class="sc">catalog:read</span></td><td>Custom question types (and which describe their own selection), conditions, calc terms, every seam.</td></tr>
+<tr><td>cbx_check_product_package</td><td><span class="sc">catalog:read</span></td><td>What an import would do — and whether it needs <code>code:write</code>.</td></tr>
+<tr><td>cbx_set_calculation</td><td><span class="sc">catalog:write</span> + <span class="sc sc-danger">code:write</span> for a code body</td><td>Replace a calculation body, validated whole.</td></tr>
+<tr><td>cbx_delete_product_deep</td><td><span class="sc">catalog:write</span></td><td>A product and its whole graph. Destructive.</td></tr>
+<tr><td>cbx_export_product · import_product_package</td><td><span class="sc">catalog:write</span> (+ <span class="sc sc-danger">code:write</span> if the package carries code)</td><td>Move products between installs. Paths confined over HTTP.</td></tr>
+<tr><td>cbx_describe_install</td><td><span class="sc">system:read</span></td><td>Version, platform, languages, both migration tracks, charset, system vars.</td></tr>
+<tr><td>cbx_clear_cache</td><td><span class="sc">any write</span></td><td>"Make my write visible" — belongs to whoever wrote.</td></tr>
+<tr><td>cbx_apply_migrations · convert_charset</td><td><span class="sc">system:write</span></td><td>Idempotent install maintenance.</td></tr>
+<tr><td>cbx_unblock_migrations · purge_orphaned_strings · set_system_var</td><td><span class="sc">system:write</span></td><td>Install surgery. Destructive.</td></tr>
+<tr><td>cbx_set_order_status</td><td><span class="sc">orders:write</span></td><td>Through the order model, so status rules and side effects run.</td></tr>
+<tr><td>cbx_poll_payments</td><td><span class="sc">orders:write</span></td><td>Ask the providers about payments still pending — the lost-return and missed-webhook recovery.</td></tr>
+<tr><td>cbx_analyze_conversations</td><td><span class="sc">conversations:write</span></td><td>Write the lessons-learned reviews the Insights report reads. One API call per conversation.</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================================== -->
+<h2>Getting connected</h2>
+<p>Mint a token for the job, then hand the assistant one address and that token.</p>
+
+<div class="grid2">
+<div>
+<p class="kicker">Mint</p>
+<pre><code>php cli/joomla.php configbox:token:scopes
+php cli/joomla.php configbox:token:mint "catalog assistant" --preset=author
+php cli/joomla.php configbox:token:mint "pricing dev" --preset=author --scope=code:write --expires="+30 days"</code></pre>
+<p style="font-size:13px;color:var(--muted)">Or <b>ConfigBox → Automation → API Keys → Add</b>: tick the grid, or start from a preset button. Shown once.</p>
+</div>
+<div>
+<p class="kicker">Connect</p>
+<pre><code># Remote — any host, the token decides what it may do
+claude mcp add --transport http configbox https://www.example.com/cbx-api/mcp \
+  --header "Authorization: Bearer cbx_12_…"
+
+# Local — on the site's own PHP; shell access is the trust boundary
+claude mcp add configbox -- php /path/to/site/cli/joomla.php configbox:mcp --preset=author</code></pre>
+</div>
+</div>
+
+<div class="rule-callout">Once connected, the assistant's first calls are <code>cbx_describe_entity</code>
+and <code>cbx_describe_customization</code>: it learns the field names, the languages and this store's
+custom question types from the store itself. Nobody has to explain the catalog to it.</div>
+
+<div class="footer">
+Reference: <code>docs/technical/com_configbox_mcp_server.md</code> · tokens and scopes:
+<code>com_configbox_api_tokens_and_scopes.md</code> · the four ways in: <code>com_configbox_api_wiring.html</code> ·
+for store admins: <code>admin-guide/ai-assistant/connect-your-own-ai-assistant.md</code>
+</div>
+
+</div></body></html>

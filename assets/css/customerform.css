@@ -1,0 +1,210 @@
+.view-customerform .customer-form-sections:after {
+	content: " ";
+	visibility: hidden;
+	display: block;
+	height: 0;
+	clear: both;
+}
+
+.view-customerform .customer-form-section {
+	margin-top:10px;
+}
+
+.view-customerform .customer-form-section-delivery .customer-form-fields {
+	display:none;
+}
+
+.view-customerform .show-delivery-fields .customer-form-section-delivery .customer-form-fields {
+	display:block;
+}
+
+.view-customerform .customer-form-section-delivery .text-address-heading,
+.view-customerform .customer-form-section-heading .different-shipping-address-toggle {
+	display:inline-block;
+}
+
+.view-customerform .customer-form-section-heading .different-shipping-address-toggle {
+	margin-left:3px;
+}
+
+.view-customerform .customer-form-section-heading .different-shipping-address-toggle label {
+	margin:0;
+	display:inline-block;
+}
+
+.view-customerform .text-address-heading {
+	font-weight:bold;
+}
+
+.view-customerform .customer-field:before {
+	content:'';
+	clear:both;
+	display:table;
+}
+
+.view-customerform .customer-field:after {
+	content:'';
+	clear:both;
+	display:table;
+}
+
+.view-customerform .form-field {
+	position:relative;
+}
+
+.view-customerform .customer-field {
+	margin:5px 0px;
+}
+
+.view-customerform .unused-field {
+	display:none;
+}
+
+.view-customerform .has-no-data {
+	display:none;
+}
+
+.view-customerform .customer-field.uses-dropdown-instead,
+.view-customerform .customer-field.uses-textfield-instead {
+	display:none;
+}
+
+.view-customerform select {
+	width:100%;
+	margin-bottom:0px;
+}
+
+.view-customerform .ts-wrapper {
+	width:100%;
+}
+
+.view-customerform .customer-form-sections .ts-wrapper .ts-control,
+.view-customerform .customer-form-sections .form-control {
+	outline:none;
+}
+
+.view-customerform .account-exists-section {
+	display:none;
+}
+
+/* ---------------------------------------------------------------------------
+   Floating labels (Bootstrap 5 .form-floating)
+
+   Text inputs and plain selects get the stock Bootstrap behavior. The selects
+   are Tom Select-enhanced, though: Tom Select hides the <select> and injects a
+   .ts-wrapper sibling, which Bootstrap's floating CSS knows nothing about. The
+   rules below make the .ts-control take the shape of a floated .form-select and
+   keep the label permanently floated - the same resting state Bootstrap gives
+   native selects, since a select always "has a value".
+
+   The floated label is not faded on top of Bootstrap: 5.3 already fades a
+   floated label's colour, and the .65 opacity these rules used to add as well
+   (a Bootstrap 5.0-5.2 idiom) left the label at 2.5:1 - it now matches the text
+   fields' floated labels.
+
+   Colours: this form shows in the admin too, and there it follows the admin's
+   light/dark scheme through a --cb-* token (admin-theme.css). The storefront
+   does not load admin-theme.css, so there the var() resolves to its fallback,
+   which is the light value the rule has always had.
+--------------------------------------------------------------------------- */
+
+.view-customerform .form-floating > .ts-wrapper .ts-control {
+	min-height: calc(calc(3.5 * var(--cbx-rem, 1rem)) + var(--bs-border-width, 1px) * 2);
+	padding-top: calc(1.625 * var(--cbx-rem, 1rem));
+	padding-bottom: calc(.625 * var(--cbx-rem, 1rem));
+	padding-left: calc(.75 * var(--cbx-rem, 1rem));
+}
+
+.view-customerform .form-floating > .ts-wrapper ~ label {
+	transform: scale(.85) translateY(calc(-.5 * var(--cbx-rem, 1rem))) translateX(calc(.15 * var(--cbx-rem, 1rem)));
+	z-index: 3;
+	pointer-events: none;
+}
+
+/* The mandatory-field star, on the floated label */
+.view-customerform .required-field .form-floating > label:after {
+	content:'*';
+	padding-left:2px;
+	color:var(--cb-customerform-required-mark, #666);
+}
+
+/* Group labels for the radio rows (newsletter / register) */
+.view-customerform .form-field .group-label {
+	display:block;
+	margin-top:4px;
+}
+
+/* ---------------------------------------------------------------------------
+   Validation (Bootstrap 5 .is-invalid + .invalid-feedback)
+
+   Bootstrap shows .invalid-feedback for a sibling .form-control/.form-select
+   carrying .is-invalid. The enhanced selects need two extras: the hidden
+   <select>'s .is-invalid must reach the .invalid-feedback that sits after the
+   injected .ts-wrapper and the label, and the visible .ts-control must show
+   the red border on the select's behalf.
+--------------------------------------------------------------------------- */
+
+.view-customerform select.is-invalid ~ .invalid-feedback {
+	display:block;
+}
+
+.view-customerform select.is-invalid + .ts-wrapper .ts-control {
+	border-color: var(--bs-form-invalid-border-color, #dc3545);
+}
+
+/* Radio rows have no .form-control to carry .is-invalid - the wrapper's
+   .invalid class shows their message instead */
+.view-customerform .customer-field.invalid .invalid-feedback {
+	display:block;
+}
+
+.view-checkout .order-address-buttons {
+	text-align:center;
+	margin:20px auto;
+}
+
+.view-customerform .recurring-customer-login {
+	margin-top:20px;
+	margin-bottom:20px;
+}
+
+.view-customerform .recurring-customer-login .login-wrapper {
+	display:none;
+}
+
+.view-customerform .recurring-customer-login .form-floating {
+	margin-top:10px;
+	margin-bottom:10px;
+}
+
+.view-customerform .recurring-customer-login .login-box,
+.view-customerform .recurring-customer-login .change-password-box,
+.view-customerform .recurring-customer-login .recover-box {
+	margin:10px 0;
+}
+
+.view-customerform .recurring-customer-login .change-password-box,
+.view-customerform .recurring-customer-login .recover-box {
+	display:none;
+}
+
+.view-customerform .recurring-customer-login .wrapper-show-login-box input {
+	position:relative;
+	top:-2px;
+}
+
+.view-customerform .recurring-customer-login .wrapper-show-login-box label {
+	margin-left:4px;
+}
+
+.view-customerform .recurring-customer-login .info-text {
+	margin:5px 0;
+}
+
+.view-customerform .recurring-customer-login .feedback {
+	margin:10px 0;
+}
+
+.view-customerform .recurring-customer-login .feedback:empty {
+	display:none;
+}

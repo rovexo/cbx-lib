@@ -1,0 +1,149 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/chat-event.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one chat-event record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "accepted": {
+            "description": "Accepted — Whether the engine accepted the change.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "category": {
+            "description": "Category — Grouping used when the journal is analysed.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "conversation_id": {
+            "description": "Conversation — The conversation this event belongs to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-conversation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json"
+            }
+        },
+        "detail": {
+            "description": "Detail — Free-text detail, for diagnosis.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "event_type": {
+            "description": "Event type — What happened - a tool call, a refusal, a selection, an error.",
+            "enum": [
+                "cart",
+                "dropped_confirmation",
+                "error",
+                "reasoning",
+                "scroll_to_question",
+                "set_selection",
+                "show_page",
+                "tool_call",
+                "unfulfilled",
+                "wish"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "default": 0,
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "outcome": {
+            "description": "Outcome — How the event resolved.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "payload": {
+            "description": "Payload — Raw event data, as JSON.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "previous_output_value": {
+            "description": "Previous value — The readable form of the value that was set before.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "previous_selection": {
+            "description": "Previous selection — The value that was set before.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "question_id": {
+            "description": "Question — The question involved, where the event concerns one. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "round": {
+            "default": 0,
+            "description": "Round — Which model round within the turn raised this event.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "selection": {
+            "description": "Selection — The value the advisor tried to set.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tool_name": {
+            "description": "Tool — Which advisor tool ran, for tool-call events.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "turn_id": {
+            "description": "Turn — The exchange this event was raised during.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-turn",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-turn.json"
+            }
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "conversation_id",
+        "event_type",
+        "turn_id"
+    ],
+    "title": "chat-event (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-event",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/chat-event.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

@@ -1,0 +1,252 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/chat-event.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one chat-event record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "accepted": {
+            "description": "Accepted — Whether the engine accepted the change.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(1) NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "category": {
+            "description": "Category — Grouping used when the journal is analysed.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(64) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "conversation_id": {
+            "description": "Conversation — The conversation this event belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-conversation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json"
+            }
+        },
+        "conversation_id_display_value": {
+            "description": "Display name of the chat-conversation record that `conversation_id` points at. Read-only and joined; NULL when the reference is unset. Write `conversation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "conversation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "detail": {
+            "description": "Detail — Free-text detail, for diagnosis.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "event_type": {
+            "description": "Event type — What happened - a tool call, a refusal, a selection, an error.",
+            "enum": [
+                "cart",
+                "dropped_confirmation",
+                "error",
+                "reasoning",
+                "scroll_to_question",
+                "set_selection",
+                "show_page",
+                "tool_call",
+                "unfulfilled",
+                "wish"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(32) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "default": "0",
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "outcome": {
+            "description": "Outcome — How the event resolved.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "payload": {
+            "description": "Payload — Raw event data, as JSON.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "previous_output_value": {
+            "description": "Previous value — The readable form of the value that was set before.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "previous_selection": {
+            "description": "Previous selection — The value that was set before.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "question_id": {
+            "description": "Question — The question involved, where the event concerns one.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_display_value": {
+            "description": "Display name of the question record that `question_id` points at. Read-only and joined; NULL when the reference is unset. Write `question_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "round": {
+            "default": "0",
+            "description": "Round — Which model round within the turn raised this event.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "selection": {
+            "description": "Selection — The value the advisor tried to set.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tool_name": {
+            "description": "Tool — Which advisor tool ran, for tool-call events.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(64) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "turn_id": {
+            "description": "Turn — The exchange this event was raised during.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-turn",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-turn.json"
+            }
+        },
+        "turn_id_display_value": {
+            "description": "Display name of the chat-turn record that `turn_id` points at. Read-only and joined; NULL when the reference is unset. Write `turn_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "turn_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        }
+    },
+    "required": [
+        "accepted",
+        "category",
+        "conversation_id",
+        "conversation_id_display_value",
+        "detail",
+        "event_type",
+        "id",
+        "ordering",
+        "outcome",
+        "payload",
+        "previous_output_value",
+        "previous_selection",
+        "question_id",
+        "question_id_display_value",
+        "round",
+        "selection",
+        "tool_name",
+        "turn_id",
+        "turn_id_display_value"
+    ],
+    "title": "chat-event",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-event",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

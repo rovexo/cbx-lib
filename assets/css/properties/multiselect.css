@@ -1,0 +1,116 @@
+/*
+ * Property-specific CSS for the Kenedo "multiselect" property type (multi-<select> or checkbox-list variant).
+ * Declared by KenedoPropertyMultiselect::getStyleSheetUrls(); loaded only for views with a multiselect property.
+ * Scoped under .cb-content (anti-bleed).
+ */
+
+.cb-content .property-type-multiselect .cb-multiselect-toggles {
+	display:block;
+	margin-top:5px;
+}
+
+.cb-content .property-type-multiselect .cb-multiselect-toggles a {
+	cursor:pointer;
+	padding-right:5px;
+}
+
+.cb-content .property-type-multiselect .cb-multiselect-extended {
+	min-width:250px;
+	min-height:100px;
+	display:block;
+	float:none;
+}
+
+.cb-content .property-type-multiselect .cb-checkbox-field {
+	border:var(--bs-border-width) solid var(--bs-border-color);
+	border-radius:var(--bs-border-radius);
+	padding:10px;
+}
+
+.cb-content .property-type-multiselect .cb-checkbox-field .cb-checkbox-item {
+	margin-bottom:5px;
+}
+
+.cb-content .property-type-multiselect .cb-checkbox-field .cb-checkbox-item:last-child {
+	margin-bottom:0px;
+}
+
+.cb-content .property-type-multiselect .cb-checkbox-field input {
+	display:none;
+}
+
+.cb-content .property-type-multiselect .cb-checkbox-label {
+	font-size:inherit;
+}
+
+.cb-content .property-type-multiselect .cb-checkbox-field .cb-checkbox-label:before {
+	font-family: "Font Awesome 5 Free";
+	font-weight: normal;
+	content:'\f0c8';
+	margin-right:5px;
+	width:13px;
+	display:inline-block;
+}
+
+.cb-content .property-type-multiselect .cb-checkbox-field input:checked+label:before {
+	content:'\f14a';
+}
+
+/* The big-list panel: count summary as the expand control, filter box, collapsed columned list.
+ * Rendered by the property template for checkbox lists past ~a dozen entries (countries). */
+
+.cb-content .cbx-multiselect-panel .cbx-multiselect-header {
+	display:flex;
+	align-items:center;
+	gap:10px;
+	flex-wrap:wrap;
+}
+
+.cb-content .cbx-multiselect-panel .cbx-multiselect-search {
+	/* Wraps to its own line under the count + links (the form column is narrow), full width there. */
+	flex-basis:100%;
+	max-width:340px;
+}
+
+.cb-content .cbx-multiselect-panel .cb-multiselect-toggles {
+	display:inline;
+	margin-top:0;
+}
+
+.cb-content .cbx-multiselect-panel .cbx-multiselect-chevron:after {
+	font-family: "Font Awesome 5 Free";
+	font-weight: 900;
+	content:'\f078'; /* chevron-down */
+	display:inline-block;
+	margin-left:6px;
+	transition:transform 0.15s ease;
+}
+
+.cb-content .cbx-multiselect-panel.is-open .cbx-multiselect-chevron:after {
+	transform:rotate(180deg);
+}
+
+.cb-content .cbx-multiselect-panel .cbx-multiselect-body {
+	display:none;
+	margin-top:10px;
+}
+
+.cb-content .cbx-multiselect-panel.is-open .cbx-multiselect-body {
+	display:block;
+}
+
+/* Columns instead of one item per line: ~245 countries become a short grid, not a 2000px wall. */
+.cb-content .cbx-multiselect-panel .cb-checkbox-field {
+	column-width:230px;
+	column-gap:20px;
+	max-height:420px;
+	overflow-y:auto;
+}
+
+.cb-content .cbx-multiselect-panel .cb-checkbox-item {
+	break-inside:avoid;
+}
+
+.cb-content .cbx-multiselect-panel .cb-checkbox-item.cbx-filtered-out {
+	display:none;
+}

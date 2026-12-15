@@ -1,0 +1,57 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/connector.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one connector record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "after_system": {
+            "default": 1,
+            "description": "Runs after — Which system event the connector fires on.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — Identifies the connector in the admin.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        }
+    },
+    "patternProperties": [],
+    "required": [],
+    "title": "connector (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "connector",
+        "kind": "write",
+        "notWritable": {
+            "file": "file — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/connector.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

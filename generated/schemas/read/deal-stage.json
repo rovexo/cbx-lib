@@ -1,0 +1,78 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/deal-stage.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one deal-stage record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Position — Where the stage stands in the pipeline - stages are shown from the lowest number to the highest.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "probability": {
+            "default": "0",
+            "description": "Default win probability — Percent, 0 to 100 - what a deal's probability becomes when it moves to this stage.",
+            "type": "integer",
+            "x-configbox-datatype": "tinyint unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether sales partners can move deals to this stage. Deals already in a stage that is switched off stay there.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "stage_key": {
+            "description": "Key — The stage's stable identifier (lowercase letters, digits, underscores) - what an integration maps to its own pipeline, e.g. to a Salesforce StageName. Keep it once deals use the stage.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(64) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "title": {
+            "description": "Stage name — The stage as sales partners read it, per language.",
+            "type": "string",
+            "x-configbox-langtype": 150,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "id",
+        "ordering",
+        "probability",
+        "published",
+        "stage_key",
+        "title"
+    ],
+    "title": "deal-stage",
+    "type": "object",
+    "x-configbox": {
+        "entity": "deal-stage",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

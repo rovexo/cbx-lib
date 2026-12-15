@@ -1,0 +1,96 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/payment.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one payment record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "amount": {
+            "default": 0,
+            "description": "Amount — The amount of this payment, as a decimal in `currency`.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "currency": {
+            "default": "EUR",
+            "description": "Currency — ISO 4217 code the amount is expressed in.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "order_id": {
+            "description": "Order — The order this payment settles.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "provider_id": {
+            "description": "Payment provider — The provider this payment was taken through.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "provider_key": {
+            "description": "Provider key — Identifier of the payment connector that handled this payment, as registered in the store.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "status": {
+            "default": "initiated",
+            "description": "Status — Where the payment stands - authorised, captured, refunded or failed.",
+            "enum": [
+                "cancelled",
+                "failed",
+                "initiated",
+                "paid",
+                "pending",
+                "refunded"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "transaction_id": {
+            "description": "Provider transaction — The provider's own reference for this payment. What you quote when reconciling with them.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "updated_at": {
+            "description": "Last changed — When this record was last written. Maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "order_id"
+    ],
+    "title": "payment (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "payment",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/payment.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

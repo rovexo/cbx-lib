@@ -1,0 +1,248 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * Commerce2ConvertService — turn an accepted quote into an order.
+ *
+ * B2B convention (see docs/cb4-specs/com_configbox_commerce2_spec.md §5.1): the order is a FAITHFUL COPY of
+ * the frozen quote — same prices, same line/product/question snapshots, same tax rows — NOT re-priced to
+ * "today". Honours the quote's valid_until. A deliberate re-quote (prices moved / quote expired) is a
+ * separate action that starts a fresh quote, never a silent re-price here.
+ *
+ * Correctness points baked in:
+ *   - parent-first cloning with an id-map: lines are cloned first (capturing new ids), then configs are
+ *     re-parented to the NEW line id (never the stale quote-line id);
+ *   - every frozen snapshot / total is copied VERBATIM (no recompute — that would defeat the freeze);
+ *   - idempotent + double-conversion-proof: guarded by the quote's status and the UNIQUE(converted_order_id)
+ *     / UNIQUE(origin_quote_id) constraints, all inside one transaction.
+ */
+class Commerce2ConvertService {
+
+	/**
+	 * Convert a quote to an order.
+	 *
+	 * @param int $quoteId
+	 * @return int the new order id
+	 * @throws Exception if the quote is missing, already converted, or a write fails (rolled back)
+	 */
+	public static function convert($quoteId) {
+
+		$quoteId = (int) $quoteId;
+		$db = KenedoPlatform::getDb();
+
+		$db->setQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = ".$quoteId);
+		$quote = $db->loadObject();
+		if (!$quote) {
+			throw new Exception('Commerce2ConvertService: quote "'.$quoteId.'" not found.');
+		}
+
+		// Idempotency / double-conversion guard (the UNIQUE keys back this up at the DB level).
+		if ($quote->status === 'converted' || !empty($quote->converted_order_id)) {
+			throw new Exception('Commerce2ConvertService: quote "'.$quoteId.'" is already converted (order '.$quote->converted_order_id.').');
+		}
+
+		$db->startTransaction();
+
+		try {
+
+			// --- 1. The order (verbatim copy of the quote's frozen header) ------------------------------
+			$order = self::orderFromQuote($quote);
+			$db->insertObject('#__cbx_order', $order, 'id');
+			$orderId = (int) $order->id;
+
+			// --- 2. Clone lines parent-first, building a quote-line-id -> order-line-id map -------------
+			$lineIdMap = array();
+
+			$db->setQuery("SELECT * FROM `#__cbx_quote_line` WHERE `quote_id` = ".$quoteId." ORDER BY `ordering`, `id`");
+			$quoteLines = $db->loadObjectList();
+
+			if ($quoteLines) {
+				foreach ($quoteLines as $ql) {
+					$ol = self::orderLineFromQuoteLine($ql, $orderId);
+					$db->insertObject('#__cbx_order_line', $ol, 'id');
+					$lineIdMap[(int) $ql->id] = (int) $ol->id;
+				}
+			}
+
+			// --- 3. Clone configs, re-parented to the NEW order-line id (never the stale quote-line id) --
+			if (!empty($lineIdMap)) {
+				$quoteLineIds = array_keys($lineIdMap);
+				$db->setQuery("SELECT * FROM `#__cbx_quote_line_config` WHERE `line_id` IN (".implode(',', array_map('intval', $quoteLineIds)).") ORDER BY `line_id`, `ordering`, `id`");
+				$quoteConfigs = $db->loadObjectList();
+
+				if ($quoteConfigs) {
+					foreach ($quoteConfigs as $qc) {
+						$newLineId = $lineIdMap[(int) $qc->line_id];
+						$oc = self::copyRow($qc, array('line_id' => $newLineId));
+						$db->insertObject('#__cbx_order_line_config', $oc, 'id');
+					}
+				}
+			}
+
+			// --- 4. Clone the frozen tax-rate rows (re-parent to the order + the mapped line) -----------
+			$db->setQuery("SELECT * FROM `#__cbx_quote_tax_rate` WHERE `quote_id` = ".$quoteId." ORDER BY `id`");
+			$quoteTaxRows = $db->loadObjectList();
+			if ($quoteTaxRows) {
+				foreach ($quoteTaxRows as $qt) {
+					$overrides = array('order_id' => $orderId);
+					unset($qt->quote_id);
+					$mappedLine = (!empty($qt->line_id) && isset($lineIdMap[(int) $qt->line_id])) ? $lineIdMap[(int) $qt->line_id] : null;
+					$overrides['line_id'] = $mappedLine;
+					$ot = self::copyRow($qt, $overrides);
+					$db->insertObject('#__cbx_order_tax_rate', $ot, 'id');
+				}
+			}
+
+			// --- 5. Link the two documents and mark the quote converted (both sides, one transaction) ---
+			$orderUpdate = new stdClass();
+			$orderUpdate->id = $orderId;
+			$orderUpdate->origin_quote_id = $quoteId;
+			$db->updateObject('#__cbx_order', $orderUpdate, 'id');
+
+			$quoteUpdate = new stdClass();
+			$quoteUpdate->id = $quoteId;
+			$quoteUpdate->converted_order_id = $orderId;
+			$quoteUpdate->status = 'converted';
+			$db->updateObject('#__cbx_quote', $quoteUpdate, 'id');
+			ConfigboxCommerceTouch::quote($quoteId);
+
+			$db->commitTransaction();
+
+			// After the commit (or, inside an outer transaction, its delivery waits for that commit).
+			ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_CREATED, $orderId, array(), array('quoteId' => $quoteId), 'created');
+
+			// A sales partner's quote that became an order: its customer bought - the partner's deal is won,
+			// whoever accepted it (the partner, its customer, an approver, the store, an assistant).
+			Commerce2DealService::markWonOnConversion($quoteId);
+
+			return $orderId;
+		}
+		catch (Exception $e) {
+			$db->rollbackTransaction();
+			throw $e;
+		}
+	}
+
+	// ================================================================================================
+	// Builders
+	// ================================================================================================
+
+	/** Build the order header from the quote header — copying frozen values verbatim. */
+	protected static function orderFromQuote($quote) {
+
+		$now = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
+
+		$order = new stdClass();
+		$order->id = null;
+		$order->order_number = self::nextOrderNumber();
+		$order->author_party_id = (int) $quote->author_party_id;
+		$order->customer_party_id = (int) $quote->customer_party_id;
+		$order->created_by_party_id = isset($quote->created_by_party_id) ? $quote->created_by_party_id : null;
+		$order->billing_address_id = isset($quote->billing_address_id) ? $quote->billing_address_id : null;
+		$order->shipping_address_id = isset($quote->shipping_address_id) ? $quote->shipping_address_id : null;
+		$order->billing_address_snapshot = isset($quote->billing_address_snapshot) ? $quote->billing_address_snapshot : null;
+		$order->shipping_address_snapshot = isset($quote->shipping_address_snapshot) ? $quote->shipping_address_snapshot : null;
+		$order->status = 'pending';
+		$order->customer_reference = isset($quote->customer_reference) ? $quote->customer_reference : null;
+		$order->buyer_note = isset($quote->buyer_note) ? $quote->buyer_note : null;
+		$order->cost_center = isset($quote->cost_center) ? $quote->cost_center : null;
+		$order->customer_undisclosed = !empty($quote->customer_undisclosed) ? 1 : 0;
+		$order->paid = 0;
+		$order->paid_on = null;
+		$order->origin_quote_id = null; // set after insert (step 5), together with the quote side
+		$order->currency = $quote->currency;
+		// The quote's currency and the rate it was made at - an order is in the currency its quote was in.
+		$order->currency_id = isset($quote->currency_id) ? $quote->currency_id : null;
+		$order->currency_rate = isset($quote->currency_rate) ? $quote->currency_rate : null;
+		$order->total_net = $quote->total_net;
+		$order->total_tax = $quote->total_tax;
+		$order->total_gross = $quote->total_gross;
+		$order->total_discount = $quote->total_discount;
+		$order->tax_breakdown = isset($quote->tax_breakdown) ? $quote->tax_breakdown : null;
+		$order->tax_treatment = isset($quote->tax_treatment) ? $quote->tax_treatment : null;
+		$order->commission_pct = isset($quote->commission_pct) ? $quote->commission_pct : null;
+		// What the sales partner earns travels with the document; the lines carry theirs (copyRow).
+		$order->sales_partner_id = isset($quote->sales_partner_id) ? $quote->sales_partner_id : null;
+		$order->commission_total = isset($quote->commission_total) ? $quote->commission_total : null;
+		$order->overage_total = isset($quote->overage_total) ? $quote->overage_total : null;
+		$order->partner_total_net = isset($quote->partner_total_net) ? $quote->partner_total_net : null;
+		// The prices in layers (ConfigboxLinePrices) and the discount's parts (ConfigboxDocumentDiscount):
+		// the lines carry theirs through copyRow, the header columns are named here.
+		foreach (array('partner_total_tax', 'partner_total_gross', 'list_total_net', 'list_total_tax', 'list_total_gross', 'cart_discount', 'discount_pct') as $column) {
+			$order->$column = isset($quote->$column) ? $quote->$column : null;
+		}
+		$order->source = 'native';
+		$order->import_batch_id = null;
+
+		// An AI agent asked to turn the quote into this order (Commerce2QuoteService::accept()).
+		if (!empty($quote->agent_accepted_at) && ConfigboxUpdateHelper::tableFieldExists('#__cbx_order', 'agent_label')) {
+			$order->agent_client_id = isset($quote->agent_client_id) ? $quote->agent_client_id : null;
+			$order->agent_token_id = isset($quote->agent_token_id) ? $quote->agent_token_id : null;
+			$order->agent_label = isset($quote->agent_label) ? $quote->agent_label : null;
+		}
+
+		$order->created_at = $now;
+		$order->updated_at = $now;
+
+		return $order;
+	}
+
+	/** Build an order line from a quote line — verbatim, plus origin_line_item_id lineage. */
+	protected static function orderLineFromQuoteLine($ql, $orderId) {
+		$ol = self::copyRow($ql, array(
+			'order_id' => (int) $orderId,
+			'origin_line_item_id' => (int) $ql->id,
+			'import_adjustment_net' => null,
+		));
+		// Drop the quote-specific FK column carried over by copyRow's blanket copy.
+		unset($ol->quote_id);
+		return $ol;
+	}
+
+	/**
+	 * Copy a loaded DB row into a fresh insert object: all columns except the PK, with overrides applied and
+	 * fresh timestamps. Snapshots/prices/etc. are carried VERBATIM (the whole point of a faithful clone).
+	 *
+	 * @param object $row
+	 * @param array  $overrides  column => value to set/replace
+	 * @return object
+	 */
+	protected static function copyRow($row, $overrides = array()) {
+		$copy = new stdClass();
+		foreach (get_object_vars($row) as $col => $val) {
+			if ($col === 'id') {
+				continue;
+			}
+			$copy->$col = $val;
+		}
+		foreach ($overrides as $col => $val) {
+			$copy->$col = $val;
+		}
+		$copy->id = null;
+		$now = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
+		if (property_exists($copy, 'created_at')) {
+			$copy->created_at = $now;
+		}
+		if (property_exists($copy, 'updated_at')) {
+			$copy->updated_at = $now;
+		}
+		return $copy;
+	}
+
+	/** Atomic order-number generator (shares the sysvar counter scheme with the freeze service). */
+	protected static function nextOrderNumber() {
+		$db = KenedoPlatform::getDb();
+		$key = 'number_seq_cbx_order';
+		$db->setQuery("INSERT INTO `#__cbx_commerce2_sysvar` (`k`, `v`) VALUES ('".$db->getEscaped($key)."', '0')
+			ON DUPLICATE KEY UPDATE `v` = LAST_INSERT_ID(CAST(`v` AS UNSIGNED) + 1)");
+		$db->query();
+		$seq = (int) $db->insertid();
+		if ($seq === 0) {
+			$db->setQuery("UPDATE `#__cbx_commerce2_sysvar` SET `v` = '1' WHERE `k` = '".$db->getEscaped($key)."'");
+			$db->query();
+			$seq = 1;
+		}
+		return 'O-'.str_pad((string) $seq, 6, '0', STR_PAD_LEFT);
+	}
+
+}

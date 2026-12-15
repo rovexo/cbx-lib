@@ -1,0 +1,881 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/answer.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one answer record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^description_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `description`. Present for every ACTIVE language; the plain `description` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "description"
+        },
+        "^option_custom_5_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `option_custom_5`. Present for every ACTIVE language; the plain `option_custom_5` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "option_custom_5"
+        },
+        "^option_custom_6_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `option_custom_6`. Present for every ACTIVE language; the plain `option_custom_6` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "option_custom_6"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "properties": {
+        "assignment_custom_1": {
+            "default": "",
+            "description": "Custom field 1 (this question only) — Free-text slot scoped to this answer's use in this question. Not interpreted by ConfigBox; readable in templates and formulas as `assignment_custom_1`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "assignment_custom_2": {
+            "default": "",
+            "description": "Custom field 2 (this question only) — Free-text slot scoped to this answer's use in this question. Readable as `assignment_custom_2`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "assignment_custom_3": {
+            "default": "",
+            "description": "Custom field 3 (this question only) — Free-text slot scoped to this answer's use in this question. Readable as `assignment_custom_3`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "assignment_custom_4": {
+            "default": "",
+            "description": "Custom field 4 (this question only) — Free-text slot scoped to this answer's use in this question. Readable as `assignment_custom_4`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "available": {
+            "default": "1",
+            "description": "In stock — Whether this answer can currently be supplied. Availability is a SEPARATE axis from rules: an answer can pass every rule and still be unselectable because of this flag. The API reports the two independently as `applies` and `selectable`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "availibility_date": {
+            "description": "Back in stock — Date this answer is expected to be available again, shown to customers while `available` is off. Informational - it does not switch availability back on by itself.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "available": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "date NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "calcmodel": {
+            "description": "Price calculation — Calculation producing this answer's price. Applies while `price_calculated` is 1 and takes the place of `price` entirely.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "price_calculated": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calcmodel_display_value": {
+            "description": "Display name of the calculation record that `calcmodel` points at. Read-only and joined; NULL when the reference is unset. Write `calcmodel` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "calcmodel",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "calcmodel_recurring": {
+            "description": "Recurring price calculation — Calculation producing this answer's recurring price. Applies while `price_recurring_calculated` is 1 and the product uses recurring pricing; takes the place of `price_recurring`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "price_recurring_calculated": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calcmodel_recurring_display_value": {
+            "description": "Display name of the calculation record that `calcmodel_recurring` points at. Read-only and joined; NULL when the reference is unset. Write `calcmodel_recurring` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "calcmodel_recurring",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "calcmodel_weight": {
+            "description": "Weight calculation — Calculation producing this answer's weight. Overrides `weight` when set.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "calcmodel_weight_display_value": {
+            "description": "Display name of the calculation record that `calcmodel_weight` points at. Read-only and joined; NULL when the reference is unset. Write `calcmodel_weight` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "calcmodel_weight",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "default": {
+            "description": "Default answer — Whether the engine picks this answer automatically - on start when the question prefills, and whenever a rule's `behavior_on_activation` or `behavior_on_inconsistency` asks for the default. At most one answer per question should carry it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "desc_display_method": {
+            "default": "tooltip",
+            "description": "Description placement — How the answer's description is presented - inline beside it, or behind a tooltip.",
+            "enum": [
+                "modal",
+                "tooltip"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "description": {
+            "description": "Description — Explanatory text shown with the answer, rendered inline or as a tooltip depending on `desc_display_method`.",
+            "type": "string",
+            "x-configbox-langtype": 15,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "disable_non_available": {
+            "default": "0",
+            "description": "Block when out of stock — Whether an unavailable answer is unselectable or merely marked. Off lets a customer order it anyway.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "available": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "display_while_disabled": {
+            "default": "grey_out",
+            "description": "Rendering while inapplicable — Whether an answer whose rule does not hold is hidden entirely (`hide`), shown greyed out (`grey_out`), or treated like its question (`like_question`). New answers default to `grey_out`. Storefront only - the API always reports it with `applies:false`.",
+            "enum": [
+                "grey_out",
+                "hide",
+                "like_question"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "internal_name": {
+            "default": "",
+            "description": "Internal name — Stable identifier for this answer, used in calculation formulas and rule conditions instead of the numeric id. Not shown to customers.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "option_custom_1": {
+            "default": "",
+            "description": "Global custom field 1 — Free-text slot on the answer itself, shared wherever it is used. Readable as `option_custom_1`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "option_custom_2": {
+            "default": "",
+            "description": "Global custom field 2 — Free-text slot on the answer itself, shared wherever it is used. Readable as `option_custom_2`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "option_custom_3": {
+            "default": "",
+            "description": "Global custom field 3 — Free-text slot on the answer itself, shared wherever it is used. Readable as `option_custom_3`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "option_custom_4": {
+            "default": "",
+            "description": "Global custom field 4 — Free-text slot on the answer itself, shared wherever it is used. Readable as `option_custom_4`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "option_custom_5": {
+            "description": "Global custom field 5 — Free-text slot carrying one value per active language. Readable as `option_custom_5`.",
+            "type": "string",
+            "x-configbox-langtype": 60,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "option_custom_6": {
+            "description": "Global custom field 6 — Free-text slot carrying one value per active language. Readable as `option_custom_6`.",
+            "type": "string",
+            "x-configbox-langtype": 61,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "option_image": {
+            "description": "Answer Image — Not used in the built-in templates. You can use the data for custom templates.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image"
+        },
+        "option_image_href": {
+            "description": "Derived; URL of `option_image`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "option_image",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "option_image_path": {
+            "description": "Derived; filesystem path of `option_image`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "option_image",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "option_picker_image": {
+            "description": "Picker Image — Upload an image here and it will be shown instead of the radio button/checkbox. No effect on drop-down fields.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "images"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image"
+        },
+        "option_picker_image_href": {
+            "description": "Derived; URL of `option_picker_image`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "option_picker_image",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "option_picker_image_path": {
+            "description": "Derived; filesystem path of `option_picker_image`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "option_picker_image",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "price": {
+            "default": "0",
+            "description": "Price — Amount added to the configuration when this answer is selected, in the store's base currency and net of tax. Applies while `price_calculated` is 0; a calculated answer ignores it.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "price_calculated": {
+                    "not": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "price_calculated": {
+            "default": "0",
+            "description": "Price is calculated — Which set of one-off price fields applies. 0 (the default) prices the answer with the static `price` and its group overrides. 1 prices it with the `calcmodel` calculation and its calculation overrides, and the static amount is ignored. Set it to 1 whenever you set `calcmodel` on an existing answer - a calculation on an answer priced statically is stored but never runs. On a create it is inferred from the calculation sent. The recurring price has its own switch, `price_recurring_calculated`.",
+            "type": "integer",
+            "x-configbox-datatype": "tinyint(1) unsigned NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "price_calculation_overrides": {
+            "description": "Price Calculation Overrides — Per customer group: a calculation that gives this answer's price in that group instead of `calcmodel`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "price_calculated": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "json",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "calculationOverride"
+        },
+        "price_overrides": {
+            "description": "Price Overrides — Per customer group: a fixed price this answer has in that group instead of `price`. A group without an entry pays `price`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "price_calculated": {
+                    "not": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "json",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "groupPrice"
+        },
+        "price_recurring": {
+            "default": "0",
+            "description": "Recurring price — Amount added to the recurring (subscription) total when this answer is selected. Only used when the product has recurring pricing enabled, and only while `price_recurring_calculated` is 0.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "price_recurring_calculated": {
+                    "not": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "price_recurring_calculated": {
+            "default": "0",
+            "description": "Recurring price is calculated — Which set of recurring price fields applies, independently of `price_calculated`. 0 (the default) prices the answer's recurring share with the static `price_recurring` and its group overrides. 1 prices it with the `calcmodel_recurring` calculation and its calculation overrides, and the static amount is ignored. Set it to 1 whenever you set `calcmodel_recurring` on an existing answer. On a create it is inferred from the calculation sent. Only meaningful when the product uses recurring pricing.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "tinyint(1) unsigned NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "price_recurring_calculation_overrides": {
+            "description": "Recurring Price Calculation Overrides — Per customer group: a calculation that gives this answer's recurring price in that group instead of `calcmodel_recurring`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "price_recurring_calculated": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "json",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "calculationOverride"
+        },
+        "price_recurring_overrides": {
+            "description": "Price Recurring Overrides — Per customer group: a fixed recurring price this answer has in that group instead of `price_recurring`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "price_recurring_calculated": {
+                    "not": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "json",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "groupPrice"
+        },
+        "published": {
+            "default": "1",
+            "description": "Enable this answer? — You can disable this answer temporarily.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "question_id": {
+            "description": "Question — The question this answer belongs to. An answer cannot be moved between questions - create it under the target question instead.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_display_value": {
+            "description": "Display name of the question record that `question_id` points at. Read-only and joined; NULL when the reference is unset. Write `question_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "is_shapediver_control": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_id": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_id_display_value": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_published": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_title": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "joinedby_question_id_to_questions_page_id": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "joinedby_question_id_to_questions_page_id_display_value": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "question_type": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "shapediver_parameter_id": {
+            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "rules": {
+            "description": "Visibility rule — Condition deciding whether this answer applies. Empty means it always applies. A question can apply while one of its answers does not, which is the case that most often needs explaining - `GET /configuratorpage/explainQuestion` reports both.",
+            "type": "string",
+            "x-configbox-datatype": "longtext NOT NULL",
+            "x-configbox-logical-type": "json",
+            "x-configbox-property-type": "rule"
+        },
+        "shapediver_choice_value": {
+            "description": "Shapediver choice value — If the question is used for controlling a ShapeDiver parameter, enter the choice value for this answer.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "is_shapediver_control": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type": {
+                    "in": [
+                        "shapediver"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "shapediverparametervalue"
+        },
+        "sku": {
+            "description": "SKU — Stock keeping unit for the component this answer represents. Carried onto order lines, so it is what an ERP or fulfilment integration matches on.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(60) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "title": {
+            "description": "Title — The answer as the customer reads it, in the input and in summaries.",
+            "type": "string",
+            "x-configbox-langtype": 5,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "visualization_image": {
+            "description": "Visualization Image — This image will be inserted into the composite image once this answer gets selected. Please mind the stacking order value below.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type": {
+                    "in": [
+                        "composite"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image"
+        },
+        "visualization_image_href": {
+            "description": "Derived; URL of `visualization_image`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "visualization_image",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "visualization_image_path": {
+            "description": "Derived; filesystem path of `visualization_image`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "visualization_image",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "visualization_stacking": {
+            "default": "1",
+            "description": "Image layer — Z-order of this answer's image in a layered product visualisation. Higher numbers draw on top.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type": {
+                    "in": [
+                        "composite"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "was_price": {
+            "default": "0",
+            "description": "Reference price — Struck-through price shown beside the answer's price to indicate a reduction, whether that price is static or calculated. Display only - it never enters a total. Leave at 0 for no reduction.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "was_price_recurring": {
+            "description": "Recurring reference price — Struck-through price shown beside the answer's recurring price. Display only; never enters a total.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "weight": {
+            "default": "0",
+            "description": "Weight — Weight this answer contributes to the configuration, in the store's weight unit, used for shipping. Overridden by `calcmodel_weight` when one is set.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "assignment_custom_1",
+        "assignment_custom_2",
+        "assignment_custom_3",
+        "assignment_custom_4",
+        "available",
+        "availibility_date",
+        "calcmodel",
+        "calcmodel_display_value",
+        "calcmodel_recurring",
+        "calcmodel_recurring_display_value",
+        "calcmodel_weight",
+        "calcmodel_weight_display_value",
+        "default",
+        "desc_display_method",
+        "description",
+        "disable_non_available",
+        "display_while_disabled",
+        "id",
+        "internal_name",
+        "is_shapediver_control",
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing",
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_id",
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_id_display_value",
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_published",
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_title",
+        "joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type",
+        "joinedby_question_id_to_questions_page_id",
+        "joinedby_question_id_to_questions_page_id_display_value",
+        "option_custom_1",
+        "option_custom_2",
+        "option_custom_3",
+        "option_custom_4",
+        "option_custom_5",
+        "option_custom_6",
+        "option_image",
+        "option_image_href",
+        "option_image_path",
+        "option_picker_image",
+        "option_picker_image_href",
+        "option_picker_image_path",
+        "ordering",
+        "price",
+        "price_calculated",
+        "price_calculation_overrides",
+        "price_overrides",
+        "price_recurring",
+        "price_recurring_calculated",
+        "price_recurring_calculation_overrides",
+        "price_recurring_overrides",
+        "published",
+        "question_id",
+        "question_id_display_value",
+        "question_type",
+        "rules",
+        "shapediver_choice_value",
+        "shapediver_parameter_id",
+        "sku",
+        "title",
+        "visualization_image",
+        "visualization_image_href",
+        "visualization_image_path",
+        "visualization_stacking",
+        "was_price",
+        "was_price_recurring",
+        "weight"
+    ],
+    "title": "answer",
+    "type": "object",
+    "x-configbox": {
+        "entity": "answer",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

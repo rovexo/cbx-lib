@@ -1,0 +1,93 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/regional-sales-manager.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one regional-sales-manager record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "created_at": {
+            "description": "Created at — When the record was created (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "display_name": {
+            "default": "",
+            "description": "Name — First and last name together. Written by the system from the two name fields. Read-only.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "email": {
+            "description": "E-mail — The manager's e-mail address, shown to the partners they look after.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "first_name": {
+            "default": "",
+            "description": "First name — The manager's first name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "last_name": {
+            "default": "",
+            "description": "Last name — The manager's last name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "notes": {
+            "description": "Notes — Internal notes about the manager. Never shown to partners.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "phone": {
+            "description": "Phone — The manager's phone number.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — Whether the manager can be chosen for a sales partner.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "updated_at": {
+            "description": "Updated at — When the record was last changed (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "first_name",
+        "last_name"
+    ],
+    "title": "regional-sales-manager (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "regional-sales-manager",
+        "kind": "write",
+        "notWritable": {
+            "platform_user_id": "backofficeuser",
+            "sales_partners": "childentries — assembles no value at all - child rows are stored through their own entity"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/regional-sales-manager.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

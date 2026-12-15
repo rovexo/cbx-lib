@@ -1,0 +1,87 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/county.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one county record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "county_name": {
+            "description": "Name — The county or district name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_1": {
+            "description": "Custom field 1 — Free-text slot for integrations. Not interpreted by ConfigBox.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_2": {
+            "description": "Custom field 2 — Free-text slot for integrations. Not interpreted by ConfigBox.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_3": {
+            "description": "Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_4": {
+            "description": "Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "state_id": {
+            "description": "State — The state this county belongs to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "state",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/state.json"
+            }
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "county_name",
+        "state_id"
+    ],
+    "title": "county (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "county",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": {
+            "tax_class_rates": "taxclassrates — harvests `tax_rate_tcr_<taxClassId>` and `tax_code_tcr_<taxClassId>` from the request"
+        },
+        "readSchema": "https://rovexo.com/configbox/schemas/read/county.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

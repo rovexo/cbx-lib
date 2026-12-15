@@ -1,0 +1,57 @@
+{
+    "arguments": {
+        "cart_position_id": 6193,
+        "question_id": 1
+    },
+    "answer": {
+        "cartPositionId": 6193,
+        "questionId": 1,
+        "title": "Base model",
+        "type": "radiobuttons",
+        "pageId": 1,
+        "required": true,
+        "applies": true,
+        "answered": true,
+        "selection": "1",
+        "rule": {
+            "hasRule": false,
+            "satisfied": true,
+            "negated": false,
+            "conditions": [],
+            "blockers": []
+        },
+        "answers": [
+            {
+                "id": 1,
+                "title": "Workbench, two drawers",
+                "applies": true,
+                "available": true,
+                "selectable": true,
+                "isSelected": true,
+                "rule": {
+                    "hasRule": false,
+                    "satisfied": true,
+                    "negated": false,
+                    "conditions": [],
+                    "blockers": []
+                }
+            },
+            {
+                "id": 2,
+                "title": "Workbench, four drawers",
+                "applies": true,
+                "available": true,
+                "selectable": true,
+                "isSelected": false,
+                "rule": {
+                    "hasRule": false,
+                    "satisfied": true,
+                    "negated": false,
+                    "conditions": [],
+                    "blockers": []
+                }
+            }
+        ],
+        "blockedBy": []
+    }
+}

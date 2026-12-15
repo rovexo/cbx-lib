@@ -1,0 +1,222 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/webhook.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one webhook record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "consecutive_failures": {
+            "default": "0",
+            "description": "Consecutive failures — Failed deliveries since the last successful one; ten pause the webhook.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "created_at": {
+            "description": "Created at — When the webhook was made.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "delivery_mode": {
+            "default": "immediate",
+            "description": "Delivery mode — `immediate` (sent as the event happens) or `queued` (sent by the next delivery pass).",
+            "enum": [
+                "immediate",
+                "queued"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "events": {
+            "description": "Comma-separated event keys, from: quote.requested, quote.prices_released, quote.accepted, quote.approval_requested, quote.approval_decided, quote.store_approval_requested, quote.store_approval_decided, quote.declined, quote.returned, quote.expired, quote.updated, quote.deal_stage_changed, quote.deal_won, quote.deal_lost, quote.deal_updated, order.created, order.status_changed, order.paid, payment.status_changed, company.created, company.updated, company.status_changed, member.added, member.changed, member.removed, account_request.created, account_request.decided, agent_request.created, agent_request.decided, invitation.sent, invitation.accepted, invitation.withdrawn, territory.assigned, territory.unassigned, product.saved, product.deleted, materials.import_finished, materials.pushed, checkout_order.status_changed, checkout_order.paid, checkout_payment.state_changed, checkout_customer.registered, machine_access.requested, machine_access.decided, machine_access.created, machine_access.secret_rotated, machine_access.revoked, recommendation.created, recommendation.assigned, recommendation.status_changed, webhook.test. An unknown key is refused.",
+            "pattern": "^[a-z_.]+(,[a-z_.]+)*$",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1000) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "webhookevents"
+        },
+        "headers": {
+            "description": "Extra headers — Headers added to every delivery, one `Name: value` per line. Accepted on writes, never returned. Sensitive: accepted on writes, never returned by the API.",
+            "type": "string",
+            "writeOnly": true,
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "include_materials": {
+            "default": "0",
+            "description": "Include materials — Whether order events carry the order-materials document.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "is_active": {
+            "default": "1",
+            "description": "Active — Whether events are delivered. Set to 0 by the system after ten consecutive failures.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "last_delivery_at": {
+            "description": "Last delivery at — When the last delivery attempt was made, whatever its outcome.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "last_delivery_status": {
+            "description": "Last delivery status — `ok`, `failed`, or empty before the first delivery.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "note": {
+            "description": "Note — A remark for the people maintaining the webhook.",
+            "type": "string",
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "owner_cb_user_id": {
+            "description": "Owner — Empty on every store webhook. A webhook a customer or sales partner made for themselves carries their customer id here and is not part of this entity - it is managed under /cbx-api/v1/my/webhooks and on the back office's Customer webhooks screen. Ignored on writes.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "paused_at": {
+            "description": "Paused at — When the system switched the webhook off after repeated failures, or empty.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "paused_by": {
+            "description": "Paused by — Customer webhooks only: who paused it - `auto` (ten failed attempts in a row), `owner` or `store`. Empty on store webhooks. Ignored on writes.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "payload_format": {
+            "default": "cbx",
+            "description": "Format — `cbx` (the store's own envelope, X-CBX-Signature), `acp` (ACP order webhooks: order_create / order_update with Merchant-Signature) or `ucp` (UCP order webhooks, RFC 9421 signed with the store's UCP key). The protocol formats send only order events of orders placed through that protocol.",
+            "enum": [
+                "acp",
+                "cbx",
+                "ucp"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "secret": {
+            "description": "Signing secret — The HMAC-SHA256 secret the receiver verifies deliveries with. Accepted on writes, never returned; empty on an update keeps the stored one; empty on a create gets one generated. Sensitive: accepted on writes, never returned by the API.",
+            "type": "string",
+            "writeOnly": true,
+            "x-configbox-datatype": "varchar(500) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret"
+        },
+        "title": {
+            "description": "Title — A name for the receiving system, for people.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "url": {
+            "description": "URL — The endpoint every delivery is POSTed to.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(2000) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "verify_ssl": {
+            "default": "1",
+            "description": "Verify SSL — Whether the receiver's TLS certificate is checked.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "with_partner": {
+            "description": "Includes partner customers — Customer webhooks only: whether it also hears about the documents of the sales partner's customers. Empty on store webhooks. Ignored on writes.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "tinyint unsigned NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        }
+    },
+    "required": [
+        "consecutive_failures",
+        "created_at",
+        "delivery_mode",
+        "events",
+        "id",
+        "include_materials",
+        "is_active",
+        "last_delivery_at",
+        "last_delivery_status",
+        "note",
+        "ordering",
+        "owner_cb_user_id",
+        "paused_at",
+        "paused_by",
+        "payload_format",
+        "title",
+        "url",
+        "verify_ssl",
+        "with_partner"
+    ],
+    "title": "webhook",
+    "type": "object",
+    "x-configbox": {
+        "entity": "webhook",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

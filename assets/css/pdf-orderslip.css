@@ -1,0 +1,203 @@
+/* The page (A4 and its margins), the type scale, the letterhead and the address/details blocks are the
+   ones every store PDF shares: views/pdfdocument/tmpl/styles.php, printed before this file. What
+   follows is particular to this document. */
+
+.view-orderslip table {
+	border-collapse: collapse;
+}
+
+.view-orderslip th {
+	text-align:left;
+}
+
+.view-orderslip .layout-table {
+	width:100%;
+}
+
+.view-orderslip .layout-table td {
+	border:none;
+}
+
+.view-orderslip .customer-information {
+	margin-bottom:0;
+}
+
+.view-orderslip .order-base-data .order-id {
+	margin-top:1em;
+}
+
+.view-orderslip .wrapper-order-overview {
+	margin-top:0;
+	margin-bottom:18pt;
+}
+
+.view-orderslip .wrapper-order-overview h2 {
+	margin-top:6mm;
+	margin-bottom:0;
+}
+
+.view-orderslip .order-overview table {
+	width:100%;
+}
+
+.view-orderslip .order-overview th {
+	padding:5.5pt 4pt;
+	border:none;
+	border-bottom:1.1pt solid #222;
+	font-size:8pt;
+	font-weight:bold;
+	text-transform:uppercase;
+	color:#666;
+	background:none;
+}
+
+.view-orderslip .order-overview td {
+	padding:5pt 4pt;
+	border:none;
+	border-bottom:0.6pt solid #ccc;
+	vertical-align: bottom;
+	line-height:1.35;
+}
+
+.view-orderslip .order-overview .item-price {
+	text-align:right;
+	white-space:nowrap;
+	width:18pt;
+}
+
+.view-orderslip .order-overview .position-tax-rate {
+	color:#666;
+	font-size:9pt;
+}
+
+.view-orderslip .order-overview .sub-total-merchandise,
+.view-orderslip .order-overview .grand-total {
+	font-weight:bold;
+}
+
+.view-orderslip .order-overview .delivery-title,
+.view-orderslip .order-overview .payment-title {
+	font-weight:bold;
+}
+
+.view-orderslip .order-overview a {
+	display:none;
+}
+
+.view-orderslip .note-details-next-page {
+	page-break-after: always;
+}
+
+.view-orderslip .products-overview {
+	margin-top:18pt;
+	margin-bottom:18pt;
+}
+
+.view-orderslip .products-overview h2 {
+	margin-top:0;
+}
+
+.view-orderslip .products-overview .position-image {
+	margin-bottom:10pt;
+}
+
+.view-orderslip .products-overview .position-configuration {
+	width:100%!important;
+}
+
+.view-orderslip .products-overview .position-record {
+	width:100%;
+}
+
+.view-orderslip .products-overview .position-selection-table {
+	width:100%;
+}
+
+.view-orderslip .products-overview .position-selection-table th {
+	padding:5.5pt 4pt;
+	border:none;
+	border-bottom:1.1pt solid #222;
+	font-size:8pt;
+	font-weight:bold;
+	text-transform:uppercase;
+	color:#666;
+	background:none;
+}
+
+.view-orderslip .products-overview .position-selection-table td {
+	padding:5pt 4pt;
+	border:none;
+	border-bottom:0.6pt solid #ccc;
+	vertical-align: top;
+}
+
+.view-orderslip .products-overview .position-details {
+	margin-bottom:18pt;
+	page-break-after: always;
+}
+
+.view-orderslip .products-overview .position-details:last-of-type {
+	margin-bottom: 0;
+	page-break-after: avoid;
+}
+
+.view-orderslip .products-overview .position-product-title {
+	font-weight:bold;
+	font-size:10pt;
+	margin-bottom:2pt;
+}
+
+.view-orderslip .products-overview .position-product-sku {
+	color:#666;
+	font-size:8.5pt;
+	margin-top:0;
+	margin-bottom:4pt;
+}
+
+.view-orderslip .products-overview .position-total {
+	font-weight:bold;
+}
+
+.view-orderslip .products-overview .price-field {
+	text-align:right;
+	white-space:nowrap;
+	width:18pt;
+}
+
+.view-orderslip .products-overview .product-total .key,
+.view-orderslip .products-overview .element-title {
+	display:inline-block;
+	min-width:80pt;
+}
+
+.view-orderslip .item-price,
+.view-orderslip .price-field {
+	display:none;
+}
+
+.view-orderslip .position-total,
+.view-orderslip .position-base-price {
+	display:none;
+}
+
+.view-orderslip .position-configuration-code {
+	color:#666;
+	font-size:8pt;
+}
+
+.view-orderslip .order-overview .grand-total td {
+	border-top:1.1pt solid #222;
+	border-bottom:none;
+}
+
+/* A position - title, picture and selections - stays on one page, and the positions start on a page of
+   their own (as on the quotation): the first one does not fit under the address blocks, and a page 1
+   ending in a lone "Product Configuration" heading is worse than one ending after the blocks. */
+.view-orderslip .products-overview {
+	page-break-before: always;
+	margin-top: 0;
+}
+
+.view-orderslip .products-overview .position-details {
+	page-break-inside: avoid;
+}

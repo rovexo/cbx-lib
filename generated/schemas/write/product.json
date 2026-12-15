@@ -1,0 +1,1051 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/product.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one product record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "ai_agent_advice": {
+            "description": "AI assistant advice — Free-text guidance for an AI assistant configuring this product, surfaced in the storefront MCP tools as `aiAdvice`. For what is specific to THIS product and not derivable from its questions and rules - a sensible order to ask in, which answers usually decide the rest, a constraint the rules cannot express, vocabulary a customer is likely to use. Empty for most products; the generic advice about how a configurator behaves is already given to assistants.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "baseprice": {
+            "description": "Base price — Starting price of the configuration before any answer or calculation adds to it, in the store's base currency and net of tax. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "baseprice_overrides": {
+            "default": "[]",
+            "description": "Base price overrides — Per customer-group base prices, as a JSON array. Empty is `[]`, never an empty string - a blank here is what once produced a 500 on the product list. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "json",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "groupPrice"
+        },
+        "baseprice_recurring": {
+            "description": "Recurring base price — Starting recurring (subscription) price. Only used when `use_recurring_pricing` is set. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "baseprice_recurring_overrides": {
+            "default": "[]",
+            "description": "Recurring base price overrides — Per customer-group recurring base prices, as a JSON array. Empty is `[]`, never an empty string. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "json",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "groupPrice"
+        },
+        "baseweight": {
+            "description": "Base weight — Weight of the configuration before any answer adds to it, in the store's weight unit. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-platform-defaults": {
+                "magento2": 0
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "bom_revision": {
+            "default": 0,
+            "description": "Materials list revision — Read-only. Incremented by every change to the product's rows, groups or references; frozen onto order lines.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "bom_status": {
+            "default": "draft",
+            "description": "Materials list status — `draft` (the list is being built and is not frozen onto orders) or `active` (every order line of this product gets its resolved materials).",
+            "enum": [
+                "active",
+                "draft"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "brand": {
+            "description": "Brand — Brand or manufacturer name.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "configuration_code_pattern": {
+            "default": "",
+            "description": "Configuration code pattern — A pattern with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code. Empty for none. The code is carried as the `configuration_code` attribute of every resolved and frozen materials line.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_price_text": {
+            "description": "Custom Price Text — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Write one language per key, in the flat form `custom_price_text_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 29,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "custom_price_text_recurring": {
+            "description": "Custom Price Text Recurring Price — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Write one language per key, in the flat form `custom_price_text_recurring_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 30,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "description": {
+            "description": "Description — Rich text shown on the product's own page. Accepts HTML. Write one language per key, in the flat form `description_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 11,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "dispatch_time": {
+            "default": 0,
+            "description": "Dispatch time — Delivery lead time shown to customers, as free text. Display only; it does not affect any calculation. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "eclass_code": {
+            "description": "ECLASS code — Classification code in the ECLASS standard, e.g. 21-01-04-90.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "enable_reviews": {
+            "default": 2,
+            "description": "Reviews — Whether customer reviews are shown and accepted for this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "external_reviews_id": {
+            "description": "External reviews id — Identifier used by a third-party review provider to match this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "enable_reviews": {
+                    "in": [
+                        "1",
+                        "2"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "gtin": {
+            "description": "GTIN — Global Trade Item Number (EAN/UPC), 8 to 14 digits. Published in the catalogue and in the product page's structured data.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "label": {
+            "description": "URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. Write one language per key, in the flat form `label_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 17,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "layoutname": {
+            "default": "default",
+            "description": "Layout — Template override used to render this product's configurator. Empty uses the store default. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "product_details_page_type": {
+                    "in": [
+                        "configbox_page"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "longdescription": {
+            "description": "Long description — Secondary rich text for a product detail pane. Accepts HTML. Write one language per key, in the flat form `longdescription_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "product_details_page_type": {
+                    "in": [
+                        "configbox_page"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 24,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "mpn": {
+            "description": "Manufacturer part number — The manufacturer's own part number, where it differs from the SKU.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "order_unit": {
+            "description": "Order unit — Unit of measure as a UN/ECE Recommendation 20 code (C62 = piece). Empty means piece.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "page_nav_block_on_missing_selections": {
+            "default": 2,
+            "description": "Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platform-defaults": {
+                "magento2": 0
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "page_nav_cart_button_last_page_only": {
+            "default": 2,
+            "description": "Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "page_nav_show_buttons": {
+                    "in": [
+                        "1",
+                        "2"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platform-defaults": {
+                "magento2": 0
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "page_nav_show_buttons": {
+            "default": 2,
+            "description": "Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platform-defaults": {
+                "magento2": 0
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "page_nav_show_tabs": {
+            "default": 2,
+            "description": "Show page navigation using tabs — Choose yes to show page tabs above the page questions.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "partner_commission_percent": {
+            "description": "Sales partner commission — Commission a sales partner earns on this product, as a percentage of its net value. Empty = the partner's or the store's percentage applies. A sales-partner-product row wins over this.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "partner_overage_percent": {
+            "description": "Sales partner overage share — The share of the overage (what a partner sells for above the store's price) a sales partner keeps on this product, as a percentage. Empty = the partner's or the store's percentage applies.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "pm_recurring_expand_categories": {
+            "default": 3,
+            "description": "Expand Configurator Pages — Whether the page groups in the overview of the recurring prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2",
+                "3"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_recurring_show_cart_button": {
+            "default": 2,
+            "description": "Show cart button — Whether the overview of the recurring prices carries its own add-to-cart button. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platform-defaults": {
+                "magento2": 0
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_recurring_show_categories": {
+            "default": 2,
+            "description": "Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_recurring_show_overview": {
+            "default": 2,
+            "description": "Show overview — Whether the configurator page shows the price overview of the recurring prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_recurring_show_prices": {
+            "default": 2,
+            "description": "Show Prices — Whether the overview of the recurring prices shows prices, or only lists what was selected. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_recurring_show_questionprices": {
+            "default": 2,
+            "description": "Show question prices — Whether the overview of the recurring prices shows a price per question. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_recurring_show_questions": {
+            "default": 2,
+            "description": "Show questions — Whether the overview of the recurring prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_recurring_show_taxes": {
+            "default": 2,
+            "description": "Show taxes — Whether the overview of the recurring prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_expand_categories": {
+            "default": 3,
+            "description": "Expand Configurator Pages — Whether the page groups in the overview of the one-off (regular) prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2",
+                "3"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_show_cart_button": {
+            "default": 2,
+            "description": "Show cart button — Whether the overview of the one-off (regular) prices carries its own add-to-cart button. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platform-defaults": {
+                "magento2": 0
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_show_categories": {
+            "default": 2,
+            "description": "Show Configurator Pages — Whether the overview of the one-off (regular) prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_show_overview": {
+            "default": 2,
+            "description": "Show overview — Whether the configurator page shows the price overview of the one-off (regular) prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_show_prices": {
+            "default": 2,
+            "description": "Show Prices — Whether the overview of the one-off (regular) prices shows prices, or only lists what was selected. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_show_questionprices": {
+            "default": 2,
+            "description": "Show question prices — Whether the overview of the one-off (regular) prices shows a price per question. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_show_questions": {
+            "default": 2,
+            "description": "Show questions — Whether the overview of the one-off (regular) prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_regular_show_taxes": {
+            "default": 2,
+            "description": "Show taxes — Whether the overview of the one-off (regular) prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_show_delivery_options": {
+            "default": 2,
+            "description": "Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_show_net_in_b2c": {
+            "default": 2,
+            "description": "Show net in B2C mode — Whether the price overview shows net amounts as well in a store that shows gross prices (B2C mode). This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_show_payment_options": {
+            "default": 2,
+            "description": "Show payment option — Whether the price overview shows the payment line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pm_show_regular_first": {
+            "default": 2,
+            "description": "Overview shown first — Which of the two selection overviews (one-off and recurring prices) comes first on configurator pages: 1 one-off, 0 recurring, 2 the shop-wide setting. Only relevant when `use_recurring_pricing` is set.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "pricelabel": {
+            "description": "Price Label — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Write one language per key, in the flat form `pricelabel_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "use_recurring_pricing": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 26,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "pricelabel_recurring": {
+            "description": "Price Label Recurring — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Write one language per key, in the flat form `pricelabel_recurring_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 31,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "product_custom_1": {
+            "default": "",
+            "description": "Custom field 1 — Free-text slot for integrations. Not interpreted by ConfigBox; readable as `product_custom_1`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_custom_2": {
+            "default": "",
+            "description": "Custom field 2 — Free-text slot for integrations. Readable as `product_custom_2`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_custom_3": {
+            "default": "",
+            "description": "Custom field 3 — Free-text slot for integrations. Readable as `product_custom_3`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_custom_4": {
+            "default": "",
+            "description": "Custom field 4 — Free-text slot for integrations. Readable as `product_custom_4`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_custom_5": {
+            "description": "Custom Field 5 — You can access this field with the key product_custom_5. Write one language per key, in the flat form `product_custom_5_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 52,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "product_custom_6": {
+            "description": "Custom Field 6 — You can access this field with the key product_custom_6. Write one language per key, in the flat form `product_custom_6_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 53,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "product_detail_panes_in_configurator_steps": {
+            "default": 0,
+            "description": "Show product detail panes in configurator pages — See the section product detail panes below. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "product_detail_panes_in_product_pages": {
+            "default": 1,
+            "description": "Show product detail panes in product pages — See the section product detail panes below. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "product_details_page_type": {
+                    "in": [
+                        "configbox_page"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "product_detail_panes_method": {
+            "default": "tabs",
+            "description": "Product panes display method — Choose the way the product detail panes should be displayed. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "tabs"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "product_details_page_type": {
+            "default": "none",
+            "description": "Details page — Which kind of product detail page is rendered before the configurator, if any. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "cms_page",
+                "configbox_page",
+                "none"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "product_details_url": {
+            "description": "Details URL — External URL used when the details page type points elsewhere. Write one language per key, in the flat form `product_details_url_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "product_details_page_type": {
+                    "in": [
+                        "cms_page"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 101,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "product_list_ids": {
+            "description": "In which product lists do you want to show this product? — Manage product lists in the menu to the left. The COMPLETE set of referenced ids - storing replaces the existing set rather than adding to it. Omit the field to leave the relationship untouched; send an empty array to clear it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "items": {
+                "type": "integer"
+            },
+            "type": "array",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "multiselect",
+            "x-configbox-references": {
+                "entity": "product-list",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product-list.json"
+            }
+        },
+        "published": {
+            "default": 1,
+            "description": "Published — Whether the product is live. An unpublished product stays readable through the API but cannot be configured or bought. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "published"
+        },
+        "recurring_interval": {
+            "description": "Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. Write one language per key, in the flat form `recurring_interval_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 25,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "shapediver_model_data": {
+            "description": "ShapeDiver model — Configuration payload identifying the ShapeDiver model to load. Only used when `visualization_type` is `shapediver`.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "visualization_type": {
+                    "in": [
+                        "shapediver"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "shapedivermodel"
+        },
+        "show_buy_button": {
+            "default": 1,
+            "description": "Show buy button — Whether the configurator offers an add-to-cart action. Off makes the product configurable but not purchasable - the usual setting for a quote-only product. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "show_product_details_button": {
+            "default": 0,
+            "description": "Show a product details button on product list page? — Be sure to make appropriate settings at Display on Product detail pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "sku": {
+            "description": "SKU — Stock keeping unit for the product. Carried onto order lines, so it is what an ERP or fulfilment integration matches on. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platform-defaults": {
+                "magento2": 0
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "taxclass_id": {
+            "description": "Tax class — Tax class applied to the one-off total. Optional: send null to clear it (not 0 — these are real foreign keys). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "tax-class",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/tax-class.json"
+            }
+        },
+        "taxclass_recurring_id": {
+            "description": "Recurring tax class — Tax class applied to the recurring total, which may differ from the one-off rate. Optional: send null to clear it (not 0 — these are real foreign keys). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "tax-class",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/tax-class.json"
+            }
+        },
+        "title": {
+            "description": "Title — The product name as customers read it, in listings, the configurator and summaries. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 1,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "unspsc_code": {
+            "description": "UNSPSC code — Classification code in the UNSPSC standard, eight digits.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "use_recurring_pricing": {
+            "default": 0,
+            "description": "Recurring pricing — Whether this product carries a second, recurring total alongside the one-off one. Off makes every `*_recurring` field inert. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "visualization_type": {
+            "default": "none",
+            "description": "Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`; `shapediver` embeds a live 3D model driven by the questions flagged `is_shapediver_control`.",
+            "enum": [
+                "composite",
+                "none",
+                "shapediver"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "was_price": {
+            "description": "Reference price — Struck-through price shown beside the total to indicate a reduction. Display only; never enters a total. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "was_price_recurring": {
+            "description": "Recurring reference price — Struck-through recurring price. Display only; never enters a total. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        }
+    },
+    "patternProperties": {
+        "^custom_price_text_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `custom_price_text`, in the flat form an admin form posts. Equivalent to a key inside `custom_price_text`, and takes precedence over it.",
+            "x-configbox-derived-from": "custom_price_text"
+        },
+        "^custom_price_text_recurring_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `custom_price_text_recurring`, in the flat form an admin form posts. Equivalent to a key inside `custom_price_text_recurring`, and takes precedence over it.",
+            "x-configbox-derived-from": "custom_price_text_recurring"
+        },
+        "^description_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `description`, in the flat form an admin form posts. Equivalent to a key inside `description`, and takes precedence over it.",
+            "x-configbox-derived-from": "description"
+        },
+        "^label_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `label`, in the flat form an admin form posts. Equivalent to a key inside `label`, and takes precedence over it.",
+            "x-configbox-derived-from": "label"
+        },
+        "^longdescription_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `longdescription`, in the flat form an admin form posts. Equivalent to a key inside `longdescription`, and takes precedence over it.",
+            "x-configbox-derived-from": "longdescription"
+        },
+        "^pricelabel_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `pricelabel`, in the flat form an admin form posts. Equivalent to a key inside `pricelabel`, and takes precedence over it.",
+            "x-configbox-derived-from": "pricelabel"
+        },
+        "^pricelabel_recurring_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `pricelabel_recurring`, in the flat form an admin form posts. Equivalent to a key inside `pricelabel_recurring`, and takes precedence over it.",
+            "x-configbox-derived-from": "pricelabel_recurring"
+        },
+        "^product_custom_5_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `product_custom_5`, in the flat form an admin form posts. Equivalent to a key inside `product_custom_5`, and takes precedence over it.",
+            "x-configbox-derived-from": "product_custom_5"
+        },
+        "^product_custom_6_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `product_custom_6`, in the flat form an admin form posts. Equivalent to a key inside `product_custom_6`, and takes precedence over it.",
+            "x-configbox-derived-from": "product_custom_6"
+        },
+        "^product_details_url_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `product_details_url`, in the flat form an admin form posts. Equivalent to a key inside `product_details_url`, and takes precedence over it.",
+            "x-configbox-derived-from": "product_details_url"
+        },
+        "^recurring_interval_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `recurring_interval`, in the flat form an admin form posts. Equivalent to a key inside `recurring_interval`, and takes precedence over it.",
+            "x-configbox-derived-from": "recurring_interval"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "required": [
+        "label",
+        "title"
+    ],
+    "title": "product (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product",
+        "kind": "write",
+        "notWritable": {
+            "materials_groups": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "materials_references": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "materials_rows": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "partner_group_rates": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "prod_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage",
+            "product_detail_panes": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "product_media": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "visualization_base_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/product.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

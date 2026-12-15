@@ -1,0 +1,229 @@
+/* The storefront page Approvals (views/approvals) and what it shares with the pricing pages
+   (views/quotepricing). Built on the storefront areas' components (commerce2-partner.css); only what is
+   its own is here. Colours come from the page's tokens. Sizes through --cbx-rem (Magento's theme sets
+   the root font to 62.5%, so a bare rem is too small there). */
+
+/* Facts as a compact grid: the labels in a narrow column of their own, each value right after its
+   label - not half the card away. Stacked on a phone. */
+.commerce2-partner-view .c2p-facts.cb-facts-compact {
+	grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+	gap: calc(0.35 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+}
+
+.commerce2-partner-view .c2p-facts.cb-facts-compact dt {
+	max-width: calc(8.5 * var(--cbx-rem, 1rem));
+}
+
+@media (max-width: 575.98px) {
+	.commerce2-partner-view .c2p-facts.cb-facts-compact {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+	.commerce2-partner-view .c2p-facts.cb-facts-compact dt {
+		max-width: none;
+	}
+	.commerce2-partner-view .c2p-facts.cb-facts-compact dd {
+		margin-bottom: calc(0.5 * var(--cbx-rem, 1rem));
+	}
+}
+
+.cb-approvals-view .cb-approvals-head {
+	display: flex;
+	align-items: center;
+	gap: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-approvals-view .cb-approvals-pricing-list {
+	margin-left: auto;
+	font-size: calc(0.9 * var(--cbx-rem, 1rem));
+}
+
+.cb-approvals-view .cb-approval-item {
+	padding: calc(1 * var(--cbx-rem, 1rem)) 0;
+	border-top: 1px solid var(--cb-border-color, rgba(0, 0, 0, 0.12));
+}
+
+.cb-approvals-view .cb-approval-item:first-of-type {
+	border-top: 0;
+}
+
+.cb-approvals-view .cb-approval-item-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	margin-bottom: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-approvals-view .cb-approval-item-title {
+	font-size: calc(1.1 * var(--cbx-rem, 1rem));
+	margin: 0;
+}
+
+.cb-approvals-view .cb-approval-item-amount {
+	margin-left: auto;
+	font-weight: 600;
+}
+
+/* Their own words: as written, not bold like the other values. */
+.cb-approvals-view .cb-approval-item-facts .cb-approval-item-said {
+	font-weight: 400;
+	white-space: normal;
+}
+
+.cb-approvals-view .cb-approval-item-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(1 * var(--cbx-rem, 1rem));
+	margin: calc(0.5 * var(--cbx-rem, 1rem)) 0;
+}
+
+.cb-approvals-view .cb-approval-decide {
+	display: grid;
+	gap: calc(0.75 * var(--cbx-rem, 1rem));
+	max-width: calc(40 * var(--cbx-rem, 1rem));
+	margin-top: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+/* "Adjust before deciding" needs the room of its table. */
+.cb-approvals-view .cb-approval-decide.has-adjust {
+	max-width: none;
+}
+
+.cb-approvals-view .cb-approval-decide.has-adjust > .cb-approval-note {
+	max-width: calc(40 * var(--cbx-rem, 1rem));
+}
+
+.cb-approvals-view .cb-approval-company label,
+.cb-approvals-view .cb-approval-note label,
+.cb-approvals-view .cb-approval-valid-until label {
+	display: block;
+	margin-bottom: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-approvals-view .cb-approval-valid-until input {
+	max-width: calc(12 * var(--cbx-rem, 1rem));
+}
+
+.cb-approvals-view .cb-approval-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+/* --- Adjust before deciding: a fold that looks like one (chevron, hover, focus) ---------------------- */
+.cb-approvals-view .cb-approval-adjust {
+	border: 1px solid var(--cb-border);
+	border-radius: var(--cb-radius-sm);
+	background: var(--cb-surface);
+}
+
+.cb-approvals-view .cb-approval-adjust > summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(0.25 * var(--cbx-rem, 1rem)) calc(0.6 * var(--cbx-rem, 1rem));
+	padding: calc(0.6 * var(--cbx-rem, 1rem)) calc(0.9 * var(--cbx-rem, 1rem));
+	cursor: pointer;
+	list-style: none;
+	border-radius: var(--cb-radius-sm);
+}
+
+.cb-approvals-view .cb-approval-adjust > summary::-webkit-details-marker {
+	display: none;
+}
+
+.cb-approvals-view .cb-approval-adjust > summary:hover {
+	background: var(--cb-surface-3);
+}
+
+.cb-approvals-view .cb-approval-adjust > summary:focus-visible {
+	outline: 0;
+	box-shadow: var(--cb-shadow-focus);
+}
+
+.cb-approvals-view .cb-approval-adjust[open] > summary {
+	border-bottom: 1px solid var(--cb-border);
+	border-radius: var(--cb-radius-sm) var(--cb-radius-sm) 0 0;
+}
+
+.cb-approvals-view .cb-approval-adjust-title {
+	font-weight: 600;
+	color: var(--cb-text);
+}
+
+/* The chevron: points right while folded, down while open. */
+.cb-approvals-view .cb-approval-adjust-chevron {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	margin-right: 2px;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: rotate(-45deg);
+	transition: transform .15s ease-in-out;
+}
+
+.cb-approvals-view .cb-approval-adjust[open] .cb-approval-adjust-chevron {
+	transform: rotate(45deg);
+}
+
+.cb-approvals-view .cb-approval-adjust-body {
+	display: grid;
+	gap: calc(0.75 * var(--cbx-rem, 1rem));
+	padding: calc(0.75 * var(--cbx-rem, 1rem)) calc(0.9 * var(--cbx-rem, 1rem));
+}
+
+.cb-approvals-view .cb-approval-adjust-body .alert {
+	margin: 0;
+}
+
+.cb-approvals-view .cb-approval-unit-price {
+	max-width: calc(9 * var(--cbx-rem, 1rem));
+	margin-left: auto;
+}
+
+.cb-approvals-view .cb-approval-adjust-totals {
+	justify-self: end;
+}
+
+.cb-approvals-view .cb-approval-adjust-fields {
+	display: grid;
+	grid-template-columns: minmax(0, calc(10 * var(--cbx-rem, 1rem))) minmax(0, 1fr);
+	gap: calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	align-items: start;
+}
+
+.cb-approvals-view .cb-approval-adjust-fields .cb-approval-adjust-note-field:only-child {
+	grid-column: 1 / -1;
+}
+
+.cb-approvals-view .cb-approval-adjust-fields label {
+	display: block;
+	margin-bottom: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-approvals-view .cb-approval-adjust-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+@media (max-width: 575.98px) {
+	/* The lines as cards on a phone: .cb-line-cards in commerce2-partner.css. */
+	.cb-approvals-view .cb-approval-adjust-fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.cb-approvals-view .cb-approvals-pricing-list {
+		margin-left: 0;
+		flex-basis: 100%;
+	}
+}
+
+/* "Back to approvals" next to the pricing pages' own way back. */
+.cb-quote-pricing-view .cb-quote-pricing-back {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(0.5 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+}

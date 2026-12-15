@@ -1,0 +1,103 @@
+/* Styling for the 'rule' Kenedo property. Loaded via KenedoPropertyRule::getStyleSheetUrls(). */
+
+.property-type-rule {
+	width:100%;
+}
+
+.property-type-rule .modal-dialog {
+	width:98%;
+}
+
+.property-type-rule .modal-content {
+	padding:10px 15px;
+}
+
+.property-type-rule .rule-wrapper {
+	cursor:pointer;
+	margin-bottom:-2px;
+}
+
+.property-type-rule .rule-wrapper.has-rule .rule-html {
+	display:inline-block;
+}
+
+.property-type-rule .rule-wrapper.has-rule .trigger-delete-rule {
+	display:inline-block;
+}
+
+.property-type-rule .rule-wrapper.has-no-rule .trigger-delete-rule {
+	display:none;
+}
+
+.property-type-rule .rule-wrapper.has-no-rule .rule-html {
+	display:none;
+}
+
+/* A rule that IS set gets a line of its own - the chips wrap and would otherwise run into the
+ * buttons. The gap under it is the chips' own 3px bottom margin, which is too tight to read as a
+ * separation between the rule and the controls that act on it. */
+.property-type-rule .rule-wrapper.has-rule span.trigger-edit-rule {
+	display:block;
+	margin-bottom:5px;
+}
+
+.property-type-rule .rule-wrapper.has-rule .pseudo-rule-no-conds {
+	display:none;
+}
+
+.property-type-rule .rule-wrapper.has-no-rule .trigger-copy-rule {
+	display:none;
+}
+
+.property-type-rule .rule-wrapper.has-no-rule .pseudo-rule-no-conds {
+	display:inline-block;
+}
+
+/* The rule display and the Change / Delete / Copy buttons (btn-sm, 31px) read as one control:
+ * every chip - and the "no rule" pill - is 29px of line plus its two border pixels.
+ *
+ * The pill sits on the SAME line as those buttons, and it took two corrections to actually land on
+ * it. `vertical-align:middle` because that is what Bootstrap's .btn uses, and aligning a 13px pill
+ * to a 14px button on the shared BASELINE leaves the pill about a pixel high - the two fonts put
+ * their baselines in different places inside boxes of equal height. And no bottom margin, because
+ * `middle` centres the MARGIN box: 3px under the pill and none under the button offsets them by
+ * half of it again. The chips below keep their 3px - they wrap onto several rows and need it; the
+ * pill is always alone. */
+.property-type-rule .pseudo-rule-no-conds {
+	padding:0 9px;
+	line-height:29px;
+	display:inline-block;
+	vertical-align:middle;
+	margin:0 2px 0 0;
+	border-radius:4px;
+	border:1px solid var(--cb-node-green);
+	background:var(--cb-node-green-soft);
+}
+
+.property-type-rule .rule-html .item {
+	padding:0 9px;
+	line-height:29px;
+	display:inline-block;
+	margin:0 2px 3px 0;
+	border-radius:16px;
+}
+
+.property-type-rule .rule-html>.item:first-child {
+	margin-left:0;
+}
+
+.property-type-rule .rule-html .condition {
+	border:1px solid var(--cb-node-condition);
+	background:var(--cb-node-condition-soft);
+}
+
+.property-type-rule .rule-html .combinator {
+	border:1px solid var(--cb-node-orange);
+	background:var(--cb-node-orange-soft);
+}
+
+.property-type-rule .rule-html .bracket {
+	border:1px solid var(--cb-node-yellow-edge);
+	background:var(--cb-node-yellow-soft);
+	padding:0 3px;
+}

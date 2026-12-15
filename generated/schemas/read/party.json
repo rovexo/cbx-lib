@@ -1,0 +1,239 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/party.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one party record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "default_billing_address_id": {
+            "description": "Default billing address — Address pre-selected for invoicing. Documents keep their own address references, so changing this does not alter an order that already exists.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "address",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/address.json"
+            }
+        },
+        "default_shipping_address_id": {
+            "description": "Default delivery address — Address pre-selected for delivery. Documents keep their own address references.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "address",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/address.json"
+            }
+        },
+        "display_name": {
+            "description": "Display name — The name used wherever the party is shown as one string. For an organization this is the company name; for a person it is normally derived from the first and last name.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "email": {
+            "description": "Email — Primary contact address for the party.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "first_name": {
+            "description": "First name — Given name. Meaningful when `kind` is a person.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "person"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_anonymous": {
+            "default": "0",
+            "description": "Details withheld — Allows the sales partner to withhold this customer's details.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "kind": {
+            "default": "person",
+            "description": "Party type — Whether this party is a person or an organization. Decides which name fields carry meaning: a person uses `first_name`/`last_name`, an organization uses `display_name`.",
+            "enum": [
+                "organization",
+                "person"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "last_name": {
+            "description": "Last name — Family name. Meaningful when `kind` is a person.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "person"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "owner_agent_party_id": {
+            "description": "Customer of — The sales partner who keeps this customer. Empty for your own, direct customers.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "party",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+            }
+        },
+        "phone": {
+            "description": "Phone — Primary contact number for the party.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "platform_user_id": {
+            "description": "Host user account — Id of the matching user in the host system (the Joomla or WordPress user). Empty for a party that has no login.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "preferred_currency_id": {
+            "description": "Preferred currency — ID of the currency (GET /currencies) new quotes for this party are made in; null leaves it to the company or the store. Only an enabled currency is accepted; one disabled later counts as null. The commerce REST API (/v1/companies, /v1/parties) also takes the ISO code as `preferredCurrency`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "currencyselect"
+        },
+        "tax_id": {
+            "description": "Tax ID — Tax registration number used as a hint; the address is authoritative for tax.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tax_id_type": {
+            "description": "Tax ID type — Which scheme `tax_id` belongs to, e.g. an EU VAT number or an ABN. Determines how it is interpreted, not whether it is valid.",
+            "enum": [
+                "au_abn",
+                "ca_gst",
+                "ch_vat",
+                "eu_vat",
+                "gb_vat",
+                "us_ein",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(50) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "updated_at": {
+            "description": "Last changed — When this record was last written. Maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "required": [
+        "created_at",
+        "default_billing_address_id",
+        "default_shipping_address_id",
+        "display_name",
+        "email",
+        "first_name",
+        "id",
+        "is_anonymous",
+        "kind",
+        "last_name",
+        "owner_agent_party_id",
+        "phone",
+        "platform_user_id",
+        "preferred_currency_id",
+        "tax_id",
+        "tax_id_type",
+        "updated_at"
+    ],
+    "title": "party",
+    "type": "object",
+    "x-configbox": {
+        "entity": "party",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

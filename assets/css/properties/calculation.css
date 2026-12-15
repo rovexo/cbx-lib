@@ -1,0 +1,31 @@
+/* Styling for the 'calculation' Kenedo property. Loaded via KenedoPropertyCalculation::getStyleSheetUrls(). */
+
+/* The dropdown and the New/Open join-link share one flex row: the select (or its Tom Select
+ * wrapper) flexes and may shrink (min-width:0), the link keeps its natural width. Replaces the
+ * old width:calc(100% - 100px)!important sizing, which let the link wrap beneath the dropdown. */
+.property-type-calculation .select-and-links {
+	display:flex;
+	align-items:center;
+	gap:8px;
+}
+
+.property-type-calculation .select-and-links .ts-wrapper,
+.property-type-calculation .select-and-links select.calculation-select {
+	flex:1 1 auto;
+	min-width:0;
+}
+
+/* The New/Open button stretches to the dropdown's height: one row, one height. */
+.property-type-calculation .select-and-links .join-link {
+	flex:0 0 auto;
+	display:flex;
+	align-self:stretch;
+}
+
+.property-type-calculation .select-and-links .join-link .btn {
+	display:inline-flex;
+	align-items:center;
+	height:100%;
+	padding-top:0;
+	padding-bottom:0;
+}

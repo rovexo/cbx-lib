@@ -1,0 +1,26 @@
+{
+  "title": "Odoo (JSON-2 API)",
+  "untested": true,
+  "notes": "Odoo 17+ JSON-2: a POST per call with the API key as a bearer token and the database in a header. The body carries the domain and the paging; limit and offset are placeholders in it. No changed-since filter is preset - add write_date to the domain to get one.",
+  "settings": {
+    "url": "https://{host}/json/2/product.product/search_read",
+    "method": "POST",
+    "body_template": "{\"domain\": [[\"sale_ok\", \"=\", true]], \"fields\": [\"id\", \"default_code\", \"name\", \"uom_id\", \"weight\", \"standard_price\", \"active\", \"write_date\"], \"limit\": {limit}, \"offset\": {offset}}",
+    "extra_headers": "X-Odoo-Database: {database}",
+    "auth_type": "header",
+    "auth_header_name": "Authorization",
+    "auth_header_prefix": "Bearer ",
+    "pagination": "offset",
+    "page_size": "100",
+    "since_format": "datetime",
+    "list_path": "",
+    "map_part_number": "default_code",
+    "map_title": "name",
+    "map_external_id": "id",
+    "map_unit": "uom_id[1]",
+    "map_weight": "weight",
+    "map_unit_cost": "standard_price",
+    "status_mode": "flag",
+    "status_path": "active"
+  }
+}

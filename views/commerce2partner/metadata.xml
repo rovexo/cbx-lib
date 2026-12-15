@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<view title="Sales partner area">
+		<message><![CDATA[The area a sales partner's employees work in: their customers, quotes, orders and what they earn. For signed-in people only - a visitor is sent to the login first. Somebody without a sales partner account finds the request form here.]]></message>
+	</view>
+</metadata>

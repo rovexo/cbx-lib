@@ -1,0 +1,52 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/materials-kit.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one materials-kit record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — What the bundle is. A product transfer matches a kit by this name on the target install.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "note": {
+            "default": "",
+            "description": "Note — A remark for the people maintaining the kit.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position in the kits list.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "name"
+    ],
+    "title": "materials-kit (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-kit",
+        "kind": "write",
+        "notWritable": {
+            "items": "childentries — assembles no value at all - child rows are stored through their own entity"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-kit.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

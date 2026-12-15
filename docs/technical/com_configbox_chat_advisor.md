@@ -1,0 +1,1343 @@
+# The configurator chat advisor
+
+> **Scope:** the Claude-backed chat assistants on the configurator, the cart and product list
+> pages — concept, architecture, the tool surface, page driving, the knowledge model, the wishlist,
+> the journal and its analysis layers, and how it relates to the MCP server ·
+> **Last reviewed:** 2026-10-15
+
+There are **two assistants sharing one configuration**, each on its own switch:
+
+| | Surface | Enabled by | What it is for |
+|---|---|---|---|
+| **The configurator advisor** | `configurator`, `cart` | `ai_advisor_enabled` | Getting ONE product's configuration right |
+| **The product finder** | `productlist` | `ai_catalog_advisor_enabled` | Working out WHICH product, then handing the visitor over |
+
+A store visitor configuring a product gets a floating chat panel. The assistant knows the product
+(structure, answers, prices, descriptions, detail panes), talks in the visitor's language, and can
+**act**: make selections, explain why something is unavailable, run what-ifs, drive the visitor's
+page, and put the finished configuration in the cart.
+
+A visitor on a product list page gets the same panel with a different brief: it knows the **whole
+catalog** rather than one product, and its job ends in a handover — opening a product's
+configurator, or adding a non-configurable product to the cart. See §13.
+
+Everything either of them does is journaled; everything they *couldn't* do is filed on a
+categorized wishlist for the teams that can fix it.
+
+All paths below are relative to the component root.
+
+---
+
+## 1. The concept — one state, two clients
+
+The design rests on a single decision: **the assistant is a second client of the same runtime API
+the page itself uses.** Its tools are thin wrappers over the `configuratorpage` controller tasks
+(`setSelection`, `getConfiguration`, `previewSelection`, `explainQuestion`, `addConfigurationToCart`),
+executed in-process **in the visitor's own request and session**.
+
+That answers every "how do web clicks and assistant actions reconcile" question at once:
+
+- There is only ONE configuration state — the session's cart position.
+- One validation path — the same ownership, product, selectable and needsConfirmation guards that
+  protect the page protect the assistant (and every other headless client).
+- One refresh mechanism — after the assistant acts, the panel calls the configurator's own
+  `switchPage()`, which re-renders from the server and re-seeds the client store, so the
+  assistant's work looks exactly like the visitor's own clicks.
+
+The assistant can therefore never do anything the visitor could not do themselves. There is no
+admin surface, no catalog write, no other user's data behind any of its tools.
+
+```
+visitor message
+  └─ panel (assets/javascript/chatadvisor.js)
+       └─ POST cbx-api chatadvisor::sendMessage            (visitor's own session)
+            └─ ConfigboxChatAdvisorHelper::handleMessage
+                 └─ Anthropic Messages API  ⇄  tools      (server-side loop, ≤ 8 rounds)
+                      get_configuration   ─┐
+                      set_selection       ─┤
+                      preview_selection   ─┤ ConfigboxCliHelper::runTask()
+                      explain_question    ─┤   → ConfigboxControllerConfiguratorpage
+                      add_to_cart         ─┤
+                      edit_configuration  ─┘   (cart surface only)
+                      show_page / scroll_to_question  → queued as uiCommands
+                      add_wishlist_item / suggest_replies → turn state
+       ┌─ reply + stateChanged/addedToCart/openedForEditing flags + uiCommands + quickReplies
+  panel renders the reply (markdown), applies page effects in ONE re-render, follows redirects
+```
+
+## 2. Configuration
+
+Settings live in the store settings' **AI Configurator Assistant** group (`models/config.php`,
+`ai_*` fields): the two enable switches, API key, chat model, analysis model, persona, greeting,
+house rules, the three permissions (may add to cart, may drive the page, may change the cart), rate
+limit, journal switches and retention.
+
+**Two switches, one configuration.** `ai_advisor_enabled` turns on the configurator advisor (and
+with it the cart), `ai_catalog_advisor_enabled` the product finder on list pages. Everything else
+is shared deliberately — two copies of the key, model, persona and house rules would be two things
+to keep in step for no benefit. The catalog switch defaults **off**, including on installs that
+already ran the advisor (migration `3.8.38`): the surface is visitor-facing and billed per
+conversation, so it is an explicit decision rather than something an update switches on.
+
+`ConfigboxChatAdvisorHelper::isConfigured($surface)` is the gate, and it is asked **per surface** —
+by the host view before rendering the panel, before loading its CSS and its init call, and by
+`sendMessage()` before accepting a message. A `false` therefore *removes* the feature rather than
+hiding it. `onConfigboxChatAdvisorIsAvailable($surface)` receives the surface, so a site can open
+one assistant to customers while keeping the other to staff; an observer that declares no parameter
+keeps working untouched.
+`ConfigboxChatAdvisorHelper::getSettings()` resolves them; a legacy gitignored
+`data/store/private/settings/chatadvisor.json` is imported once by migration 3.7.6 and still
+works as an override source for the fields it carries.
+
+Without a key (or with the feature off) there is no panel markup, no assets, and the endpoint
+refuses. The panel is **one view** — `views/chatadvisor/` — rendered by whichever page wants it
+(`ConfigboxControllerConfiguratorpage::display()`, `ConfigboxControllerCart::display()`,
+`ConfigboxControllerProductlist::display()`, and `ConfigboxControllerM2configurator` for Magento's
+injected fragment). What differs between the surfaces is piped in through the view's setters:
+`setSurface()`, and on the cart the binding below. `setSurface()` defers to
+`ConfigboxChatAdvisorHelper::normalizeSurface()`, so the panel, the endpoint and the tool
+definitions cannot drift apart over what a surface name means — and an unrecognised value always
+falls back to the most restricted surface, never the other way round.
+
+It used to be a template inside each host view, and the two copies of the shell were byte-identical
+— kept in step by hand, and already drifting. Overriding it is now
+`data/customization/templates/chatadvisor/default.php`, once, instead of one file per host view.
+
+### The binding — what grounds a conversation
+
+Every message the panel posts carries a **cart position** and a **product**. The position is what
+every tool acts on and what ownership is checked against; the product is whose catalog digest the
+assistant is briefed on. Without both, `ConfigboxControllerChatadvisor::sendMessage()` refuses.
+
+| Surface | Where the ids come from |
+|---|---|
+| Configurator | The view's own attributes (`data-cart-position-id`, `data-product-id`). A configurator page **is** a position, so they are always there. |
+| Cart | A stored conversation when one is still valid; otherwise the **binding the page advertises** — `ConfigboxChatAdvisorHelper::getPanelBinding()`, rendered onto the panel as `data-chatadvisor-cart-position-id` / `-product-id` / `-lines`. |
+
+The cart binding exists because there is no configurator view to read: the panel used to take the
+ids from `sessionStorage` alone, which meant it only worked for a visitor who had talked to the
+advisor on the configurator and travelled here. A cold arrival — back the next day, cart opened from
+the menu, storage cleared — got a chat window that answered everything with "Missing
+cartPositionId". The page binds to its **first line**, the row at the top of what the visitor is
+looking at; that decides which product the assistant knows in depth, not what it can *do*, because
+the cart tools take a line id and `list_cart_lines` shows them all.
+
+`data-chatadvisor-lines` is the cart's position→product map, and it does two jobs: a stored
+conversation whose line is no longer in the cart is dropped rather than posted and refused, and a
+valid one is preferred over the page default so a conversation that travelled here still continues.
+**An empty cart renders no panel at all** — nothing to bind to, and a chat window that cannot answer
+is worse than none.
+
+### The panel's geometry — what the visitor controls
+
+The default is a 360x480 window in the bottom corner, which is right for asking one question and
+wrong for everything else: on a wide screen it lands **on top of the very questions it is talking
+about**, and a long answer is read through a letterbox. Two buttons in the panel header fix that,
+and one media query fixes the phone.
+
+| Control | Class / property | What it does |
+|---|---|---|
+| Expand / Restore | `chatadvisor-tall` | The window becomes a full-height rail flush against its edge. |
+| Move | `chatadvisor-side-left` | Which edge that is — right by default, left on request. |
+| Width handle | `--cbadv-width` | A grab strip down the window's inner edge; drag, or arrow keys, to any width. Double-click resets. |
+
+**The page makes room for the open panel (since 2026-12-14).** The panel is a fixed overlay, and the
+questions column is where a right-hand panel sits: measured on the demo control cabinet, a question
+the advisor had just scrolled to was a third covered by the corner window at 1,440 px and half by the
+rail — and no vertical scroll fixes a horizontal overlap. So while the panel is open,
+`chatadvisor.updatePageRoom()` gives `<html>` the class `chatadvisor-makes-room` (plus
+`chatadvisor-makes-room-left`) and the custom property `--cbadv-page-room` (the rendered window's
+inner edge to the viewport edge, plus 16 px); `chatadvisor.css` turns that into a padding on `<body>`
+on the panel's side, and the host's layout reflows beside the panel. Only where at least
+`MIN_PAGE_WIDTH` (720 px) of page is left: on a narrower window, and on a phone's bottom sheet, the
+panel floats as before, and **`scrollToQuestion()` closes it to its button first** — the
+conversation is kept, one tap brings it back, and the visitor sees what was pointed at. Called from
+`applyLayout()`, `setOpen()` and `initPanel()`; pinned by AI-ADVISOR-09 in `chat-advisor.spec.ts`.
+A host whose fixed header spans the full width keeps it under the panel — only the page's flow moves.
+
+**Which side a never-moved panel takes** (`chatadvisor.defaultSide()`): the right, except on the
+configurator of a window too narrow for the page to make room (a tablet, 576–1,111 px) — there the
+floating window stood over the questions column and covered Add to cart, so it opens on the left,
+over the product picture. A side the visitor chose (stored with the layout) always wins.
+
+Both are toggles, so each button has to say what the **next** press will do, not what the last one
+did. Both of its labels are rendered onto the button server-side as `data-label-*` attributes and
+swapped by `chatadvisor.applyLayout()` — the labels are translated, and this component has no way
+to translate a string in JavaScript.
+
+Three things about it are less obvious than they look:
+
+- **The expanded window is `position: fixed`, and overrides `max-height`.** The default geometry
+  caps the window at `calc(100vh - 120px)`; an expand that only sets `height` inherits that cap and
+  stops 120px short of the height its own label promises — which reads as "the feature half-works"
+  rather than as a bug. Going fixed also means top and bottom are simply `0`, with no arithmetic
+  to keep in step with the toggle's size.
+- **A full-height rail covers its own toggle.** That regression is already recorded in
+  `chatadvisor.css` from the other direction, when the namespaced Bootstrap took the window's
+  `position` and left it sitting on the button that opens it. The toggle is only ever needed to
+  OPEN the panel and an open rail carries its own close button, so it stands down while the rail
+  is up.
+- **The geometry is a preference and lives in its own `localStorage` key** (`cbChatAdvisorLayout`),
+  never in the conversation's sessionStorage record. `restoreConversation()` removes that record
+  wholesale when a transcript turns out to be about another product, and `setOpen()` only mirrors
+  it once there are messages — so a layout kept in there would be thrown away by switching
+  products, and would never be written at all by a visitor who expanded the panel before typing.
+  Neither rule is wrong for a transcript; they are just the wrong rules for a preference. It is
+  `localStorage` rather than `sessionStorage` for the same reason: "this is where I want it" is not
+  a statement about the current tab.
+
+**The width is a custom property, not a width.** `applyLayout()` sets `--cbadv-width` on the panel
+and the stylesheet reads `width: var(--cbadv-width, 360px)`. The obvious implementation — an inline
+`style="width: 560px"` on the window — is the wrong one, and fails in a place nobody would look: an
+inline style outranks every stylesheet, so it also outranks the phone block's `width: auto`, and a
+width chosen on a desktop would strand the bottom sheet at that width on a 390px screen. A custom
+property is only read where it is asked for, and the phone block does not ask.
+
+Three more rules the handle follows:
+
+- **The inner edge is the one that moves.** The handle sits on the edge facing the page and swaps
+  sides with the panel, so a right-hand panel widens when pulled left and a left-hand one when
+  pulled right. The docked edge never moves.
+- **Clamped on the way out, never written back.** A stored width wider than the current viewport is
+  shown capped at `100vw - 48px` — the stylesheet's own cap, so the number reported to a screen
+  reader cannot disagree with what is on screen — but storage keeps the original. Resizing a
+  browser window is not changing your mind, and clamping into storage would shrink the choice
+  permanently.
+- **`0` means "whatever the stylesheet says", which is not the same as 360.** A panel nobody has
+  dragged must follow the shipped value, including one a customization changed, rather than pin
+  360px over the top of it. That is what a double-click on the handle stores.
+
+The handle is `role="separator"` with `aria-orientation="vertical"` and is focusable: the arrow keys
+resize it in 20px steps. A control that can only be dragged does not exist for anyone working by
+keyboard, and "choose your own width" would then quietly mean "if you can hold a mouse".
+`touch-action: none` on the strip is equally load-bearing — without it a touch drag is claimed by
+the page's scrolling and no `pointermove` ever arrives, so the handle is dead on a touch screen
+while working perfectly under a mouse. `setPointerCapture` is what keeps the drag alive once the
+pointer leaves the 10px strip, which it does on the first pixel of movement.
+
+
+**On a phone the panel is a bottom sheet.** Below 576px — Bootstrap's own `sm` edge, so the panel
+changes shape where the rest of the page already does — the floating window does not survive the
+trip: at 390px it becomes a 342px box parked mid-page over the site header, two thirds of it empty,
+with a full-width pill beside it covering the first question. The shape is wrong, not the numbers.
+So the window spans the width and rises from the bottom edge at 70% of the height, the toggle
+shrinks to a 52px circle, and the Move and width controls are hidden — neither has anything to mean
+on a sheet that already spans the screen, and a 10px drag strip down the edge of a phone screen
+would be a trap for a thumb aiming at the message beside it. Expand still goes to full screen.
+
+That the sheet takes 70% and not all of it is the point rather than a compromise: the advisor
+changes the configuration **behind** it, and a visitor who cannot see anything change has no reason
+to believe it did.
+
+Two traps live in that media query:
+
+- **`vh` before `dvh`, in that order.** The `vh` line is the fallback a browser without `dvh`
+  keeps; browsers that have it take the second.
+
+  **`dvh` is NOT the answer to the keyboard, though, and believing it was cost a round trip.** It
+  tracks the browser's own chrome — the address bar growing and shrinking — and stops there.
+  Reported from a real iPhone: with the keyboard up the box is too tall and shows only partly, the
+  first message cut off and the header not visible at all.
+
+  **Measured** on iOS 26.5 Safari, iPhone 17, 402×874pt, in the Simulator — these are the numbers,
+  not a reconstruction:
+
+  | | no keyboard | keyboard up | |
+  |---|---|---|---|
+  | `100vh` / `100lvh` | 754 / 754 | 754 / 754 | never right — ignores the browser chrome |
+  | `100dvh` / `100svh` | 714 / 714 | 714 / 714 | right until the keyboard, then **stale** |
+  | `innerHeight` | 714 | 409 | iOS 26 **does** shrink the layout viewport |
+  | `visualViewport.height` | 714 | **377** | the only number that stays honest |
+  | `env(safe-area-inset-bottom)` | 0 | 0 | says nothing about the floating bar |
+
+  Two different mechanisms across iOS versions, and one pair of properties covers both:
+
+  - **Older iOS** — the layout viewport does not move; the keyboard shrinks only the *visual*
+    viewport and Safari pans it up to reveal the input, carrying a `bottom: 0` sheet's header off
+    the top of the screen. There the **bottom inset** is what puts it back.
+  - **iOS 26** — the layout viewport shrinks instead (714 → 409), so `bottom: 0` is already at the
+    keyboard's top edge and the inset computes negative, `409 - (377 + 305)`, and floors to 0.
+    There **`max-height` does the work**, because `dvh` is stale at 714 while only 377 is visible.
+    `height: 70dvh` would ask for 500px of a 377px screen — which is precisely the "too tall" half
+    of the report, and no viewport unit expresses it.
+
+  Verified with the fix in place on iOS 26: the sheet lands at top 32, height 377 — header first on
+  screen, input above the keyboard, nothing cut off.
+
+  The fix is two-part, and the first part alone closes the report:
+
+  1. **The sheet does not autofocus its input.** `setOpen()` focuses the input on a desktop, where
+     opening a window with a text field in it is a deliberate act whose next step is typing. On a
+     phone that reasoning inverts: the tap means "let me see this", and focusing summons the
+     keyboard — so the panel's *first frame* is the broken one, before the visitor has read a word.
+     Gated on `chatadvisor.isSheet()`, which reads the same 575.98px breakpoint the stylesheet uses.
+  2. **`chatadvisor.trackViewport()` publishes what `window.visualViewport` knows** as
+     `--cbadv-vv-bottom` (how far the visible area's bottom sits above the layout viewport's) and
+     `--cbadv-vv-height` (how tall the visible area is). The phone block consumes them as `bottom`
+     and `max-height`: the first pins the sheet to the top of the keyboard, the second stops it
+     being taller than the room that is left — which is the "the chatbox ends up too tall" half of
+     the same report. Both fall back to the previous geometry where the API is absent, so that path
+     is the fallback rather than a degradation.
+
+  Two traps inside part 2. **Listen to `scroll` as well as `resize`** — Safari's pan fires `scroll`
+  without a `resize`, and the pan is the half that pushes the header off screen. And **floor the
+  bottom inset at 0**: rubber-band scrolling drives it negative, and a negative `bottom` lifts the
+  sheet off the screen entirely, which is worse than the bug being fixed.
+- **The bottom-right corner belongs to the host page.** Joomla's Cassiopeia parks a `back to top`
+  link there at `position: fixed; z-index: 10000; opacity: 0` — invisible, and still first in the
+  hit test. Nothing is drawn over the panel, so it looks perfect; `document.elementFromPoint` at
+  the centre of the sheet's send button returned the link, and a visitor pressing send got scrolled
+  to the top of the page. The panel's `z-index` is therefore **10050**, clearing the 9999/10000
+  band host themes conventionally use for sticky headers and back-to-top widgets, and deliberately
+  NOT entering the 2147483647 band consent banners use — those have to stay on top of everything.
+  The phone toggle additionally sits 76px up rather than in the corner, so the host's own control
+  stays reachable instead of being buried under a 52px circle.
+
+The E2E cover is in `tests/specs/frontend/chat-advisor.spec.ts` and is token-free — it never sends
+a message. Its phone test asserts that every control in the sheet **owns its own centre point**,
+which is host-agnostic and is what would have caught the `back to top` collision.
+
+## 3. The knowledge model — catalog, prose, live state
+
+The system prompt is built per turn from three blocks (`buildSystemBlocks()`):
+
+1. **Ground rules** — persona, the behavioral contract (see §6), house rules appended last so
+   they win.
+2. **The catalog digest** (`buildCatalogDigest()`) — pages, questions, answers, prices,
+   descriptions, **plus the product's prose**: `getProductKnowledge()` folds in the product's
+   description, long description and all **detail panes** (tags stripped). This block contains
+   deliberately NO live state, which makes it safe to mark with `cache_control` — Anthropic's
+   prompt caching pays for it once per conversation instead of once per message.
+   **The catalog digest also says how the calculated prices come about** (`buildPricingDigest()`,
+   the digest's `pricing` key): every question and answer whose price is not a fixed amount but a
+   calculation — `drivers`, each naming its calculation in `pricedBy` (and `recurringPricedBy`) —
+   and the `calculations` themselves, read through the same `ConfigboxMcpCalculationsHelper::read()`
+   the MCP admin tools give an authoring assistant: a formula in the authoring vocabulary
+   (`{"question": 42, "field": "selected"}`, operators, numbers, functions, `{"calculation": n}`
+   references followed transitively), a matrix with its axes, lookup mode and cells (summarised to
+   breakpoints and value range above 150 cells), code as it is (cut at 1,500 characters). A
+   `howToRead` text explains the vocabulary and the consequence the model is meant to draw: a
+   formula that multiplies a length, area or quantity means a smaller value costs less; a matrix
+   price only moves at a breakpoint. The block exists because a visitor asked how to bring the
+   price down when a shorter run would do it, and the assistant did not know the price depended on
+   the length at all — the digest had answer prices and nothing about calculated ones. It is
+   constant per product and price visibility, so it rides in the cached block; and it is gated on
+   the same two switches as the per-question prices it explains (the group's `enable_see_pricing`,
+   the product's `show_questionprices`; recurring calculations only where recurring prices show), so
+   a hide-prices visitor's digest has no `pricing` key at all. `getCatalogDigest()` exposes the
+   digest as an array for tests (`testautomation::getAdvisorDigest`).
+3. **The live state block** — what is selected right now, what applies, what cannot currently be
+   picked, what is still open. Small, never cached, re-read every message.
+
+Two hard-won details:
+
+- **The live state also rides WITH the visitor's message**, not only in the system block.
+  Measured: with the facts only in a system block above a long transcript, the model kept
+  answering from what it had said earlier while the visitor had clicked something else. Recency
+  wins.
+- **Selections equal to the product's declared defaults are marked** `[matches the preset
+  default]` in every snapshot. The selection store keeps no provenance — a default the engine
+  applied on first render is stored exactly like a click — so equality with the declared default
+  is the honest claim, and the prompt forbids crediting such selections to the visitor.
+- **A preset default that a rule has ruled out is named in the LIVE block**, because the split
+  puts the two halves of that fact in different places: the catalog digest says `isDefault: true`
+  (it is what the shop owner preset, and it cannot vary with a selection without defeating the
+  cache), while the live block says the answer cannot be picked. Reported from a live store: the
+  advisor told a visitor 19 mm was the default bridge spacing when their configuration offered
+  only 17 mm — both facts were in the prompt, one per block, and the model combined them wrongly.
+  `buildLiveStateBlock()` now does that join itself and emits one sentence: *"The catalog flags
+  these as the preset default, but they are NOT available in this configuration…"*. Only for
+  questions that currently apply — when the whole question is off, the "Questions that do NOT
+  apply right now" line above it is the stronger statement already.
+- **Everything a rule rules out carries its reason, and says it is NOT selected.** Every question
+  that does not apply and every answer that cannot be picked is named with what the rule needs and
+  what is there now — *"Dimmable LED light in the arms [#…] of Light - needs Drive is Motor with
+  remote control (now: Crank handle)"* — read from the same `explainQuestion` blockers the runtime
+  API gives (one call per affected question and turn). Reported 2026-12-14 from the showcase awning:
+  with the crank chosen the advisor told the visitor the LED light was selected and the motor
+  chosen. The catalog block calls both the preset default, the product text says the light "comes
+  with the motor", and the live block had only the bare "cannot be selected" — so the model had the
+  word "default" twice and no reason once.
+- **The state is the stored one, so the panel waits for the visitor's last click.** The server reads
+  the configuration when the turn starts; `chatadvisor.send()` on the configurator goes through
+  `configurator.queueRequest()`, which sends a typed value still waiting for its typing delay and
+  holds the message until the selection queue is empty. Before, a message sent right after a click
+  overtook it and was answered about the configuration as it was before the click (the preset: motor
+  and LED light). This is the likeliest reading of the awning report; the journal of that
+  conversation was not available to confirm it, so the reason above is fixed as well.
+
+The prose enrichment is advisor-local on purpose: the public runtime API's `projectProduct()`
+stays untouched (id/title/sku/price), so its schema does not change because the advisor wants to
+read panes.
+
+## 4. The tool surface
+
+**Custom question types describe their selection format themselves.** A custom type whose
+selection is structured (the JSON multi-value types) is a black box to the model — the type
+name alone says nothing about the value shape, and a model that has to guess guesses wrong
+(observed in the journal: `"2000x1000"`, `{"width": ...}` against a `{"w","h","q"}` type,
+four failed attempts, then a bug-report wishlist item). The seam is
+`ConfigboxQuestion::getSelectionFormatHint()` (base: null): a custom type class overrides it
+with one or two sentences stating the exact format, bounds and an example.
+`ConfigboxConfiguratorApiHelper::projectQuestion()` emits it as `selectionFormat`, the
+catalog digest carries it, and the `set_selection` tool description tells the model to follow
+it exactly. With the hint in place the same requests succeed on the first attempt. The
+machine-readable companion is `ConfigboxQuestion::getSelectionSchema()` (base: null): a
+JSON Schema of the stored value with a description on every property (live bounds
+included), emitted as `selectionSchema` beside `selectionFormat` — for the model, and for
+any tooling that wants to validate a selection before writing it.
+
+
+Defined in `getToolDefinitions($surface, $cartPositionId)`, executed by `executeTool()`.
+
+| Tool | What it does | Notes |
+|---|---|---|
+| `get_configuration` | Full live state + total | |
+| `set_selection` | Select / enter / clear one question's value | Write-then-verify: after an accepted write it re-reads the store and returns a `verified` block — `valueNow`, `stuck`, open questions, total, and `nowAvailable` (what the cascade just unlocked, with the allowed options). The assistant may only claim what `verified` says. |
+| `preview_selection` | What-if without committing — one change, or **several together** (`changes: [{question_id, selection}]`) | The prompt routes every hypothetical here; `set_selection` is only for actual instructions. **Not** behind the drive permission (it was, by accident, until 2026-09-07 — a shop that switched page-driving off lost every what-if): it commits nothing, and it is how the model turns the `pricing` block into a quotable figure. Runs `ConfigboxConfiguratorApiHelper::previewSelections()`: every change sits in ONE simulated overlay, so rules, calculations and a price table's rounding see the combination and `price.after` is the store's own figure (until 2026-12-14 it took one question, and "the motor and 5 m width" was answered by adding two previews up — €2,650 or €3,070 for the €2,870 the configurator shows). Besides the question-level effects it lists `answersBecomeSelectable` / `answersBecomeUnavailable` (selectable is not selected — a default a rule took away does not come back), and a change a rule rules out in the combination is `wouldBeAccepted: false` with `ANSWER_NOT_AVAILABLE`. Refuses what the `previewSelection` task refuses, in the same problem shape. |
+| `explain_question` | Why something is unavailable and what would unlock it | |
+| `show_page` | Switch the visitor's page | Queued as a uiCommand; **requires a `reason`** (journaled). Gated by the drive permission. |
+| `scroll_to_question` | Bring one question into view (switching page first if needed) | Queued; **requires a `reason`**. Gated by the drive permission. |
+| `add_to_cart` | Finish the configuration | Configurator surface only, gated by the add-to-cart permission; **requires a `reason`**. On a platform whose **host owns the cart** (`KenedoPlatform::hostOwnsCart()`, Magento) it does not finish the position into ConfigBox's cart — that cart page is nobody's cart there — but validates (`getMissingSelectionsProduct`; open questions come back as the error) and queues the `submitHostCart` UI command with the platform's `getHostCartSubmitFields()` (Magento: `in_cart=1`, so the store shows its cart afterwards instead of returning to the product page, which is its default): the panel adds those as hidden inputs and submits the host's add-to-cart form (`form[data-cb-host-cart-form]`, else `#product_addtocart_form`) with `requestSubmit()`, so the host's own hooks run as for a click, the host adds its line and shows its cart, and the transcript travels along. |
+| `list_cart_lines` | Every line in the cart, with its `cartPositionId` | **Cart surface only**, and NOT behind the edit permission — reading the basket is not changing it. It is also where the model learns the ids: a line it has not been told about cannot be acted on. |
+| `ask_which_cart_line` | One tappable button per line, to ask which one is meant | **Cart surface only.** Labels are built from the cart's own lines, never from anything the model wrote, so it cannot offer a line the cart does not have. Colliding labels are qualified by price, and by the cart's **row number** when the prices match too — never by `cartPositionId`, which is a database key a shopper cannot read (and which the assistant started reciting when the labels contained it). It must NAME the lines it is choosing between, at least two of them (`minItems`, and refused server-side): naming none used to mean "offer everything", which made asking free — no thought, no commitment — and a model that cannot name a second line has, by its own reckoning, found one. |
+| `set_cart_quantity` | How many of this line the visitor wants | **Cart surface only** (see the gates below). The number replaces the quantity, never adds to it — the description says so, because "make it three" and "three more" are one word apart. |
+| `remove_cart_line` | Take the line out of the cart | **Cart surface only**, and **two-turn**: called without `confirmed` it changes nothing and hands back the sentence to put to the visitor; only a `confirmed` in a LATER turn removes anything (same guard as a confirm-selection, see below). In a cart of several lines the answer also carries the **line's own label**, worded exactly as the chooser's buttons would word it, and says to use it — a confirmation reading "this line" over a row of lookalikes asks the visitor to agree to something they cannot see. No undo — the selections go with the line. Withheld when the journal is off, since that is where the guard reads the previous turn from. |
+| `copy_cart_line` | Duplicate the line so the visitor can vary it | **Cart surface only**, needs the drive permission too: the copy comes back **unfinished and out of the cart**, so the visitor is handed to the configurator with it. The original is untouched; a second *identical* one is a quantity change, which the description says in as many words. |
+| `edit_configuration` | Reopen the cart line item in the configurator | **Cart surface only**, needs the drive permission too; **requires a `reason`**. Goes through the `cart::editPosition` task — so ownership and the order's status are checked while the assistant can still say so — and navigates to the `configuratorUrl` it answers with, optionally landing on a named question's page with a scroll handed off through the stored conversation. (It used to drive the legacy `editCartPosition` redirect, which reopened the line as a side effect of the page it landed on, checked no status at all, and logged a legacy call on every use.) |
+| `suggest_replies` | 2–3 one-tap answers rendered as buttons | Labels are sent verbatim as the visitor's next message, so transcript, model context and journal all read as if typed. Last call wins. |
+| `add_wishlist_item` | File one categorized gap — see §7 | Telemetry, invisible to the visitor. |
+
+**The confirmation guard:** a question set to *behavior_on_changes = confirm* must be confirmed by
+the CUSTOMER. The `confirmed` flag in `set_selection`'s input is only forwarded when that exact
+question + selection was presented for confirmation in an EARLIER turn of the same conversation —
+the only way the visitor can actually have been asked. An over-eager same-turn confirmation is
+dropped and journaled as a `dropped_confirmation` event. `remove_cart_line` uses the action-level
+twin of the same lookup (`hasPendingActionConfirmation()`), for the same reason: it cannot be
+taken back. Both read the previous turn out of `#__configbox_chat_events`, so both depend on the
+journal being on — which is why the removal tool is withheld when it is off rather than left to
+refuse forever.
+
+**Surface differences:** on the cart, the tools that would change the configuration's SELECTIONS
+(`set_selection`, `show_page`, `scroll_to_question`) and `add_to_cart` are withheld entirely — a
+tool the model can see is a tool it will eventually offer. What the cart gets instead is the
+basket: quantity, remove, copy and reopening the line.
+
+**Which line they act on.** Every cart tool takes an optional `cart_position_id`. In a cart holding
+ONE line, leaving it out means that line; in a cart of several it means the chooser, not the bound
+line (below). A named line has to be in the SAME cart — a tighter rule than ownership (the tasks
+already refuse somebody else's position), so the assistant cannot reach into an old cart of the same
+customer that the visitor is not looking at.
+
+**Ambiguity is refused by the server, not discouraged in the prompt.** In a cart with more than one
+line, a mutating tool that does not name a line **changes nothing**: it answers `needsLineChoice`
+with the choices and puts the buttons on screen. This is a mechanism because wording was measured
+and found insufficient — on a two-line cart, "take the fixture product out of my basket" went
+straight to `remove_cart_line` on the bound line about half the time even with both lines listed in
+the message and the rule stated beside them. Same finding the confirmation guard rests on: wording
+moves the odds, a mechanism settles them, and here a guess deletes a line the visitor never pointed
+at. A model that genuinely knows says so explicitly and is not slowed down at all — which is why the
+lines, with their ids, ride with every cart-surface message.
+
+**The prompt also has to say the mechanism exists.** The first version described only the danger —
+"do not guess", three times over — beside a sentence claiming an omitted id "means this one", which
+the guard had already made false. So the note now states the guard as the reassurance it is (an
+omitted id cannot hit the wrong line, so **call the tool**) and keeps exactly one warning, the one
+the guard does not cover: an id the model supplies is acted on as given, so it must name a line
+only when the visitor's own words single one out.
+
+**That did not fix the over-asking. It was accepted on 2026-08-11 and that decision was REVERSED on
+2026-08-17**, when the matching layer it had ruled out was built and measured. The original
+reasoning and its measurement are kept below, because they are still the best account of what the
+model is doing; the reversal and its numbers follow at the end of the section.
+
+The reported symptom — *"make the espresso machine three"*, on a cart holding exactly one espresso
+machine, answered with a question and no tool call — occurred in roughly two runs in three. It is
+measured by `chat-advisor-cart.spec.ts`, which keeps the case behind `CB_CHAT_TUNING=1` precisely
+so it documents the behaviour instead of reddening the suite.
+
+What the measuring turned up is worth keeping, because it contradicts the obvious reading:
+
+- **The note is not the problem.** It was dumped and read back: both lines listed with their product
+  names, the bound one marked, the decision rule stated twice. The model has everything it needs.
+- **It is not confused about the line.** The journal has it naming the right one every time — "I can
+  see you've got an Espresso Machine Product in your cart (line #4530)" — and then hesitating over
+  what *three* means: "change that one to a quantity of three, or did you mean to add three of…?".
+  Sometimes it re-asks which line on top. At least two behaviours, and only one is about the chooser.
+- **Wording was measured three ways and moved none of it**: correcting the contradiction, adding the
+  "reading what they told you is not guessing" rule, and reframing the note's OPENER, which used to
+  cast the model as an explainer ("you explain it, answer questions about it") and then forbid prose
+  several hundred words later. Each landed inside the noise of three runs.
+
+Which puts this on the wrong side of the maxim above. There is no mechanism to reach for here: the
+failing turns call **no tool at all**, so the server never sees them and has nothing to refuse. Every
+guarantee that matters — nothing removed without an informed yes, no line acted on that the visitor
+did not point at — is settled by the server and holds regardless of how this turn goes.
+
+**Accepted, 2026-08-11.** What the assistant actually does in the failing runs is ask *"change that
+one to a quantity of three, or did you mean to add three more?"* — which is a fair question about a
+genuinely ambiguous instruction, asked of the right line. It costs the visitor one turn and cannot
+cost them anything else. Against that: wording has been measured three ways and moves it none, and
+the only mechanism that could settle it would have to resolve the visitor's words server-side —
+a matching layer between what someone typed and the cart's own lines, with its own wrong-line
+failure mode, built to save one clarifying question. That trade is not worth taking.
+
+**Reversed, 2026-08-17.** Two of the premises above did not survive being measured again.
+
+The first is "there is no mechanism to reach for here". True of *refusing* — the failing turns call
+no tool, so the server never sees them — but the server does not have to refuse. It can **assert**.
+Whether a message quotes one line's product title and no other's is text matching, not judgement,
+and the file already had the pattern: `getOfferedCartChoices()` resolves a tapped chooser label to
+its id and states that id in the note as a fact. `getLineNamedInMessage()` now does the same for a
+product name.
+
+The second is "built to save one clarifying question". The A/B says otherwise — one site, one model
+(claude-haiku-4-5), six runs an arm, nothing else changed:
+
+| | acted on the right line |
+|---|---|
+| note without the resolved line | **0 / 6** |
+| note with it | **5 / 6** (6 / 7 with the validation run) |
+
+The baseline's six turns each produced a turn row, a reply and **zero events** — the model declining
+to act, not a swallowed click. And the failure this section calls "not accepted" was in there:
+alongside the fair *"do you want ... three"* question, two runs answered *"I need to clarify which
+item you mean. Your basket has two different products"*. So the accepted reading — that it always
+knows the line and only hesitates over the quantity — was not what six clean runs showed.
+
+With the mechanism, every acting run called `set_cart_quantity` with an explicit `cart_position_id`,
+and **no run re-asked which line**. The one failure named the right line and asked only about the
+quantity, which is precisely the behaviour that was accepted.
+
+**The wrong-line failure mode it was rejected for is bounded by strictness.** The match is the
+longest run of consecutive title words quoted as a phrase in the message, the winner must beat every
+other line outright, a one-word run only counts when it is the whole title, and any tie resolves to
+"say nothing" — two of the same product, one title inside another, two titles sharing the quoted
+phrase. When it says nothing the note is exactly what it was before. It also states only WHICH line,
+never that the model should act, because the same paragraph is reached on a read-only cart.
+
+The spec stays gated behind `CB_CHAT_TUNING=1` — it is a live measurement of a stochastic thing, not
+a guarantee — but it is no longer expected to be red. **Reopen it if the shape changes**: a turn that
+re-asks WHICH LINE when the visitor named the product is the bug this closed, and one that asks what
+"three" means is the question that was accepted.
+
+**The three gates on the cart operations**, all answered when the toolset is built and none of
+them at call time:
+
+1. **`ai_may_edit_cart`** — the store's own permission (migration 3.8.11, defaults on). Its own
+   setting rather than a reading of `ai_may_add_to_cart`: agreeing that the assistant may complete
+   a purchase is not agreeing that it may empty the basket.
+2. **`editOrder`** — the order's status, via `ConfigboxPermissionHelper::isPermittedAction()`. A
+   cart that has been checked out, ordered or paid is not a basket, and the tasks behind these
+   tools refuse it with `409 CART_NOT_EDITABLE`. Asked here so the assistant never offers what the
+   store will refuse.
+3. **`ai_may_drive_page`**, for `copy_cart_line` and `edit_configuration` only — both hand the
+   visitor to the configurator, and a copy nobody is taken to configure is an unfinished line the
+   visitor never asked for and cannot see.
+
+The cart-surface note that rides with the visitor's message is built from the same two settings
+and the same editable check as the toolset, so the assistant is never handed a tool the prose
+forbids (or told it can do something the toolset withheld).
+
+**The model can name a line of THIS cart, and nothing else.** It never supplies a bare position id
+that is taken on trust: an id it names is checked against the cart's own lines first, and the tools
+go through the cart controller's runtime tasks, which refuse a position belonging to somebody else.
+So "remove the other one" works, and reaching outside the basket in front of the visitor does not. The tools go through the cart controller's runtime tasks
+rather than the position model, which is where ownership and the status check live.
+
+### The site's own tools
+
+The table above is what ConfigBox ships. A site adds its own through
+`onConfigboxGetCustomTools` (`ConfigboxCustomToolsHelper`), and they are merged into each surface's
+set by `appendCustomTools()` and dispatched below the `switch` in `executeTool()` — so a store's own
+action (put this on a quote, reserve these dates) is reached exactly like a built-in one, and the
+same declaration also reaches a customer's own agent over the storefront MCP.
+
+Three things are worth knowing from this side:
+
+- the callback runs **as the acting customer**, established and restored around the call, so site
+  code reads the same on both surfaces;
+- a result may carry `openUrl` — turned into the panel's `openUrl` uiCommand, behind the SAME
+  page-driving permission as `show_page` — plus `refreshConfiguration` (re-render, as after a
+  selection) and `configurationGone` (the bound cart position has been consumed, so the transcript
+  stops being grounded in it);
+- every call is journaled like a built-in action, under the tool's own name as the event type —
+  which is why a custom tool name is capped at 32 characters.
+
+The contract, the gates and a worked example:
+[custom assistant tools](../customization/com_configbox_custom_tools.md).
+
+## 5. Driving the page
+
+Server side, `show_page` / `scroll_to_question` queue `uiCommands`; the turn's response carries
+them together with `stateChanged`. When the assistant changed a selection but asked for no
+navigation itself, the server adds a scroll to the last changed question — a selection the
+visitor cannot SEE is a selection they do not believe.
+
+Client side, `chatadvisor.applyPageEffects()` unifies everything into **at most one re-render**:
+
+- A page the assistant asked to show wins over staying put; a scroll to a question on another
+  page implies that page.
+- The refresh is the configurator's own `switchPage(pageId, callback)`. Its built-in
+  scroll-to-view is suppressed for the advisor's refresh via the `configurator.noScroll` flag —
+  **set before the call and deleted in the callback** (the flag is global configurator state;
+  left set, every later visitor-initiated page switch silently loses its scroll).
+- `switchPage` invokes the callback only once the view carries `view-init-done` — its init calls
+  have run, but layout may still settle (images, panes), so the scroll re-checks its target twice
+  during the highlight pulse and corrects without animation if it drifted.
+
+The scroll itself (`chatadvisor.scrollToQuestion()`) follows the configurator's own viewport
+convention — the question's top lands below whatever pinned chrome covers the top of the viewport,
+with padding — with these rules, all learned in production:
+
+- **The obstruction is MEASURED per call** (`configurator.getTopObstructionHeight()`), and it is
+  not "the header". Templates ship sticky headers without ever setting the
+  `window.stickyHeaderHeight` global (an offset of 0 scrolled targets squarely behind a 220px
+  header), and they STACK pinned bars: a live store pins a 60px site header at the top with a
+  ~300px floating product visualization pinned under it. Measuring only what touches the
+  viewport's top edge saw the 60px and missed the 300px, so "let me show you that question"
+  pointed at a question nobody could see. So the helper grows a covered band downwards through
+  the pinned bars, walking them top-first: a bar joins the band when it starts inside what is
+  covered so far, and extends it to its own bottom edge.
+- **`window.stickyHeaderHeight` is a declared FLOOR, not the answer.** What a template declares is
+  the static header it knows about at page load; the block that covers the question often appears
+  only on scroll. The measurement starts from the declared value and may exceed it.
+- **A `position: sticky` element only counts while pinned at the very top.** Further down the page
+  it is a heading travelling with the content, not chrome over it — absorbing it would grow the
+  band over half the page. `position: fixed` bars count wherever they sit.
+- **Only bars spanning ≥ 50% of the viewport width count**, and the band is capped at 60% of the
+  viewport height: nothing can be scrolled clear of chrome that owns the screen, and landing just
+  below a clamped band still shows more of the question than honouring the full measurement.
+- **`configurator.getBottomObstructionHeight()`** is the mirror for the pinned totals/next bar most
+  configurator templates put at the bottom. It is what "the question is already fully visible, do
+  not scroll" has to measure against — a question under the bottom bar is as hidden as one behind
+  the header.
+- **Scroll targets are clamped at 0**: for elements near the page top the header offset makes the
+  computed target negative, and a smooth scroll to a negative position rubber-bands on macOS —
+  the page briefly shows blank space above the document.
+- **The drift correction scrolls with `behavior: 'instant'`, never `'auto'`.** `'auto'` means
+  "whatever CSS `scroll-behavior` says", and templates set `html { scroll-behavior: smooth }` —
+  which made the correction animate from wherever the first scroll had reached, and a correction
+  that animates can itself be overtaken by the next layout shift.
+
+A template whose floating block is presented some other way entirely (an accordion, tabs) should
+claim the reveal through the `cbQuestionRevealRequest` contract above instead — the measurement is
+the DEFAULT path, for pages that just scroll.
+
+**The cart-to-configurator handoff:** `edit_configuration` responds with `openedForEditing` +
+`redirectUrl` (+ `scrollQuestionId`). The panel stashes the pending scroll in the stored
+conversation (sessionStorage — nothing else survives the navigation), navigates, and the
+configurator-side panel init consumes it once, pointing at the question. `copy_cart_line` takes the
+same road, with the COPY's configurator URL.
+
+**Coming back open is one rule, not a list of arrivals.** A panel the visitor left open reopens on
+load, whatever moved the page — added to the cart, a line reopened, a copy, or their own click
+through. It used to be spelled out per arrival, and the arrivals nobody spelled out stayed shut:
+`copy_cart_line` and an `edit_configuration` naming no question both land in the configurator with
+no pending scroll, so the visitor got a new page, no explanation, and a conversation to go looking
+for. `wasOpen` is written by `setOpen()` as well as `storeConversation()` — without that it only
+ever recorded the state at the last message, and a panel the visitor had deliberately CLOSED would
+be forced open again on the next page.
+
+**A changed cart is a page reload, not a re-render.** `set_cart_quantity` and `remove_cart_line`
+set `cartChanged`, which the panel answers with `window.location.reload()` — `applyPageEffects()`
+is not an option there, because its refresh is the configurator's `switchPage()` and there is no
+configurator on the cart page to re-render. It is also what the cart's own Remove button does, and
+the transcript survives it (restored from session storage, panel reopened).
+
+The one exception is a removal: it also sets `positionRemoved`, and the panel **drops the stored
+conversation** before reloading. Every turn is grounded in a cart position id, and the transcript
+carries the one that has just been deleted — kept, it would give the visitor a panel whose next
+message can only answer "cart position does not exist". The conversation ends with the line it was
+about.
+
+**Reply rendering:** assistant bubbles render a deliberately small markdown subset — bold,
+italic, inline code, bullet/numbered lists, paragraphs — escape-first, so model output can never
+inject HTML; anything unrecognized stays visible as typed. Visitor bubbles stay verbatim plain
+text. The admin journal renders model text through `renderModelText()` (same idea, PHP side),
+the assistant's reasoning lines included. A link the model writes with doubled parentheses,
+`[label]((url))`, is taken as `[label](url)` by the panel's renderer, and the server rewrites it in
+the stored reply (`normalizeLinks()`), so the journal and the transcript show the plain form too;
+the prompt asks for one pair of parentheses.
+
+## 6. The behavioral contract (prompt guardrails)
+
+The ground rules encode the failure modes the journal actually caught:
+
+- **Say "let me show you" only with the call.** With page driving on, a reply that tells the
+  visitor it is showing or taking them somewhere must call `show_page` / `scroll_to_question` in
+  the same turn; with it off, the prompt says the assistant cannot move the page and should say
+  where to find the thing instead (seen while filming: a promise to show with nothing moving).
+- **Never claim an unverified change.** Report `verified.valueNow`, never the requested value; a
+  selection that did not stick is a failed selection whatever the engine said.
+- **Answer every part of a compound message** ("add it to the cart, but double-check X") —
+  silently dropping either half is a serious failure; accuracy challenges are addressed head-on
+  and filed on the wishlist when the data cannot settle them.
+- **Questions are answered from live state; hypotheticals go to `preview_selection`;** only an
+  actual instruction changes anything.
+- **Live state outranks conversation history** — the visitor clicks between messages.
+- **Preset defaults are not the visitor's choices** (see §3).
+- **Price levers come from the `pricing` block, figures from `preview_selection`.** The block says
+  HOW a calculated price moves (a per-foot formula, a matrix stepping at breakpoints, a cheaper
+  answer); the what-if says BY HOW MUCH. The model may not present a lever the block does not
+  support, and may not guess a figure — "a shorter run would be cheaper" is reasoned, "it would be
+  €412" is previewed. A what-if over several changes is ONE preview with all of them, and the figure
+  quoted is its `price.after` — figures of separate previews are never added up.
+- **Pricing language follows the visitor's customer group.** B2C visitors are told prices are
+  final and VAT is never brought up unless asked; B2B visitors get the mixed reality described
+  precisely — the `formatted` strings are display values, and no figure is called net or gross
+  unless the data's own fields say so for THAT figure.
+- **The wishlist hard rule:** saying "I can't" or "I don't have that information" without having
+  filed a wishlist item in the same turn is forbidden.
+- **Everything the model writes is shown, in order, and it is told so.** The reply is everything
+  spoken across the tool rounds (`assembleSpokenReply()`), joined; a sentence before a tool call is
+  read by the visitor too. The prompt used to say the opposite ("the visitor never sees it — it goes
+  to the diagnostic log"), and `suggest_replies`' result used to say "any text you wrote before this
+  call is NOT shown" — both true in the days when only the last round's text was the reply, and both
+  the cause, once it was not, of the model writing its answer a second time, paraphrased, under the
+  first. Now the prompt says the truth, the tool result says "if the question is already in what you
+  wrote, end the turn", and **a round that called nothing but `suggest_replies` is the last round**
+  when its text asks a question (≥ 40 characters, contains `?`): the buttons attach to that text, the
+  tool result holds nothing to react to, and the loop ends without another API call (journaled as
+  `endedAfterQuickReplies`). A buttons-only round whose text has not asked anything yet goes around
+  once more.
+
+## 7. The wishlist
+
+One telemetry tool (`add_wishlist_item`) replaces the earlier
+`report_unfulfilled_request` / `report_missing_capability` pair — two overlapping tools made the
+model pick; one tool with categories makes it file. Each item carries:
+
+- **category** — `content` (missing product information → content managers), `feature-request`
+  (missing tool/API ability → the vendor), `bug-report` (observed misbehavior), `translation`,
+  `ux-friction`, `other`;
+- **title** — one actionable line;
+- **details** — what is missing/wrong, why it matters, what it would have enabled;
+- **visitor_request** — the triggering ask, near-verbatim, when there was one.
+
+An item WITH a visitor request counts as an **unfulfilled request** (the journal's demand-signal
+counter and filter); one without is a gap the assistant noticed itself. Persistence: one `wish`
+event per item — category in `category`, title in `detail`, the structure in `payload` — plus
+`wish_count`/`unfulfilled_count` on the conversation. The journal UI renders category chip +
+title with details and the visitor's words behind an expander; the flat log writes
+`WISHLIST [category]:` lines.
+
+The long-term purpose: this is the diagnostic data an installation can eventually ship to the
+vendor, so content gaps, feature demand and field bugs aggregate across stores.
+
+## 8. The journal
+
+Enabled per settings; gated stricter than the admin area (`currentUserMayViewJournal()` — Joomla
+Super Users, WordPress administrators, Magento 2 admin-area users), because it shows visitors'
+words verbatim.
+
+Three tables (created by migrations, pruned by retention):
+
+- `#__configbox_chat_conversations` — one row per conversation: reference (`CADV-…`), product,
+  cart position, user, model/persona, aggregate counters (turns, tokens, selections, refusals,
+  wishes, unfulfilled, errors), `page_url` (**always the configurator URL** — cart-surface turns
+  never overwrite it), satisfaction + lessons columns.
+- `#__configbox_chat_turns` — per turn: visitor message, reply, before/after selection
+  snapshots, token/duration accounting, error.
+- `#__configbox_chat_events` — the queryable record of everything inside a turn, one row each:
+
+| event_type | What | Category / detail |
+|---|---|---|
+| `reasoning` | The model's pre-action rationale | |
+| `tool_call` | Every tool invocation with input payload and outcome | |
+| `set_selection` | An attempted selection with previous value, acceptance, outcome | category `configuration` |
+| `show_page`, `scroll_to_question`, `edit_configuration` | Page actions | category `navigation`, the model's **reason** in `detail` |
+| `cart` | Add-to-cart | category `cart`, reason in `detail` |
+| `wish` | A wishlist item | see §7 |
+| `dropped_confirmation` | A confirmed-flag the guard refused | |
+| `error` | A failed turn | |
+
+This taxonomy makes questions like "every refused selection", "all content wishes", or "every
+page action and why" plain SQL — for the admin journal and for analysis agents reading through
+the MCP server alike (`chat-conversation`, `chat-turn`, `chat-event` entities, read-only).
+
+## 9. The analysis layers
+
+**Lessons (per conversation)** — `analyzeConversation()`: one call on the analysis model over the
+full transcript (bubbles, reasoning, tool calls, wishlist items, before/after states). Output: a
+tone verdict (stored separately for filtering) and a compact review — what worked, what went
+wrong, every wishlist item judged in context, **and gaps the runtime tagging missed** (the
+best-effort filing is audited by the reviewer). Runs from the scheduled sweep
+([`configbox:chatadvisor:analyze`](com_configbox_cli_commands.md) — which also enforces journal
+retention, unconditionally) or per conversation from its journal page.
+
+**Two sources since 3.8.62.** The same sweep also reviews the sessions of customers' own AI agents
+(persona `agent`, the [agent journal](com_configbox_agent_journal_and_feedback.md)) with a system
+prompt of their own (`analyzeAgentSession()`). `analyzeIdleConversations()` takes a fourth argument,
+`$source` (`both` | `human` | `agent`; CLI `--source`, MCP `source`), and the lid `--max` counts both
+kinds together. Evidence carries where it came from (`chat_recommendation_evidence.source`), and a
+recommendation's `source` is `human`, `agent` or `both` — recomputed whenever evidence is attached.
+The journal and the Recommendations screen filter by it with the Humans / Agents / Both switch.
+
+**The review's shape (since 3.8.51).** The model files the review through a tool,
+`record_review` (`getAnalysisToolDefinition()`; `tool_choice` is `auto` — the current models
+refuse a forced tool call — and the prompt asks for exactly this one call). Its input is
+validated by `normalizeStructuredLessons()` and stored in two columns of `chat_conversations`:
+
+- `lessons_structured` (MEDIUMTEXT, JSON, nullable) — the structure the screens read:
+
+  ```json
+  {
+    "version": 1,
+    "summary": "Two sentences: what the visitor wanted, and whether they got it.",
+    "findings": {
+      "catalog": [
+        {"headline": "Frame finishes are not described", "detail": "One or two sentences.", "quote": "the visitor's own words"}
+      ],
+      "developers": [
+        {"headline": "Repeated the price instead of answering", "detail": "…"}
+      ]
+    }
+  }
+  ```
+
+  The categories are the keys of `ConfigboxChatOutreachHelper::STAKEHOLDERS` — `catalog`,
+  `product-owner`, `developers`, `vendor`, `team` — unchanged, in that order: one vocabulary for a
+  finding and for the recommendation it feeds. A category without findings is absent. `quote` is
+  absent when the visitor said nothing quotable. A finding in an unknown category or without a
+  headline is dropped; headline is capped at 200 characters, detail and quote at 1000.
+- `lessons_learned` (unchanged column) — the same review as text
+  (`renderStructuredLessonsAsText()`): the summary, then one `[<category>]` section per category
+  with `- headline - detail (visitor: "quote")` lines. Everything that read the prose keeps
+  reading this: the journal search, the reconciler's prompt (`LESSONS REVIEW:` — the findings
+  arrive already filed under the backlog's stakeholder keys), the Markdown export, the
+  `custom_chatadvisor_lessons` log, and the `analysis` field of the API.
+
+`satisfaction` / `satisfaction_note` come from the same tool call. **Fallbacks:** an answer in
+plain text is still accepted (`parseAnalysisResponse()`): the text becomes `lessons_learned`,
+`lessons_structured` stays NULL, and the tone is read from a trailing `SATISFACTION:` line as
+before. Conversations reviewed before 3.8.51 have `lessons_structured` NULL and are shown as
+"Review notes"; nothing re-analyses them. The structure adds no column to `chat_recommendations`
+or `chat_recommendation_evidence`, and no visitor wording reaches the vendor relay through it —
+evidence quotes are still written by the reconciler only.
+
+On the conversation page (`views/adminchatconversation/tmpl/lessons.php`) each category block lists
+its findings; a finding whose quote equals (case- and punctuation-insensitively) the quote of an
+evidence row for this conversation links to that recommendation, the category's remaining
+recommendations are listed under it.
+
+`storeAnalysisResponse()` is the half after the model call (parse, store, log) and
+`ConfigboxChatReconcilerHelper::reconcileOneWithAnswer()` runs one conversation through the
+reconciler with the model left out. Both exist for the test suite (`testautomation` tasks
+`chatStoreAnalysisResponse`, `chatReconcileWithAnswer`).
+
+**The recommendation backlog (over the journal)** — `ConfigboxChatReconcilerHelper`: the corpus
+analysis maintains a durable backlog instead of writing snapshot reports. One row per distinct
+problem (`chat_recommendations`), owned by one stakeholder, with a status lifecycle
+(since 3.8.290: open → in_progress → ready_for_review → completed | dismissed — the workflow, with
+people, a supervisor, deadlines and a history, is [its own document](com_configbox_recommendation_workflow.md));
+the conversations backing it are
+`chat_recommendation_evidence` rows carrying the CADV reference and the visitor's quote captured
+at reconcile time, so the justification survives retention pruning. The reconciler runs after the
+lessons sweep, over ONLY the conversations analysed since its last visit (`reconciled_at`
+watermark), against a compact summary of the existing backlog, and emits validated mutations:
+attach evidence / open (refused without evidence) / rescore. New evidence on a `completed`
+recommendation opens it again (`ConfigboxRecommendationWorkflow::reopenFromEvidence()`, `reopened_at`
+and a history row) — the fix did not hold; `dismissed` rows accumulate evidence silently but stay
+dismissed. Emails sent through `ConfigboxChatOutreachHelper::sendToContact()` are recorded in
+`chat_outreach` (+ join) with the exact approved text and a history row `emailed` per covered item;
+since 3.8.290 they no longer change the status.
+Migration 3.8.9 created the tables and seeded the backlog once from the newest snapshot report.
+
+The old `ConfigboxChatInsightsHelper::generateReport()` pipeline (one call over up to 300
+conversations, `chat_insight_reports`/`_items`) is **gone** — helper, report partial, JS module and
+the analyze tasks with it. Migration 3.8.9 seeded the backlog from the newest report first, so
+nothing was lost; keeping a picker onto frozen duplicates of a self-maintaining list only invited
+reading a stale copy. The **Conversation Insights screen is gone too (merged into Recommendations)**:
+its digest is the band on top of that screen (waiting count, 30-day movement, your own assignment
+count — the per-stakeholder counts are the tabs), the assistant scorecard and the live demand
+ledger (below) are folded sections under the backlog (`&section=assistant|demand` opens one), and
+the vendor-relay block with its envelope preview (`relayPreviewAjax`, now on controller
+`adminchatrecommendations`) sits on the Software vendor tab (`&section=relay` selects it).
+`controller=adminchatinsights` remains as a redirect to Recommendations. Migration
+**3.8.10** drops the two `chat_insight_*` tables — safe only because of the ordering: 3.8.9 seeds
+the backlog from the newest report, and update scripts run in version order, so every install gets
+its seed before the source is removed.
+
+**The demand ledger (on Recommendations, section "What visitors asked for and did not get")** — the raw feed under the curated backlog: every
+`wish` event whose `outcome` carries the visitor's request, aggregated live by category and wish
+title over a selectable window (30/90 days, all time). Plain SQL over `chat_events` ×
+`chat_turns` × `chat_conversations` — no analysis run, no reconciler, no tokens — so it is
+current the moment a visitor asks for something the shop cannot do, where the backlog only knows
+after the lessons sweep AND the reconciler have both run. The demand-signal distinction from §7
+is load-bearing here: an item filed **without** a visitor request is a gap the assistant noticed
+itself and deliberately stays out of the ledger — the ledger's claim is *measured demand*, in the
+visitors' own words, each group expandable to its quotes and journal references. The time window
+filters on the TURN's `created_at` (events carry no timestamp of their own).
+
+**The journal timeline shows ONE card per action.** A tool call and what it meant are two rows in
+`chat_events` by design (raw call for debugging, semantic row for querying), and rendering both put
+every wishlist item and every selection on screen twice — once as unreadable JSON, once as a card.
+`ConfigboxViewAdminchatconversation::buildTimeline()` pairs them back through `TOOL_EVENT_PAIRS`:
+the semantic row supplies the human reading, the tool row supplies the raw input behind the
+expander. Unpaired tool calls (`get_configuration`, `explain_question`, `preview_selection`,
+`suggest_replies`) stand alone as `lookup` cards, and a semantic row whose tool row is missing —
+pre-pairing history — still renders. Question and answer ids are resolved to labels, so a selection
+reads `Battery capacity: 750 Wh (was 625 Wh)` rather than three ids.
+
+**Recommendations (per stakeholder)** — `ConfigboxChatOutreachHelper`: the stakeholder registry
+and the AI-written e-mail per group. *Since 3.8.290 the screen is the workflow's list
+([com_configbox_recommendation_workflow.md](com_configbox_recommendation_workflow.md)); the contacts
+below became user accounts per group (`recommendation_recipients`), `getContact()` reads them, and the
+compose/send tasks remain for journal readers without a button on the screen.* The history: Each of the five sections was already written FOR a
+named reader; `STAKEHOLDERS` maps reader → section (`catalog`→product-explanation,
+`product-owner`→unfulfilled, `developers`→bug, `vendor`→proposal, `team`→frustration), each with two
+settings (`ai_contact_<suffix>_name` / `_email`, migration 3.8.8.1). The screen
+(`adminchatrecommendations`) renders every audience's panel server-side and switches with a class
+toggle; `composeEmail()` has the analysis model write a short persuasive email from that audience's
+findings (verbatim, so it frames and prioritises but cannot invent), and `sendToContact()` sends
+**what the sender approved**, not a re-composition. Composing and sending are two tasks on purpose —
+nothing leaves without a human having read it.
+
+**The team layer (migration 3.8.12)** — the backlog stopped assuming one reader. A recommendation
+can be **assigned** (`assigned_to_id` + `assigned_to_name`, the name denormalized so "who owned
+this" survives account deletion the way evidence quotes survive retention pruning) and carries a
+**note thread** (`chat_recommendation_notes` — the team's discussion on the record next to the
+evidence; `status_note` stays what it was, the reason attached to one status change). Assignable
+users are the journal-gate circle (`getAssignableUsers()`: enumerable on Joomla — active accounts
+filtered through the same super-user check the gate uses; other platforms degrade to "take it
+yourself"). The screen gets an assignee select and note form per card (ajax:
+`assignAjax`/`noteAjax`), an "Only mine" filter per panel, and Insights shows the personal count.
+Assignment was workflow, not access control — *since 3.8.290 it is both: who may assign, and who
+sees an item, follows the supervisor / recipients / assignee rules of the workflow document.* MCP/entity surface: the new fields on `chat-recommendation` and the
+`chat-recommendation-note` entity — an analysis agent should read the thread before re-raising an
+item, because a note often says why it sits.
+
+**Source on the wire (3.8.62).** Each relayed recommendation carries `source` (`human` | `agent` |
+`both`) and each evidence entry `source` (`human` | `agent`); an agent entry's `conversationRef` is
+the agent session's reference (`AGNT-…`). A recommendation whose source changes counts as changed
+and is sent again.
+
+**The vendor relay (migration 3.8.13)** — the automated way the `vendor` items reach the
+software vendor. `ConfigboxChatVendorRelayHelper::relayPending()` runs after the reconciler in
+the analysis sweep (and by hand via `configbox:chatadvisor:relay`, whose `--dry-run` prints the
+exact envelope without sending): every vendor recommendation that is new or changed since its
+last transmission (`relayed_at` watermark) is POSTed to the configured endpoint
+(`ai_vendor_relay_url`, default the CBX Insights Hub) as a **versioned envelope** —
+`schemaVersion`, install identity, and the recommendations with their evidence quotes. **Strictly opt-in** (`ai_vendor_relay`, default
+off): the payload quotes visitor conversations, and that never leaves an install without the
+operator's say-so. Fail-soft: a down endpoint costs a log line, and the next sweep re-offers
+everything still unsent. The receiving side — ingest upsert semantics, the read API, the MCP
+tools a vendor-side agent triages with — is the `cbx-insights-hub` project's `docs/API.md`;
+its schema version moves in lockstep with `ConfigboxChatVendorRelayHelper::SCHEMA_VERSION`.
+
+**Store identity, proved by the licence key (2026-12, no migration).** Several stores can share
+a licence key, so the key no longer names a store. `getInstallIdentity()` sends
+`proof = sha256("cbx-insights-proof|v1|" . key)` and `identity = "cbx-" . substr(sha256(proof . "|"
+. siteUrl), 0, 40)`; the hub recomputes the identity and refuses a mismatch, so nobody can post as
+a store without its key, and neither hash yields the key. The siteUrl must be the same in web and
+scheduled runs (`getStableSiteUrl()`: platform base URL; under the Joomla console `HTTP_HOST`, else
+the shop data's website; always https - Magento answers http in cron when its unsecure base URL
+is http - lowercased, no trailing slash). The identity last sent is the sysvar
+`vendor_relay_identity`; when it differs and anything was ever sent, every vendor row is due again
+and a real run clears the stamps and the relay log before sending (`identityChanged()` /
+`adoptIdentity()`, a preview changes nothing). The preview shows the proof shortened: it is a
+credential. `install.language` carries the store's language tags. Unlicensed installs send
+`site-<hash of the URL>` and no proof (unverified at the hub).
+
+**The quotes are their own switch (migration 3.8.37)** — `ai_vendor_relay_verbatim`, default
+**on**. With it off, every `evidence[].quote` and the representative `customerQuestion` go out
+`null` (both can be a visitor's wording); the recommendation, its numbers, and the analysis's own
+`note` all still go. Flipping the switch makes every recommendation last delivered under the other
+setting due again (the log's `verbatim_sent` differs from the setting), and since the hub replaces
+what it holds on every resend, turning quotes off erases the wording at the vendor too.
+The default is deliberate and is not a privacy position — `ai_vendor_relay` is already an
+explicit opt-in whose own label says the payload carries the visitor quotes, so defaulting the
+new switch to off would have silently stopped the quote flow on every install that had already
+consented to exactly that. This adds the ability to relay *without* the wording; it does not
+re-ask a question already answered. Note this is **one gate, not two**: the hub has no consent
+record, so there is no second, hub-side gate for a store's setting to disagree with.
+
+**The relay log (migration 3.8.37)** — `#__configbox_chat_recommendation_relays`, one row per
+recommendation that has been attempted, written `INSERT .. ON DUPLICATE KEY UPDATE` against a
+unique `recommendation_id` so an overlapping manual run and scheduled sweep cannot double up.
+It records `status`, an accumulating `attempts`, `last_error`, `sent_at` and `verbatim_sent`.
+Two things it is **not**: it does not decide what gets sent — `relayed_at` remains the
+watermark, so a recommendation that changes after it was relayed goes again — and
+`verbatim_sent` records *what actually left*, not what the setting says now. Those two disagree
+the moment someone flips the switch between sends, and the row is the honest one. Before this
+the relay wrote only three system vars (`vendor_relay_last_at`, `_last_error`, `_last_count`),
+which answer "did the last run work" but never "which of my recommendations is stuck";
+`configbox:chatadvisor:relay` now warns when anything sits on a failed last attempt.
+
+**Per-item outcomes, batches and backoff (migration 3.8.52)** — the hub answers per item
+(`202 {accepted, rejected, results[]}`, or a `422 all-rejected` problem carrying the same
+`results` when every item failed), and the relay reads that answer row by row:
+
+- **Stored** → `status` `sent`, the hub's id kept in the log's new `hub_id`, `relayed_at` stamped.
+- **Rejected** (with the hub's code and reason in `last_error`) → `status` `rejected`, stamped:
+  it is not offered again until it changes. One bad row no longer holds back the rest - before,
+  the whole batch was refused and the same request failed on every sweep.
+- **Whole request failed** → nothing stamped. Temporary (429, 5xx, timeout, transport) also sets
+  `vendor_relay_retry_after` from the hub's `Retry-After` (default 15 minutes, at most 6 hours),
+  and runs before then send nothing. Permanent (400, 401, a redirect) is a configuration problem:
+  it ends the run, shown in the admin and the CLI.
+- An answer without `results` (an older hub) means every row in the request was stored.
+
+The stamp is the row's own `updated_at` **as read**, not a clock reading: the reconciler writes
+`updated_at` from both PHP's and MySQL's clocks, and comparing a stamp from one against a change
+from the other could hide a change made right after a send. Due-ness lives in one place
+(`ConfigboxChatVendorRelayHelper::countDue()` / `dueCondition()`), which the admin's pending
+count uses as well.
+
+Requests are cut by encoded size (`MAX_BATCH_BYTES`, under the hub's 1 MiB cap) and at most
+`MAX_PER_BATCH` rows; each recommendation sends its newest `MAX_EVIDENCE` (50) evidence entries;
+a run makes at most `MAX_REQUESTS_PER_RUN` requests and the next run continues; a `413` halves the
+request, and a single row still too large is recorded as rejected. Redirects are not followed
+(curl would repeat the POST as a GET) - the error names the target. The endpoint must be
+`https://`, except for local hosts (`localhost`, `host.docker.internal`, `*.ddev.site`, `*.test`,
+`*.local`, `*.internal`) so a dev site can point at a local hub.
+
+**Impact sizing (migration 3.8.14)** — two additive envelope fields answer "how big is this":
+each recommendation carries `impactedVisitors` (DISTINCT users across its evidencing
+conversations — guests have user rows, so this is people; null when retention pruned the
+evidence first, the reader falls back to `occurrences`), and the install carries `usage` — the
+local usage statistics. Those are `#__configbox_usage_stats`: one row per day of RUNNING TOTALS
+(users, cart positions, orders, conversations, turns, products), written by
+`ConfigboxUsageStatsHelper::snapshotToday()` in the analysis sweep **regardless of any relay
+opt-in** — the store's own record of how much it is used. The envelope sends the current totals
+plus the closest snapshot from ~30 days back: two points, one trend, a recommendation's reach
+sized against real store activity. Totals rather than per-day deltas on purpose — a delta
+between any two snapshots is always computable, the reverse is not, and a missed cron day
+costs nothing.
+
+Two traps this hit, worth not re-learning:
+
+- **`CbSettings` cannot read the AI settings — fixed 2026-08-09.** They are `storeExternally`
+  fields in `#__configbox_config_ai`, while `CbSettings` does a plain
+  `SELECT * FROM #__configbox_config` — a table with no `ai_` columns — so `get('ai_…')` silently
+  returned the NULL fallback for every one of them. **Everything the admin saved in this group was
+  ignored at runtime** (key, models, journal switches, retention); dev machines never noticed
+  because the legacy `chatadvisor.json` supplied the key and flipped `enabled` on.
+  `ConfigboxChatAdvisorHelper::getConfigRow()` now reads that table directly and `getSettings()`
+  resolves from it — deliberately not via `ConfigboxModelConfig::getRecord()` (which builds every
+  property definition in the store settings, on a path that runs per chat message) and deliberately
+  not by teaching `CbSettings` about external tables (it is constructed during bootstrap, where its
+  own `KText` comment already warns about circular init). `ConfigboxChatOutreachHelper` reads the
+  same row, so the two can never disagree about where the AI settings live.
+- **The view template must emit `$this->getViewAttributes()`** on its root element. A hand-written
+  class list loses `data-init-calls-once`, and the AMD module never loads — here that showed up as
+  audience tabs that render perfectly and do nothing.
+
+The conversation page runs the analysis over XHR: `analyzeAjax` (controller
+`adminchatconversations`) answers with the lessons panel re-rendered from its own template, which
+`configbox/adminChatConversation` swaps into the page while showing a live in-flight state — no
+reload; the plain `analyze` form post is the no-JS fallback. The journal's "Run the analysis now"
+button (`runAnalysisAjax`, POST only) runs `ConfigboxChatAnalysisScheduleHelper::runNow()` — the
+scheduled sweep itself, capped at 3 conversations. The modules go through `configbox/server` like
+every other admin mutation.
+
+**A budget lesson that applies to both:** the Claude 5 family thinks by default, and
+`max_tokens` caps thinking PLUS visible text. The analysis call runs with generous headroom and
+marks a review INCOMPLETE if it still hits the cap; the chat call raises its budget and pins
+effort low when the configured model is a 5-family model. Truncated-at-1000-tokens reviews (33
+characters of visible text after a long hidden reasoning pass) were a real production failure.
+
+## 10. Security
+
+- **The API key never leaves the server** — it lives in the settings and is used in the
+  server-to-Anthropic call only.
+- **The assistant can only do what the visitor could.** Every tool runs as the session's user
+  against the visitor's own cart position; no impersonation, no admin surface, no catalog writes.
+  The cart operations are the sharpest case and they hold to it exactly: the position id is
+  injected server-side, and the tools call the same controller tasks the cart page's own buttons
+  call — which resolve the position through `requireOwnedPosition()` and refuse a cart whose order
+  has moved on. A tool is not a second way in; it is the same door.
+- **Prompt injection is bounded by the same fact.** Visitor text goes into messages, never the
+  system prompt; a hostile conversation can at worst call the visitor-scope tools above.
+- The per-session **rate limit** caps API spend; it is a lid, not a security boundary.
+- The journal is **privilege-gated** (see §8) and **retention-pruned** (see §9).
+
+## 11. Where the MCP server docks in
+
+The MCP server (`docs/technical/com_configbox_mcp_server.md`) and the chat advisor are two AI
+surfaces over the same store with **deliberately different trust models**:
+
+| | Chat advisor | MCP server |
+|---|---|---|
+| Who drives it | An anonymous store visitor | An operator's AI assistant (shell access) |
+| Scope | The visitor's own cart position, runtime API only | The catalog: describe/list/get over every entity, create/update/delete over the authoring subset |
+| Writes | Selections on the visitor's configuration, and that line in their cart | Products, pages, questions, answers, lists, calculations, **detail panes** |
+
+The MCP server has **no runtime tools** — no configuring, no cart. That is not an oversight: it
+runs on stdio with no session and no acting customer, so "does this visitor own this cart
+position?" has no answer there. Cart work belongs to the surface that has a visitor.
+
+They meet in three places:
+
+1. **The content loop.** The advisor's product knowledge is the catalog's own prose —
+   descriptions and detail panes. Those are exactly what the MCP server can author
+   (`product-detail-pane` is writable for this reason): a content manager's assistant closes a
+   `content` wishlist item by writing the missing pane, and the advisor knows it from the next
+   conversation on. Gap found by the visitor-facing AI, fixed through the authoring-facing AI.
+2. **The telemetry loop.** `feature-request` wishlist items are field evidence for what the
+   MCP/runtime API should grow next; the journal tables are themselves readable through the MCP
+   server (`chat-conversation`, `chat-turn`, `chat-event`), so an analysis agent can mine them
+   with real queries.
+3. **One entity registry.** The MCP server's entity names, the REST surface and the generated
+   schemas come from the same registry (`ConfigboxEntityApiHelper`); the advisor's runtime tools
+   sit beside them on the same controller tasks the page uses. There is no second description of
+   the store anywhere in the AI stack.
+
+What the advisor does NOT use the MCP server for: its own tools are in-process runtime calls in
+the visitor's session, not MCP calls — the MCP server is a separate stdio process with operator
+privileges and must never be reachable from a visitor request.
+
+## 12. Testing
+
+- `tests/specs/frontend/chat-advisor.spec.ts` — panel presence/toggle, token-free; skips when
+  unconfigured. The real-conversation specs are opt-in behind `CB_CHAT_LIVE=1` because they spend
+  tokens.
+- `tests/specs/frontend/chat-advisor-cascade.spec.ts` — live conversations against the
+  E2E-CASCADE product: rule refusals, driving the whole cascade with engine-verified prices, the
+  confirmation guard, explain-without-changing.
+- `tests/specs/api/cart-guards.spec.ts` — the cart operations, from both ends and **token-free**:
+  the ownership and status guards on the tasks behind the tools, and the advertised toolset itself
+  through `testautomation/getAdvisorTools`. Because the advisor withholds rather than refuses,
+  what it is HOLDING is the thing to assert — and it is computed without an API key, so this runs
+  on any store.
+- `tests/specs/api/advisor-effective-state.spec.ts` — **token-free, on the payload**: what the model
+  is told (`testautomation/getAdvisorBriefing`, built by the same `buildTurnContext()`
+  `handleMessage()` sends) and what the conversation-free tools answer
+  (`testautomation/runAdvisorTools`, several calls in one request as one turn runs them). Pins the
+  showcase awning: crank chosen → no LED, no motor in the selections, the LED light unavailable with
+  its reason; motor + 500 cm previewed at the configurator's €2,870 and nothing changed.
+- `tests/specs/frontend/chat-advisor-waits-for-selection.spec.ts` — the panel's message leaves only
+  after the last click (or typed value) is stored; the advisor's request is answered by the test.
+- The **AI Challenge Lab** product list (built by `tests/tools/build-ai-challenge-catalog.py` +
+  `enhance-ai-challenge-catalog.py` in the cbx-joomla repo) is a standing manual test bed:
+  products spanning complexity (multi-level cascades, interval matrices, chained formulas, code
+  calcs, calculated min/max) and information depth — including one deliberately
+  information-starved product to provoke `content` wishlist items.
+
+---
+
+## 13. The product finder (the `productlist` surface)
+
+A visitor on a product list page is not configuring anything yet — they are **choosing**. That is a
+different job with a different failure mode: the configurator advisor fails by getting a selection
+wrong, this one fails by recommending a product the store does not sell, or by giving good advice
+and leaving the visitor to find the product themselves.
+
+Enabled by `ai_catalog_advisor_enabled` (§2), mounted by `ConfigboxControllerProductlist::display()`,
+and on Beta-Calco-style stores by whatever controllers render the store's own listing pages.
+
+### 13.1 The short set and the long set
+
+This is the central design decision, and the reason the surface is affordable.
+
+| | What it is | Where it lives | Cost |
+|---|---|---|---|
+| **Short set** | One line per product: title, SKU, the lists it sits in, a ~420-char summary, the starting price, `configurable`, `configuratorUrl`, `addToCartUrl` | `getCatalogIndex()`, in the system prompt on **every** turn (cached block) | Paid every conversation |
+| **Long set** | The full description, what the configurator asks, and every pluggable source the store declared | `get_product_details` / `get_product_information`, on demand | Paid per product actually considered |
+
+A product finder has to know the range **before** the visitor has said anything, so something must
+ride in the prefix. A full knowledge document per product is 20–200× the size of a summary line and
+is wanted for two or three products per conversation — putting all of it in the prefix would mean
+paying for the entire catalog in depth to answer *"what do you have for a stairwell?"*. So the
+prefix carries **recognition** and nothing more, and depth is fetched once the conversation has
+narrowed.
+
+`CATALOG_INDEX_MAX_PRODUCTS` (250) and `CATALOG_INDEX_SUMMARY_CHARS` (420) bound the prefix. Past
+the cap the index is truncated (with a log line) and `find_products` becomes the way in — searching
+is cheaper than briefing.
+
+**Why 420 and not 300.** A summary has to carry the facts *and* a sentence — what the product is
+for, how it mounts, how much light, what colour temperature. At 300 the facts lost: measured on a
+206-product catalog, 141 of 158 summaries filled the whole budget with marketing prose and the fact
+tail was cut off every time, leaving the model to tell a dozen siblings apart by their intro text.
+The extra characters are cheap because this block carries `cache_control`, is identical for every
+visitor with the same price visibility, and is read from the prompt cache on all but the first
+request. **A store's `summary` callback should therefore put its facts first** — the trim cuts the
+tail, so whatever leads survives.
+
+`configuratorUrl` is the **platform's** link, `KenedoPlatform::p()->getConfiguratorPageUrl()`, not a
+`getRoute()` of the configuratorpage query: on Joomla, WordPress and standalone those are the same
+URL, but on Magento the configurator lives on the host's product page, and that page — the one the
+store sells from — is what the visitor must be sent to when the assistant opens a product (see the
+Magento platform guide §6). `addToCartUrl` stays a cart task and is only offered for products that
+can be bought without configuring.
+
+### 13.2 What the catalog is, and who may see it
+
+The index is built from **every published product** — the site search's definition
+(`ConfigboxSearchIndexHelper::getIndexableProductIds()`), so the assistant offers exactly what a
+visitor can find. Products in a published list come first, in the store's own list order; products in
+no list follow. A list is one way to reach a product, not a condition for being sold.
+
+Core knows about publishing and nothing else. A store that gates products per customer group, per
+country or per contract narrows the list through
+**`onConfigboxFilterCatalogIndexProductIds($productIds)`**: return the subset you allow, or `NULL`
+for no opinion. It **intersects** — every observer with an opinion must allow a product for it to
+survive — so a mistake there costs a proposal rather than leaking one. Same reasoning as the
+availability veto, and a throwing observer withholds the whole catalog.
+
+That single check doubles as the access check for every tool on this surface: each one validates the
+product id it was given against the index, so a product the visitor may not be offered is reported
+as not existing rather than described or linked.
+
+### 13.2a What the assistant is told about a product - the same as an AI agent
+
+A product's entry in the catalogue brief, `find_products`, `get_product_details` and the
+configurator's digest take their product information from the builder the storefront MCP tools use
+(`ConfigboxStorefrontCatalogHelper::projectProduct()` / `getProductDetails()`, see
+[the storefront MCP server](com_configbox_storefront_mcp.md), "One product information for agents
+and the assistant"). The brief stays short - title, lists, summary, `priceFrom`, `leadTimeDays`,
+the store's `aiAdvice` cut to 200 characters, and `priceStatus` only when the product has no
+shown price; `get_product_details` adds the picture (`imageUrl`, `imageAlt`), `identifiers`,
+`orderUnit`, `baseWeight`, the whole `aiAdvice`, `priceNote` and the `detailPanes` (`{title, text}`).
+
+`priceFrom` is the store's own wording, else the list card's figure, else - for a product priced by
+its configuration - what its starting configuration costs. It is never 0: a product without a price
+carries `priceStatus: not_available_yet` instead, and a visitor whose prices are given in a quote
+(`ConfigboxConfiguratorApiHelper::canSeePricing()` false - customer group, or quote pricing
+"Manual pricing") gets `on_request`, no figure anywhere and a prompt that says prices are given
+in a quote.
+
+The store's per-product AI advice (`ai_agent_advice`) reached the configurator assistant before
+(the digest's `product` is the runtime projection, which carries `aiAdvice`); the product finder
+gets it since 3.8.63.
+
+### 13.3 Pluggable information, in three layers
+
+Product information sources (`onConfigboxGetProductInformationSources`, documented in
+[customization/com_configbox_product_information_sources.md](../customization/com_configbox_product_information_sources.md))
+work exactly as they do on the configurator surface, plus:
+
+- **`summary` (new, optional).** A callback `summary($productId)` returning a short form. It is what
+  the catalog index uses for that product's line. This is how a store's own matching copy reaches
+  the model cheaply: one line per product for choosing, with the depth left behind a `fetch`. A
+  `fetch` source carrying a `summary` is the intended combination.
+- **`onConfigboxGetCatalogInformationSources()` (new).** STORE-WIDE knowledge, declared in the same
+  shape with the same two modes — selection guides, comparison data, what distinguishes the ranges.
+  There is nowhere to hang that off a single product, because it is about the relationships between
+  them. A `fetch` callback is called as `callback($query, $context)` — no product id, because there
+  is no product. `inline` sources ride in a cached block of their own, separate from the catalog
+  block so editing a guide does not invalidate the catalog's cache entry.
+
+### 13.4 The tools
+
+Built from nothing rather than filtered out of the configurator set — none of those tools applies
+here, and building up is how the set stays honest.
+
+| Tool | Gated by | What it does |
+|---|---|---|
+| `find_products` | — | The store's catalog search (`ConfigboxCatalogSearchHelper` — Smart Search on Joomla, the built-in scorer otherwise; see the site search guide § 7), kept to this visitor's catalog and including products past the prefix cap; then products whose summary line matches a word |
+| `get_product_details` | — | The long set from core's own data: full description, **what the configurator asks** (question and answer titles, capped), and the product's declared sources |
+| `get_product_information` | — | One source, with `detail` of `short` (the `summary` callback) or `full`. Same tool name as on the configurator surface on purpose — same job |
+| `get_catalog_information` | a fetchable catalog source exists | One store-wide source |
+| `open_configurator` | `ai_may_drive_page` | **The handover.** Queues an `openUrl` UI command |
+| `add_product_to_cart` | `ai_may_add_to_cart` | Straight to cart — and **refuses a configurable product outright**, not merely discouraged in the description: a line added without its options is a line the customer did not want, and this is the only tool here that writes anything |
+
+`suggest_replies` and `add_wishlist_item` come from `getSharedToolDefinitions()`, which both
+surfaces use — they are about offering a tap and telling the team what is missing, which belongs
+everywhere.
+
+Note that `get_product_details` deliberately does **not** return the configurator's catalog digest.
+That digest exists to *configure* a product and carries every rule, price, default and selection
+format; deciding between products needs a much smaller reading. Handing over the full digest for
+each of five candidates would spend the conversation's budget on rules for products the visitor is
+about to rule out.
+
+### 13.5 The handover, and the wishlist
+
+**A shortlist is links; the handover is the tool.** Every product the finder names is written as a
+markdown link to the `configuratorUrl` its catalog entry carries, so a reply proposing three
+candidates arrives as three buttons the visitor can open and compare — the panel already renders
+`[label](url)` as a pill button (§ the reply renderer), and the link travels inside the reply text,
+so it survives a reload with the transcript. `open_configurator` is for the moment *after* they have
+decided: it moves the visitor, which while they are still choosing takes the other candidates away
+from them. Two prompt details carry this, and both were wrong before they were written down: the
+catalog block introduces `configuratorUrl` as *the product's own page* and only then as what the
+tool consumes (described as tool plumbing, it was read as tool plumbing, and products were named
+with no way to reach them), and the rule that subordinates links to the handover is emitted **only
+when `ai_may_drive_page` is on** — on a store without the permission it pointed at a tool the model
+was not holding and talked it out of the one mechanism it did have.
+
+`open_configurator` and `add_product_to_cart` both come back as a `{command: 'openUrl', url}` UI
+command. `applyPageEffects()` checks for it **first and returns** — once the browser is leaving
+there is nothing to re-render, and the configurator effects below it would try to switch a page on a
+page that has no configurator.
+
+`add_product_to_cart` reports the add as *queued, not done*: it runs as the visitor's own request in
+their own session when the panel follows the URL, which keeps the cart's guards and tracking on the
+normal path.
+
+**The conversation goes with the visitor.** Before the panel follows an `openUrl`, it marks the
+stored transcript as handed over (`stashHandover()`), and the configurator panel on the other side
+adopts it (§13.6). When the adopted transcript carries that marker, the panel dispatches
+**`cbChatAdvisorHandover`** on `document` (bubbling, `detail: {productId, cartPositionId, url}`),
+once. A host whose configurator sits behind something — a collapsed band, a tab, a "Configure"
+button — listens for it and opens that up: the visitor said "yes, open it" and the assistant answered
+"opening it for you", so landing them on a page where the configurator is still folded away is the
+promise broken by one click. A visitor who merely *walks* to a product after chatting gets the
+transcript too, but no event — nothing they did not ask for is unfolded.
+
+**On a store that configures for signed-in customers only** (`configurator_requires_login`, see
+`com_configbox_customer_identity.md`) a guest's hand-over lands on a page that shows a sign-in note
+instead of a configurator. The finder is told so, in both places it matters: the rules block carries
+a paragraph for a visitor who is not signed in — the gate, and the platform's sign-in and
+account-registration links (`getPlatformLoginLink()`, `getPlatformRegisterLink()`) as Markdown links
+the panel turns into buttons — and `open_configurator`'s tool result says it too, because that is
+what the model is reading while it writes the hand-over sentence. The hand-over still goes to the
+product page, whose sign-in link brings the customer back there, where the configurator's panel
+adopts the conversation.
+
+This surface collects the **most valuable wishlist items in the system**: demand for something the
+range does not have. Every time a visitor wants a product, size, rating or capability that is not in
+the catalog, that is measured product demand with a real customer behind it, and the prompt pushes
+hard for a `content` item naming the wanted thing.
+
+### 13.6 Conversation storage — one transcript, finder to cart
+
+The panel keeps **one** transcript in `sessionStorage` (`cbChatAdvisor`), on every surface. A
+visitor who is advised towards a product, opens its configurator and puts the result in the cart has
+one conversation the whole way: each page's panel shows what was said on the previous one, and the
+server sees the whole exchange (it re-grounds every turn in the page the message comes from, so the
+earlier turns are context, never instructions).
+
+What makes that safe is that the stored record says **which surface wrote it**, and the stale rules
+in `restoreConversation()` read that:
+
+| Stored by | On the finder | On the configurator | On the cart |
+|---|---|---|---|
+| the finder (`productlist`) | restored | **adopted**: re-bound to the page's position and product, re-stored as a configurator transcript | restored, bound to the first line |
+| the configurator or the cart | restored (the server zeroes the binding on this surface) | restored if it is about this position and product, else dropped | restored if its line is still in the cart, else dropped |
+
+The finder used to keep its transcript under a key of its own (`cbChatAdvisorCatalog`), on the
+reasoning that its job ended at the hand-over. Watched on a real store, that is exactly where the
+experience broke: "I'll take you straight to the configurator" was followed by a product page with an
+empty advisor that knew nothing of the two metres and the shop window just discussed. The second key
+had protected a configurator transcript from the finder's stale check — the finder now simply has
+none. A transcript still under the old key (a tab open across the deploy) is read once and moved.
+
+**The journal row follows the same path.** `resolveConversation()` binds a row the finder started
+(position 0) to the first configuration it reaches — same user, so an echoed reference cannot
+re-point a row at somebody else's configuration — and keeps appending finder turns (position forced
+to 0 there) to the row they belong to. A reference bound to one configuration arriving with another
+still starts a fresh row: that *is* a different conversation.
+
+### 13.6a Where the finder is — the page context
+
+Core mounts the finder on its product list page and its prompt says so. A host may put the panel
+elsewhere — a shopping cart, a home page, a product page that shows no configurator to this visitor —
+and then "the list below" is the wrong frame for a visitor looking at their basket. The host view
+describes the page through **`ConfigboxViewChatadvisor::setPageContext()`** (one or two lines of
+plain text — what page it is, what is on it, where the checkout is); it is rendered as
+`data-chatadvisor-page-context`, the panel sends it with every message as `pageContext`, and
+`handleMessage()` puts it beside the visitor's words on the productlist surface (stripped of markup,
+bounded, journaled in `prompt_note` like the cart note). The other surfaces ignore it.
+
+### 13.7 What it costs, and what to watch
+
+- The index is rebuilt **once per request** (memoised). On a 206-product catalog it measured ~1.4 s
+  and ~87 KB of JSON, which is the dominant per-turn cost on this surface. The block carries
+  `cache_control`, so the *model* side is cached; the *build* is not.
+- A store whose products have neither a `summary` source nor a description gets a line with just a
+  title, lists and price. That is honest but thin — it is the cue to write product copy or declare a
+  `summary` source.

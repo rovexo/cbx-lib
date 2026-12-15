@@ -1,0 +1,173 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * HTTP endpoint of the configurator chat advisor - one task, sendMessage, called by the panel
+ * (assets/javascript/chatadvisor.js) through the cbx-api route.
+ *
+ * The visitor-facing surface is deliberately tiny: everything of substance (the Claude tool loop,
+ * the product digest, the visitor-scope tools) lives in ConfigboxChatAdvisorHelper. This
+ * controller validates the input shape, enforces that the visitor owns the cart position (the
+ * same check every configuratorpage task makes), applies a small per-session rate limit, and
+ * translates helper exceptions into a JSON error the panel can show.
+ *
+ * @see ConfigboxChatAdvisorHelper
+ */
+class ConfigboxControllerChatadvisor extends KenedoController {
+
+	/** Fallback lid on API spend when the store setting is empty; not a security boundary. */
+	const RATE_LIMIT_MESSAGES = 60;
+
+	protected function getDefaultModel() {
+		return NULL;
+	}
+
+	protected function getDefaultView() {
+		return NULL;
+	}
+
+	protected function getDefaultViewList() {
+		return NULL;
+	}
+
+	protected function getDefaultViewForm() {
+		return NULL;
+	}
+
+	/**
+	 * Takes {cartPositionId, productId, messages[]} and answers {reply, stateChanged, addedToCart,
+	 * cartChanged, redirectUrl}. `messages` is the panel's conversation, newest last, the new
+	 * visitor message included - see ConfigboxChatAdvisorHelper::handleMessage() for shape and caps.
+	 */
+	function sendMessage() {
+
+		try {
+
+			// THE SURFACE IS READ FIRST, because it decides what the rest of this even requires.
+			// The two assistants are separately enabled and the product finder has no binding at
+			// all, so gating or demanding a cart position before knowing which surface this is
+			// would refuse every product-finder message on a store that runs only that one.
+			$surface = ConfigboxChatAdvisorHelper::normalizeSurface(KRequest::getString('surface', 'configurator'));
+
+			if (!ConfigboxChatAdvisorHelper::isConfigured($surface)) {
+				throw new Exception(KText::_('The chat advisor is not available on this site.'));
+			}
+
+			if (!$this->passesRateLimit()) {
+				throw new Exception(KText::_('You have sent a lot of messages in a short time. Please wait a bit before continuing the conversation.'));
+			}
+
+			$cartPositionId = KRequest::getInt('cartPositionId', 0);
+			$productId = KRequest::getInt('productId', 0);
+
+			// The product finder advises on the catalog and holds no tool that touches a
+			// configuration, so it needs neither - and handleMessage() zeroes both for that surface
+			// regardless of what arrived. The binding requirement and the ownership check below are
+			// therefore asked only where they mean something.
+			if ($surface !== 'productlist') {
+
+				if (!$cartPositionId || !$productId) {
+					throw new Exception('Missing cartPositionId or productId.');
+				}
+
+				// The one authorization that matters: the position must be the visitor's own. Every
+				// tool call re-checks this server-side, but failing early gives a clean message.
+				$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
+
+				if ($positionModel->userOwnsPosition($cartPositionId) == false) {
+					throw new Exception(KText::_('Cart position does not exist or does not belong to your user account.'));
+				}
+
+			}
+
+			$messagesJson = KRequest::getString('messages', '[]');
+			$messages = json_decode($messagesJson, true);
+
+			if (!is_array($messages)) {
+				throw new Exception('Parameter "messages" must be a JSON array.');
+			}
+
+			$pageUrl = KRequest::getString('pageUrl', '');
+			$conversationRef = KRequest::getString('conversationRef', '');
+			// What the host page said about itself (the panel's page-context attribute) - read for
+			// the product finder, ignored by handleMessage() on the other surfaces.
+			$pageContext = KRequest::getString('pageContext', '');
+
+			$result = ConfigboxChatAdvisorHelper::handleMessage($cartPositionId, $productId, $messages, $pageUrl, $conversationRef, $surface, $pageContext);
+
+			echo ConfigboxJsonResponse::makeOne()
+				->setSuccess(true)
+				->setCustomData('reply', $result['reply'])
+				->setCustomData('stateChanged', $result['stateChanged'])
+				->setCustomData('addedToCart', $result['addedToCart'])
+				->setCustomData('cartChanged', $result['cartChanged'])
+				->setCustomData('positionRemoved', $result['positionRemoved'])
+				->setCustomData('rebindCartPositionId', $result['rebindCartPositionId'])
+				// THE TWO THE PANEL NAVIGATES ON. handleMessage() has always returned these and the
+				// panel has always gated on them - `if (data.openedForEditing && data.redirectUrl)` -
+				// but they were never put on the wire, so that branch could not fire and the one tool
+				// whose whole job is to take the visitor back to the configurator never took them
+				// anywhere. Watched it: "let me change the frame size" reopened the line (so it left
+				// the cart) and left the visitor sitting on the cart page watching their bike vanish.
+				//
+				// It also cost them the conversation. With the navigation branch dead, the turn fell
+				// through to the cartChanged reload below it, and a reopened line is by definition no
+				// longer IN the cart - so the panel's stale-transcript check dropped the whole
+				// conversation on the way back. One missing field, three symptoms.
+				->setCustomData('openedForEditing', $result['openedForEditing'])
+				->setCustomData('scrollQuestionId', $result['scrollQuestionId'])
+				->setCustomData('redirectUrl', $result['redirectUrl'])
+				->setCustomData('conversationRef', $result['conversationRef'])
+				->setCustomData('uiCommands', $result['uiCommands'])
+				->setCustomData('quickReplies', $result['quickReplies'])
+				->toJson();
+
+		}
+		catch (Exception $e) {
+
+			KLog::logException($e);
+
+			echo ConfigboxJsonResponse::makeOne()
+				->setSuccess(false)
+				->setFeedback($e->getMessage())
+				->toJson();
+
+		}
+
+	}
+
+	/**
+	 * A sliding-window counter in the visitor's session.
+	 *
+	 * @return bool Whether this message is still within the limit
+	 */
+	protected function passesRateLimit() {
+
+		$now = time();
+
+		$timestamps = KSession::get('chatadvisor_messages', array(), 'com_configbox');
+
+		if (!is_array($timestamps)) {
+			$timestamps = array();
+		}
+
+		$timestamps = array_values(array_filter($timestamps, function ($timestamp) use ($now) {
+			return ($now - (int) $timestamp) < 3600;
+		}));
+
+		$settings = ConfigboxChatAdvisorHelper::getSettings();
+		$limit = !empty($settings['rateLimit']) ? (int) $settings['rateLimit'] : self::RATE_LIMIT_MESSAGES;
+
+		if (count($timestamps) >= $limit) {
+			return false;
+		}
+
+		$timestamps[] = $now;
+
+		KSession::set('chatadvisor_messages', $timestamps, 'com_configbox');
+
+		return true;
+
+	}
+
+}

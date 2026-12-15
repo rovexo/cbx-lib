@@ -1,0 +1,223 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/product-media.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one product-media record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^alt_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `alt`. Present for every ACTIVE language; the plain `alt` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "alt"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "properties": {
+        "alt": {
+            "description": "Alternative text — What the item shows, for screen readers, search engines and agents. Falls back to the title, then the product title.",
+            "type": "string",
+            "x-configbox-langtype": 141,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "embed_url": {
+            "description": "Embed address — An https address shown in a sandboxed frame (for example https://player.vimeo.com/video/76979871). Loaded only when the visitor presses play.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "media_type": {
+                    "in": [
+                        "embed"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "file": {
+            "description": "File — File name of the uploaded picture or video in the public data store (product_media/). Upload it through the admin form; `file_href` is its URL.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "media_type": {
+                    "in": [
+                        "image",
+                        "video"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "file"
+        },
+        "file_href": {
+            "description": "Derived; URL of `file`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "file",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "file",
+            "x-configbox-storage": "derived"
+        },
+        "file_path": {
+            "description": "Derived; filesystem path of `file`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "file",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "file",
+            "x-configbox-storage": "derived"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "media_type": {
+            "default": "image",
+            "description": "Kind — `image` (an uploaded picture), `video` (an uploaded video file), `youtube` (a YouTube video by id) or `embed` (an https page shown in a frame, e.g. a Vimeo player). Decides which of file, youtube_id and embed_url apply.",
+            "enum": [
+                "embed",
+                "image",
+                "video",
+                "youtube"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ordering": {
+            "description": "Position — Position in the slideshow, ascending. The product image is always shown first.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "poster": {
+            "description": "Still picture — File name of the still shown before a video or embed plays (product_media_posters/). For YouTube items it is fetched from YouTube on save when none was uploaded.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "media_type": {
+                    "in": [
+                        "embed",
+                        "video",
+                        "youtube"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "file"
+        },
+        "poster_href": {
+            "description": "Derived; URL of `poster`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "poster",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "file",
+            "x-configbox-storage": "derived"
+        },
+        "poster_path": {
+            "description": "Derived; filesystem path of `poster`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "poster",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "file",
+            "x-configbox-storage": "derived"
+        },
+        "product_id": {
+            "description": "Product — The product whose slideshow this item belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "product_id_display_value": {
+            "description": "Display name of the product record that `product_id` points at. Read-only and joined; NULL when the reference is unset. Write `product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "published": {
+            "default": "1",
+            "description": "Published — Whether the item is shown in the storefront slideshow and handed to agents.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Title — Caption shown below the slide. Optional.",
+            "type": "string",
+            "x-configbox-langtype": 140,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "youtube_id": {
+            "description": "YouTube video id — The 11-character YouTube video id. Any YouTube address sent here (watch, share, shorts, embed) is reduced to the id on save.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "media_type": {
+                    "in": [
+                        "youtube"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "alt",
+        "embed_url",
+        "file",
+        "file_href",
+        "file_path",
+        "id",
+        "media_type",
+        "ordering",
+        "poster",
+        "poster_href",
+        "poster_path",
+        "product_id",
+        "product_id_display_value",
+        "published",
+        "title",
+        "youtube_id"
+    ],
+    "title": "product-media",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-media",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

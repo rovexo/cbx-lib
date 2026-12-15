@@ -1,0 +1,278 @@
+/* ===================================================================================================
+ * The CBX menu in wp-admin's own menu.
+ *
+ * Loaded on every wp-admin screen, but nothing here applies before the move: an inline script in
+ * views/admin/tmpl/default.php puts .configbox-mainmenu into the CBX entry (#toplevel_page_admindashboard)
+ * and sets .cb-has-host-sidebar-menu on <body> only while wp-admin's menu is at full width. Folded, or
+ * auto-folded up to 960px, the menu goes back into its column and none of these rules match.
+ * (ConfigboxViewAdmin::isMenuInHostSidebar() - the adapter plugin switches it on.)
+ *
+ * wp-admin publishes no custom properties for its menu colours, and its colour schemes repaint the
+ * menu, so the palette is declared once below from the default scheme (Modern, WordPress 7.0) and
+ * the accent comes from --wp-admin-theme-color, which every scheme sets.
+ * ================================================================================================= */
+
+body.cb-has-host-sidebar-menu {
+	--cb-wp-sidebar-width:272px;
+	--cb-wp-sidebar-bg:#0c0c0c;
+	--cb-wp-sidebar-text:#fff;
+	--cb-wp-sidebar-text-muted:rgba(240, 246, 252, .7);
+	--cb-wp-sidebar-divider:rgba(255, 255, 255, .12);
+	--cb-wp-sidebar-hover:var(--wp-admin-theme-color, #3858e9);
+	--cb-wp-sidebar-field-bg:rgba(255, 255, 255, .08);
+	--cb-wp-sidebar-field-border:rgba(255, 255, 255, .25);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * A wider wp-admin menu on ConfigBox screens, for the product tree's names: 272px instead of 160px.
+ * wp-admin sets the width on the menu, its background strip and its wrapper, and offsets the content
+ * and the footer by the same amount; the other entries' hover flyouts start at the menu's edge.
+ * ------------------------------------------------------------------------------------------------- */
+body.cb-has-host-sidebar-menu #adminmenuback,
+body.cb-has-host-sidebar-menu #adminmenuwrap,
+body.cb-has-host-sidebar-menu #adminmenu {
+	width:var(--cb-wp-sidebar-width);
+}
+
+body.cb-has-host-sidebar-menu #wpcontent,
+body.cb-has-host-sidebar-menu #wpfooter {
+	margin-left:var(--cb-wp-sidebar-width);
+}
+
+body.cb-has-host-sidebar-menu #adminmenu .wp-submenu,
+body.cb-has-host-sidebar-menu #adminmenu .wp-not-current-submenu .wp-submenu {
+	left:var(--cb-wp-sidebar-width);
+}
+
+body.cb-has-host-sidebar-menu #adminmenu .wp-has-current-submenu .wp-submenu {
+	left:auto;
+}
+
+/* With the menu and the product tree in it, the menu can be far taller than the window. wp-admin's
+ * own script pins a short menu (sticky-menu) and lets a tall one scroll with the page, so nothing is
+ * needed for the height. */
+
+/* ---------------------------------------------------------------------------------------------------
+ * The page: without its menu column the content takes the full width.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-menu-in-host-sidebar>.row>.cb-admin-menu-col {
+	display:none;
+}
+
+.cb-menu-in-host-sidebar>.row>.cb-admin-content-col {
+	flex:0 0 100%;
+	width:100%;
+	max-width:100%;
+}
+
+.view-admin.container.cb-menu-in-host-sidebar {
+	max-width:none;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * The menu: wp-admin's submenu rows - 13px, 12px in, on the submenu's darker panel.
+ * #adminmenu scoping outranks the skin's .view-adminmainmenu rules (wordpress-admin-native.css),
+ * which style the menu as a column on a light page.
+ * ------------------------------------------------------------------------------------------------- */
+#adminmenu .cb-host-sidebar-menu {
+	margin:0;
+	padding:6px 0;
+	font-size:13px;
+	line-height:1.4;
+	color:var(--cb-wp-sidebar-text);
+	background:var(--cb-wp-sidebar-bg);
+}
+
+/* Text tokens on the menu's colour. Every view in the menu (the menu itself, the product tree) is a
+ * .cb-content token root that re-declares them, hence the selector on each. */
+#adminmenu .cb-host-sidebar-menu .cb-content {
+	--cb-text:var(--cb-wp-sidebar-text);
+	--cb-text-strong:var(--cb-wp-sidebar-text);
+	--cb-text-muted:var(--cb-wp-sidebar-text-muted);
+	--cb-surface:transparent;
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminmainmenu {
+	margin:0;
+	padding:0;
+	background:transparent;
+	color:inherit;
+}
+
+#adminmenu .cb-host-sidebar-menu .cb-menu-list {
+	margin:0;
+	padding:4px 0;
+	border-bottom:1px solid var(--cb-wp-sidebar-divider);
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminmainmenu>.cb-menu-list:last-child,
+#adminmenu .cb-host-sidebar-menu .cb-menu-subitems .cb-menu-list {
+	padding:0;
+	border-bottom:0;
+}
+
+#adminmenu .cb-host-sidebar-menu .cb-menu-list .cb-menu-item {
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+/* wp-admin's #adminmenu a and #adminmenu li rules reach into the menu; these put its rows back. */
+#adminmenu .cb-host-sidebar-menu .cb-menu-link,
+#adminmenu .cb-host-sidebar-menu .trigger-toggle-sub-items {
+	display:block;
+	margin:0;
+	padding:5px 12px;
+	border-radius:0;
+	font-size:13px;
+	font-weight:400;
+	line-height:1.4;
+	color:var(--cb-wp-sidebar-text);
+	background:transparent;
+	text-decoration:none;
+	box-shadow:none;
+	cursor:pointer;
+}
+
+#adminmenu .cb-host-sidebar-menu .cb-menu-link:hover,
+#adminmenu .cb-host-sidebar-menu .cb-menu-link:focus-visible,
+#adminmenu .cb-host-sidebar-menu .trigger-toggle-sub-items:hover {
+	color:var(--cb-wp-sidebar-hover);
+	background:transparent;
+	box-shadow:none;
+}
+
+/* The screen on show: wp-admin's current submenu item - bold, no fill. */
+#adminmenu .cb-host-sidebar-menu .cb-menu-item--current>.cb-menu-link,
+#adminmenu .cb-host-sidebar-menu .cb-menu-item--current>.cb-menu-link:hover {
+	color:var(--cb-wp-sidebar-text);
+	font-weight:600;
+}
+
+#adminmenu .cb-host-sidebar-menu .cb-menu-item--has-current>.trigger-toggle-sub-items {
+	font-weight:600;
+}
+
+#adminmenu .cb-host-sidebar-menu .trigger-toggle-sub-items:before {
+	color:var(--cb-wp-sidebar-text-muted);
+}
+
+/* Sub-items: one indent step further. */
+#adminmenu .cb-host-sidebar-menu .cb-menu-subitems.opened {
+	margin:0;
+	padding:0;
+	border-left:0;
+}
+
+#adminmenu .cb-host-sidebar-menu .cb-menu-subitems .cb-menu-link {
+	padding-left:28px;
+}
+
+/* Off notes, muted entries and count badges keep reading as such on the dark panel. */
+#adminmenu .cb-host-sidebar-menu .cb-menu-item--muted>.cb-menu-link {
+	color:var(--cb-wp-sidebar-text-muted);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * The product tree, under Products.
+ * ------------------------------------------------------------------------------------------------- */
+#adminmenu .cb-host-sidebar-menu .item-adminproducttree>.cb-menu-subitems.opened {
+	padding:4px 12px 8px 28px;
+}
+
+#adminmenu .cb-host-sidebar-menu .cb-tree-wrapper {
+	margin:0;
+	font-size:13px;
+	color:var(--cb-wp-sidebar-text);
+}
+
+/* Tree links: no fill of their own (#adminmenu a gives every link wp-admin's hover rules, and a row's
+ * div holds its whole open subtree, so a fill there would paint the product and all its pages). */
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a:hover,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a:focus,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree li>div>* {
+	padding:0;
+	font-size:13px;
+	line-height:20px;
+	color:var(--cb-wp-sidebar-text);
+	background-color:transparent;
+	text-decoration:none;
+	box-shadow:none;
+}
+
+/* wp-admin's #adminmenu a is display:block; the tree lays a row out inline - the name, then the
+ * remove and copy icons pulled back over its end (admin.css) - so the tree's own display comes back. */
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a.cb-tree-edit-link,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a.cb-tree-add-link {
+	display:inline-block;
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a.trigger-remove,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a.trigger-copy {
+	display:inline;
+	background:var(--cb-wp-sidebar-bg);
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a.cb-tree-edit-link:hover,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree a.cb-tree-add-link:hover {
+	color:var(--cb-wp-sidebar-hover);
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree li {
+	margin:0;
+}
+
+/* An open product draws no block in the menu - the indent shows what belongs to it. */
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree li.cb-tree-product>div:has(>.cb-tree-trigger.trigger-opened) {
+	margin-bottom:0;
+	background:none;
+	box-shadow:none;
+}
+
+/* The tree's list filter and title search, drawn on the dark panel. */
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree input.form-control,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper.single .ts-control {
+	min-height:30px;
+	padding:4px 8px;
+	font-family:inherit;
+	font-size:13px;
+	color:var(--cb-wp-sidebar-text);
+	background-color:var(--cb-wp-sidebar-field-bg);
+	border:1px solid var(--cb-wp-sidebar-field-border);
+	border-radius:2px;
+	box-shadow:none;
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree input.form-control::placeholder {
+	color:var(--cb-wp-sidebar-text);
+	opacity:.6;
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper .ts-control .item,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper .ts-control input {
+	color:var(--cb-wp-sidebar-text);
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree .ts-wrapper .ts-control .item[data-value="0"] {
+	opacity:.6;
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree .ts-dropdown {
+	font-size:13px;
+	color:var(--cb-wp-sidebar-text);
+	background:var(--cb-wp-sidebar-bg);
+	border-color:var(--cb-wp-sidebar-field-border);
+}
+
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree .ts-dropdown .option.active,
+#adminmenu .cb-host-sidebar-menu .view-adminproducttree .ts-dropdown .option:hover {
+	color:var(--cb-wp-sidebar-text);
+	background:var(--cb-wp-sidebar-hover);
+}
+
+/* wp-admin's "current" arrow on the entry is placed at half the height of the entry's <li> - which
+ * now holds the whole menu. Anchored to the entry's own row instead. */
+#adminmenu li.cb-host-sidebar-item>a.menu-top {
+	position:relative;
+}

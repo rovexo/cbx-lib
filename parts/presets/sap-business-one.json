@@ -1,0 +1,31 @@
+{
+  "title": "SAP Business One (Service Layer)",
+  "untested": true,
+  "notes": "The Service Layer speaks OData. Log in with POST /Login (CompanyDB, UserName, Password) and the session cookie B1SESSION; the session expires after 30 minutes. tYES / tNO are SAP's booleans. Put the company database into the login body.",
+  "settings": {
+    "url": "https://{host}:50000/b1s/v1/Items",
+    "method": "GET",
+    "query_template": "$select=ItemCode,ItemName,ForeignName,InventoryUOM,Valid,Frozen,UpdateDate&$top={limit}&$skip={offset}&{since_filter}",
+    "extra_headers": "Prefer: odata.maxpagesize=100",
+    "auth_type": "session",
+    "session_login_url": "https://{host}:50000/b1s/v1/Login",
+    "session_login_body": "{\"CompanyDB\": \"{companyDb}\", \"UserName\": \"{username}\", \"Password\": \"{password}\"}",
+    "session_token_path": "",
+    "session_logout_url": "https://{host}:50000/b1s/v1/Logout",
+    "pagination": "next_link",
+    "next_link_path": "@odata.nextLink",
+    "page_size": "100",
+    "since_filter": "$filter=UpdateDate ge {since}",
+    "since_format": "date",
+    "list_path": "value",
+    "map_part_number": "ItemCode",
+    "map_title": "ItemName",
+    "map_external_id": "ItemCode",
+    "map_description": "ForeignName",
+    "map_unit": "InventoryUOM",
+    "status_mode": "two_flags",
+    "status_path": "Valid",
+    "status_second_path": "Frozen",
+    "status_active_values": "tYES"
+  }
+}

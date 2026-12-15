@@ -1,0 +1,70 @@
+/* Styling for the 'calculationOverride' Kenedo property. Loaded via KenedoPropertyCalculationOverride::getStyleSheetUrls().
+   The override rows reuse the calculation property's markup, so that property's CSS is loaded alongside this one. */
+
+/* Same flex row as the calculation property (see calculation.css, loaded alongside): select
+ * flexes, the New/Open link keeps its width instead of wrapping beneath. */
+.property-type-calculationOverride .select-and-links {
+	display:flex;
+	align-items:center;
+	gap:8px;
+}
+
+.property-type-calculationOverride .select-and-links .ts-wrapper,
+.property-type-calculationOverride .select-and-links select.calculation-select {
+	flex:1 1 auto;
+	min-width:0;
+}
+
+/* The New/Open button stretches to the dropdown's height: one row, one height. */
+.property-type-calculationOverride .select-and-links .join-link {
+	flex:0 0 auto;
+	display:flex;
+	align-self:stretch;
+}
+
+.property-type-calculationOverride .select-and-links .join-link .btn {
+	display:inline-flex;
+	align-items:center;
+	height:100%;
+	padding-top:0;
+	padding-bottom:0;
+}
+
+.property-type-calculationOverride .price-override {
+	margin:10px 0;
+}
+
+.property-type-calculationOverride>.property-label {
+	display:none;
+}
+
+.property-type-calculationOverride .group-picker {
+	display:none;
+}
+
+.property-type-calculationOverride .trigger-remove-price-override {
+	text-transform: lowercase;
+}
+
+.property-type-calculationOverride .call-pick-group {
+	font-weight:bold;
+	margin-bottom:5px;
+}
+
+.property-type-calculationOverride .trigger-add-price-override {
+	display:block;
+	margin-bottom:5px;
+}
+
+.property-type-calculationOverride .trigger-add-price-override.used-already {
+	display:none;
+}
+
+.property-type-calculationOverride .trigger-cancel-group-picker {
+	display:none;
+}
+
+.property-type-calculationOverride .price-override-blueprint {
+	display:none;
+}
+

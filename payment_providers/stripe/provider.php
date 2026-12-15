@@ -1,0 +1,569 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * Commerce2ProviderStripe — Stripe payments via the modern REST API (no bundled SDK; raw signed HTTPS).
+ *
+ * Default flow: a hosted Stripe Checkout Session (ACTION_REDIRECT) — Stripe renders the card fields, runs 3DS
+ * on their PCI-scoped page, and redirects back to our return URL. A webhook (checkout.session.completed /
+ * payment_intent.succeeded) is the authoritative "paid" signal; handleCallback verifies the Stripe-Signature
+ * header (HMAC-SHA256 over the raw body) before trusting anything.
+ *
+ * On-page Payment Element (ACTION_EMBEDDED, card fields + 3DS mounted on our own page) is a reserved second
+ * mode — getInputMode() returns 'embedded' when the operator sets input_mode=embedded; the client payload
+ * carries a PaymentIntent client_secret for the bridge's Stripe.js handler. Phase 1 ships the hosted flow as
+ * the proven default; the embedded path shares the same webhook settlement.
+ *
+ * Settings: secret_key, publishable_key, webhook_secret (per the active test/live mode), input_mode.
+ */
+class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Commerce2DelegatedPaymentProvider {
+
+	const API_BASE = 'https://api.stripe.com/v1';
+
+	/** Shared Payment Tokens are a preview API: the version that knows payment_method_data[shared_payment_granted_token]. */
+	const SPT_VERSION = '2026-09-30.preview';
+
+	public function getKey() {
+		return 'stripe';
+	}
+
+	public function getTitle() {
+		return KText::_('COMMERCE2_PAYMENT_STRIPE_TITLE');
+	}
+
+	public function getSettingKeys() {
+		return array('secret_key', 'publishable_key', 'webhook_secret', 'input_mode', 'agent_profile');
+	}
+
+	public function getSecretSettingKeys() {
+		return array('secret_key', 'webhook_secret');
+	}
+
+	public function isConfigured($settings) {
+		return trim((string) $settings->get('secret_key', '')) !== '';
+	}
+
+	public function supportsWebhook() {
+		return true;
+	}
+
+	public function getClientAssets($settings) {
+		// The embedded Payment Element needs Stripe.js + the publishable key; the hosted redirect needs neither.
+		return array(
+			'scripts' => array('https://js.stripe.com/v3/'),
+			'config'  => array('publishableKey' => (string) $settings->get('publishable_key', '')),
+		);
+	}
+
+	/**
+	 * The operator chooses the flow via the `input_mode` setting: 'embedded' → on-page Payment Element (card
+	 * fields + inline 3DS on our page); anything else → hosted Checkout redirect (the default).
+	 */
+	protected function inputMode($settings) {
+		return ($settings->get('input_mode', 'redirect') === 'embedded') ? 'embedded' : 'redirect';
+	}
+
+	public function getInputMode() {
+		// Static contract answer for the checkout shell — the actual per-shop choice is read in startPayment
+		// from settings; 'embedded' here tells the checkout to expect an on-page step for a configured Element.
+		return 'embedded';
+	}
+
+	/**
+	 * Start a payment. Embedded → create a PaymentIntent and hand its client_secret to the bridge's Stripe.js
+	 * handler (which mounts the Payment Element, confirms, and pops 3DS inline). Redirect → a hosted Checkout
+	 * Session. Either way the webhook (payment_intent.succeeded / checkout.session.completed) is authoritative.
+	 */
+	public function startPayment(Commerce2PaymentContext $ctx) {
+
+		$secret = trim((string) $ctx->settings->get('secret_key', ''));
+		if ($secret === '') {
+			return Commerce2PaymentResult::failed(KText::_('COMMERCE2_PAYMENT_PROVIDER_UNAVAILABLE'));
+		}
+
+		if ($this->inputMode($ctx->settings) === 'embedded') {
+			return $this->startEmbedded($ctx, $secret);
+		}
+
+		$minor = self::toMinorUnits($ctx->amount, $ctx->currency);
+
+		// success_url gets the session id so the sync return can confirm; the webhook remains authoritative.
+		$successUrl = $ctx->returnUrl.(strpos($ctx->returnUrl, '?') !== false ? '&' : '?').'session_id={CHECKOUT_SESSION_ID}';
+
+		$params = array(
+			'mode' => 'payment',
+			'success_url' => $successUrl,
+			'cancel_url' => $ctx->cancelUrl,
+			'client_reference_id' => (string) $ctx->orderId,
+			'metadata[order_id]' => (string) $ctx->orderId,
+			'metadata[payment_id]' => (string) $ctx->paymentId,
+			'line_items[0][quantity]' => '1',
+			'line_items[0][price_data][currency]' => strtolower($ctx->currency),
+			'line_items[0][price_data][unit_amount]' => (string) $minor,
+			'line_items[0][price_data][product_data][name]' => KText::sprintf('COMMERCE2_PAYMENT_STRIPE_LINE_NAME', $ctx->orderNumber),
+		);
+		if (!empty($ctx->billing['email'])) {
+			$params['customer_email'] = $ctx->billing['email'];
+		}
+
+		$response = self::apiPost('/checkout/sessions', $params, $secret);
+		if ($response === false || empty($response['url'])) {
+			KLog::log('Stripe: could not create a Checkout Session for order '.$ctx->orderId.'.', 'error');
+			return Commerce2PaymentResult::failed(KText::_('COMMERCE2_PAYMENT_START_FAILED'));
+		}
+
+		return Commerce2PaymentResult::redirect($response['url'], 'pending');
+	}
+
+	/**
+	 * Embedded (Payment Element) start: create a PaymentIntent for the frozen amount and hand its client_secret
+	 * to the bridge. The Stripe.js handler mounts the Payment Element, confirms the intent client-side (3DS
+	 * pops inline), then either the client posts the intent id to our confirm endpoint OR the webhook settles.
+	 */
+	protected function startEmbedded(Commerce2PaymentContext $ctx, $secret) {
+
+		$minor = self::toMinorUnits($ctx->amount, $ctx->currency);
+
+		$params = array(
+			'amount' => (string) $minor,
+			'currency' => strtolower($ctx->currency),
+			'automatic_payment_methods[enabled]' => 'true',
+			'metadata[order_id]' => (string) $ctx->orderId,
+			'metadata[payment_id]' => (string) $ctx->paymentId,
+		);
+		if (!empty($ctx->billing['email'])) {
+			$params['receipt_email'] = $ctx->billing['email'];
+		}
+
+		$intent = self::apiPost('/payment_intents', $params, $secret);
+		if ($intent === false || empty($intent['client_secret'])) {
+			KLog::log('Stripe: could not create a PaymentIntent for order '.$ctx->orderId.'.', 'error');
+			return Commerce2PaymentResult::failed(KText::_('COMMERCE2_PAYMENT_START_FAILED'));
+		}
+
+		// The bridge's stripe handler reads these; the publishable key comes from getClientAssets config.
+		return Commerce2PaymentResult::embedded(array(
+			'clientSecret' => $intent['client_secret'],
+			'intentId' => isset($intent['id']) ? $intent['id'] : null,
+			'returnMode' => 'confirm', // the handler posts the intent id to our confirm endpoint on success
+		), 'pending');
+	}
+
+	/**
+	 * On-page confirm: the client finished the Payment Element (and any 3DS) and posted the PaymentIntent id.
+	 * We RETRIEVE the intent server-side (never trust the client's word for "succeeded") and settle only if
+	 * Stripe itself reports status=succeeded for the right amount. The webhook remains the backstop.
+	 */
+	public function confirmPayment(Commerce2PaymentContext $ctx, $client) {
+
+		$secret = trim((string) $ctx->settings->get('secret_key', ''));
+		$intentId = isset($client['intent_id']) ? preg_replace('/[^a-zA-Z0-9_]/', '', (string) $client['intent_id']) : '';
+		if ($secret === '' || $intentId === '') {
+			return Commerce2PaymentOutcome::failed('missing intent');
+		}
+
+		$intent = self::apiGet('/payment_intents/'.rawurlencode($intentId), $secret);
+		if ($intent === false) {
+			return Commerce2PaymentOutcome::pending($intentId, 'could not retrieve intent');
+		}
+
+		$status = isset($intent['status']) ? $intent['status'] : '';
+		if ($status === 'succeeded') {
+			$amount = self::fromMinorUnits(isset($intent['amount_received']) ? $intent['amount_received'] : 0, isset($intent['currency']) ? $intent['currency'] : '');
+			return Commerce2PaymentOutcome::paid($intentId, $amount, strtoupper((string) ($intent['currency'] ?? '')), $intent);
+		}
+		if ($status === 'requires_payment_method' || $status === 'canceled') {
+			return Commerce2PaymentOutcome::failed('payment '.$status, $intent);
+		}
+		// requires_action / processing → still pending; the webhook will settle.
+		return Commerce2PaymentOutcome::pending($intentId, 'intent '.$status, $intent);
+	}
+
+	/**
+	 * Normalize a Stripe return/webhook into an outcome.
+	 *  - webhook: verify the Stripe-Signature over the raw body (HMAC-SHA256), then read the event. Only
+	 *    checkout.session.completed / payment_intent.succeeded with paid status settle the order.
+	 *  - return: the buyer came back with ?session_id=…; we retrieve the session and settle if it's paid (a
+	 *    convenience — the webhook is authoritative and idempotent, so a double-settle is a no-op).
+	 */
+	public function handleCallback(Commerce2PaymentCallback $req) {
+
+		$secret = trim((string) $req->settings->get('secret_key', ''));
+
+		if ($req->source === Commerce2PaymentCallback::SOURCE_WEBHOOK) {
+			return self::handleWebhook($req, $secret);
+		}
+		return self::handleReturn($req, $secret);
+	}
+
+	// ================================================================================================
+	// Webhook + return
+	// ================================================================================================
+
+	protected static function handleWebhook(Commerce2PaymentCallback $req, $secret) {
+
+		$signingSecret = trim((string) $req->settings->get('webhook_secret', ''));
+		$signature = $req->header('Stripe-Signature', '');
+
+		// Authenticity FIRST — a webhook we can't verify never touches an order.
+		if ($signingSecret === '' || self::verifySignature($req->rawBody, $signature, $signingSecret) == false) {
+			KLog::log('Stripe webhook signature verification failed.', 'error');
+			return Commerce2PaymentOutcome::failed('signature verification failed');
+		}
+
+		$event = json_decode($req->rawBody, true);
+		if (!is_array($event) || empty($event['type'])) {
+			return Commerce2PaymentOutcome::failed('unparseable event');
+		}
+
+		$object = isset($event['data']['object']) ? $event['data']['object'] : array();
+		$orderId = self::orderIdFromObject($object);
+		if ($orderId) {
+			$req->orderId = $orderId; // hand the resolved order id back to the controller
+		}
+
+		$type = $event['type'];
+		if ($type === 'checkout.session.completed') {
+			$paid = (isset($object['payment_status']) && $object['payment_status'] === 'paid');
+			if ($paid) {
+				$txn = !empty($object['payment_intent']) ? $object['payment_intent'] : (isset($object['id']) ? $object['id'] : null);
+				$amount = self::fromMinorUnits(isset($object['amount_total']) ? $object['amount_total'] : 0, isset($object['currency']) ? $object['currency'] : '');
+				return Commerce2PaymentOutcome::paid($txn, $amount, strtoupper((string)($object['currency'] ?? '')), $event);
+			}
+			return Commerce2PaymentOutcome::pending(isset($object['id']) ? $object['id'] : null, 'session completed, not paid', $event);
+		}
+		if ($type === 'payment_intent.succeeded') {
+			$amount = self::fromMinorUnits(isset($object['amount_received']) ? $object['amount_received'] : 0, isset($object['currency']) ? $object['currency'] : '');
+			return Commerce2PaymentOutcome::paid(isset($object['id']) ? $object['id'] : null, $amount, strtoupper((string)($object['currency'] ?? '')), $event);
+		}
+
+		// Any other event → acknowledged but not acted on (200 so Stripe stops retrying).
+		$o = Commerce2PaymentOutcome::pending(null, 'ignored event '.$type, $event);
+		$o->ackBody = 'ignored';
+		return $o;
+	}
+
+	protected static function handleReturn(Commerce2PaymentCallback $req, $secret) {
+
+		// Back from 3-D Secure of an agent's delegated payment: the PaymentIntent, retrieved (never the
+		// browser's word); the webhook settles it as well.
+		$intentId = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $req->param('payment_intent', ''));
+		if ($intentId !== '' && $secret !== '' && $req->param('session_id', '') === '') {
+			$intent = self::apiGet('/payment_intents/'.rawurlencode($intentId), $secret);
+			if ($intent === false) {
+				return Commerce2PaymentOutcome::pending($intentId, 'could not retrieve intent');
+			}
+			$orderId = self::orderIdFromObject($intent);
+			if ($orderId) {
+				$req->orderId = $orderId;
+			}
+			if (($intent['status'] ?? '') === 'succeeded') {
+				return Commerce2PaymentOutcome::paid($intentId, self::fromMinorUnits($intent['amount_received'] ?? 0, $intent['currency'] ?? ''), strtoupper((string) ($intent['currency'] ?? '')), $intent);
+			}
+			return Commerce2PaymentOutcome::pending($intentId, 'intent '.($intent['status'] ?? ''), $intent);
+		}
+
+		$sessionId = $req->param('session_id', '');
+		if ($sessionId === '' || $secret === '') {
+			return Commerce2PaymentOutcome::pending(null, 'no session on return');
+		}
+
+		$session = self::apiGet('/checkout/sessions/'.rawurlencode($sessionId), $secret);
+		if ($session === false) {
+			return Commerce2PaymentOutcome::pending(null, 'could not retrieve session');
+		}
+
+		$orderId = self::orderIdFromObject($session);
+		if ($orderId) {
+			$req->orderId = $orderId;
+		}
+
+		if (isset($session['payment_status']) && $session['payment_status'] === 'paid') {
+			$txn = !empty($session['payment_intent']) ? $session['payment_intent'] : $sessionId;
+			$amount = self::fromMinorUnits(isset($session['amount_total']) ? $session['amount_total'] : 0, isset($session['currency']) ? $session['currency'] : '');
+			return Commerce2PaymentOutcome::paid($txn, $amount, strtoupper((string)($session['currency'] ?? '')), $session);
+		}
+		return Commerce2PaymentOutcome::pending($sessionId, 'session not yet paid', $session);
+	}
+
+	// ================================================================================================
+	// Delegated payment (AI agents: ACP / UCP)
+	// ================================================================================================
+
+	/**
+	 * Shared Payment Tokens (ACP delegated payment, UCP com.stripe.payments): with the secret key and the
+	 * Stripe profile agents grant the tokens to (agent_profile, profile_...). Google Pay: with the
+	 * publishable key (Google Pay tokenizes for gateway "stripe"). Card network agent tokens: Stripe has
+	 * no public API to charge a network token with its cryptogram - it takes them only inside its own
+	 * Shared Payment Tokens.
+	 */
+	public function getDelegatedCredentialTypes($settings) {
+		$types = array();
+		if (trim((string) $settings->get('secret_key', '')) === '') {
+			return $types;
+		}
+		if (trim((string) $settings->get('agent_profile', '')) !== '') {
+			$types[] = Commerce2DelegatedCredential::TYPE_SHARED_PAYMENT_TOKEN;
+		}
+		if (trim((string) $settings->get('publishable_key', '')) !== '') {
+			$types[] = Commerce2DelegatedCredential::TYPE_GOOGLE_PAY;
+		}
+		return $types;
+	}
+
+	public function getDelegatedHandlerConfig($type, $settings) {
+		$key = (string) $settings->get('secret_key', '');
+		$live = (strpos($key, 'sk_live_') === 0) || (strpos($key, 'rk_live_') === 0);
+		if ($type === Commerce2DelegatedCredential::TYPE_GOOGLE_PAY) {
+			return array('gateway' => 'stripe', 'parameters' => array(
+				'gateway'               => 'stripe',
+				'stripe:publishableKey' => (string) $settings->get('publishable_key', ''),
+				'stripe:version'        => '2018-10-31',
+			));
+		}
+		return array(
+			'psp'                    => 'stripe',
+			'merchant_id'            => trim((string) $settings->get('agent_profile', '')),
+			'business_profile'       => trim((string) $settings->get('agent_profile', '')),
+			'accepted_brands'        => array('visa', 'mastercard', 'amex', 'discover'),
+			'accepted_funding_types' => array('credit', 'debit'),
+			'environment'            => $live ? 'production' : 'test',
+		);
+	}
+
+	/**
+	 * One PaymentIntent, confirmed at once: the Shared Payment Token as payment_method_data, or the Stripe
+	 * token inside a Google Pay token as a card. 3-D Secure comes back as next_action.redirect_to_url
+	 * (return_url is the store's return), a decline as HTTP 402 with the decline code.
+	 */
+	public function chargeDelegatedCredential(Commerce2PaymentContext $ctx, Commerce2DelegatedCredential $credential) {
+
+		$secret = trim((string) $ctx->settings->get('secret_key', ''));
+
+		$params = array(
+			'amount'               => (string) self::toMinorUnits($ctx->amount, $ctx->currency),
+			'currency'             => strtolower($ctx->currency),
+			'confirm'              => 'true',
+			'return_url'           => $ctx->returnUrl,
+			'description'          => KText::sprintf('COMMERCE2_PAYMENT_STRIPE_LINE_NAME', $ctx->orderNumber),
+			'metadata[order_id]'   => (string) $ctx->orderId,
+			'metadata[payment_id]' => (string) $ctx->paymentId,
+			'metadata[channel]'    => 'agent_'.$credential->protocol,
+		);
+		$version = '2023-10-16';
+
+		if ($credential->type === Commerce2DelegatedCredential::TYPE_SHARED_PAYMENT_TOKEN) {
+			$params['payment_method_data[shared_payment_granted_token]'] = $credential->token;
+			$version = self::SPT_VERSION;
+		}
+		elseif ($credential->type === Commerce2DelegatedCredential::TYPE_GOOGLE_PAY) {
+			// For gateway "stripe" Google Pay's token is a Stripe token object (JSON) - its id is a tok_.
+			$decoded = json_decode($credential->token, true);
+			$tokenId = is_array($decoded) && isset($decoded['id']) ? (string) $decoded['id'] : $credential->token;
+			if (strpos($tokenId, 'tok_') !== 0) {
+				return Commerce2PaymentOutcome::declined('The Google Pay token was not made for Stripe (tokenization gateway "stripe").', 'invalid_token');
+			}
+			$params['payment_method_data[type]'] = 'card';
+			$params['payment_method_data[card][token]'] = $tokenId;
+		}
+		else {
+			return Commerce2PaymentOutcome::declined('Stripe cannot charge this kind of credential.', 'unsupported_credential');
+		}
+
+		$response = self::delegatedCall('POST', '/payment_intents', $params, $secret, $version, 'cbx-pay-'.$ctx->paymentId);
+
+		return self::intentOutcome($response, $ctx);
+	}
+
+	/** A PaymentIntent answer (or Stripe's error) as an outcome. */
+	protected static function intentOutcome(array $response, Commerce2PaymentContext $ctx) {
+
+		$body = is_array($response['body']) ? $response['body'] : array();
+
+		if ($response['status'] === 0) {
+			return Commerce2PaymentOutcome::declined('Stripe could not be reached: '.$response['error'], 'processing_error');
+		}
+
+		if ($response['status'] >= 400) {
+			$error = isset($body['error']) && is_array($body['error']) ? $body['error'] : array();
+			$intent = isset($error['payment_intent']) && is_array($error['payment_intent']) ? $error['payment_intent'] : array();
+			$code = (string) ($error['decline_code'] ?? ($error['code'] ?? 'processing_error'));
+			return Commerce2PaymentOutcome::declined((string) ($error['message'] ?? ('Stripe answered HTTP '.$response['status'])), $code ?: 'processing_error',
+				isset($intent['id']) ? (string) $intent['id'] : null, array('error' => array_intersect_key($error, array_flip(array('type', 'code', 'decline_code', 'message')))));
+		}
+
+		$id = (string) ($body['id'] ?? '');
+		$status = (string) ($body['status'] ?? '');
+		$raw = array_intersect_key($body, array_flip(array('id', 'status', 'amount', 'amount_received', 'currency', 'latest_charge')));
+
+		if ($status === 'succeeded') {
+			return Commerce2PaymentOutcome::paid($id, self::fromMinorUnits($body['amount_received'] ?? ($body['amount'] ?? 0), $body['currency'] ?? ''), strtoupper((string) ($body['currency'] ?? '')), $raw);
+		}
+
+		if ($status === 'requires_action' && isset($body['next_action']['redirect_to_url']['url'])) {
+			return Commerce2PaymentOutcome::requiresAction($id, (string) $body['next_action']['redirect_to_url']['url'], $raw + array('next_action' => 'redirect_to_url'));
+		}
+
+		if ($status === 'processing') {
+			// Settles by webhook (payment_intent.succeeded); the buyer can follow it on the order page.
+			return Commerce2PaymentOutcome::requiresAction($id, $ctx->cancelUrl, $raw);
+		}
+
+		$last = isset($body['last_payment_error']) && is_array($body['last_payment_error']) ? $body['last_payment_error'] : array();
+		$code = (string) ($last['decline_code'] ?? ($last['code'] ?? ($status === 'requires_action' ? 'authentication_required' : 'card_declined')));
+		return Commerce2PaymentOutcome::declined((string) ($last['message'] ?? ('The payment is '.$status.'.')), $code, $id ?: null, $raw);
+	}
+
+	public function refundDelegatedPayment($payment, $settings) {
+		$response = self::delegatedCall('POST', '/refunds', array('payment_intent' => (string) $payment->transaction_id, 'metadata[payment_id]' => (string) $payment->id),
+			trim((string) $settings->get('secret_key', '')), '2023-10-16', 'cbx-refund-'.$payment->id);
+		$body = is_array($response['body']) ? $response['body'] : array();
+		if ($response['status'] >= 200 && $response['status'] < 300 && in_array($body['status'] ?? '', array('succeeded', 'pending'), true)) {
+			return Commerce2PaymentOutcome::refunded((string) $payment->transaction_id, array('refund' => $body['id'] ?? '', 'status' => $body['status']));
+		}
+		return Commerce2PaymentOutcome::failed('Stripe refused the refund: '.(string) ($body['error']['message'] ?? ('HTTP '.$response['status'])));
+	}
+
+	public function cancelDelegatedPayment($payment, $settings) {
+		$response = self::delegatedCall('POST', '/payment_intents/'.rawurlencode((string) $payment->transaction_id).'/cancel', array(),
+			trim((string) $settings->get('secret_key', '')), '2023-10-16', 'cbx-cancel-'.$payment->id);
+		$body = is_array($response['body']) ? $response['body'] : array();
+		if (($body['status'] ?? '') === 'canceled') {
+			return Commerce2PaymentOutcome::cancelled('canceled at Stripe');
+		}
+		return Commerce2PaymentOutcome::failed('Stripe did not cancel: '.(string) ($body['error']['message'] ?? ('HTTP '.$response['status'])));
+	}
+
+	/**
+	 * @return array Commerce2DelegatedHttp::request()
+	 */
+	protected static function delegatedCall($method, $path, array $params, $secret, $version, $idempotencyKey) {
+		return Commerce2DelegatedHttp::request($method, self::API_BASE.$path, array(
+			'Authorization: Bearer '.$secret,
+			'Content-Type: application/x-www-form-urlencoded',
+			'Stripe-Version: '.$version,
+			'Idempotency-Key: '.$idempotencyKey,
+		), http_build_query($params));
+	}
+
+	// ================================================================================================
+	// Helpers
+	// ================================================================================================
+
+	/** Extract our order id from a Stripe object's metadata / client_reference_id. */
+	protected static function orderIdFromObject($object) {
+		if (!empty($object['metadata']['order_id'])) {
+			return (int) $object['metadata']['order_id'];
+		}
+		if (!empty($object['client_reference_id'])) {
+			return (int) $object['client_reference_id'];
+		}
+		return 0;
+	}
+
+	/**
+	 * Verify a Stripe-Signature header: t=<timestamp>,v1=<hmac>. HMAC-SHA256 of "<t>.<rawBody>" with the
+	 * signing secret must equal a provided v1 (constant-time compare). Rejects a stale timestamp (> 5 min).
+	 */
+	protected static function verifySignature($payload, $header, $secret) {
+
+		if ($header === '' || $secret === '') {
+			return false;
+		}
+
+		$timestamp = null;
+		$signatures = array();
+		foreach (explode(',', $header) as $part) {
+			$kv = explode('=', trim($part), 2);
+			if (count($kv) !== 2) { continue; }
+			if ($kv[0] === 't') { $timestamp = $kv[1]; }
+			elseif ($kv[0] === 'v1') { $signatures[] = $kv[1]; }
+		}
+
+		if ($timestamp === null || empty($signatures)) {
+			return false;
+		}
+		// Replay window: 5 minutes (uses the request time, not wall-clock helpers, to match Stripe's t=).
+		if (abs(((int) $_SERVER['REQUEST_TIME'] ?: time()) - (int) $timestamp) > 300) {
+			return false;
+		}
+
+		$expected = hash_hmac('sha256', $timestamp.'.'.$payload, $secret);
+		foreach ($signatures as $sig) {
+			if (hash_equals($expected, $sig)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** POST to the Stripe API (form-encoded), Bearer auth. Returns the decoded body or false. */
+	protected static function apiPost($path, $params, $secret) {
+		return self::apiRequest('POST', $path, $params, $secret);
+	}
+
+	/** GET from the Stripe API. */
+	protected static function apiGet($path, $secret) {
+		return self::apiRequest('GET', $path, null, $secret);
+	}
+
+	protected static function apiRequest($method, $path, $params, $secret) {
+
+		if (function_exists('curl_init') == false) {
+			KLog::log('Stripe: curl is not available.', 'error');
+			return false;
+		}
+
+		$ch = curl_init();
+		curl_setopt($ch, CURLOPT_URL, self::API_BASE.$path);
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+		curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+			'Authorization: Bearer '.$secret,
+			'Content-Type: application/x-www-form-urlencoded',
+			'Stripe-Version: 2023-10-16',
+		));
+		if ($method === 'POST') {
+			curl_setopt($ch, CURLOPT_POST, true);
+			curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($params));
+		}
+
+		$body = curl_exec($ch);
+		$status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		$err = curl_error($ch);
+		curl_close($ch);
+
+		if ($body === false) {
+			KLog::log('Stripe API '.$method.' '.$path.' failed: '.$err, 'error');
+			return false;
+		}
+
+		$decoded = json_decode($body, true);
+		if ($status >= 400) {
+			$msg = isset($decoded['error']['message']) ? $decoded['error']['message'] : ('HTTP '.$status);
+			KLog::log('Stripe API '.$method.' '.$path.' error: '.$msg, 'error');
+			return false;
+		}
+
+		return is_array($decoded) ? $decoded : false;
+	}
+
+	/** Amount → the smallest currency unit (cents), honouring zero-decimal currencies. */
+	protected static function toMinorUnits($amount, $currency) {
+		$zeroDecimal = array('BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF');
+		if (in_array(strtoupper((string) $currency), $zeroDecimal, true)) {
+			return (int) round((float) $amount);
+		}
+		return (int) round((float) $amount * 100);
+	}
+
+	/** The smallest currency unit → a decimal amount. */
+	protected static function fromMinorUnits($minor, $currency) {
+		$zeroDecimal = array('BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF');
+		if (in_array(strtoupper((string) $currency), $zeroDecimal, true)) {
+			return (float) $minor;
+		}
+		return ((float) $minor) / 100;
+	}
+
+}

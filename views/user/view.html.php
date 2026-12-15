@@ -1,0 +1,239 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+class ConfigboxViewUser extends KenedoView {
+
+	public $component = 'com_configbox';
+	public $controllerName = 'user';
+
+	/**
+	 * @var string HTML attributes for the view (contains URLs for loading various sub views)
+	 */
+	public $viewAttributes;
+
+	/**
+	 * @var ConfigboxUserData Customer data record
+	 * @see ConfigboxUserHelper::getUser
+	 */
+	public $customer;
+
+	/**
+	 * @var object[] Order records that belong to the current user
+	 * @see ConfigboxModelOrderrecord::getOrderrecord
+	 */
+	public $orderRecords;
+
+	/**
+	 * @var boolean Indicates if the current user has a temporary account (hasn't been registered yet)
+	 */
+	public $isTemporaryAccount;
+
+	/** @var object[] The customer's connected AI assistants (their API tokens), newest first. */
+	public $apiConnections = array();
+
+	/** @var string The customer's own agent activity, rendered (ConfigboxViewAccountagentactivity); empty for a visitor */
+	public $apiActivity = '';
+
+	/** @var string Where the "turn off" button posts. */
+	public $urlRevokeToken = '';
+
+	/**
+	 * @var boolean True when a registered customer is signed in. A visitor always has a ConfigBox
+	 * user record (a temporary one is created on sight), so "has an account" is not the same thing.
+	 */
+	public $isLoggedIn;
+
+	/**
+	 * @var string "Signed in as <name>" with Log out (ConfigboxUserHelper::getSignedInBarHtml()) - the sign-in
+	 * page shows it to somebody who is signed in already. Empty for everybody else.
+	 */
+	public $signedInBarHtml = '';
+
+	/**
+	 * @var string The URL of the page currently being displayed.
+	 *
+	 * Forms in this view post here instead of to a routed URL. A routed URL resolves to whichever
+	 * menu item the platform picked for this view, and that menu item may be restricted to logged-in
+	 * users — which makes the login form post to a page a guest is not allowed to open. The platform
+	 * then answers with its own login screen, so a login that actually succeeded looks like it
+	 * failed. The page the visitor is looking at is reachable by definition.
+	 */
+	public $urlSelf;
+
+	/**
+	 * @var string $customerFormHtml
+	 * @see ConfigboxViewCustomerform
+	 */
+	public $customerFormHtml;
+
+	/**
+	 * @var string $urlCustomerAccount SEF-URL to customer account page
+	 */
+	public $urlCustomerAccount;
+
+	/**
+	 * @var string SEF URL to customer edit form
+	 */
+	public $urlEditForm;
+
+	/**
+	 * @var string $urlPasswordReset The URL comes from the platform method
+	 * @see InterfaceKenedoPlatform::getPasswordResetLink
+	 */
+	public $urlPasswordReset;
+
+
+	/** @var bool Whether the sign-in form is rendered for the modal (no page heading, a close button) */
+	public $loginInModal = false;
+
+	/** @var string Where to go after signing in - an address of this site, '' for the default */
+	public $loginReturnUrl = '';
+
+	/** @var string Where loginUser is posted */
+	public $urlLoginTask = '';
+
+	/** @var string Where "Forgot your password?" leads ('' = ConfigBox's own code-by-e-mail panel) */
+	public $urlPasswordResetPage = '';
+
+	/** @var bool Whether "Keep me signed in" is offered */
+	public $offerRemember = false;
+
+	/** @var array[] Ways to an account (ConfigboxLoginHelper::getRegisterLinks()) */
+	public $registerLinks = array();
+
+	/** @var array[] Where a signed-in customer can go (ConfigboxLoginHelper::getAreaLinks()) */
+	public $areaLinks = array();
+
+	/** @var string The signed-in customer's name */
+	public $signedInName = '';
+
+	/** @var string The data-msg-* attributes of the form (ConfigboxFormIssuesHelper) */
+	public $loginFormAttributes = '';
+
+	/** @var bool Whether "Sign in with a passkey" is offered (the platform has passkeys) */
+	public $offerPasskeySignIn = false;
+
+	/**
+	 * @return NULL
+	 */
+	function getDefaultModel() {
+		return NULL;
+	}
+
+	function getStyleSheetUrls() {
+		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/login.css';
+		return $urls;
+	}
+
+	/**
+	 * What the sign-in form needs (views/user/tmpl/loginform.php) - on the sign-in page and in the
+	 * sign-in modal. Kept apart from prepareTemplateVars(), which loads the whole account page.
+	 *
+	 * @param string $returnUrl Where to go after signing in (checked: only addresses of this site)
+	 * @param bool $inModal
+	 */
+	function prepareLoginForm($returnUrl, $inModal) {
+
+		$this->loginInModal = (bool) $inModal;
+		$this->loginReturnUrl = ConfigboxLoginHelper::toSafeReturnUrl($returnUrl);
+		$this->urlLoginTask = KLink::getRoute('index.php?option=com_configbox&controller=user&task=loginUser&output_mode=view_only', false);
+		$this->offerRemember = ConfigboxLoginHelper::supportsRememberedLogin();
+		$this->offerPasskeySignIn = ConfigboxAccountSecurity::supportsPasskeys();
+		$this->isLoggedIn = ConfigboxUserHelper::isSignedInCustomer();
+		$this->registerLinks = $this->isLoggedIn ? array() : ConfigboxLoginHelper::getRegisterLinks();
+		$this->areaLinks = $this->isLoggedIn ? ConfigboxLoginHelper::getAreaLinks() : array();
+		$this->signedInName = $this->isLoggedIn ? ConfigboxLoginHelper::getSignedInName() : '';
+		$this->signedInBarHtml = $this->isLoggedIn ? ConfigboxUserHelper::getSignedInBarHtml() : '';
+		$this->loginFormAttributes = ConfigboxFormIssuesHelper::getFormAttributes(array(
+			'required' => KText::_('LOGIN_FIELD_REQUIRED', 'Please fill in this field.'),
+			'email' => KText::_('LOGIN_EMAIL_INVALID', 'That e-mail address does not look right.'),
+		));
+
+	}
+
+
+	function getJsInitCallsOnce() {
+
+		$calls = parent::getJsInitCallsOnce();
+		$calls[] = 'configbox/user::initUserPage';
+		$calls[] = 'configbox/signout::initSignOut';
+		$calls[] = 'configbox/loginForm::initLoginForms';
+
+		return $calls;
+	}
+
+	function prepareTemplateVars() {
+
+		if (ConfigboxUserHelper::getUserId() == 0) {
+			$userId = ConfigboxUserHelper::createNewUser();
+			ConfigboxUserHelper::setUserId($userId);
+		}
+
+		$view = KenedoView::getView('ConfigboxViewCustomerform');
+		$view->setFormType('profile');
+		$view->prepareTemplateVars();
+		$this->customerFormHtml = $view->getViewOutput('default');
+
+		$this->urlCustomerAccount = KLink::getRoute('index.php?option=com_configbox&view=user');
+		$this->urlEditForm = KLink::getRoute('index.php?view=user&layout=editprofile', true);
+
+		$customer = ConfigboxUserHelper::getUser();
+		$this->customer = $customer;
+		$this->isTemporaryAccount = (empty($customer->id) || $customer->is_temporary == 1);
+		// Signed in for the host AND for ConfigBox - the same answer the host's own account control
+		// and the areas give.
+		$this->isLoggedIn = ConfigboxUserHelper::isSignedInCustomer();
+
+		// "Signed in as <name>" with Log out, for the page that says the visitor is signed in already.
+		$this->signedInBarHtml = ($this->isLoggedIn) ? ConfigboxUserHelper::getSignedInBarHtml() : '';
+
+		$this->urlSelf = (!empty($_SERVER['REQUEST_URI'])) ? $_SERVER['REQUEST_URI'] : $this->urlCustomerAccount;
+
+		$orderModel  	= KenedoModel::getModel('ConfigboxModelOrderrecord');
+		$ordersModel  	= KenedoModel::getModel('ConfigboxModelOrders');
+
+		$orderRecords = $ordersModel->getUserOrders();
+		$orderStatuses = $orderModel->getOrderStatuses();
+
+		$orderPageStatuses = array(2,3,4,5,6,7,11,13,14);
+		
+		foreach ($orderRecords as $orderRecord) {
+			$orderRecord->statusString = $orderStatuses[$orderRecord->status]->title;
+			$orderRecord->toUserOrders = (in_array($orderRecord->status,$orderPageStatuses));
+		}
+
+		$this->orderRecords = $orderRecords;
+
+		// Connected AI assistants and what they have been doing. Only for a real, signed-in customer:
+		// a guest has a temporary user that owns no tokens, and rendering an empty "connected apps"
+		// panel to someone who cannot have any is just noise.
+		$this->apiConnections = array();
+		$this->apiActivity    = '';
+
+		$currentUser = ConfigboxUserHelper::getUser();
+
+		if ($currentUser && (int) $currentUser->is_temporary === 0) {
+			$customerId = (int) ConfigboxUserHelper::getUserId();
+			$this->apiConnections = ConfigboxApiActivityHelper::getConnectionsForCustomer($customerId);
+			// What they did: the customer's own part of the agent activity log, as a block.
+			$this->apiActivity    = ConfigboxViewAccountagentactivity::getPanelHtml(false);
+			$this->urlRevokeToken = KLink::getRoute('index.php?option=com_configbox&controller=user&task=revokeApiToken', false);
+		}
+
+		$attributes = array(
+			'data-url-after-store' => KLink::getRoute('index.php?option=com_configbox&view=user'),
+		);
+
+		$viewAttributes = array();
+		foreach ($attributes as $key=>$value) {
+			$viewAttributes[] = $key . '="'.hsc($value).'"';
+		}
+		$this->viewAttributes = implode(' ', $viewAttributes);
+
+		// The sign-in page (layout login) - and the account page has the same values at hand.
+		$this->prepareLoginForm(KRequest::getString('return_success', ''), false);
+
+	}
+}

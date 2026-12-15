@@ -1,0 +1,122 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/product-media.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one product-media record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "alt": {
+            "description": "Alternative text — What the item shows, for screen readers, search engines and agents. Falls back to the title, then the product title. Write one language per key, in the flat form `alt_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 141,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "embed_url": {
+            "description": "Embed address — An https address shown in a sandboxed frame (for example https://player.vimeo.com/video/76979871). Loaded only when the visitor presses play.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "media_type": {
+                    "in": [
+                        "embed"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "media_type": {
+            "default": "image",
+            "description": "Kind — `image` (an uploaded picture), `video` (an uploaded video file), `youtube` (a YouTube video by id) or `embed` (an https page shown in a frame, e.g. a Vimeo player). Decides which of file, youtube_id and embed_url apply.",
+            "enum": [
+                "embed",
+                "image",
+                "video",
+                "youtube"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ordering": {
+            "description": "Position — Position in the slideshow, ascending. The product image is always shown first.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product whose slideshow this item belongs to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "published": {
+            "default": 1,
+            "description": "Published — Whether the item is shown in the storefront slideshow and handed to agents.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Title — Caption shown below the slide. Optional. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 140,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "youtube_id": {
+            "description": "YouTube video id — The 11-character YouTube video id. Any YouTube address sent here (watch, share, shorts, embed) is reduced to the id on save.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "media_type": {
+                    "in": [
+                        "youtube"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": {
+        "^alt_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `alt`, in the flat form an admin form posts. Equivalent to a key inside `alt`, and takes precedence over it.",
+            "x-configbox-derived-from": "alt"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "required": [
+        "media_type",
+        "product_id"
+    ],
+    "title": "product-media (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-media",
+        "kind": "write",
+        "notWritable": {
+            "file": "file — the property writes this column itself from the uploaded file; a value sent here is replaced before storage",
+            "poster": "file — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/product-media.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

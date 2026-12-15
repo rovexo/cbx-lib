@@ -1,0 +1,116 @@
+{
+    "arguments": {
+        "cart_position_id": 6193
+    },
+    "answer": {
+        "cartPositionId": 6194,
+        "sourceCartPositionId": 6193,
+        "productId": 1,
+        "pageId": 1,
+        "configuratorUrl": "https://shop.example.com/en/products/workbench/configuration.html",
+        "configuration": {
+            "cartPositionId": 6194,
+            "productId": 1,
+            "cartId": 5857,
+            "quantity": 1,
+            "finished": false,
+            "selections": [
+                {
+                    "questionId": 1,
+                    "questionTitle": "Base model",
+                    "type": "radiobuttons",
+                    "pageId": 1,
+                    "selection": "1",
+                    "outputValue": "Workbench, two drawers",
+                    "price": {
+                        "net": "0.00",
+                        "gross": "0.00",
+                        "tax": "0.00",
+                        "currency": "EUR",
+                        "formatted": "€ 0.00"
+                    }
+                },
+                {
+                    "questionId": 2,
+                    "questionTitle": "Frame",
+                    "type": "radiobuttons",
+                    "pageId": 1,
+                    "selection": "3",
+                    "outputValue": "Steel, 40 mm",
+                    "price": {
+                        "net": "0.00",
+                        "gross": "0.00",
+                        "tax": "0.00",
+                        "currency": "EUR",
+                        "formatted": "€ 0.00"
+                    }
+                },
+                {
+                    "questionId": 3,
+                    "questionTitle": "Surface",
+                    "type": "radiobuttons",
+                    "pageId": 1,
+                    "selection": "5",
+                    "outputValue": "Oiled beech",
+                    "price": {
+                        "net": "0.00",
+                        "gross": "0.00",
+                        "tax": "0.00",
+                        "currency": "EUR",
+                        "formatted": "€ 0.00"
+                    }
+                },
+                {
+                    "questionId": 4,
+                    "questionTitle": "Width",
+                    "type": "dropdown",
+                    "pageId": 1,
+                    "selection": "9",
+                    "outputValue": "1,400 mm",
+                    "price": {
+                        "net": "0.00",
+                        "gross": "0.00",
+                        "tax": "0.00",
+                        "currency": "EUR",
+                        "formatted": "€ 0.00"
+                    }
+                },
+                {
+                    "questionId": 5,
+                    "questionTitle": "Delivery",
+                    "type": "radiobuttons",
+                    "pageId": 1,
+                    "selection": "11",
+                    "outputValue": "Flat-packed",
+                    "price": {
+                        "net": "0.00",
+                        "gross": "0.00",
+                        "tax": "0.00",
+                        "currency": "EUR",
+                        "formatted": "€ 0.00"
+                    }
+                }
+            ],
+            "openQuestions": [],
+            "complete": true,
+            "price": {
+                "quantity": 1,
+                "perItem": {
+                    "net": "1400.00",
+                    "gross": "1666.00",
+                    "tax": "266.00",
+                    "currency": "EUR",
+                    "formatted": "€ 1,400.00"
+                },
+                "total": {
+                    "net": "1400.00",
+                    "gross": "1666.00",
+                    "tax": "266.00",
+                    "currency": "EUR",
+                    "formatted": "€ 1,400.00"
+                }
+            }
+        },
+        "note": "The copy is a new configuration that is NOT in the cart yet: change it with cbx_shop_set_selection, then cbx_shop_add_to_cart. cbx_shop_get_product lists every question of the product with its answers."
+    }
+}

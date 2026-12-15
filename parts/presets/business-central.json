@@ -1,0 +1,26 @@
+{
+  "title": "Microsoft Dynamics 365 Business Central",
+  "untested": true,
+  "notes": "OData v4 items API. Register an app in Entra ID with API.ReadWrite.All application permission, grant it in Business Central, and put the tenant id into the token URL. The company id goes into the endpoint URL.",
+  "settings": {
+    "url": "https://api.businesscentral.dynamics.com/v2.0/{tenant}/production/api/v2.0/companies({companyId})/items",
+    "method": "GET",
+    "query_template": "$top={limit}&$skip={offset}&{since_filter}",
+    "auth_type": "oauth2_client",
+    "oauth_token_url": "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
+    "oauth_scope": "https://api.businesscentral.dynamics.com/.default",
+    "pagination": "next_link",
+    "next_link_path": "@odata.nextLink",
+    "page_size": "100",
+    "since_filter": "$filter=lastModifiedDateTime gt {since}",
+    "since_format": "iso8601_z",
+    "list_path": "value",
+    "map_part_number": "number",
+    "map_title": "displayName",
+    "map_external_id": "id",
+    "map_unit": "baseUnitOfMeasureCode",
+    "map_unit_cost": "unitCost",
+    "status_mode": "inverted",
+    "status_path": "blocked"
+  }
+}

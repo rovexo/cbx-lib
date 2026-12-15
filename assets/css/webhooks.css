@@ -1,0 +1,83 @@
+/* Webhooks: the events checkbox groups on the form, the action buttons */
+
+.cb-content .cb-field.property-name-events,
+.cb-content .cb-field.property-name-deliveries,
+.cb-content .cb-field.property-name-url,
+.cb-content .view-adminwebhook .cb-field.property-name-secret,
+.cb-content .cb-field.property-name-payload {
+	width: 100%;
+}
+
+.cb-webhook-events {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(calc(18 * var(--cbx-rem, 1rem)), 1fr));
+	gap: calc(0.75 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-webhook-events-group-title {
+	font-weight: 600;
+	margin-bottom: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-webhook-events .form-check {
+	margin-bottom: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-webhook-event-key {
+	font-size: 0.8em;
+	margin-left: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-webhook-actions {
+	display: flex;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+	margin-bottom: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-webhook-actions .cb-busy-label {
+	display: none;
+}
+
+.cb-webhook-actions .cb-busy .cb-idle {
+	display: none;
+}
+
+.cb-webhook-actions .cb-busy .cb-busy-label {
+	display: inline;
+}
+
+.cb-webhook-event-chip {
+	display: inline-block;
+	font-size: 0.8em;
+	margin: 0 calc(0.25 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem)) 0;
+	white-space: nowrap;
+}
+
+/* Customer webhooks (views/admincustomerwebhooks): the events as quiet chips, in both schemes. */
+.cb-customer-webhook-chip {
+	font-weight: 500;
+	color: var(--cb-text);
+	background: var(--cb-surface-2);
+	border: 1px solid var(--cb-border);
+}
+
+.cb-customer-webhooks-intro {
+	max-width: calc(60 * var(--cbx-rem, 1rem));
+}
+
+.cb-customer-webhook-url code {
+	overflow-wrap: anywhere;
+	color: var(--cb-text);
+}
+
+.cb-customer-webhooks .trigger-customer-webhook .cb-busy-label {
+	display: none;
+}
+
+.cb-customer-webhooks .trigger-customer-webhook.cb-busy .cb-idle {
+	display: none;
+}
+
+.cb-customer-webhooks .trigger-customer-webhook.cb-busy .cb-busy-label {
+	display: inline;
+}

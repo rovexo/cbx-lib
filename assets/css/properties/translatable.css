@@ -1,0 +1,80 @@
+/*
+ * Property-specific CSS for the Kenedo "translatable" property type.
+ * Declared by KenedoPropertyTranslatable::getStyleSheetUrls(); loaded only for views that contain a translatable
+ * property (full page load + XHR view injection). All rules are scoped under .cb-content (anti-bleed).
+ */
+
+.cb-content .property-type-translatable .property-label {
+	display:none;
+}
+
+.cb-content .property-type-translatable.cb-using-editors .property-label {
+	display:block;
+	margin-top: 0;
+	margin-bottom: 10px;
+}
+
+.cb-content .property-type-translatable .cb-translations .cb-translation {
+	display:unset;
+}
+
+.cb-content .property-type-translatable .cb-translations .cb-translation-label {
+	float:none;
+	display:block;
+	margin:0 0 4px;
+	padding:0;
+	font-weight:bold;
+	font-size:inherit;
+	width:unset;
+}
+
+.cb-content .property-type-translatable .cb-translations .cb-translation-label .kenedo-popup {
+	font-weight:normal;
+}
+
+.cb-content .property-type-translatable .cb-translation {
+	margin-bottom:10px;
+}
+
+.cb-content .property-type-translatable .cb-lang-switchers .cb-lang-switcher {
+	display:inline-block;
+	padding:5px 10px;
+	background:var(--cb-surface-3);
+	border:1px solid var(--cb-border-strong);
+	border-bottom:none;
+	cursor:pointer;
+	color:var(--cb-text-strong);
+	clear:none;
+	float:none;
+	margin:0;
+	min-width:0;
+}
+
+.cb-content .property-type-translatable .cb-lang-switchers .cb-lang-switcher.active {
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	padding-top:6px;
+	box-shadow:none;
+}
+
+.cb-content .property-type-translatable .cb-translations.cb-translations--textarea {
+	border:none;
+}
+
+.cb-content .property-type-translatable.required .property-label:after {
+	content:'';
+	color:var(--cb-required);
+}
+
+.cb-content .property-type-translatable.required .cb-translation-label {
+	color:var(--cb-required);
+}
+
+.cb-content .property-type-translatable.required .cb-translation-label .kenedo-popup {
+	color:var(--cb-text);
+}
+
+.cb-content .property-type-translatable.required .cb-translation-label:after {
+	content:'*';
+	color:var(--cb-required);
+}

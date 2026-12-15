@@ -1,0 +1,76 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/chat-recommendation-evidence.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one chat-recommendation-evidence record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "conversation_id": {
+            "description": "Conversation — The journal row, while it still exists - NULL once retention pruning deleted it. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-conversation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json"
+            }
+        },
+        "conversation_ref": {
+            "description": "Conversation reference — The CADV-… id - durable even after the conversation is retention-pruned.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "created_at": {
+            "description": "Created at — When the evidence was attached.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "note": {
+            "description": "Note — What this conversation showed, in the analysis's words.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "quote": {
+            "description": "Visitor quote — What the visitor actually said, captured when the evidence was attached.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "recommendation_id": {
+            "description": "Recommendation — The recommendation this conversation backs.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-recommendation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-recommendation.json"
+            }
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "conversation_ref",
+        "recommendation_id"
+    ],
+    "title": "chat-recommendation-evidence (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-recommendation-evidence",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/chat-recommendation-evidence.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

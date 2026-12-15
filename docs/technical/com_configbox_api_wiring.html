@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConfigBox — how the APIs are wired</title>
+<style>
+/* -------------------------------------------------------------------------------------------
+   Same visual family as the generated API reference: warm paper, cool ink, hairline rules,
+   serif headings against a sans body, monospace for every identifier. Colour is spent on the
+   five surfaces and nothing else, because the surfaces are what the diagram is about.
+   ------------------------------------------------------------------------------------------- */
+:root{
+  --paper:#FCFCFA; --surface:#F4F4F0; --ink:#14171B; --muted:#69707A;
+  --rule:#E4E5E1; --rule-strong:#CFD1CC; --accent:#2A4A7F; --code-bg:#F0F0EC;
+  --s-admin:#8A5A12; --s-store:#1F7A4C; --s-http:#2A4A7F; --s-mcp:#5B3E8E; --s-cli:#455A64;
+  --shared:#0F766E;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#101317; --surface:#171B21; --ink:#E8EBEF; --muted:#99A2AD;
+    --rule:#232830; --rule-strong:#333B45; --accent:#8FB3E8; --code-bg:#1B2027;
+    --s-admin:#D9A441; --s-store:#4ECB86; --s-http:#7FA8E0; --s-mcp:#B79CE6; --s-cli:#90A4AE;
+    --shared:#5EEAD4;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#101317; --surface:#171B21; --ink:#E8EBEF; --muted:#99A2AD;
+  --rule:#232830; --rule-strong:#333B45; --accent:#8FB3E8; --code-bg:#1B2027;
+  --s-admin:#D9A441; --s-store:#4ECB86; --s-http:#7FA8E0; --s-mcp:#B79CE6; --s-cli:#90A4AE;
+  --shared:#5EEAD4;
+}
+:root[data-theme="light"]{
+  --paper:#FCFCFA; --surface:#F4F4F0; --ink:#14171B; --muted:#69707A;
+  --rule:#E4E5E1; --rule-strong:#CFD1CC; --accent:#2A4A7F; --code-bg:#F0F0EC;
+  --s-admin:#8A5A12; --s-store:#1F7A4C; --s-http:#2A4A7F; --s-mcp:#5B3E8E; --s-cli:#455A64;
+  --shared:#0F766E;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+body{
+  margin:0; padding:38px 28px 110px; background:var(--paper); color:var(--ink);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.wrap{max-width:1120px;margin:0 auto}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;
+  background:var(--code-bg);padding:.12em .38em;border-radius:3px}
+a{color:var(--accent)}
+h1{font-family:ui-serif,Georgia,"Times New Roman",serif;font-size:31px;font-weight:600;
+  letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lede{font-size:17px;color:var(--muted);margin:0 0 6px;max-width:66ch;text-wrap:balance}
+.note{font-size:13.5px;color:var(--muted);margin:0 0 34px;max-width:74ch}
+h2{font-family:ui-serif,Georgia,"Times New Roman",serif;font-size:21px;font-weight:600;
+  margin:52px 0 6px;letter-spacing:-.01em;padding-top:20px;border-top:2px solid var(--rule-strong)}
+h2:first-of-type{border-top:0;padding-top:0}
+h2+p{margin:0 0 20px;color:var(--muted);max-width:72ch}
+
+/* ---- the diagram ------------------------------------------------------------------------ */
+.diagram{overflow-x:auto;padding-bottom:6px}
+.stage{min-width:860px}
+.lanes{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.lane{
+  border:1px solid var(--rule-strong);border-top:3px solid var(--c);border-radius:4px;
+  background:var(--surface);padding:12px 13px 13px;display:flex;flex-direction:column;gap:7px;
+}
+.lane .who{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--c)}
+.lane .entry{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+  color:var(--ink);word-break:break-all;line-height:1.45}
+.lane .adds{font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+.auth{
+  align-self:flex-start;font-size:10px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;
+  padding:2px 7px;border-radius:2px;color:var(--muted);border:1px solid var(--rule-strong);
+}
+.auth-token{border-style:solid;color:var(--s-http);border-color:var(--s-http)}
+.auth-session{border-style:dashed}
+.auth-none{border-style:dotted}
+
+/* funnel: five stems, one bus, one trunk */
+.stems{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;height:20px}
+.stems span{border-left:2px solid var(--rule-strong);margin-left:50%;height:100%}
+.bus{height:0;border-top:2px solid var(--rule-strong);margin:0 10%}
+.trunk{height:22px;border-left:2px solid var(--rule-strong);margin-left:50%}
+.trunk.short{height:16px}
+
+.band{
+  border:1px solid var(--rule-strong);border-radius:4px;background:var(--surface);
+  padding:14px 16px;
+}
+.band.shared{border-left:4px solid var(--shared)}
+.band h3{margin:0 0 4px;font-size:15px;font-weight:650}
+.band .sub{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.pipeline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.step{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+  background:var(--paper);border:1px solid var(--rule);border-radius:3px;padding:3px 8px}
+.arrow{color:var(--muted)}
+
+.rule-callout{
+  margin:26px 0 0;padding:13px 16px;border:1px solid var(--rule-strong);border-left:4px solid var(--accent);
+  border-radius:4px;background:var(--surface);font-size:14px;max-width:78ch;
+}
+
+/* ---- tables ----------------------------------------------------------------------------- */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:560px}
+th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);
+  font-weight:700;border-bottom:1px solid var(--rule-strong);padding:7px 14px 7px 0;white-space:nowrap}
+td{padding:8px 14px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td:first-child{white-space:nowrap;font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:baseline}
+
+/* ---- generated chain -------------------------------------------------------------------- */
+.chain{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:center;
+  min-width:820px;font-size:12.5px}
+.node{border:1px solid var(--rule-strong);border-radius:4px;background:var(--surface);padding:11px 13px}
+.node strong{display:block;font-size:12.5px;margin-bottom:3px}
+.node ul{margin:4px 0 0;padding-left:16px;color:var(--muted);font-size:12px}
+.node li{margin:2px 0}
+.chev{color:var(--muted);font-size:19px;text-align:center}
+
+@media (max-width:760px){
+  body{padding:22px 15px 80px}
+  .chain{grid-template-columns:1fr}
+  .chev{transform:rotate(90deg)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+<div class="wrap">
+
+<h1>ConfigBox — how the APIs are wired</h1>
+<p class="lede">Five ways in. One pipeline. Knowing where the line falls is most of what you need to
+reason about any of them.</p>
+<p class="note">Companion to <code>com_configbox_api_surfaces.md</code>, which says the same thing in
+prose and links to the detail for each surface.</p>
+
+<h2>The wiring</h2>
+<p>Above the shared layer, each surface owns its own edge. Below it, they are the same code — not
+merely the same behaviour.</p>
+
+<div class="diagram"><div class="stage">
+
+  <div class="lanes">
+    <div class="lane" style="--c:var(--s-admin)">
+      <span class="who">Browser · admin</span>
+      <span class="entry">index.php?option=com_configbox<br>&amp;controller=admin*&amp;task=store</span>
+      <span class="auth auth-session">session + core.manage</span>
+      <span class="adds">Reads the form post, renders or answers JSON.</span>
+    </div>
+    <div class="lane" style="--c:var(--s-store)">
+      <span class="who">Browser · storefront</span>
+      <span class="entry">/cbx-api/configuratorpage/setSelection<br>/cbx-api/cart/getCart</span>
+      <span class="auth auth-session">session cookie</span>
+      <span class="adds">Session-scoped cart and configuration. No permission model.</span>
+    </div>
+    <div class="lane" style="--c:var(--s-http)">
+      <span class="who">HTTP API</span>
+      <span class="entry">/cbx-api/v1/{entity}<br>/cbx-api/v1/{entity}/{id}</span>
+      <span class="auth auth-token">bearer + scope</span>
+      <span class="adds">Status codes, RFC 9457 problem bodies.</span>
+    </div>
+    <div class="lane" style="--c:var(--s-mcp)">
+      <span class="who">MCP · stdio</span>
+      <span class="entry">configbox:mcp<br>tools/call → cbx_update_entity</span>
+      <span class="auth auth-none">none — shell access</span>
+      <span class="adds">Narrower writable set, <code>--read-only</code>, prose errors.</span>
+    </div>
+    <div class="lane" style="--c:var(--s-cli)">
+      <span class="who">CLI</span>
+      <span class="entry">configbox:run-task<br>configbox:migrate · :token:mint</span>
+      <span class="auth auth-none">none — shell access</span>
+      <span class="adds">Argument parsing, exit codes.</span>
+    </div>
+  </div>
+
+  <div class="stems"><span></span><span></span><span></span><span></span><span></span></div>
+  <div class="bus"></div>
+  <div class="trunk"></div>
+
+  <div class="band">
+    <h3>Controllers</h3>
+    <p class="sub">Each surface's own entry class. <code>KenedoController::store()</code> serves both
+      browser lanes <em>and</em> <code>configbox:run-task</code>; <code>ConfigboxControllerApiv1</code>
+      serves HTTP; <code>ConfigboxMcpHelper</code> serves the tools.</p>
+    <div class="pipeline">
+      <span class="step">isAuthorized()</span><span class="arrow">→</span>
+      <span class="step">read the request</span><span class="arrow">→</span>
+      <span class="step">build $data</span>
+    </div>
+  </div>
+
+  <div class="trunk short"></div>
+
+  <div class="band shared">
+    <h3>ConfigboxEntityApiHelper — the shared layer</h3>
+    <p class="sub">The entity registry, and the write pipeline. No authorization lives here, on
+      purpose: a gate would break the shell-access callers while adding nothing to the HTTP one.</p>
+    <div class="pipeline">
+      <span class="step">getEntityModels()</span><span class="arrow">·</span>
+      <span class="step">assertKnownFields()</span><span class="arrow">·</span>
+      <span class="step">encodeRuleFields()</span><span class="arrow">·</span>
+      <span class="step">buildDataFromFields()</span><span class="arrow">·</span>
+      <span class="step">runStorePipeline()</span>
+    </div>
+  </div>
+
+  <div class="trunk short"></div>
+
+  <div class="band">
+    <h3>KenedoModel</h3>
+    <p class="sub">The order is not arbitrary. <code>isInsert()</code> is asked after
+      <code>prepareForStorage()</code> (a property may fill the table key there) and before
+      <code>store()</code> (which sets it on the way out) — the only window where the answer is right.</p>
+    <div class="pipeline">
+      <span class="step">prepareForStorage</span><span class="arrow">→</span>
+      <span class="step">isInsert</span><span class="arrow">→</span>
+      <span class="step">validateData</span><span class="arrow">→</span>
+      <span class="step">store</span><span class="arrow">→</span>
+      <span class="step">afterStore</span>
+    </div>
+  </div>
+
+</div></div>
+
+<div class="rule-callout">
+  <strong>The rule that keeps it one system:</strong> a surface may <em>translate</em> (a status, a
+  message, an argument) and may <em>refuse</em> (auth, a policy). It may not <em>re-implement</em>.
+  If you find yourself making the same fix twice, one of the two places is wrong.
+</div>
+
+<h2>Authorization, compared</h2>
+<p>The four models are genuinely different, and the differences are deliberate rather than accidental
+— except one, noted below.</p>
+
+<div class="tbl-wrap">
+<table>
+  <thead><tr><th>Surface</th><th>Check</th><th>Why that one</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><span class="dot" style="background:var(--s-admin)"></span>Browser · admin</td>
+      <td>Host session, then <code>core.manage</code></td>
+      <td>There is no global gate — <strong>every task authorizes itself</strong>, so a missing call is silent.</td>
+    </tr>
+    <tr>
+      <td><span class="dot" style="background:var(--s-store)"></span>Browser · storefront</td>
+      <td>Session ownership only</td>
+      <td>A foreign cart position answers <code>404</code>, not <code>403</code> — "it exists but is not yours" is a way to count the store's carts.</td>
+    </tr>
+    <tr>
+      <td><span class="dot" style="background:var(--s-http)"></span>HTTP API</td>
+      <td>Bearer token + <code>read</code>/<code>write</code> scope</td>
+      <td>Insufficient scope is <code>403</code>, not <code>401</code>: the caller is authenticated, and retrying the same credentials will never help.</td>
+    </tr>
+    <tr>
+      <td><span class="dot" style="background:var(--s-mcp)"></span>MCP</td>
+      <td>None</td>
+      <td>The trust boundary is shell access. Whoever can start the server can already read the database and edit the files.</td>
+    </tr>
+    <tr>
+      <td><span class="dot" style="background:var(--s-cli)"></span>CLI</td>
+      <td>None</td>
+      <td>Same boundary, same reasoning — every <code>configbox:*</code> command assumes it.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="rule-callout">
+  <strong>One incoherence, recorded rather than hidden.</strong> <code>configbox:run-task</code>
+  reaches admin controllers, which ask the <em>platform</em> for <code>core.manage</code> — and in CLI
+  there is no host session user, so those tasks are refused however <code>--user</code> is set. MCP,
+  with the same shell-access boundary, writes freely. Nobody decided admin CRUD should be harder from
+  <code>run-task</code> than from MCP; it falls out of <code>isAuthorized()</code> consulting a host
+  that has no CLI concept of a user.
+</div>
+
+<h2>What every surface answers</h2>
+<p>The HTTP status carries the outcome; there is deliberately no <code>success</code> field. MCP is
+the one exception, and only at its own boundary — a JSON-RPC tool result has no status code and no
+field slot, so the typed exceptions are flattened back to prose there.</p>
+
+<div class="tbl-wrap">
+<table>
+  <thead><tr><th>Thrown</th><th>Means</th><th>HTTP</th><th>MCP</th></tr></thead>
+  <tbody>
+    <tr><td><code>KenedoValidationException</code></td><td>the caller's data was refused</td><td>422 + <code>validationIssues</code></td><td>"This question is not valid. …"</td></tr>
+    <tr><td><code>KenedoNotFoundException</code></td><td>no such entity or record</td><td>404</td><td>"No question found with id 26037."</td></tr>
+    <tr><td><code>KenedoSystemException</code></td><td>something broke on our side</td><td>500 + log identifier</td><td>"Could not store this question. …"</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Where the descriptions come from</h2>
+<p>One source describes every surface's data. A property definition feeds the type generator, which
+writes the committed artifacts, from which the API description is assembled.</p>
+
+<div class="diagram"><div class="chain">
+  <div class="node">
+    <strong>Property definitions</strong>
+    <ul>
+      <li><code>label</code> / <code>tooltip</code> — for the operator</li>
+      <li><code>apiTitle</code> / <code>apiDescription</code> — for a developer</li>
+    </ul>
+  </div>
+  <div class="chev">›</div>
+  <div class="node">
+    <strong>ConfigboxTypeGenerator</strong>
+    <ul>
+      <li><code>generated/records/*.php</code></li>
+      <li><code>generated/schemas/read|write/</code></li>
+      <li><code>generated/js/records.d.ts</code></li>
+    </ul>
+  </div>
+  <div class="chev">›</div>
+  <div class="node">
+    <strong>ConfigboxOpenApiHelper</strong>
+    <ul>
+      <li><code>openapi.json</code> — schemas inlined</li>
+      <li><code>*.postman_collection.json</code></li>
+      <li><code>api-reference.html</code></li>
+    </ul>
+  </div>
+</div></div>
+
+<p class="note" style="margin-top:16px"><code>configbox:generate-types</code> writes the first group;
+<code>configbox:api:export</code> writes the second. Both are committed artifacts. A property added
+without <code>apiTitle</code>/<code>apiDescription</code> and without a useful tooltip documents
+itself as a bare DDL type in four places at once — which is why
+<code>specs/api/api-description.spec.ts</code> fails when any field carries no description.</p>
+
+</div>
+</body></html>

@@ -1,0 +1,164 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/address.json",
+    "title": "Address",
+    "description": "A postal address of a party - for billing, delivery or both. Documents keep a frozen copy; changing an address never rewrites a quote or order.",
+    "type": "object",
+    "required": [
+        "id",
+        "partyId",
+        "label",
+        "recipientName",
+        "organization",
+        "phone",
+        "email",
+        "line1",
+        "line2",
+        "postalCode",
+        "city",
+        "countryCode",
+        "subdivisionCode",
+        "taxId",
+        "taxIdType",
+        "taxIdValidationStatus",
+        "taxIdValidatedAt",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The address's id."
+        },
+        "partyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The party it belongs to."
+        },
+        "label": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "A name for it, e.g. Head office."
+        },
+        "recipientName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Who receives post there."
+        },
+        "organization": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Company line."
+        },
+        "phone": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Phone number for this address."
+        },
+        "email": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "E-mail address for this address."
+        },
+        "line1": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Street and number."
+        },
+        "line2": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Second address line."
+        },
+        "postalCode": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Postal code."
+        },
+        "city": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "City."
+        },
+        "countryCode": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "ISO 3166-1 alpha-2."
+        },
+        "subdivisionCode": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "ISO 3166-2 code of the state or province."
+        },
+        "taxId": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Tax / VAT number for documents to this address."
+        },
+        "taxIdType": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Which kind of number taxId is, e.g. eu_vat."
+        },
+        "taxIdValidationStatus": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "What a check of taxId said."
+        },
+        "taxIdValidatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When taxId was checked. ISO 8601, UTC."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was added. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

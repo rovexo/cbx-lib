@@ -1,0 +1,83 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/part-source.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one part-source record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_active": {
+            "default": 1,
+            "description": "Active — Whether the scheduled sync includes this source.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "last_sync_at": {
+            "description": "Last sync at — When the last sync finished, whatever its outcome.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "last_sync_message": {
+            "description": "Last sync message — What the last run reported - the counts, or the error.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "last_sync_status": {
+            "description": "Last sync status — `ok`, `failed`, or empty before the first run.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "source_key": {
+            "description": "Adapter key — The adapter that reads this source: `csv`, `rest`, `push` (filled from outside through POST /materials/parts), or a customization-added key. The adapter's own settings are posted as `ssetting_<adapter>_<field>`.",
+            "enum": [
+                "csv",
+                "push",
+                "rest"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "title": {
+            "description": "Title — How the source is named in the admin, e.g. \"Business Central, live\".",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "source_key",
+        "title"
+    ],
+    "title": "part-source (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "part-source",
+        "kind": "write",
+        "notWritable": {
+            "runs": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "settings": "partsourcesettings"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/part-source.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

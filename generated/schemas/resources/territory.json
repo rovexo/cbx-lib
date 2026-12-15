@@ -1,0 +1,59 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/territory.json",
+    "title": "Territory",
+    "description": "Where a sales partner sells: a country, or one region of it. Two partners may hold the same territory.",
+    "type": "object",
+    "required": [
+        "id",
+        "salesPartnerId",
+        "countryCode",
+        "regionCode",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The assignment's id."
+        },
+        "salesPartnerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The sales partner (a company id)."
+        },
+        "countryCode": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "ISO 3166-1 alpha-2."
+        },
+        "regionCode": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "ISO 3166-2 code of a state or province; empty for the whole country."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was assigned. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

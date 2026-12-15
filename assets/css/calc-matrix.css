@@ -1,0 +1,822 @@
+.cb-matrix-row-picker .kenedo-popup-content-inner,
+.cb-matrix-column-picker .kenedo-popup-content-inner {
+	overflow:auto;
+	max-height:500px
+}
+
+.view-admincalcmatrix {
+	padding:0px!important;
+	/* The fill of the row and column being edited, and the lighter one of those under the pointer */
+	--cb-matrix-cross: color-mix(in srgb, var(--cb-accent) 9%, var(--cb-surface));
+	--cb-matrix-cross-hover: color-mix(in srgb, var(--cb-accent) 5%, var(--cb-surface));
+	--cb-matrix-head-active: color-mix(in srgb, var(--cb-accent) 22%, var(--cb-surface-3));
+	--cb-matrix-head-hover: color-mix(in srgb, var(--cb-accent) 9%, var(--cb-surface-3));
+	--cb-matrix-cell-width: calc(5.25 * var(--cbx-rem, 1rem));
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * Toolbar above the grid
+ * ------------------------------------------------------------------------------------------------- */
+
+.view-admincalcmatrix .cb-matrix-toolbar {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(.5 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-admincalcmatrix .cb-matrix-toolbar .btn .fa {
+	margin-right:calc(.35 * var(--cbx-rem, 1rem));
+}
+
+.view-admincalcmatrix .cb-matrix-toggle-tools[aria-pressed="true"] {
+	color:var(--bs-btn-active-color, var(--cb-text-inverse));
+	background:var(--bs-btn-active-bg, var(--cb-text-muted));
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * Layout: the column axis label over the grid, the row axis label beside it, the add buttons at the
+ * two open edges. The grid's own column may shrink below the table's width, which is what lets a big
+ * matrix scroll INSIDE .cb-matrix-scroll rather than widen the page.
+ * ------------------------------------------------------------------------------------------------- */
+
+.view-admincalcmatrix .cb-matrix-wrapper {
+	display:grid;
+	grid-template-columns:minmax(calc(6 * var(--cbx-rem, 1rem)), max-content) minmax(0, max-content) auto;
+	grid-template-areas:
+		".   col    ."
+		"row table addcol"
+		".   addrow .";
+	align-items:start;
+	column-gap:calc(.75 * var(--cbx-rem, 1rem));
+	row-gap:calc(.5 * var(--cbx-rem, 1rem));
+	max-width:100%;
+	font-size:inherit;
+}
+
+.view-admincalcmatrix .cb-matrix-column-cell { grid-area:col; }
+.view-admincalcmatrix .cb-matrix-row-cell { grid-area:row; }
+.view-admincalcmatrix .cb-matrix-scroll { grid-area:table; }
+.view-admincalcmatrix .cb-matrix-add-column-cell { grid-area:addcol; }
+.view-admincalcmatrix .cb-matrix-add-row-cell { grid-area:addrow; }
+
+/* The axis labels at the table's edges */
+
+.view-admincalcmatrix .cb-matrix-axis-cell {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:baseline;
+	column-gap:calc(.5 * var(--cbx-rem, 1rem));
+	row-gap:calc(.15 * var(--cbx-rem, 1rem));
+	line-height:1.35;
+}
+
+.view-admincalcmatrix .cb-matrix-row-cell {
+	flex-direction:column;
+	align-items:flex-end;
+	text-align:right;
+	max-width:calc(9.5 * var(--cbx-rem, 1rem));
+	padding-top:calc(2.6 * var(--cbx-rem, 1rem));
+}
+
+.view-admincalcmatrix .cb-matrix-edge-label {
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-admincalcmatrix .cb-matrix-edge-label .cb-matrix-param-title {
+	font-weight:700;
+}
+
+.view-admincalcmatrix .cb-matrix-edge-arrow {
+	margin-left:calc(.3 * var(--cbx-rem, 1rem));
+	color:var(--cb-accent);
+	font-weight:700;
+}
+
+.view-admincalcmatrix .cb-matrix-axis-cell .kenedo-popup-trigger {
+	display:inline-block;
+}
+
+.view-admincalcmatrix .cb-matrix-column-cell .kenedo-popup-trigger-content,
+.view-admincalcmatrix .cb-matrix-row-cell .kenedo-popup-trigger-content {
+	color:var(--cb-accent);
+	cursor:pointer;
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
+}
+
+.view-admincalcmatrix .cb-matrix-edge-hints {
+	flex-basis:100%;
+	color:var(--cb-text-muted);
+	font-size:calc(.8125 * var(--cbx-rem, 1rem));
+}
+
+.view-admincalcmatrix .cb-matrix-row-cell .cb-matrix-edge-hints {
+	flex-basis:auto;
+}
+
+/* Which hint shows: answers when the axis is keyed on answers, the lookup mode's when it is a value on
+ * a scale, none when the axis is ignored. */
+.view-admincalcmatrix .cb-matrix-hint {
+	display:none;
+}
+
+.view-admincalcmatrix[data-column-kind="answers"] .cb-matrix-column-cell .cb-matrix-hint--answers,
+.view-admincalcmatrix[data-row-kind="answers"] .cb-matrix-row-cell .cb-matrix-hint--answers,
+.view-admincalcmatrix[data-column-kind="value"][data-lookup-mode="1"] .cb-matrix-column-cell .cb-matrix-hint--higher,
+.view-admincalcmatrix[data-row-kind="value"][data-lookup-mode="1"] .cb-matrix-row-cell .cb-matrix-hint--higher,
+.view-admincalcmatrix[data-column-kind="value"][data-lookup-mode="2"] .cb-matrix-column-cell .cb-matrix-hint--lower,
+.view-admincalcmatrix[data-row-kind="value"][data-lookup-mode="2"] .cb-matrix-row-cell .cb-matrix-hint--lower,
+.view-admincalcmatrix[data-column-kind="value"][data-lookup-mode="0"][data-round="0"] .cb-matrix-column-cell .cb-matrix-hint--exact,
+.view-admincalcmatrix[data-row-kind="value"][data-lookup-mode="0"][data-round="0"] .cb-matrix-row-cell .cb-matrix-hint--exact,
+.view-admincalcmatrix[data-column-kind="value"][data-lookup-mode="0"][data-round="1"] .cb-matrix-column-cell .cb-matrix-hint--rounded,
+.view-admincalcmatrix[data-row-kind="value"][data-lookup-mode="0"][data-round="1"] .cb-matrix-row-cell .cb-matrix-hint--rounded {
+	display:inline;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * The grid. Separate borders, not collapsed ones: collapsed borders stay behind when a sticky cell
+ * moves. Every sticky cell has an opaque fill, the corner sits above both sticky edges.
+ * ------------------------------------------------------------------------------------------------- */
+
+.view-admincalcmatrix .cb-matrix-scroll {
+	min-width:0;
+	max-width:100%;
+	max-height:min(70vh, calc(36 * var(--cbx-rem, 1rem)));
+	overflow:auto;
+	border:1px solid var(--cb-border-strong);
+	border-radius:var(--border-radius, calc(.25 * var(--cbx-rem, 1rem)));
+	background:var(--cb-surface);
+	overscroll-behavior:contain;
+}
+
+.view-admincalcmatrix .cb-matrix-table {
+	border-collapse:separate;
+	border-spacing:0;
+	position:relative;
+	margin:0;
+	font-variant-numeric:tabular-nums;
+}
+
+.view-admincalcmatrix .cb-matrix-table th,
+.view-admincalcmatrix .cb-matrix-table td {
+	border:0;
+	border-right:1px solid var(--cb-border);
+	border-bottom:1px solid var(--cb-border);
+	font-size:inherit;
+	padding:0;
+	white-space:nowrap;
+}
+
+.view-admincalcmatrix .cb-matrix-table tr > :last-child {
+	border-right:0;
+}
+
+.view-admincalcmatrix .cb-matrix-table tr:last-child > * {
+	border-bottom:0;
+}
+
+.view-admincalcmatrix .cb-matrix-table th {
+	background:var(--cb-surface-3);
+	color:var(--cb-text-strong);
+	text-align:right;
+	font-weight:600;
+}
+
+.view-admincalcmatrix .cb-matrix-table thead th {
+	position:sticky;
+	top:0;
+	z-index:2;
+	border-bottom:1px solid var(--cb-border-strong);
+}
+
+.view-admincalcmatrix .cb-matrix-table tbody th,
+.view-admincalcmatrix .cb-matrix-table thead th.cb-matrix-corner {
+	position:sticky;
+	left:0;
+	z-index:1;
+	border-right:1px solid var(--cb-border-strong);
+}
+
+.view-admincalcmatrix .cb-matrix-table thead th.cb-matrix-corner {
+	z-index:3;
+	padding:0 calc(.6 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	font-size:calc(.75 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	letter-spacing:.04em;
+	text-align:center;
+	cursor:help;
+}
+
+.view-admincalcmatrix .cb-matrix-table td {
+	background:var(--cb-surface);
+	text-align:right;
+}
+
+/* Zebra rows, light enough to sit under the hover and focus fills */
+.view-admincalcmatrix .cb-matrix-table tbody tr:nth-child(even) td {
+	background:var(--cb-surface-2);
+}
+
+/* The row and column of the cell being edited, and of the one under the pointer */
+.view-admincalcmatrix .cb-matrix-table tbody tr td.cb-matrix-hover {
+	background:var(--cb-matrix-cross-hover);
+}
+
+.view-admincalcmatrix .cb-matrix-table tbody tr td.cb-matrix-cross {
+	background:var(--cb-matrix-cross);
+}
+
+.view-admincalcmatrix .cb-matrix-table tr th.cb-matrix-hover {
+	background:var(--cb-matrix-head-hover);
+}
+
+.view-admincalcmatrix .cb-matrix-table tr th.cb-matrix-cross {
+	background:var(--cb-matrix-head-active);
+}
+
+.view-admincalcmatrix .cb-matrix-table td:focus-within {
+	box-shadow:inset 0 0 0 2px var(--cb-accent);
+}
+
+/* Value cells: right-aligned, tabular figures, room to breathe */
+.dragtable-drag-wrapper .cb-matrix-price,
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-price {
+	display:block;
+	width:var(--cb-matrix-cell-width);
+	height:auto;
+	margin:0;
+	padding:calc(.45 * var(--cbx-rem, 1rem)) calc(.7 * var(--cbx-rem, 1rem));
+	border:0;
+	border-radius:0;
+	background:transparent;
+	color:var(--cb-text);
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
+	font-variant-numeric:tabular-nums;
+	line-height:1.4;
+	text-align:right;
+	box-shadow:none;
+	outline:0;
+}
+
+/* An empty cell is not a 0: hatched, with a dash. It is still saved as 0 - the legend says so. */
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-price:placeholder-shown {
+	background:repeating-linear-gradient(135deg, transparent 0 5px, var(--cb-border) 5px 6px);
+}
+
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-price::placeholder {
+	color:var(--cb-text-faint);
+	opacity:1;
+}
+
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-price.invalid,
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-input.invalid {
+	color:var(--cb-danger);
+	background:var(--cb-danger-bg);
+	box-shadow:inset 0 0 0 2px var(--cb-danger);
+}
+
+/* A pasted number that could be read two ways (1,960): read with the admin's decimal mark, marked to
+ * check; the tooltip says how it was read. Typing over it takes the mark off. */
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-check {
+	background:var(--cb-warning-bg);
+	box-shadow:inset 0 0 0 2px var(--cb-warning);
+	cursor:help;
+}
+
+/* Axis values: numbers for entries and calculations, the answer names for answers */
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-input {
+	display:inline-block;
+	width:var(--cb-matrix-cell-width);
+	height:auto;
+	margin:0;
+	padding:calc(.45 * var(--cbx-rem, 1rem)) calc(.7 * var(--cbx-rem, 1rem));
+	border:0;
+	border-radius:0;
+	background:transparent;
+	color:var(--cb-text-strong);
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
+	font-weight:700;
+	font-variant-numeric:tabular-nums;
+	line-height:1.4;
+	text-align:right;
+	box-shadow:none;
+	outline:0;
+}
+
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-input:focus,
+.view-admincalcmatrix .cb-matrix-table th select:focus {
+	box-shadow:inset 0 0 0 2px var(--cb-accent);
+}
+
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-input:placeholder-shown,
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-input[value=""] {
+	background:var(--cb-surface-2);
+}
+
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-missing .cb-matrix-input,
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-duplicate .cb-matrix-input,
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-missing select,
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-duplicate select {
+	color:var(--cb-danger);
+	background:var(--cb-danger-bg);
+	box-shadow:inset 0 0 0 2px var(--cb-danger);
+}
+
+/* Answer names: read as a heading, the caret only says it can be changed */
+.view-admincalcmatrix .cb-matrix-column select,
+.view-admincalcmatrix .cb-matrix-row select {
+	width:auto;
+	field-sizing:content;
+	min-width:var(--cb-matrix-cell-width);
+	max-width:calc(14 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:calc(.45 * var(--cbx-rem, 1rem)) calc(1.6 * var(--cbx-rem, 1rem)) calc(.45 * var(--cbx-rem, 1rem)) calc(.7 * var(--cbx-rem, 1rem));
+	border:0;
+	border-radius:0;
+	box-shadow:none;
+	outline:0;
+	background-color:transparent;
+	background-image:var(--cb-select-caret);
+	background-repeat:no-repeat;
+	background-position:right calc(.45 * var(--cbx-rem, 1rem)) center;
+	background-size:calc(.65 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-strong);
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
+	font-weight:700;
+	text-align:left;
+	appearance:none;
+	cursor:pointer;
+}
+
+.view-admincalcmatrix .cb-matrix-column,
+.view-admincalcmatrix .cb-matrix-row {
+	white-space:nowrap;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * Rearranging: drag handles and remove icons, shown by the toolbar's toggle
+ * ------------------------------------------------------------------------------------------------- */
+
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-column-sort,
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-row-sort {
+	display:none;
+	margin-left:calc(.45 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	cursor:grab;
+}
+
+.view-admincalcmatrix .cb-matrix-table .cb-matrix-column-sort {
+	transform: rotate(90deg);
+}
+
+.view-admincalcmatrix .cb-matrix-table .trigger-remove {
+	display:none;
+	cursor:pointer;
+	padding:0 calc(.45 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+}
+
+.view-admincalcmatrix .cb-matrix-table .trigger-remove:hover {
+	color:var(--cb-danger);
+}
+
+.view-admincalcmatrix .show-matrix-tools .cb-matrix-table .cb-matrix-column-sort,
+.view-admincalcmatrix .show-matrix-tools .cb-matrix-table .cb-matrix-row-sort,
+.view-admincalcmatrix .show-matrix-tools .trigger-remove {
+	display:inline-block;
+}
+
+.dragtable-drag-wrapper {
+	position: absolute;
+	z-index: 1000;
+}
+
+.dragtable-drag-wrapper .dragtable-drag-col {
+	opacity: 0.7;
+}
+
+.dragtable-col-placeholder {
+	color:var(--cb-text-faint);
+}
+
+.dragtable-col-placeholder th {
+	background:var(--cb-surface-3);
+}
+
+.dragtable-col-placeholder td {
+	background:var(--cb-surface);
+	padding-top:5px;
+
+}
+
+.dragtable-drag-wrapper td {
+	padding-bottom:0px!important;
+}
+
+.dragtable-col-placeholder * {
+	opacity: 0.0;
+	visibility: hidden;
+}
+
+.view-admincalcmatrix .cb-matrix-table .ui-state-highlight {
+	height:calc(2.2 * var(--cbx-rem, 1rem));
+}
+
+.view-admincalcmatrix .cb-matrix-table .ui-sortable-helper td {
+	padding-left:20px;
+}
+
+/* The add buttons, at the edge they grow */
+.view-admincalcmatrix .cb-matrix-add-column-cell {
+	align-self:center;
+}
+
+.view-admincalcmatrix .cb-matrix-add-row-cell {
+	justify-self:center;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * Legend under the grid
+ * ------------------------------------------------------------------------------------------------- */
+
+.view-admincalcmatrix .cb-matrix-legend {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(.35 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+	margin-top:calc(.75 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	font-size:calc(.8125 * var(--cbx-rem, 1rem));
+}
+
+.view-admincalcmatrix .cb-matrix-legend-item {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(.4 * var(--cbx-rem, 1rem));
+}
+
+.view-admincalcmatrix .cb-matrix-legend-swatch {
+	display:inline-block;
+	width:calc(1.6 * var(--cbx-rem, 1rem));
+	height:calc(1 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	background:repeating-linear-gradient(135deg, var(--cb-surface) 0 5px, var(--cb-border) 5px 6px);
+}
+
+.view-admincalcmatrix .property-name-matrix select {
+	width:auto;
+}
+
+/* The axis fields are set through the pickers at the grid's edges ("change"); the form fields only
+ * carry the values. The question pair was named *_element_id here until CB4 renamed it, so the two
+ * question dropdowns showed below the grid as a second, duplicate way to pick the axes. */
+.view-admincalcmatrix .property-name-row_type,
+.view-admincalcmatrix .property-name-column_type,
+.view-admincalcmatrix .property-name-column_question_id,
+.view-admincalcmatrix .property-name-column_calc_id,
+.view-admincalcmatrix .property-name-row_question_id,
+.view-admincalcmatrix .property-name-row_calc_id {
+	display:none;
+}
+
+/* The response to an import or a paste: the cells that changed light up briefly */
+.view-admincalcmatrix .cb-matrix-table td.flash,
+.view-admincalcmatrix .cb-matrix-table th.flash {
+	animation: cb-matrix-value-flash 1.5s forwards linear normal;
+}
+
+@keyframes cb-matrix-value-flash {
+	0% {
+		box-shadow:inset 0 0 0 100px transparent;
+	}
+	4% {
+		box-shadow:inset 0 0 0 100px var(--cb-node-green-soft);
+	}
+	100% {
+		box-shadow:inset 0 0 0 100px transparent;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.view-admincalcmatrix .cb-matrix-table td.flash,
+	.view-admincalcmatrix .cb-matrix-table th.flash {
+		animation:none;
+	}
+}
+
+/* A narrow box (a small window, or the admin menu open beside it): the row axis label goes above the
+ * grid instead of beside it, so the grid keeps the width. Measured on a full-width frame around the
+ * matrix box - the box itself is only as wide as its content, and containment on the whole view
+ * would make it the containing block of the form fields' drop-downs below. */
+.view-admincalcmatrix .cb-matrix-frame {
+	container:cb-matrix / inline-size;
+}
+
+@container cb-matrix (max-width: 640px) {
+	.view-admincalcmatrix .cb-matrix-wrapper {
+		grid-template-columns:minmax(0, max-content) auto;
+		grid-template-areas:
+			"row    ."
+			"col    ."
+			"table  addcol"
+			"addrow .";
+	}
+	.view-admincalcmatrix .cb-matrix-row-cell {
+		flex-direction:row;
+		flex-wrap:wrap;
+		align-items:baseline;
+		max-width:none;
+		padding-top:0;
+		text-align:left;
+	}
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * The import dialog
+ * ------------------------------------------------------------------------------------------------- */
+
+@media (min-width:768px) {
+	.view-admin .configbox-modals .modal.cb-matrix-import-modal>.modal-dialog {
+		max-width:860px;
+	}
+}
+
+.view-admin .configbox-modals .cb-matrix-import-modal .modal-header {
+	padding:0 0 calc(.75 * var(--cbx-rem, 1rem));
+}
+
+.view-admin .configbox-modals .cb-matrix-import-modal .modal-body {
+	padding:calc(1 * var(--cbx-rem, 1rem)) 0;
+}
+
+.view-admin .configbox-modals .cb-matrix-import-modal .modal-footer {
+	padding:calc(.75 * var(--cbx-rem, 1rem)) 0 0;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-intro {
+	margin-bottom:calc(.4 * var(--cbx-rem, 1rem));
+}
+
+.cb-matrix-import-modal .cb-matrix-import-layout {
+	margin:0 0 calc(1 * var(--cbx-rem, 1rem));
+	padding-left:calc(1.2 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-matrix-import-modal .cb-matrix-import-text {
+	font-family:var(--bs-font-monospace, monospace);
+	font-size:calc(.8125 * var(--cbx-rem, 1rem));
+	white-space:pre;
+	tab-size:12;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-file {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(.6 * var(--cbx-rem, 1rem));
+	margin-top:calc(.6 * var(--cbx-rem, 1rem));
+}
+
+.cb-matrix-import-modal .cb-matrix-import-file .form-text {
+	margin:0;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-file-button .fa,
+.cb-matrix-import-modal .cb-matrix-import-file-button .spinner-border {
+	margin-right:calc(.3 * var(--cbx-rem, 1rem));
+}
+
+.cb-matrix-import-modal .cb-matrix-import-file-button.is-busy .fa {
+	display:none;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview-box {
+	margin-top:calc(1.25 * var(--cbx-rem, 1rem));
+	padding-top:calc(1 * var(--cbx-rem, 1rem));
+	border-top:1px solid var(--cb-border);
+}
+
+/* Which decimal mark the numbers are read with - worked out, or chosen here */
+.cb-matrix-import-modal .cb-matrix-import-notation {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(.4 * var(--cbx-rem, 1rem)) calc(.6 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(.6 * var(--cbx-rem, 1rem));
+}
+
+.cb-matrix-import-modal .cb-matrix-import-notation.d-none {
+	display:none;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-notation .form-label,
+.cb-matrix-import-modal .cb-matrix-import-notation .form-text {
+	margin:0;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-notation-button {
+	white-space:nowrap;
+}
+
+/* The mark in use is filled in the accent colour, as in the period picker - a grey fill would read
+ * as "disabled" */
+.cb-matrix-import-modal .cb-matrix-import-notation .btn-group .cb-matrix-import-notation-button.active,
+.cb-matrix-import-modal .cb-matrix-import-notation .btn-group .cb-matrix-import-notation-button.active:hover {
+	background-color:var(--cb-primary);
+	border-color:var(--cb-primary-border);
+	color:#fff;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-notation .btn-group .cb-matrix-import-notation-button.active .cb-matrix-import-notation-example {
+	opacity:.85;
+}
+
+/* A phone: the two choices without their examples, so they fit side by side */
+@media (max-width: 575.98px) {
+	.cb-matrix-import-modal .cb-matrix-import-notation-example {
+		display:none;
+	}
+}
+
+.cb-matrix-import-modal .cb-matrix-import-notation-example {
+	margin-left:calc(.3 * var(--cbx-rem, 1rem));
+	font-variant-numeric:tabular-nums;
+	opacity:.75;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-message:empty {
+	display:none;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-message {
+	margin-bottom:calc(.6 * var(--cbx-rem, 1rem));
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-matrix-import-modal .cb-matrix-import-message ul {
+	margin:calc(.3 * var(--cbx-rem, 1rem)) 0 0;
+	padding-left:calc(1.2 * var(--cbx-rem, 1rem));
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview {
+	max-height:calc(18 * var(--cbx-rem, 1rem));
+	overflow:auto;
+	border:1px solid var(--cb-border);
+	border-radius:var(--border-radius, calc(.25 * var(--cbx-rem, 1rem)));
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview:empty {
+	display:none;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview:not(:empty) + .cb-matrix-import-placeholder {
+	display:none;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview table {
+	border-collapse:separate;
+	border-spacing:0;
+	margin:0;
+	font-size:calc(.8125 * var(--cbx-rem, 1rem));
+	font-variant-numeric:tabular-nums;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview th,
+.cb-matrix-import-modal .cb-matrix-import-preview td {
+	padding:calc(.3 * var(--cbx-rem, 1rem)) calc(.6 * var(--cbx-rem, 1rem));
+	border-right:1px solid var(--cb-border);
+	border-bottom:1px solid var(--cb-border);
+	text-align:right;
+	white-space:nowrap;
+	background:var(--cb-surface);
+	color:var(--cb-text);
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview th {
+	background:var(--cb-surface-3);
+	color:var(--cb-text-strong);
+	font-weight:700;
+	position:sticky;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview thead th {
+	top:0;
+	z-index:2;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview tbody th {
+	left:0;
+	z-index:1;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview thead th:first-child {
+	left:0;
+	z-index:3;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview .is-empty {
+	color:var(--cb-text-faint);
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview .is-error {
+	color:var(--cb-danger);
+	background:var(--cb-danger-bg);
+	box-shadow:inset 0 0 0 2px var(--cb-danger);
+	cursor:help;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview .is-error::before {
+	content:"\26A0\FE0E\00A0";
+}
+
+/* Read on a guess - importable, but worth a look */
+.cb-matrix-import-modal .cb-matrix-import-preview .is-check {
+	color:var(--cb-warning-text, var(--cb-text));
+	background:var(--cb-warning-bg);
+	box-shadow:inset 0 0 0 2px var(--cb-warning);
+	cursor:help;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-preview .is-check::before {
+	content:"?\00A0";
+	font-weight:700;
+}
+
+.cb-matrix-import-modal .cb-matrix-import-confirm .spinner-border {
+	margin-right:calc(.3 * var(--cbx-rem, 1rem));
+}
+
+/* Part of the calculation matrix */
+
+.cb-matrix-axis-picker {
+	width:360px;
+	background:var(--cb-surface);
+	padding-bottom:10px;
+	font-size:13px;
+}
+
+/* The two pickers are the popup's whole point: full width and a form field's size, not the
+ * browser's small default select. Their look comes from the namespaced Bootstrap's form-select. */
+.cb-matrix-axis-picker select.form-select {
+	display:block;
+	width:100%;
+	min-height:calc(2.4 * var(--cbx-rem, 1rem));
+	font-size:14px;
+}
+
+.cb-matrix-axis-picker .trigger-disable-axis {
+	margin-left:8px;
+	cursor:pointer;
+}
+
+.cb-matrix-axis-picker .cb-matrix-tab {
+	display:inline-block;
+	padding:3px 10px;
+	border:1px solid var(--cb-border-strong);
+	cursor:pointer;
+}
+
+.cb-matrix-axis-picker .cb-matrix-tab--open {
+	font-weight:bold;
+	border-color:var(--cb-node-selected);
+}
+
+.cb-matrix-axis-picker .cb-matrix-pane {
+	display:none;
+	padding-top:10px;
+}
+
+.cb-matrix-axis-picker .cb-matrix-pane.cb-matrix-pane--open {
+	display:block;
+}
+
+/* The hint next to the question picker that explains why some questions are unselectable */
+
+.cb-matrix-axis-picker .cb-matrix-axis-hint {
+	padding-top:6px;
+	color:var(--cb-text-muted);
+	font-size:12px;
+}
+
+/* The interval settings only mean something when an axis is a value on a scale. On an axis made of
+   answer ids there is no value between two coordinates, so there is nothing to look up or round. */
+
+.view-admincalcmatrix[data-uses-value-axis="0"] .property-name-lookup_value,
+.view-admincalcmatrix[data-uses-value-axis="0"] .property-name-round {
+	display:none;
+}
+
+/* Rounding is only read when the lookup is 'exact' (0); with next higher/lower the engine moves to a
+   neighbouring coordinate and the rounding never gets a say. */
+
+.view-admincalcmatrix:not([data-lookup-mode="0"]) .property-name-round {
+	display:none;
+}
+
+/* The close cross is drawn dark by default: light it in the dark scheme */
+[data-bs-theme="dark"] .cb-matrix-import-modal .btn-close {
+	filter:invert(1) grayscale(100%) brightness(200%);
+}

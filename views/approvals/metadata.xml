@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<view title="Approvals">
+		<message><![CDATA[Everything that waits for the signed-in person's decision. Set the menu item's access level to "Approvers" so only they see it.]]></message>
+	</view>
+</metadata>

@@ -1,0 +1,95 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/currency.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one currency record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "properties": {
+        "base": {
+            "default": "0",
+            "description": "Base currency — Whether this is the currency prices are stored in. Exactly one currency carries it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "code": {
+            "description": "ISO code — ISO 4217 code, e.g. `EUR`. Used when a document records its currency.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(10) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "default": {
+            "default": "0",
+            "description": "Default currency — Whether this is the currency shown to a customer who has not chosen one.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "multiplicator": {
+            "description": "Exchange rate — Rate against the store's base currency. Prices are stored in the base currency and converted for display, so changing this re-prices the storefront but never rewrites a document.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(10,5) unsigned NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "symbol": {
+            "description": "Symbol — Symbol used when formatting amounts, e.g. `€`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "title": {
+            "description": "Name — The currency's name as shown to customers.",
+            "type": "string",
+            "x-configbox-langtype": 6,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "base",
+        "code",
+        "default",
+        "id",
+        "multiplicator",
+        "published",
+        "symbol",
+        "title"
+    ],
+    "title": "currency",
+    "type": "object",
+    "x-configbox": {
+        "entity": "currency",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

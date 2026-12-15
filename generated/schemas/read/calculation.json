@@ -1,0 +1,319 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/calculation.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one calculation record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "body": {
+            "description": "The calculation's body, keyed by its `type`: {\"formula\": …}, {\"matrix\": …} or {\"code\": …}. NULL while it has none. Sent on a create or an update, it replaces the body in the same transaction as the record (a refused body stores nothing); left out, the body stays as it is.",
+            "examples": [
+                {
+                    "matrix": {
+                        "rows": {
+                            "question": 11
+                        },
+                        "columns": {
+                            "question": 12
+                        },
+                        "lookup": "nextHigher",
+                        "cells": [
+                            {
+                                "row": 501,
+                                "column": 100,
+                                "value": 10
+                            },
+                            {
+                                "row": 501,
+                                "column": 200,
+                                "value": 20
+                            },
+                            {
+                                "row": 502,
+                                "column": 100,
+                                "value": 30
+                            },
+                            {
+                                "row": 502,
+                                "column": 200,
+                                "value": 60
+                            }
+                        ]
+                    }
+                },
+                {
+                    "formula": {
+                        "terms": [
+                            {
+                                "question": 12
+                            },
+                            {
+                                "operator": "*"
+                            },
+                            {
+                                "number": "0.5"
+                            },
+                            {
+                                "operator": "+"
+                            },
+                            {
+                                "calculation": 88
+                            }
+                        ]
+                    }
+                },
+                {
+                    "code": {
+                        "code": " A * 2 ",
+                        "questions": {
+                            "a": 12
+                        }
+                    }
+                }
+            ],
+            "properties": {
+                "formula": {
+                    "type": "object",
+                    "description": "A formula in the authoring vocabulary. A stored formula the vocabulary cannot express reads as {\"raw\": \"<stored JSON>\", \"reason\": \"…\"} and may be sent back that way.",
+                    "properties": {
+                        "terms": {
+                            "type": "array",
+                            "description": "The terms, in order. Each is one of {\"number\": \"1.5\"}, {\"operator\": \"+\"|\"-\"|\"*\"|\"/\"}, {\"question\": <id>, \"field\": \"selected\", \"answerId\": <id>, \"fallback\": \"0\"}, {\"calculation\": <id>}, {\"customerGroup\": \"<field>\"}, {\"function\": \"round\", \"parameters\": [[<terms>], …]}, {\"group\": [<terms>]} (brackets) or {\"term\": \"<TermType>\", …} for a custom term type.",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "One term - its keys depend on its kind (see the list above)."
+                            }
+                        },
+                        "raw": {
+                            "type": "string",
+                            "description": "The stored term list as a JSON string - what a read returns when the friendly form would lose something."
+                        },
+                        "reason": {
+                            "type": "string",
+                            "description": "Why a read returned `raw`."
+                        }
+                    }
+                },
+                "matrix": {
+                    "type": "object",
+                    "description": "A lookup table. A key left out keeps what is stored (or the default on a new matrix); `cells: []` clears the table.",
+                    "properties": {
+                        "rows": {
+                            "type": [
+                                "object",
+                                "null"
+                            ],
+                            "description": "What the coordinates on this axis are compared with: {\"question\": <id>} (the customer's answer id, or the number typed into a question without answers), {\"calculation\": <id>} (its result), or null for no axis.",
+                            "properties": {
+                                "question": {
+                                    "type": "integer",
+                                    "description": "A question of the same product that can carry an axis."
+                                },
+                                "calculation": {
+                                    "type": "integer",
+                                    "description": "Another calculation of the same product."
+                                }
+                            }
+                        },
+                        "columns": {
+                            "type": [
+                                "object",
+                                "null"
+                            ],
+                            "description": "What the coordinates on this axis are compared with: {\"question\": <id>} (the customer's answer id, or the number typed into a question without answers), {\"calculation\": <id>} (its result), or null for no axis.",
+                            "properties": {
+                                "question": {
+                                    "type": "integer",
+                                    "description": "A question of the same product that can carry an axis."
+                                },
+                                "calculation": {
+                                    "type": "integer",
+                                    "description": "Another calculation of the same product."
+                                }
+                            }
+                        },
+                        "lookup": {
+                            "type": "string",
+                            "enum": [
+                                "exact",
+                                "nextHigher",
+                                "nextLower"
+                            ],
+                            "default": "nextHigher",
+                            "description": "How a value between two coordinates is resolved. `nextHigher`/`nextLower` need a value axis (a question the customer types a number into, or a calculation); an answer axis takes `exact`."
+                        },
+                        "round": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0,
+                            "default": 1,
+                            "description": "With `exact`: the customer's value is rounded to this step first (1 = whole units, 10 = tens)."
+                        },
+                        "multiplicator": {
+                            "type": "number",
+                            "default": 1,
+                            "description": "Fixed factor applied to the looked-up value."
+                        },
+                        "quantityQuestion": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "description": "A question the customer types a number into; its value multiplies the result. null clears it."
+                        },
+                        "multiplierCalculation": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "description": "A calculation whose result multiplies the result. null clears it."
+                        },
+                        "cells": {
+                            "type": "array",
+                            "description": "The table. On an answer axis a coordinate is one of the question's answer ids; on a value axis a whole-number threshold; with no axis 0 (or left out). One cell per coordinate pair. A matched cell of 0 counts as \"no price\" and the lookup moves on.",
+                            "items": {
+                                "type": "object",
+                                "required": [
+                                    "value"
+                                ],
+                                "properties": {
+                                    "row": {
+                                        "type": "integer",
+                                        "description": "Coordinate on the rows axis."
+                                    },
+                                    "column": {
+                                        "type": "integer",
+                                        "description": "Coordinate on the columns axis."
+                                    },
+                                    "value": {
+                                        "type": [
+                                            "number",
+                                            "string"
+                                        ],
+                                        "description": "The value of the cell. Read back as a decimal string."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "code": {
+                    "type": "object",
+                    "description": "PHP the engine evaluates as ONE expression (it wraps it in `return ( … );`). Writing it needs the `code:write` scope on top of `catalog:write`.",
+                    "required": [
+                        "code"
+                    ],
+                    "properties": {
+                        "code": {
+                            "type": "string",
+                            "description": "An expression, e.g. \"A * 2\" - the placeholders A-D need a space on each side."
+                        },
+                        "questions": {
+                            "type": "object",
+                            "description": "Which question each placeholder stands for: {\"a\": <id>, \"b\": <id>, \"c\": <id>, \"d\": <id>}; 0 for unused.",
+                            "properties": {
+                                "a": {
+                                    "type": "integer",
+                                    "description": "Question id for the placeholder A."
+                                },
+                                "b": {
+                                    "type": "integer",
+                                    "description": "Question id for the placeholder B."
+                                },
+                                "c": {
+                                    "type": "integer",
+                                    "description": "Question id for the placeholder C."
+                                },
+                                "d": {
+                                    "type": "integer",
+                                    "description": "Question id for the placeholder D."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "type": [
+                "object",
+                "null"
+            ],
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculationbody",
+            "x-configbox-storage": "derived"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — Identifies the calculation in the admin and in the pickers on questions and answers. Not shown to customers.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_id": {
+            "description": "Product — The product this calculation belongs to. A calculation can only be referenced by questions and answers of the same product.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "product_id_display_value": {
+            "description": "Display name of the product record that `product_id` points at. Read-only and joined; NULL when the reference is unset. Write `product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "type": {
+            "default": "formula",
+            "description": "Calculation type — Which body the calculation carries: `formula`, `matrix` or `code` - and so which key `body` takes. Changing the type discards the previous body.",
+            "enum": [
+                "code",
+                "formula",
+                "matrix"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        }
+    },
+    "required": [
+        "body",
+        "id",
+        "name",
+        "product_id",
+        "product_id_display_value",
+        "type"
+    ],
+    "title": "calculation",
+    "type": "object",
+    "x-configbox": {
+        "entity": "calculation",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

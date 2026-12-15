@@ -1,0 +1,483 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * ConfigboxModelSalesOrder — an order document (cbx_order).
+ *
+ * NOTE the class name: it is *SalesOrder*, NOT *Order* — `ConfigboxModelOrder` is a hijacked legacy
+ * getModel() alias (KenedoModel.php:139) that redirects to ConfigboxModelCartposition.
+ *
+ * Mirrors ConfigboxModelQuote (same author/customer + billing/shipping pseudo-joins, same money + JSON
+ * conventions) but with a payment lifecycle (paid/paid_on), an order status, and an origin_quote_id link
+ * back to the quote it was converted from. Lines live in cbx_order_line (ConfigboxModelOrderLine).
+  * @method ConfigboxRecordSalesOrder|null getRecord($id, $languageTag = '')
+ * @method ConfigboxRecordSalesOrder[]|int getRecords($filters = array(), $pagination = array(), $sortSpecs = array(), $languageTag = '', $countOnly = false)
+ * @method ConfigboxWriteSalesOrder getDataFromRequest()
+ */
+class ConfigboxModelSalesOrder extends KenedoModel {
+
+	/**
+	 * @return string
+	 */
+	/**
+	 * Read-only as an entity: a Commerce document changes through its services - raised, priced,
+	 * accepted, converted, paid - never by writing its storage rows. The commerce resource
+	 * (/cbx-api/v1/commerce/orders) offers the writes and actions that exist.
+	 *
+	 * @return string[]
+	 */
+	function getApiOperations() {
+		return array('list', 'read');
+	}
+
+	/**
+	 * @return string Where the resource lives, for the refusal of a write
+	 */
+	function getApiResourcePath() {
+		return 'commerce/orders';
+	}
+
+	function getEntityName() {
+		return 'sales-order';
+	}
+
+	function getTableName() {
+		return '#__cbx_order';
+	}
+
+	function getTableKey() {
+		return 'id';
+	}
+
+	function getPropertyDefinitions() {
+
+		$propDefs = array();
+
+		$propDefs['id'] = array(
+			'name' => 'id', 'type' => 'id', 'default' => 0, 'label' => KText::_('ID'),
+			'positionList' => 10, 'canSortBy' => true, 'positionForm' => 10000,
+		);
+
+		$propDefs['order_number'] = array(
+			'name' => 'order_number', 'copySuffix' => true, 'unique' => true, 'dataType' => 'varchar(40)',
+			'label' => KText::_('COMMERCE2_ORDER_LABEL_NUMBER'),
+			'type' => 'string', 'required' => 0, 'canSortBy' => true, 'addSearchBox' => true,
+			'makeEditLink' => true, 'component' => 'com_configbox', 'controller' => 'salesorders',
+			'positionList' => 20, 'positionForm' => 20000,
+			'apiTitle'=>'Order number',
+			'apiDescription'=>'Human-readable reference shown to the customer. Assigned on creation and unique per store.',
+		);
+
+		$propDefs['author_party_id'] = ConfigboxCommerceHelper::partyJoin('author_party_id', 'COMMERCE2_DOC_LABEL_AUTHOR', 1, 30, 30000, 'Raised by', 'The party that authored the order.');
+		$propDefs['customer_party_id'] = ConfigboxCommerceHelper::partyJoin('customer_party_id', 'COMMERCE2_DOC_LABEL_CUSTOMER', 1, 40, 31000, 'Customer', 'The party this order is for.');
+
+		$propDefs['status'] = array(
+			'name' => 'status', 'dataType' => 'varchar(16)', 'label' => KText::_('Status'),
+			'type' => 'dropdown', 'choices' => ConfigboxCommerceEnums::orderStatus(), 'default' => 'pending',
+			'addDropdownFilter' => true, 'canSortBy' => true, 'positionList' => 50, 'positionForm' => 40000,
+			'apiTitle'=>'Status',
+			'apiDescription'=>'Where the document stands in its lifecycle.',
+		);
+
+		$propDefs['customer_reference'] = array(
+			'name' => 'customer_reference', 'nullable' => true,
+			'label' => KText::_('COMMERCE2_LABEL_CUSTOMER_REFERENCE', 'Customer reference'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_CUSTOMER_REFERENCE', 'The buyer\'s own reference for this document, typically their purchase order number. Printed on the document.'),
+			'type' => 'string', 'required' => 0, 'addSearchBox' => true, 'positionForm' => 40100,
+			'apiTitle'=>'Customer reference',
+			'apiDescription'=>'The buyer\'s own reference for the document - typically a purchase order number. Free text, printed on the document; the store does not interpret it.',
+		);
+		$propDefs['cost_center'] = array(
+			'name' => 'cost_center', 'nullable' => true,
+			'label' => KText::_('COMMERCE2_LABEL_COST_CENTER', 'Cost centre'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_COST_CENTER', 'The cost centre the buyer books this purchase to. Printed on the document.'),
+			'type' => 'string', 'required' => 0, 'addSearchBox' => true, 'positionForm' => 40150,
+			'apiTitle'=>'Cost centre',
+			'apiDescription'=>'The cost centre the buyer books the purchase to. Free text (64 characters), printed on the document; the store does not interpret it.',
+		);
+		$propDefs['buyer_note'] = array(
+			'name' => 'buyer_note', 'nullable' => true,
+			'label' => KText::_('COMMERCE2_LABEL_BUYER_NOTE', 'Note from the buyer'),
+			'type' => 'string', 'options' => 'USE_TEXTAREA', 'rows' => 3, 'required' => 0, 'positionForm' => 40200,
+			'apiTitle'=>'Note from the buyer',
+			'apiDescription'=>'What the buyer wrote when raising the document: a delivery wish, a question about the configuration, context for whoever prices a request.',
+		);
+
+		$propDefs['customer_undisclosed'] = array(
+			'name' => 'customer_undisclosed', 'dataType' => 'tinyint(1)',
+			'label' => KText::_('COMMERCE2_LABEL_CUSTOMER_UNDISCLOSED', 'Customer not disclosed'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_CUSTOMER_UNDISCLOSED', 'A sales partner raised this for a customer of its own without naming them. Set by the system when the document is raised.'),
+			'type' => 'boolean', 'default' => 0, 'required' => 0, 'positionForm' => 40300,
+			'apiTitle'=>'Customer not disclosed',
+			'apiDescription'=>'True when a sales partner raised the document for a customer of its own without naming them. `customer_party_id` then names the partner\'s own person, not the end customer. Set when the document is raised.',
+		);
+
+		$propDefs['paid'] = array(
+			'name' => 'paid', 'label' => KText::_('COMMERCE2_ORDER_LABEL_PAID'),
+			'type' => 'boolean', 'default' => 0, 'addDropdownFilter' => true, 'positionList' => 60, 'positionForm' => 41000,
+			'apiTitle'=>'Paid',
+			'apiDescription'=>'Whether payment has been settled in full.',
+		);
+		$propDefs['paid_on'] = array(
+			'name' => 'paid_on', 'label' => KText::_('COMMERCE2_ORDER_LABEL_PAID_ON'),
+			'type' => 'datetime', 'required' => 0, 'invisible' => true, 'positionForm' => 41100,
+			'apiTitle'=>'Paid on',
+			'apiDescription'=>'When the order was settled.',
+		);
+
+		$propDefs['carrier'] = array(
+			'name' => 'carrier', 'nullable' => true, 'dataType' => 'varchar(64)',
+			'label' => KText::_('COMMERCE2_ORDER_LABEL_CARRIER', 'Carrier'),
+			'tooltip' => KText::_('COMMERCE2_ORDER_TOOLTIP_CARRIER', 'Who delivers the order, for example DHL or UPS. Sent with the ship notice to the buyer\'s purchasing system, when the order came from one.'),
+			'type' => 'string', 'required' => 0, 'positionForm' => 41200,
+			'apiTitle'=>'Carrier',
+			'apiDescription'=>'Who delivers the order (free text, 64 characters). Goes into the cXML ShipNoticeRequest for an order that came from a purchasing system.',
+		);
+		$propDefs['tracking_number'] = array(
+			'name' => 'tracking_number', 'nullable' => true, 'dataType' => 'varchar(128)',
+			'label' => KText::_('COMMERCE2_ORDER_LABEL_TRACKING', 'Tracking number'),
+			'tooltip' => KText::_('COMMERCE2_ORDER_TOOLTIP_TRACKING', 'The carrier\'s tracking number. Sent with the ship notice.'),
+			'type' => 'string', 'required' => 0, 'addSearchBox' => true, 'positionForm' => 41300,
+			'apiTitle'=>'Tracking number',
+			'apiDescription'=>'The carrier\'s tracking number (128 characters). Goes into the ship notice as ShipmentIdentifier.',
+		);
+		$propDefs['shipped_at'] = array(
+			'name' => 'shipped_at', 'nullable' => true,
+			'label' => KText::_('COMMERCE2_ORDER_LABEL_SHIPPED_AT', 'Shipped on'),
+			'type' => 'datetime', 'required' => 0, 'positionForm' => 41400,
+			'apiTitle'=>'Shipped on',
+			'apiDescription'=>'When the order left the store (UTC). The ship notice\'s shipment date; empty means "when the status became shipped".',
+		);
+
+		$propDefs['billing_address_id'] = ConfigboxCommerceHelper::addressJoin('billing_address_id', 'COMMERCE2_DOC_LABEL_BILLING_ADDRESS', 50000, 'Billing address', 'Address used for invoicing. A frozen reference - editing the address record does not rewrite an order that already used it.');
+		$propDefs['shipping_address_id'] = ConfigboxCommerceHelper::addressJoin('shipping_address_id', 'COMMERCE2_DOC_LABEL_SHIPPING_ADDRESS', 51000, 'Delivery address', 'Address used for delivery. A frozen reference.');
+
+		// The currency by id, with the frozen ISO code and rate - fixed when the order is placed.
+		$propDefs['currency_id'] = array(
+			'name' => 'currency_id', 'label' => KText::_('Currency'),
+			'type' => 'currencyselect', 'required' => 0, 'positionForm' => 60000,
+			'lockedReason' => array('ConfigboxDocumentCurrency', 'getOrderFrozenReason'),
+			'apiTitle'=>'Currency',
+			'apiDescription'=>'ID of the currency (see /currencies) every amount of the order is in. Fixed when the order is placed.',
+		);
+		$propDefs['currency'] = array(
+			'name' => 'currency', 'dataType' => 'char(3)', 'label' => KText::_('CURRENCY_ISO_CODE', 'Currency code'),
+			'type' => 'string', 'default' => 'EUR', 'required' => 0, 'invisible' => true, 'positionForm' => 60010,
+			'apiTitle'=>'Currency code',
+			'apiDescription'=>'ISO 4217 code the document\'s amounts are expressed in, frozen with the document - never relabelled when the store\'s currency is edited later.',
+		);
+		$propDefs['currency_rate'] = array(
+			'name' => 'currency_rate', 'nullable' => true, 'dataType' => 'decimal(10,5)', 'label' => KText::_('CURRENCY_RATE', 'Exchange rate'),
+			'type' => 'number', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 60020,
+			'apiTitle'=>'Exchange rate',
+			'apiDescription'=>'The currency\'s rate against the base currency when the order was made (amount = base amount x rate). Empty for an old order in another currency than the base one, whose rate was not recorded.',
+		);
+
+		$propDefs['total_net'] = ConfigboxCommerceHelper::money('total_net', 'COMMERCE2_LABEL_TOTAL_NET', 70, 61000, 'Net total', 'Sum of the line totals before tax. Stored as a decimal, in the document\'s currency.');
+		$propDefs['total_tax'] = ConfigboxCommerceHelper::money('total_tax', 'COMMERCE2_LABEL_TOTAL_TAX', 0, 61100, 'Tax total', 'Sum of the tax amounts across the lines. Stored as a decimal, in the document\'s currency.');
+		$propDefs['total_gross'] = ConfigboxCommerceHelper::money('total_gross', 'COMMERCE2_LABEL_TOTAL_GROSS', 80, 61200, 'Gross total', 'Net total plus tax total - what the customer pays. Stored as a decimal, in the document\'s currency.');
+		$propDefs['total_discount'] = ConfigboxCommerceHelper::money('total_discount', 'COMMERCE2_LABEL_TOTAL_DISCOUNT', 0, 61300, 'Discount total', 'Total reduction applied across the order. Stored as a decimal, in the document\'s currency.');
+
+		// How the document is taxed - decided by ConfigboxTaxTreatment when it is frozen, never by the form.
+		$propDefs['tax_treatment'] = array(
+			'name' => 'tax_treatment', 'nullable' => true, 'dataType' => 'varchar(32)',
+			'label' => KText::_('TAX_TREATMENT_LABEL', 'VAT'),
+			'type' => 'dropdown', 'choices' => ConfigboxTaxTreatment::kindLabels(),
+			'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61350,
+			'apiTitle'=>'VAT treatment',
+			'apiDescription'=>'How the order is taxed, decided when it was made. `domestic`: delivered in the store\'s own country, VAT charged. `intra_eu_exempt`: delivered to another EU member state, to a buyer with a VAT ID of that state - VAT-free intra-Community supply. `export_exempt`: delivered outside the EU - VAT-free export. `standard`: VAT charged (a consumer in another member state, or a VAT ID that does not match the buyer\'s country). `exempt`: VAT-free by the country settings of a store outside the EU. Empty for documents made before the rules were recorded.',
+		);
+
+		// What the sales partner that raised the order earns on it. Written by
+		// Commerce2CommissionService, never by the form - hence invisible.
+		$propDefs['sales_partner_id'] = array(
+			'name' => 'sales_partner_id', 'nullable' => true, 'dataType' => 'int unsigned',
+			'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61400,
+			'label' => KText::_('COMMERCE2_LABEL_SALES_PARTNER', 'Sales partner'),
+			// The list can be narrowed to one sales partner's documents - a company's record links
+			// here with this filter set (ConfigboxModelCompany::getFilteredListLink()).
+			'type' => 'join', 'isPseudoJoin' => true,
+			'propNameKey' => 'id', 'propNameDisplay' => 'company_name',
+			'modelClass' => 'ConfigboxModelCompany', 'modelMethod' => 'getRecords',
+			'addDropdownFilter' => true,
+			'filterChoices' => array('ConfigboxModelCompany', 'getSalesPartnerFilterChoices'),
+			'apiTitle' => 'Sales partner',
+			'apiDescription' => 'ID of the sales partner (the company) that raised the order for a customer of its own. Empty when the buyer raised it for themselves.',
+		);
+		$propDefs['commission_total'] = array(
+			'name' => 'commission_total', 'nullable' => true, 'dataType' => 'decimal(20,4)', 'numberType' => 'money',
+			'type' => 'number', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61500,
+			'label' => KText::_('COMMERCE2_LABEL_COMMISSION_TOTAL', 'Commission'),
+			'apiTitle' => 'Commission',
+			'apiDescription' => 'What the sales partner earns as commission: each line\'s net value at the store\'s price times the percentage frozen onto the line. Empty without a sales partner.',
+		);
+		$propDefs['overage_total'] = array(
+			'name' => 'overage_total', 'nullable' => true, 'dataType' => 'decimal(20,4)', 'numberType' => 'money',
+			'type' => 'number', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61600,
+			'label' => KText::_('COMMERCE2_LABEL_OVERAGE_TOTAL', 'Partner\'s share of the overage'),
+			'apiTitle' => 'Overage share',
+			'apiDescription' => 'The sales partner\'s share of what it charges its customer above the store\'s price. Zero while the partner has entered no customer prices.',
+		);
+		$propDefs['partner_total_net'] = array(
+			'name' => 'partner_total_net', 'nullable' => true, 'dataType' => 'decimal(20,4)', 'numberType' => 'money',
+			'type' => 'number', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61700,
+			'label' => KText::_('COMMERCE2_LABEL_PARTNER_TOTAL_NET', 'Partner\'s price to its customer, net'),
+			'apiTitle' => 'Partner\'s net total to its customer',
+			'apiDescription' => 'Net total at the prices the sales partner charges its own customer. Empty while the partner has entered none; the store\'s totals are never changed by it.',
+		);
+
+
+		// The prices in layers (ConfigboxLinePrices, 3.8.205) and the cart's part of the discount - written by
+		// the services, never on the form.
+		foreach (array(
+			'list_total_net'      => array(61710, 'List total, net', 'The lines at their list prices - what the products calculated - before any discount. The %s\'s totals are at the store\'s prices, which are the approver prices where one was set.'),
+			'list_total_tax'      => array(61720, 'List total, tax', 'The tax on the list total, at the lines\' rates.'),
+			'list_total_gross'    => array(61730, 'List total, gross', 'The list total with tax.'),
+			'partner_total_tax'   => array(61740, 'Partner\'s total to its customer, tax', 'The tax on what the sales partner charges its customer, at the lines\' rates. Empty while the partner has entered no prices.'),
+			'partner_total_gross' => array(61750, 'Partner\'s total to its customer, gross', 'What the sales partner charges its customer, with tax. Empty while the partner has entered no prices.'),
+			'cart_discount'       => array(61760, 'Discount from the cart', 'The customer-group discount the cart carried, a fixed amount. The %s\'s discount is this plus discount_pct of the lines\' net.'),
+		) as $layerColumn => $layerSpec) {
+			$propDefs[$layerColumn] = array(
+				'name' => $layerColumn, 'nullable' => true, 'dataType' => 'decimal(20,4)', 'numberType' => 'money',
+				'type' => 'number', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => $layerSpec[0],
+				'label' => $layerSpec[1],
+				'apiTitle' => $layerSpec[1],
+				'apiDescription' => sprintf($layerSpec[2], 'order'),
+			);
+		}
+
+		$propDefs['discount_pct'] = array(
+			'name' => 'discount_pct', 'nullable' => true, 'dataType' => 'decimal(5,2)', 'type' => 'number', 'required' => 0, 'invisible' => true, 'positionForm' => 61770,
+			'label' => KText::_('COMMERCE2_LABEL_DISCOUNT_PCT'),
+			'apiTitle' => 'Discount',
+			'apiDescription' => 'The quote\'s own discount in percent, copied from the quote the order was made from; total_discount already includes it.',
+		);
+
+		$propDefs['commission_pct'] = array(
+			'name' => 'commission_pct', 'nullable' => true, 'dataType' => 'decimal(5,2)', 'type' => 'number', 'required' => 0, 'invisible' => true, 'positionForm' => 70000,
+			'label' => KText::_('COMMERCE2_LABEL_COMMISSION_PCT', 'Commission %'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_COMMISSION_PCT', 'Agent commission on this order, as a percentage of its value.'),
+		);
+		$propDefs['origin_quote_id'] = array(
+			'name' => 'origin_quote_id', 'nullable' => true, 'signed' => false, 'numberType' => 'integer', 'dataType' => 'int unsigned', 'type' => 'number', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 80000,
+			'label' => KText::_('COMMERCE2_LABEL_ORIGIN_QUOTE_ID', 'Originating quote'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_ORIGIN_QUOTE_ID', 'The quote this order was created from, when it came from one.'),
+		);
+		$propDefs['created_by_party_id'] = array(
+			'name' => 'created_by_party_id', 'nullable' => true, 'dataType' => 'int unsigned', 'signed' => false, 'numberType' => 'integer', 'type' => 'number', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 80100,
+			'label' => KText::_('COMMERCE2_LABEL_CREATED_BY_PARTY_ID', 'Created by'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_CREATED_BY_PARTY_ID', 'The party that raised this record - an agent, or the customer themselves.'),
+		);
+		$propDefs['handed_over_from_party_id'] = array(
+			'name' => 'handed_over_from_party_id', 'nullable' => true, 'dataType' => 'int unsigned', 'signed' => false, 'numberType' => 'integer', 'type' => 'number', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 80110,
+			'label' => KText::_('COMMERCE2_LABEL_HANDED_OVER_FROM', 'Handed over from'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_HANDED_OVER_FROM', 'The colleague who made this document. An administrator of the buying company took them out of the company account, and their quotes and orders went to that administrator.'),
+			'apiTitle' => 'Handed over from',
+			'apiDescription' => 'The party (a member of a buying company) whose order this was before a company administrator took them out of the company account. The order then went to that administrator (`authorPartyId`, and `customerPartyId` where it was the member); this keeps who made it. Null for a order that was never handed over.',
+		);
+		$propDefs['handed_over_at'] = array(
+			'name' => 'handed_over_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 80120,
+			'label' => KText::_('COMMERCE2_LABEL_HANDED_OVER_AT', 'Handed over'),
+			'apiTitle' => 'Handed over at',
+			'apiDescription' => 'When the order was handed over to a company administrator (see `handedOverFromPartyId`), UTC. Null when it never was.',
+		);
+		$propDefs['source'] = array(
+			'name' => 'source', 'dataType' => 'varchar(16)', 'type' => 'dropdown', 'choices' => ConfigboxCommerceEnums::documentSource(),
+			'default' => 'native', 'invisible' => true, 'positionForm' => 80200,
+			'label' => KText::_('COMMERCE2_LABEL_SOURCE', 'Source'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_SOURCE', 'Where this record came from: the storefront, an import, or someone creating it by hand.'),
+		);
+		$propDefs['import_batch_id'] = array(
+			'name' => 'import_batch_id', 'type' => 'string', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 80300,
+			'label' => KText::_('COMMERCE2_LABEL_IMPORT_BATCH_ID', 'Import batch'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_IMPORT_BATCH_ID', 'Groups records that arrived in the same import run, so one run can be traced or reversed.'),
+		);
+
+		// Engine-owned JSON (no property): billing_address_snapshot, shipping_address_snapshot, tax_breakdown.
+
+		$propDefs['created_at'] = array(
+			'name' => 'created_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true,
+			'canSortBy' => true, 'positionList' => 90, 'positionForm' => 900000,
+			'label' => KText::_('COMMERCE2_LABEL_CREATED_AT', 'Created'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_CREATED_AT', 'When this record was first written. Set once, on insert, and maintained automatically - never send it.'),
+		);
+		$propDefs['updated_at'] = array(
+			'name' => 'updated_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 900100,
+			'label' => KText::_('COMMERCE2_LABEL_UPDATED_AT', 'Last changed'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_UPDATED_AT', 'When this record was last written. Maintained automatically - never send it.'),
+		);
+
+		// Every field sits in a group (the back office's form rule): headings, labels and controls
+		// then share one left edge, and a look that boxes its fields has a heading to hang them on.
+		$propDefs['document_start'] = array(
+			'name' => 'document_start', 'type' => 'groupstart', 'title' => KText::_('COMMERCE2_DOC_GROUP_ORDER', 'The order'),
+			'toggle' => true, 'defaultState' => 'opened', 'positionForm' => 9000,
+		);
+		$propDefs['document_end'] = array('name' => 'document_end', 'type' => 'groupend', 'positionForm' => 49000);
+
+		$propDefs['addresses_start'] = array(
+			'name' => 'addresses_start', 'type' => 'groupstart', 'title' => KText::_('COMMERCE2_DOC_GROUP_ADDRESSES', 'Addresses'),
+			'toggle' => true, 'defaultState' => 'opened', 'positionForm' => 49500,
+		);
+		$propDefs['addresses_end'] = array('name' => 'addresses_end', 'type' => 'groupend', 'positionForm' => 59000);
+
+		$propDefs['amounts_start'] = array(
+			'name' => 'amounts_start', 'type' => 'groupstart', 'title' => KText::_('COMMERCE2_DOC_GROUP_AMOUNTS', 'Amounts'),
+			'toggle' => true, 'defaultState' => 'opened', 'positionForm' => 59500,
+		);
+		$propDefs['amounts_end'] = array('name' => 'amounts_end', 'type' => 'groupend', 'positionForm' => 899000);
+
+		return $propDefs;
+	}
+
+	/**
+	 * @param object $data
+	 * @return bool
+	 */
+	function prepareForStorage($data) {
+		// Enum membership is validated by the `enum` property type's check(); we only stamp timestamps here.
+		ConfigboxCommerceHelper::stampTimestamps($data);
+		return parent::prepareForStorage($data);
+	}
+
+	/**
+	 * Stores a change the back office or the API makes (orders are made by
+	 * Commerce2ConvertService, never here), and tells the webhooks what changed: order.status_changed
+	 * for a new status, order.paid for an order marked paid.
+	 *
+	 * @param object $data
+	 * @return bool
+	 */
+	function store($data) {
+
+		$id = !empty($data->id) ? (int) $data->id : 0;
+		$before = $id ? ConfigboxApiRepresentation::get('order', $id) : null;
+
+		// An order's currency is fixed: a change is refused, the stored one kept.
+		ConfigboxDocumentCurrency::guardStore('order', $data);
+
+		if (parent::store($data) == false) {
+			return false;
+		}
+
+		if ($before) {
+			$after = ConfigboxApiRepresentation::get('order', $id);
+			if ($after['status'] !== $before['status']) {
+				ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_STATUS_CHANGED, $id, array('status' => array($before['status'], $after['status'])), array(), $after['status'].':'.time());
+			}
+			if ($after['paid'] && !$before['paid']) {
+				ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_PAID, $id, array('paid' => array(false, true)), array('markedByHand' => true), 'paid');
+			}
+			// An order from a purchasing system: confirmation, ship notice and invoice go back to it.
+			ConfigboxPunchoutDocuments::onOrderChanged($id, (string) $before['status'], (string) $after['status'], !empty($before['paid']), !empty($after['paid']));
+		}
+
+		return true;
+	}
+
+	/**
+	 * The orders visible to a storefront party — ones it raised (author) or ones raised for it (customer).
+	 * Newest first. Ownership-scoped (mirrors ConfigboxModelQuote::getQuotesForParty).
+	 *
+	 * @param int $partyId
+	 * @return object[]
+	 */
+	function getOrdersForParty($partyId) {
+
+		$partyId = (int) $partyId;
+		if ($partyId === 0) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `#__cbx_order`
+			WHERE ".Commerce2QuoteService::visibilityCondition($partyId, '', 'order')."
+			ORDER BY `created_at` DESC, `id` DESC");
+		$rows = $db->loadObjectList();
+
+		return $rows ? $rows : array();
+	}
+
+	/**
+	 * A single order scoped to a party (the confirmation / detail view). Returns null if the order does not
+	 * exist OR the party is neither its author nor its customer — so it doubles as the authorization check;
+	 * never trust an order id straight from the request. (Mirrors ConfigboxModelQuote::getQuoteForParty.)
+	 *
+	 * @param int $orderId
+	 * @param int $partyId
+	 * @return object|null
+	 */
+	function getOrderForParty($orderId, $partyId) {
+
+		$orderId = (int) $orderId;
+		$partyId = (int) $partyId;
+		if ($orderId === 0 || $partyId === 0) {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `#__cbx_order`
+			WHERE `id` = ".$orderId."
+			AND ".Commerce2QuoteService::visibilityCondition($partyId, '', 'order')."
+			LIMIT 1");
+		$row = $db->loadObject();
+
+		return $row ? $row : null;
+	}
+
+	/**
+	 * The frozen line rows of an order, in display order (read straight from the snapshot table).
+	 *
+	 * @param int $orderId
+	 * @return object[]
+	 */
+	function getOrderLines($orderId) {
+
+		$orderId = (int) $orderId;
+		if ($orderId === 0) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `#__cbx_order_line` WHERE `order_id` = ".$orderId." ORDER BY `ordering`, `id`");
+		$rows = $db->loadObjectList();
+
+		return $rows ? $rows : array();
+	}
+
+	/**
+	 * The frozen per-question config rows for a set of order line ids, keyed by line id.
+	 *
+	 * @param int[] $lineIds
+	 * @return array[] line_id => object[] config rows
+	 */
+	function getOrderLineConfigs($lineIds) {
+
+		$ids = array();
+		foreach ((array) $lineIds as $id) {
+			$id = (int) $id;
+			if ($id !== 0) {
+				$ids[] = $id;
+			}
+		}
+		if (!$ids) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `#__cbx_order_line_config`
+			WHERE `line_id` IN (".implode(',', $ids).")
+			ORDER BY `line_id`, `ordering`, `id`");
+		$rows = $db->loadObjectList();
+
+		$byLine = array();
+		if ($rows) {
+			foreach ($rows as $row) {
+				$byLine[(int) $row->line_id][] = $row;
+			}
+		}
+
+		return $byLine;
+	}
+
+}

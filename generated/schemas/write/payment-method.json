@@ -1,0 +1,181 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/payment-method.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one payment-method record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "connector_name": {
+            "default": "",
+            "description": "Legacy connector — Choose from one of the installed payment classes. After saving you will see additional specific settings at the bottom of the form.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "provider": {
+                    "in": [
+                        ""
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "country_ids": {
+            "description": "Available for these countries — Select the countries in which this payment method shall be available for. The system compares this with the billing address country of the customer. The customer group filter applies in addition to this filter. The COMPLETE set of referenced ids - storing replaces the existing set rather than adding to it. Omit the field to leave the relationship untouched; send an empty array to clear it.",
+            "items": {
+                "type": "integer"
+            },
+            "type": "array",
+            "x-configbox-property-type": "multiselect",
+            "x-configbox-references": {
+                "entity": "country",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+            }
+        },
+        "customer_group_ids": {
+            "description": "Available for these customer groups — Select for which customer groups this payment method shall be available for. Mind that the country list below filters on top of this. The COMPLETE set of referenced ids - storing replaces the existing set rather than adding to it. Omit the field to leave the relationship untouched; send an empty array to clear it.",
+            "items": {
+                "type": "integer"
+            },
+            "type": "array",
+            "x-configbox-property-type": "multiselect",
+            "x-configbox-references": {
+                "entity": null,
+                "property": "id",
+                "schema": null
+            }
+        },
+        "desc": {
+            "description": "Description — Explanatory text shown with the option at checkout. Write one language per key, in the flat form `desc_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 47,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "params": {
+            "description": "Payment service provider settings — The settings of a payment method that runs on a legacy payment connector (merchant ids, keys and the like). Methods on a payment provider keep theirs on the provider. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "provider": {
+                    "in": [
+                        ""
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "paymentmethodparams",
+            "x-configbox-sensitive": true
+        },
+        "percentage": {
+            "description": "Percentage surcharge — Fee as a percentage of the order total, added to the flat fee.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "price": {
+            "description": "Fixed surcharge — Flat fee added when this option is chosen, before tax.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "price_max": {
+            "description": "Maximum order total — Largest order total this option is offered for.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "price_min": {
+            "description": "Minimum order total — Smallest order total this option is offered for.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "provider": {
+            "default": "",
+            "description": "Payment provider — Registry key of the new-style payment provider this method is bound to (the discovered providers, e.g. stripe or demopay), or empty for legacy connector methods. A method must not carry both a provider and a connector_name.",
+            "enum": [
+                "",
+                "adyen",
+                "authorizenet",
+                "demopay",
+                "klarna",
+                "mollie",
+                "nexi",
+                "paypal",
+                "payu",
+                "postfinance",
+                "saferpay",
+                "square",
+                "stripe",
+                "swissqrbill",
+                "trustly"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "taxclass_id": {
+            "description": "Tax class — Tax class applied to the payment surcharge, if any. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "tax-class",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/tax-class.json"
+            }
+        },
+        "title": {
+            "description": "Name — The payment option as customers read it at checkout. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 46,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        }
+    },
+    "patternProperties": {
+        "^desc_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `desc`, in the flat form an admin form posts. Equivalent to a key inside `desc`, and takes precedence over it.",
+            "x-configbox-derived-from": "desc"
+        },
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "required": [
+        "title"
+    ],
+    "title": "payment-method (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "payment-method",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/payment-method.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

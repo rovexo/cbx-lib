@@ -1,0 +1,38 @@
+{
+    "arguments": {},
+    "answer": {
+        "customer": {
+            "partyId": 944,
+            "kind": "person",
+            "name": "Katharina Leitner",
+            "email": "buyer@example.com",
+            "phone": null,
+            "taxId": null
+        },
+        "salesPartner": null,
+        "quotes": {
+            "pricing": "auto",
+            "note": "Quotes here have automatic pricing: they show their prices at once and can be accepted until their validity date (30 days)."
+        },
+        "orders": {
+            "connectionMayOrder": false,
+            "accountMayOrder": true,
+            "directOrder": true,
+            "paymentMethods": [],
+            "mandate": {
+                "perOrderNet": null,
+                "perOrderSetBy": null,
+                "perMonthNet": null,
+                "orderedThisMonthNet": null,
+                "note": "No limit applies: an order is placed as soon as it is made."
+            },
+            "storeApproval": "auto",
+            "note": "This connection may prepare carts and quotes but not buy. To accept a quote the customer does it themselves in the shop, or reconnects this assistant and grants it permission to place orders."
+        },
+        "company": {
+            "name": "Nordwerk Anlagenbau GmbH",
+            "role": "admin",
+            "note": "This customer buys as part of a company account: colleagues see the same quotes and orders. They approve what colleagues may not order alone - see cbx_shop_list_approvals."
+        }
+    }
+}

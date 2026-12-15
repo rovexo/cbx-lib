@@ -1,0 +1,47 @@
+/**
+ * Host adaptation — Joomla backend, any admin template.
+ *
+ * Loaded only when ConfigBox renders inside the Joomla administrator (see
+ * KenedoPlatformJoomla::getHostStyleSheetUrls() and docs/technical/com_configbox_host_stylesheets.md).
+ * Rules that target a specific admin template's own chrome go into
+ * joomla-admin-<template>.css (e.g. joomla-admin-atum.css) instead.
+ */
+
+/* The admin page background beneath the ConfigBox panels. --cb-body-bg is defined on
+ * body.admin.com_configbox by admin-theme.css and tracks the admin template's grey on Atum. */
+body.admin.com_configbox {
+	background:var(--cb-body-bg);
+}
+
+/* Hide the host template's own page chrome around ConfigBox — CB brings its own heading/menu.
+ * .subhead-collapse is the Isis (J3) toolbar row; the class does not exist in J4/J5 templates.
+ *
+ * The host's top bar is deliberately NOT hidden here. On J4/J5 that bar carries navigation the
+ * admin needs and ConfigBox does not replace (user menu, site preview link, notifications), so
+ * suppressing it left the backend without a way out of ConfigBox. Isis keeps the old behaviour
+ * via joomla-admin-isis.css, where its .header is a different, redundant element. */
+.admin.com_configbox .subhead-collapse {
+	display:none;
+}
+
+/* --- Legacy Joomla admin templates (pre-J4) — kept for old installs, harmless elsewhere --- */
+
+#submenu-box {
+	display:none;
+}
+
+#element-box div.t,
+#element-box div.b {
+	display:none!important;
+}
+
+div#element-box div.m {
+	padding: 0px!important;
+	border:none!important;
+	background:none;
+}
+
+/* The grey bottom bar in joomla stacks higher than chosen dropdowns, amending it */
+body.admin.com_configbox>#status {
+	z-index:1000;
+}

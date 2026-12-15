@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<layout title="Product List">
+		
+	</layout>
+	
+	<state>
+		<name>Product List Page</name>
+	</state>
+	
+	<fields name="request">
+		<fieldset name="request" addfieldpath="/components/com_configbox/external/kenedo/platforms/joomla/elements">
+			<field name="list_id" type="productlist" label="Product List" required="true" description="The product list to display" />
+		</fieldset>
+	</fields>
+</metadata>

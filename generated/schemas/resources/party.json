@@ -1,0 +1,158 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/party.json",
+    "title": "Party",
+    "description": "A person or an organization the store deals with - a customer buying for themselves, a company's person, a sales partner's own customer (ownerPartyId names the partner's person who keeps it).",
+    "type": "object",
+    "required": [
+        "id",
+        "kind",
+        "name",
+        "firstName",
+        "lastName",
+        "email",
+        "phone",
+        "taxId",
+        "taxIdType",
+        "customerId",
+        "companyId",
+        "ownerPartyId",
+        "anonymous",
+        "preferredCurrencyId",
+        "preferredCurrency",
+        "defaultBillingAddressId",
+        "defaultShippingAddressId",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The party's id."
+        },
+        "kind": {
+            "type": "string",
+            "enum": [
+                "person",
+                "organization"
+            ],
+            "description": "person or organization."
+        },
+        "name": {
+            "type": "string",
+            "description": "The name shown for the party."
+        },
+        "firstName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "First name (a person)."
+        },
+        "lastName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Last name (a person)."
+        },
+        "email": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "E-mail - the party's own, or its shop account's."
+        },
+        "phone": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Phone."
+        },
+        "taxId": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Tax / VAT number."
+        },
+        "taxIdType": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Which kind of number taxId is."
+        },
+        "customerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The shop account (customer) of a party that logs in."
+        },
+        "companyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The company it belongs to (or is)."
+        },
+        "ownerPartyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "For a sales partner's own customer: the partner's person who keeps it."
+        },
+        "anonymous": {
+            "type": "boolean",
+            "description": "A customer a sales partner keeps to itself."
+        },
+        "preferredCurrencyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The currency (GET /currencies) new quotes for this party are made in - a sales partner quoting for its customer starts in it; null leaves it to the company or the store. Writable as an id or as the ISO code in preferredCurrency; only an enabled currency is taken (else 422)."
+        },
+        "preferredCurrency": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "ISO 4217 code of preferredCurrencyId."
+        },
+        "defaultBillingAddressId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The address used for billing unless another is chosen."
+        },
+        "defaultShippingAddressId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The address used for delivery unless another is chosen."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the party was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

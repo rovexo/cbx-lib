@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<layout title="Sales partner account request">
+		<message><![CDATA[The page somebody asks for a sales partner account on. For signed-in people only - a visitor is sent to the login first. Somebody whose company is a sales partner already is taken to the sales partner area.]]></message>
+	</layout>
+</metadata>

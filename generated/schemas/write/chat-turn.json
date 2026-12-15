@@ -1,0 +1,117 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/chat-turn.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one chat-turn record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "conversation_id": {
+            "description": "Conversation — The conversation this exchange belongs to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-conversation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json"
+            }
+        },
+        "created_at": {
+            "description": "Time — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "duration_ms": {
+            "default": 0,
+            "description": "Duration — Time taken to answer, in milliseconds.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "error": {
+            "description": "Error — Failure raised while answering, when one was.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "default": 0,
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "prompt_note": {
+            "description": "State note — The state note the server put in front of the model for this turn.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "reply": {
+            "description": "Advisor reply — What the advisor answered.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "selections_after": {
+            "description": "Selections after — Configuration state after this exchange, as JSON.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "selections_before": {
+            "description": "Selections before — Configuration state before this exchange, as JSON.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "surface": {
+            "description": "Surface — Where the customer was: the configurator, or the cart.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tokens_in": {
+            "default": 0,
+            "description": "Input tokens — Tokens sent to the model for this exchange.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "tokens_out": {
+            "default": 0,
+            "description": "Output tokens — Tokens returned by the model for this exchange.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "visitor_message": {
+            "description": "Customer message — What the customer wrote.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "conversation_id"
+    ],
+    "title": "chat-turn (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-turn",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/chat-turn.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

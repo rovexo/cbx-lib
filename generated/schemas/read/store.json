@@ -1,0 +1,318 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/store.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one store record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^refundpolicy_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `refundpolicy`. Present for every ACTIVE language; the plain `refundpolicy` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "refundpolicy"
+        },
+        "^shopdesc_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `shopdesc`. Present for every ACTIVE language; the plain `shopdesc` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "shopdesc"
+        },
+        "^tac_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `tac`. Present for every ACTIVE language; the plain `tac` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "tac"
+        }
+    },
+    "properties": {
+        "country_id": {
+            "description": "Country — Select the country from where sales in this store are made. This is used for VAT calculations.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "countryselect",
+            "x-configbox-references": {
+                "entity": "country",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+            }
+        },
+        "id": {
+            "default": "1",
+            "description": "Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "refundpolicy": {
+            "description": "Refund policy — The refund policy, per language - its own page in the shop, which the checkout links to.",
+            "type": "string",
+            "x-configbox-langtype": 35,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "shopaddress1": {
+            "description": "Address 1 — Street and number of the store's address, printed on quotes, invoices and e-mails.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopaddress2": {
+            "description": "Address 2 — Additional line of the store's address.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopbankaccount": {
+            "description": "Bank account number — The national bank account number, printed on invoices where IBAN is not used.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopbankaccountholder": {
+            "description": "Bank Account Holder — The holder of the store's bank account, printed on invoices.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopbankcode": {
+            "description": "Bank code — The national bank code (sort code, routing number), printed on invoices where BIC is not used.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopbankname": {
+            "description": "Bank name — The name of the store's bank, printed on invoices for bank transfer.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopbic": {
+            "description": "BIC — The BIC (SWIFT code) of the store's bank, printed on invoices.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopcity": {
+            "description": "City — City of the store's address.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopcomreg": {
+            "description": "Commercial Register ID — The commercial register number, printed in the legal notice of documents.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopdesc": {
+            "description": "Shop Description — A short description of the store, per language. ConfigBox shows it nowhere itself; templates and integrations can read it.",
+            "type": "string",
+            "x-configbox-langtype": 38,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "shopemailsales": {
+            "description": "Email Sales — The sales e-mail address: shown to customers and used as the sender of the store's e-mails.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopemailsupport": {
+            "description": "Email Support — The support e-mail address shown to customers.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopfax": {
+            "description": "Fax — The fax number, printed on documents when set.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopiban": {
+            "description": "IBAN — The IBAN of the store's bank account, printed on invoices.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shoplegalvenue": {
+            "description": "Legal Venue — The place of jurisdiction, printed in the legal notice of documents.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shoplogo": {
+            "description": "Logo — The store's logo image, used on documents and e-mails. The file name; `shoplogo_href` is its URL.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image"
+        },
+        "shoplogo_href": {
+            "description": "Derived; URL of `shoplogo`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "shoplogo",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "shoplogo_path": {
+            "description": "Derived; filesystem path of `shoplogo`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "shoplogo",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "shopname": {
+            "description": "Shop Name — The shop name appears in various places like invoices, email and PDF footers, sender name of emails etc.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopowner": {
+            "description": "Company Owner — The name of the person who owns or represents the company, as printed in the legal notice of documents.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopphonesales": {
+            "description": "Phone Sales — The sales phone number shown to customers.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopphonesupport": {
+            "description": "Phone Support — The support phone number shown to customers.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopuid": {
+            "description": "VAT IN — The store's VAT identification number, printed on invoices.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopwebsite": {
+            "description": "Shop Website — The URL will be displayed in email and PDF footers. The scheme (http or https) is optional.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "shopzipcode": {
+            "description": "ZIP Code — Postal code of the store's address.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "state_id": {
+            "description": "State — Select the state from where sales in this store are made. This is used for VAT calculations.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "stateselect",
+            "x-configbox-references": {
+                "entity": "state",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/state.json"
+            }
+        },
+        "tac": {
+            "description": "Terms and Conditions — The terms and conditions, per language - their own page in the shop, which the checkout links to for the customer to accept.",
+            "type": "string",
+            "x-configbox-langtype": 33,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "shopcountry": {
+            "description": "Augmented by getRecord(). Legacy: the display name of the country `country_id` points at, kept for old templates and invoice placeholders. Write `country_id`, never this.",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-storage": "derived"
+        }
+    },
+    "required": [
+        "country_id",
+        "id",
+        "refundpolicy",
+        "shopaddress1",
+        "shopaddress2",
+        "shopbankaccount",
+        "shopbankaccountholder",
+        "shopbankcode",
+        "shopbankname",
+        "shopbic",
+        "shopcity",
+        "shopcomreg",
+        "shopcountry",
+        "shopdesc",
+        "shopemailsales",
+        "shopemailsupport",
+        "shopfax",
+        "shopiban",
+        "shoplegalvenue",
+        "shoplogo",
+        "shoplogo_href",
+        "shoplogo_path",
+        "shopname",
+        "shopowner",
+        "shopphonesales",
+        "shopphonesupport",
+        "shopuid",
+        "shopwebsite",
+        "shopzipcode",
+        "state_id",
+        "tac"
+    ],
+    "title": "store",
+    "type": "object",
+    "x-configbox": {
+        "entity": "store",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

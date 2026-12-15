@@ -1,0 +1,52 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/agent-connection.json",
+    "title": "Agent connection",
+    "description": "What a customer lets one connected AI assistant order: per order and per calendar month (net). One row per connection that has limits.",
+    "type": "object",
+    "required": [
+        "id",
+        "customerId",
+        "orderLimitNet",
+        "orderLimitMonthNet",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The row's id."
+        },
+        "customerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The customer account the connection acts for."
+        },
+        "orderLimitNet": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "At most this much per order (net, store currency); null for no limit. A decimal string."
+        },
+        "orderLimitMonthNet": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "At most this much per calendar month (net); null for no limit. A decimal string."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the limits last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

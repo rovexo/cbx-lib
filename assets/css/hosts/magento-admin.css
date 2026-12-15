@@ -1,0 +1,17 @@
+/**
+ * Host adaptation — Magento 1 backend.
+ *
+ * Loaded only when ConfigBox renders inside the Magento 1 admin (see
+ * KenedoPlatformMagento::getHostStyleSheetUrls() and
+ * docs/technical/com_configbox_host_stylesheets.md).
+ */
+
+/* The admin page background beneath the ConfigBox panels. --cb-body-bg is defined on
+ * .configbox-admin-index (the admin body) by admin-theme.css. */
+.configbox-admin-index .middle {
+	background: none var(--cb-body-bg);
+}
+
+.configbox-admin-index#html-body .view-admin {
+	margin-top:0;
+}

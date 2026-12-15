@@ -1,0 +1,125 @@
+{
+    "arguments": {
+        "cart_position_id": 6193,
+        "customer_reference": "PO-4711",
+        "feedback": {
+            "ease": 5,
+            "foundWhatWasNeeded": "yes",
+            "confidence": 5
+        }
+    },
+    "answer": {
+        "quoteId": 5874,
+        "quoteNumber": "Q-000038",
+        "status": "draft",
+        "pricingMode": "auto",
+        "pricesReleased": true,
+        "acceptable": true,
+        "expired": false,
+        "validUntil": "2027-01-13",
+        "createdAt": "2026-12-14 17:47:29",
+        "updatedAt": "2026-12-14 17:47:29",
+        "releasedAt": null,
+        "requestedAt": null,
+        "revision": 1,
+        "storeMessage": null,
+        "declinedAt": null,
+        "mayAmend": false,
+        "currency": "EUR",
+        "customerReference": "PO-4711",
+        "costCenter": null,
+        "approval": null,
+        "note": null,
+        "raisedBy": {
+            "partyId": 944,
+            "kind": "person",
+            "name": "Katharina Leitner",
+            "email": "buyer@example.com",
+            "phone": null,
+            "taxId": null
+        },
+        "customer": {
+            "partyId": 944,
+            "kind": "person",
+            "name": "Katharina Leitner",
+            "email": "buyer@example.com",
+            "phone": null,
+            "taxId": null
+        },
+        "isForACustomer": false,
+        "customerUndisclosed": false,
+        "billingAddress": null,
+        "shippingAddress": null,
+        "orderId": null,
+        "lines": [
+            {
+                "lineId": 7279,
+                "productId": 1,
+                "title": "Workbench",
+                "sku": "CBX-DEMO-0001",
+                "configurationCode": null,
+                "quantity": 2,
+                "selections": [
+                    {
+                        "questionId": 1,
+                        "question": "Base model",
+                        "value": "Workbench, two drawers"
+                    },
+                    {
+                        "questionId": 2,
+                        "question": "Frame",
+                        "value": "Steel, 40 mm"
+                    },
+                    {
+                        "questionId": 3,
+                        "question": "Surface",
+                        "value": "Oiled beech"
+                    },
+                    {
+                        "questionId": 4,
+                        "question": "Width",
+                        "value": "1,400 mm"
+                    },
+                    {
+                        "questionId": 5,
+                        "question": "Delivery",
+                        "value": "Flat-packed"
+                    }
+                ],
+                "updatedAt": "2026-12-14 17:47:29",
+                "unitPriceNet": "1400.00",
+                "lineTotalNet": "2800.00",
+                "taxRate": "19.0000",
+                "taxAmount": "532.00"
+            }
+        ],
+        "totals": {
+            "net": "2660.00",
+            "tax": "505.40",
+            "taxes": [
+                {
+                    "name": "Tax",
+                    "rate": "19.00",
+                    "taxable": "2660.00",
+                    "amount": "505.40"
+                }
+            ],
+            "gross": "3165.40",
+            "discount": "140.00",
+            "discountByRate": [
+                {
+                    "rate": 19,
+                    "net": 140,
+                    "tax": 26.6
+                }
+            ]
+        },
+        "placedByAgent": "docs reference examples",
+        "url": "https://shop.example.com/en/customer-area/quotes/5874.html",
+        "documentUrl": "https://shop.example.com/en/customer-area/quotes/5874/pdf.html",
+        "quotedCartId": 5857,
+        "currentCartId": 5858,
+        "cartNote": "Cart 5857 was used up by this quote and is closed: its lines cannot be changed, and it cannot be quoted again. The customer's current cart is now 5858 (empty; a configuration that was still in progress moved there). To change this quote: cbx_shop_revise_quote.",
+        "next": "The quote is priced. The customer can accept it in the shop (`url`), or - when they tell you to buy and this connection may order - cbx_shop_accept_quote."
+    }
+}

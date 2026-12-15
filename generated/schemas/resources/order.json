@@ -1,0 +1,1134 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/order.json",
+    "title": "Order",
+    "description": "A Commerce order: a faithful copy of the quote it came from (same lines, prices and tax rates), with its status, payment state and the parties involved.",
+    "type": "object",
+    "required": [
+        "id",
+        "number",
+        "status",
+        "paid",
+        "paidAt",
+        "currency",
+        "currencyId",
+        "currencyRate",
+        "customerReference",
+        "costCenter",
+        "buyerNote",
+        "author",
+        "customer",
+        "createdById",
+        "handedOverFromId",
+        "handedOverAt",
+        "approvedBy",
+        "customerUndisclosed",
+        "salesPartnerId",
+        "billingAddress",
+        "shippingAddress",
+        "quoteId",
+        "lines",
+        "total",
+        "listTotal",
+        "discount",
+        "discountByRate",
+        "discountPercent",
+        "taxes",
+        "partner",
+        "payment",
+        "storeApproval",
+        "placedByAgent",
+        "source",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The order's id."
+        },
+        "number": {
+            "type": "string",
+            "description": "The order number the customer sees."
+        },
+        "status": {
+            "type": "string",
+            "enum": [
+                "pending",
+                "confirmed",
+                "shipped",
+                "completed",
+                "cancelled"
+            ],
+            "description": "pending, confirmed, shipped, completed or cancelled."
+        },
+        "paid": {
+            "type": "boolean",
+            "description": "Whether the order is paid."
+        },
+        "paidAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was paid. ISO 8601, UTC."
+        },
+        "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of every amount in the order, fixed when it was placed (a change is refused with 422)."
+        },
+        "currencyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "ID of the currency (GET /currencies). Null only for an old order whose code the store has no currency for."
+        },
+        "currencyRate": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "The currency's rate against the base currency when the order was made; null for an old order in another currency. A decimal string."
+        },
+        "customerReference": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The buyer's own reference."
+        },
+        "costCenter": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The cost centre."
+        },
+        "buyerNote": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "What the buyer wrote."
+        },
+        "author": {
+            "description": "Who placed the order.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/PartyRef"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "customer": {
+            "description": "Who the order is for.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/PartyRef"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "createdById": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The party that created the record, if different from the author."
+        },
+        "handedOverFromId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The member of a buying company who made this record, when a company administrator took them out of the company account and the record went to that administrator (author, and customer where it was the member); null otherwise."
+        },
+        "handedOverAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the record was handed over to the company administrator; null when it never was. ISO 8601, UTC."
+        },
+        "approvedBy": {
+            "description": "The colleague who approved it, for an order above the buyer's limit.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/PartyRef"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "customerUndisclosed": {
+            "type": "boolean",
+            "description": "A sales partner placed it for a customer of its own without naming them."
+        },
+        "salesPartnerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The sales partner (a company id) that placed it, or null."
+        },
+        "billingAddress": {
+            "description": "Billing address.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/AddressSnapshot"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "shippingAddress": {
+            "description": "Delivery address.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/AddressSnapshot"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "quoteId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The quote it was made from."
+        },
+        "lines": {
+            "type": "array",
+            "description": "The order's lines - a faithful copy of the quote's.",
+            "items": {
+                "type": "object",
+                "description": "One line of the document.",
+                "required": [
+                    "id",
+                    "productId",
+                    "title",
+                    "sku",
+                    "configurationCode",
+                    "quantity",
+                    "unitPrice",
+                    "lineTotal",
+                    "taxRate",
+                    "taxStatus",
+                    "priceOverridden",
+                    "overrideReason",
+                    "prices",
+                    "partner",
+                    "selections",
+                    "updatedAt"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "The line's id."
+                    },
+                    "productId": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "The product, if it still exists."
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "The product title, frozen with the line."
+                    },
+                    "sku": {
+                        "type": "string",
+                        "description": "The product's SKU, frozen with the line."
+                    },
+                    "configurationCode": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The configuration code (the product's code pattern filled from the selections)."
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "description": "How many."
+                    },
+                    "unitPrice": {
+                        "description": "Price of one unit - an override by the store if there is one.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/$defs/Money"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "lineTotal": {
+                        "description": "The line total, net and with its tax.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/$defs/Money"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "taxRate": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "The tax rate in percent, frozen with the line. A decimal string."
+                    },
+                    "taxStatus": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "taxable, exempt, reverse, zero or nontaxable."
+                    },
+                    "priceOverridden": {
+                        "type": "boolean",
+                        "description": "Whether the store changed the calculated unit price. Store readers only - a customer or partner key does not get it."
+                    },
+                    "overrideReason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Why it was changed. Store readers only."
+                    },
+                    "prices": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "The line's three prices, for store readers only (back-office tokens, webhooks): a customer or partner key gets none of this.",
+                        "required": [
+                            "list",
+                            "approver",
+                            "partner"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                            "list": {
+                                "type": "object",
+                                "description": "The list price: what the product calculated when the line was made - kept whatever prices follow.",
+                                "required": [
+                                    "unitNet",
+                                    "net",
+                                    "tax",
+                                    "gross"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "unitNet": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Unit price, net. A decimal string."
+                                    },
+                                    "net": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Line total, net. A decimal string."
+                                    },
+                                    "tax": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Tax on the line total at the line's rate. A decimal string."
+                                    },
+                                    "gross": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Line total with tax. A decimal string."
+                                    }
+                                }
+                            },
+                            "approver": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "The store's own price, set by a pricer, an approver or an administrator; null while the line is at its list price. `unitPrice` / `lineTotal` are this price where it is set.",
+                                "required": [
+                                    "unitNet",
+                                    "net",
+                                    "tax",
+                                    "gross",
+                                    "setById",
+                                    "setBy",
+                                    "setAt",
+                                    "belowList",
+                                    "belowListBy"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "unitNet": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Unit price, net. A decimal string."
+                                    },
+                                    "net": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Line total, net. A decimal string."
+                                    },
+                                    "tax": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Tax on the line total at the line's rate. A decimal string."
+                                    },
+                                    "gross": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Line total with tax. A decimal string."
+                                    },
+                                    "setById": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "The back-office user who set it; null from an API key or the CLI."
+                                    },
+                                    "setBy": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Their name."
+                                    },
+                                    "setAt": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time",
+                                        "description": "When it was set. ISO 8601, UTC."
+                                    },
+                                    "belowList": {
+                                        "type": "boolean",
+                                        "description": "Whether this price is below the list price - allowed for the store, and warned about when it is saved."
+                                    },
+                                    "belowListBy": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "How much below the list price, per unit; null when it is not below it. A decimal string."
+                                    }
+                                }
+                            },
+                            "partner": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "description": "What the sales partner charges its customer; null where it set no price. Never below the list price, nor below the store's price where that is higher.",
+                                "required": [
+                                    "unitNet",
+                                    "net",
+                                    "tax",
+                                    "gross",
+                                    "enteredUnitNet",
+                                    "setByPartyId",
+                                    "setAt"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "unitNet": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Unit price, net. A decimal string."
+                                    },
+                                    "net": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Line total, net. A decimal string."
+                                    },
+                                    "tax": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Tax on the line total at the line's rate. A decimal string."
+                                    },
+                                    "gross": {
+                                        "type": "string",
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "Line total with tax. A decimal string."
+                                    },
+                                    "enteredUnitNet": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                        "description": "The unit price the partner entered (the layer's unitNet is never below the store's). A decimal string."
+                                    },
+                                    "setByPartyId": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "The partner's person who set it."
+                                    },
+                                    "setAt": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time",
+                                        "description": "When it was set. ISO 8601, UTC."
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "partner": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "What the sales partner earns on this line; null on documents without a partner.",
+                        "required": [
+                            "commissionPercent",
+                            "commission",
+                            "overagePercent",
+                            "overage",
+                            "partnerUnitPriceNet"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                            "commissionPercent": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                "description": "Commission percentage frozen onto the line. A decimal string."
+                            },
+                            "commission": {
+                                "description": "Commission earned on the line (net).",
+                                "oneOf": [
+                                    {
+                                        "$ref": "#/$defs/Money"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "overagePercent": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                "description": "The partner's share of the overage, in percent. A decimal string."
+                            },
+                            "overage": {
+                                "description": "The partner's share of what it charges above the store's price (net).",
+                                "oneOf": [
+                                    {
+                                        "$ref": "#/$defs/Money"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "partnerUnitPriceNet": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "pattern": "^-?[0-9]+\\.[0-9]+$",
+                                "description": "The unit price the partner charges its own customer, net. A decimal string."
+                            }
+                        }
+                    },
+                    "selections": {
+                        "type": "array",
+                        "description": "What was configured on the line.",
+                        "items": {
+                            "type": "object",
+                            "description": "One question of the configuration and what was chosen.",
+                            "required": [
+                                "questionId",
+                                "answerId",
+                                "question",
+                                "value",
+                                "price",
+                                "shown"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                                "questionId": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "The question."
+                                },
+                                "answerId": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "The answer chosen, for a question with answers."
+                                },
+                                "question": {
+                                    "type": "string",
+                                    "description": "The question's title, frozen with the line."
+                                },
+                                "value": {
+                                    "type": "string",
+                                    "description": "The answer or the value entered, as shown on the document."
+                                },
+                                "price": {
+                                    "description": "What this selection added to the unit price, or null.",
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/$defs/Money"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                },
+                                "shown": {
+                                    "type": "boolean",
+                                    "description": "Whether documents and the customer see this selection (false for internal ones)."
+                                }
+                            }
+                        }
+                    },
+                    "updatedAt": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "When the line last changed. ISO 8601, UTC."
+                    }
+                }
+            }
+        },
+        "total": {
+            "description": "Net and gross total.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/Money"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "listTotal": {
+            "description": "The lines at their list prices, before any discount. Store readers only.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/Money"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "discount": {
+            "description": "Total reduction (net). `total` is after it.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/Money"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "discountByRate": {
+            "type": "array",
+            "description": "A discount on the whole document split over its tax rates by each rate's share of the net total, rounded to the cent with the remainder on the largest share - the shares add up to `discount` exactly. `taxes` already shows each rate after its share. Empty without a discount.",
+            "items": {
+                "type": "object",
+                "description": "The discount's share on one tax rate.",
+                "required": [
+                    "rate",
+                    "discount",
+                    "tax"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "rate": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "Rate in percent. A decimal string."
+                    },
+                    "discount": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "The share of the discount on this rate (net, positive), in the document's currency. A decimal string."
+                    },
+                    "tax": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "What that share takes off the tax at this rate (positive). A decimal string."
+                    }
+                }
+            }
+        },
+        "discountPercent": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "The quote's own discount in percent, copied from it, or null. A decimal string."
+        },
+        "taxes": {
+            "type": "array",
+            "description": "The tax per rate, from the document's frozen rates. Empty for a tax-free document.",
+            "items": {
+                "type": "object",
+                "description": "Tax at one rate.",
+                "required": [
+                    "name",
+                    "rate",
+                    "taxable",
+                    "amount"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The tax's name frozen with the rate (e.g. VAT), or null."
+                    },
+                    "rate": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "Rate in percent. A decimal string."
+                    },
+                    "taxable": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "Net amount taxed at this rate, in the document's currency. A decimal string."
+                    },
+                    "amount": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+\\.[0-9]+$",
+                        "description": "Tax at this rate, in the document's currency. A decimal string."
+                    }
+                }
+            }
+        },
+        "partner": {
+            "type": [
+                "object",
+                "null"
+            ],
+            "description": "What the sales partner that raised the document earns; null without a partner.",
+            "required": [
+                "commission",
+                "overage",
+                "partnerTotalNet",
+                "partnerTotalTax",
+                "partnerTotalGross"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "commission": {
+                    "description": "Commission the sales partner earns on the document (net).",
+                    "oneOf": [
+                        {
+                            "$ref": "#/$defs/Money"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "overage": {
+                    "description": "Its share of what it charges its customer above the store's price (net).",
+                    "oneOf": [
+                        {
+                            "$ref": "#/$defs/Money"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "partnerTotalNet": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^-?[0-9]+\\.[0-9]+$",
+                    "description": "Net total at the prices the partner charges its own customer, or null. A decimal string."
+                },
+                "partnerTotalTax": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^-?[0-9]+\\.[0-9]+$",
+                    "description": "The tax on that total, or null. A decimal string."
+                },
+                "partnerTotalGross": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^-?[0-9]+\\.[0-9]+$",
+                    "description": "That total with tax, or null. A decimal string."
+                }
+            }
+        },
+        "payment": {
+            "type": "object",
+            "description": "How it was paid. The attempts are GET /commerce/payments?filter[orderId]={id}.",
+            "required": [
+                "providerKey",
+                "transactionId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "providerKey": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "The payment provider that handled it."
+                },
+                "transactionId": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "The provider's transaction reference."
+                }
+            }
+        },
+        "storeApproval": {
+            "type": [
+                "object",
+                "null"
+            ],
+            "description": "The store's approval of an order an AI agent placed; null when the store holds nothing.",
+            "required": [
+                "status",
+                "requestedAt",
+                "decidedAt",
+                "decidedById",
+                "note"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "description": "pending, approved or declined."
+                },
+                "requestedAt": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time",
+                    "description": "When the agent's order was submitted. ISO 8601, UTC."
+                },
+                "decidedAt": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time",
+                    "description": "When the store decided. ISO 8601, UTC."
+                },
+                "decidedById": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The back-office user who decided."
+                },
+                "note": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "The store's message to the customer."
+                }
+            }
+        },
+        "placedByAgent": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The AI agent that placed it; null for a person."
+        },
+        "source": {
+            "type": "string",
+            "enum": [
+                "native",
+                "legacy_import",
+                "punchout"
+            ],
+            "description": "native (made in this store), legacy_import (imported) or punchout (from a purchasing system's PunchOut cart or purchase order)."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the order was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "Money": {
+            "type": "object",
+            "title": "Money",
+            "description": "An amount in a currency, as decimal strings - never a JSON number. gross and tax are null where only the net is known.",
+            "required": [
+                "net",
+                "gross",
+                "tax",
+                "currency"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "net": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^-?[0-9]+\\.[0-9]+$",
+                    "description": "Net amount. A decimal string."
+                },
+                "gross": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^-?[0-9]+\\.[0-9]+$",
+                    "description": "Gross amount (net plus tax), or null where it is not known. A decimal string."
+                },
+                "tax": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "pattern": "^-?[0-9]+\\.[0-9]+$",
+                    "description": "gross minus net, or null. A decimal string."
+                },
+                "currency": {
+                    "type": "string",
+                    "description": "ISO 4217 code."
+                }
+            }
+        },
+        "PartyRef": {
+            "type": "object",
+            "title": "Party reference",
+            "description": "A person or organization as another resource names it. The whole party is GET /commerce/parties/{id}.",
+            "required": [
+                "id",
+                "kind",
+                "name",
+                "email",
+                "phone",
+                "taxId",
+                "companyId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "The party's id."
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "person",
+                        "organization"
+                    ],
+                    "description": "person or organization."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "The name shown for the party."
+                },
+                "email": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "E-mail address - the party's own, or its shop account's."
+                },
+                "phone": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Phone number."
+                },
+                "taxId": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Tax / VAT number."
+                },
+                "companyId": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The company the party belongs to (or is), if any."
+                }
+            }
+        },
+        "AddressSnapshot": {
+            "type": "object",
+            "title": "Address on a document",
+            "description": "The address as it was frozen onto the document. Changing the address later does not change it.",
+            "required": [
+                "addressId",
+                "recipientName",
+                "organization",
+                "phone",
+                "email",
+                "line1",
+                "line2",
+                "postalCode",
+                "city",
+                "countryCode",
+                "subdivisionCode",
+                "taxId",
+                "taxIdType"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "addressId": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The address record it was copied from."
+                },
+                "recipientName": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Recipient."
+                },
+                "organization": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Company line."
+                },
+                "phone": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Phone."
+                },
+                "email": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "E-mail."
+                },
+                "line1": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Street and number."
+                },
+                "line2": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Second line."
+                },
+                "postalCode": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Postal code."
+                },
+                "city": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "City."
+                },
+                "countryCode": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "ISO 3166-1 alpha-2."
+                },
+                "subdivisionCode": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "ISO 3166-2 state or province."
+                },
+                "taxId": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Tax / VAT number."
+                },
+                "taxIdType": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Which kind of number taxId is."
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,25 @@
+{
+  "title": "Xentral",
+  "untested": true,
+  "notes": "The new API uses a personal access token as a bearer token and JSON:API paging. Filtering by change date is done with a filter on updatedAt in the query.",
+  "settings": {
+    "url": "https://{tenant}.xentral.biz/api/v1/products",
+    "method": "GET",
+    "query_template": "page[number]={page}&page[size]={limit}&{since_filter}",
+    "auth_type": "header",
+    "auth_header_name": "Authorization",
+    "auth_header_prefix": "Bearer ",
+    "pagination": "page",
+    "offset_base": "1",
+    "page_size": "100",
+    "since_filter": "filter[0][key]=updatedAt&filter[0][op]=greaterThan&filter[0][value]={since}",
+    "since_format": "datetime",
+    "list_path": "data",
+    "map_part_number": "number",
+    "map_title": "name",
+    "map_external_id": "id",
+    "map_description": "description",
+    "status_mode": "flag",
+    "status_path": "isActive"
+  }
+}

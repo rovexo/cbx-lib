@@ -1,0 +1,152 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/calculation-code.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one calculation-code record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "code": {
+            "description": "Code — The PHP expression evaluated to produce the result. Runs on the server for every price calculation, so keep it side-effect free.",
+            "type": "string",
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "question_id_a": {
+            "description": "Placeholder A — Question whose value is available in the code as placeholder A.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_a_display_value": {
+            "description": "Display name of the question record that `question_id_a` points at. Read-only and joined; NULL when the reference is unset. Write `question_id_a` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id_a",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "question_id_b": {
+            "description": "Placeholder B — Question whose value is available in the code as placeholder B.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_b_display_value": {
+            "description": "Display name of the question record that `question_id_b` points at. Read-only and joined; NULL when the reference is unset. Write `question_id_b` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id_b",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "question_id_c": {
+            "description": "Placeholder C — Question whose value is available in the code as placeholder C.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_c_display_value": {
+            "description": "Display name of the question record that `question_id_c` points at. Read-only and joined; NULL when the reference is unset. Write `question_id_c` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id_c",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "question_id_d": {
+            "description": "Placeholder D — Question whose value is available in the code as placeholder D.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "question_id_d_display_value": {
+            "description": "Display name of the question record that `question_id_d` points at. Read-only and joined; NULL when the reference is unset. Write `question_id_d` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "question_id_d",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        }
+    },
+    "required": [
+        "code",
+        "id",
+        "question_id_a",
+        "question_id_a_display_value",
+        "question_id_b",
+        "question_id_b_display_value",
+        "question_id_c",
+        "question_id_c_display_value",
+        "question_id_d",
+        "question_id_d_display_value"
+    ],
+    "title": "calculation-code",
+    "type": "object",
+    "x-configbox": {
+        "entity": "calculation-code",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

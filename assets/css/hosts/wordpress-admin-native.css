@@ -1,0 +1,531 @@
+/**
+ * Native skin — WordPress backend (wp-admin, WordPress 7 admin design).
+ *
+ * Makes the ConfigBox backend look like the rest of wp-admin: its system font at 13px, the grey
+ * page with white bordered "postbox" panels, the page heading at 23px/400, WordPress buttons (40px,
+ * 2px radius, outlined in the admin theme colour; the primary one filled), the wp-list-table
+ * (striped rows, normal-weight headers, bold title links), the form-table layout (a 200px label
+ * column) and wp-admin's inputs. Behaviour and markup are untouched — this file only restyles.
+ *
+ * Loaded after wordpress-admin.css (see KenedoPlatformWordpress::getHostStyleSheetUrls() and
+ * docs/technical/com_configbox_host_stylesheets.md, "Native skins"). That file holds the host
+ * fixes; this one holds the look.
+ *
+ * The accent is WordPress's own --wp-admin-theme-color, which the chosen admin colour scheme sets,
+ * so buttons and focus rings follow the user's scheme like the rest of wp-admin. The fallbacks are
+ * the default scheme's values. wp-admin is light-only and the platform pins ConfigBox to light
+ * (KenedoPlatformWordpress::getAdminColorScheme()), so there is no dark variant.
+ */
+
+/* ---------------------------------------------------------------------------------------------------
+ * TOKENS
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content,
+.kenedo-popup {
+	--cb-skin-accent:        var(--wp-admin-theme-color, #3858e9);
+	--cb-skin-accent-darker: var(--wp-admin-theme-color-darker-10, #2145e6);
+
+	--cb-body-bg:            #f0f0f1;
+	--cb-surface:            #fff;
+	--cb-surface-2:          #f6f7f7;
+	--cb-surface-3:          #f0f0f1;
+	--cb-text:               #3c434a;
+	--cb-text-strong:        #1d2327;
+	--cb-text-muted:         #646970;
+	--cb-border:             #c3c4c7;
+	--cb-border-strong:      #949494;
+	--cb-border-subtle:      #dcdcde;
+	--cb-brand:              #1d2327;
+	--cb-link:               #2271b1;
+	--cb-link-hover:         #135e96;
+	--cb-input-bg:           #fff;
+	--cb-input-text:         #1e1e1e;
+	--cb-input-border:       #949494;
+	--cb-input-focus-border: var(--cb-skin-accent);
+	--cb-primary:            var(--cb-skin-accent);
+	--cb-primary-border:     var(--cb-skin-accent);
+	--cb-primary-hover:      var(--cb-skin-accent-darker);
+	--cb-primary-hover-border: var(--cb-skin-accent-darker);
+	--cb-required:           #d63638;
+
+	--bs-body-font-family:   -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+	--bs-body-color:         #3c434a;
+	--bs-border-color:       #c3c4c7;
+	--bs-border-radius:      2px;
+	--bs-border-radius-sm:   2px;
+	--bs-link-color-rgb:     34, 113, 177;
+	--bs-link-hover-color-rgb: 19, 94, 150;
+	--bs-focus-ring-color:   var(--cb-skin-accent);
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * PAGE — wp-admin's type; WordPress shows no logo row above a plugin screen, so ConfigBox's goes.
+ * ------------------------------------------------------------------------------------------------- */
+.view-admin {
+	margin-top:10px;
+	padding-top:0;
+	font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+	font-size:13px;
+	line-height:1.4em;
+	color:#3c434a;
+	overflow-wrap:break-word;
+}
+
+.view-admin .configbox-heading {
+	min-height:0;
+}
+
+/* The frame has no side padding here, so the grid row's -12px gutter margin ran 12px past the
+ * window's right edge and gave every CBX screen a horizontal scrollbar. */
+.view-admin>.row {
+	margin-right:0;
+}
+
+.view-admin .configbox-heading .configbox-logo {
+	display:none;
+}
+
+/* Panels: the postbox — white, a 1px #c3c4c7 border, a hairline shadow, square corners. */
+.view-admin .configbox-mainmenu,
+.view-admin .configbox-ajax-target>.kenedo-view {
+	border:1px solid #c3c4c7;
+	border-radius:0;
+	box-shadow:0 1px 1px rgba(0, 0, 0, .04);
+	background:#fff;
+}
+
+.view-admin .configbox-ajax-target>.kenedo-view {
+	padding:12px 20px 20px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * MAIN MENU — plain wp-admin links in the link blue, grouped by hairlines; groups that expand get
+ * a dashicons-style caret.
+ * ------------------------------------------------------------------------------------------------- */
+.view-admin .configbox-mainmenu {
+	font-size:13px;
+	padding:12px;
+}
+
+.view-adminmainmenu .cb-menu-list {
+	margin:0 0 8px;
+	padding:0 0 8px;
+	border-bottom:1px solid #dcdcde;
+}
+
+.view-adminmainmenu .cb-menu-list:last-child {
+	margin-bottom:0;
+	padding-bottom:0;
+	border-bottom:0;
+}
+
+.view-adminmainmenu .cb-menu-subitems .cb-menu-list {
+	margin:0;
+	padding:0;
+	border-bottom:0;
+}
+
+.view-adminmainmenu .cb-menu-list .cb-menu-item {
+	margin:0;
+}
+
+.view-adminmainmenu .cb-menu-link,
+.view-adminmainmenu .trigger-toggle-sub-items {
+	display:block;
+	margin:0;
+	padding:4px 6px;
+	font-size:13px;
+	font-weight:400;
+	line-height:1.5;
+	color:#2271b1;
+}
+
+.view-adminmainmenu .cb-menu-link:hover,
+.view-adminmainmenu .trigger-toggle-sub-items:hover {
+	color:#135e96;
+	background:#f6f7f7;
+	text-decoration:none;
+}
+
+.view-adminmainmenu .cb-menu-link:before {
+	content:none;
+}
+
+.view-adminmainmenu .trigger-toggle-sub-items:before,
+.view-adminmainmenu .trigger-toggle-sub-items.opened:before {
+	display:inline-block;
+	width:1.1em;
+	padding:0;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	font-size:.8em;
+	color:#646970;
+	content:'\f0da';
+	transition:transform .1s ease-in-out;
+}
+
+.view-adminmainmenu .trigger-toggle-sub-items.opened:before {
+	transform:rotate(90deg);
+}
+
+.view-adminmainmenu .cb-menu-subitems.opened {
+	margin-left:14px;
+}
+
+.view-adminmainmenu .cb-tree-wrapper {
+	margin-left:0;
+	font-size:13px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * HEADING AND BUTTONS — the page heading is wp-admin's h1 (23px, weight 400). Buttons are
+ * WordPress buttons: 40px tall, 2px radius, 13px/500, outlined in the theme colour; the primary
+ * task filled. Intra-list (and other small) buttons take WordPress's compact 32px size.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-title {
+	font-size:23px;
+	font-weight:400;
+	line-height:1.3;
+	color:#1d2327;
+}
+
+.cb-content .btn {
+	--bs-btn-font-size: 13px;
+	--bs-btn-font-weight: 500;
+	--bs-btn-border-radius: 2px;
+	--bs-btn-padding-x: 16px;
+	--bs-btn-padding-y: 0;
+	--bs-btn-line-height: 38px;
+	min-height:40px;
+	box-shadow:none;
+}
+
+.cb-content .btn-sm,
+.cb-content .intra-list .cb-task-buttons .btn,
+.cb-content .cb-field .btn,
+.cb-content .cb-pagination .btn {
+	--bs-btn-padding-x: 12px;
+	--bs-btn-line-height: 30px;
+	--bs-btn-font-size: 13px;
+	--bs-btn-border-radius: 2px;
+	min-height:32px;
+}
+
+.cb-content .btn-outline-secondary {
+	--bs-btn-color: var(--cb-skin-accent);
+	--bs-btn-bg: transparent;
+	--bs-btn-border-color: var(--cb-skin-accent);
+	--bs-btn-hover-color: var(--cb-skin-accent-darker);
+	--bs-btn-hover-bg: rgba(0, 0, 0, .04);
+	--bs-btn-hover-border-color: var(--cb-skin-accent-darker);
+	--bs-btn-active-color: var(--cb-skin-accent-darker);
+	--bs-btn-active-bg: rgba(0, 0, 0, .08);
+	--bs-btn-active-border-color: var(--cb-skin-accent-darker);
+	--bs-btn-disabled-color: #a7aaad;
+	--bs-btn-disabled-border-color: #dcdcde;
+}
+
+.cb-content .btn.btn-primary,
+.cb-content .btn-primary {
+	--bs-btn-color: #fff;
+	--bs-btn-bg: var(--cb-skin-accent);
+	--bs-btn-border-color: var(--cb-skin-accent);
+	--bs-btn-hover-color: #fff;
+	--bs-btn-hover-bg: var(--cb-skin-accent-darker);
+	--bs-btn-hover-border-color: var(--cb-skin-accent-darker);
+	--bs-btn-active-bg: var(--cb-skin-accent-darker);
+	--bs-btn-active-border-color: var(--cb-skin-accent-darker);
+}
+
+/* WordPress places a list screen's "Add" next to the heading as an outlined button; ConfigBox's
+ * task row stays where it is, so only the order and spacing follow wp-admin. */
+.cb-content .cb-task-buttons {
+	gap:8px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FILTERS AND INPUTS — wp-admin's fields: #949494 border, 2px radius, 40px tall, a 1.5px theme-
+ * colour focus ring. A text filter's button is a plain outlined WordPress button beside it.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .form-control,
+.cb-content .form-select,
+.cb-content .ts-wrapper.single .ts-control,
+.cb-content .ts-wrapper.multi .ts-control {
+	border:1px solid #949494;
+	border-radius:2px;
+	background-color:#fff;
+	color:#1e1e1e;
+	font-size:13px;
+	box-shadow:none;
+}
+
+.cb-content input.form-control,
+.cb-content .form-select,
+.cb-content .ts-wrapper.single .ts-control {
+	min-height:40px;
+	padding:0 12px;
+}
+
+.cb-content .ts-wrapper.single .ts-control {
+	display:flex;
+	align-items:center;
+}
+
+.cb-content .form-control:focus,
+.cb-content .form-select:focus,
+.cb-content .ts-wrapper.focus .ts-control {
+	border-color:var(--cb-skin-accent);
+	box-shadow:0 0 0 1.5px var(--cb-skin-accent);
+	outline:2px solid transparent;
+}
+
+.cb-content .cb-filter:focus-within {
+	box-shadow:none;
+}
+
+.cb-content .cb-filter .cb-list-filter-btn {
+	--bs-btn-border-color: var(--cb-skin-accent);
+	margin-left:6px;
+	border-radius:2px !important;
+}
+
+.cb-content .cb-filter > .form-control {
+	border-radius:2px !important;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * LISTS — the wp-list-table: a bordered white table, normal-weight 14px headers in #50575e (sort
+ * links in the link blue), 8px/10px cells at 13px, striped rows and bold 14px title links.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-list-table {
+	--bs-table-bg: #fff;
+	--bs-table-color: #50575e;
+	--bs-table-border-color: #c3c4c7;
+	--bs-table-striped-bg: #f6f7f7;
+	border:1px solid #c3c4c7;
+	box-shadow:0 1px 1px rgba(0, 0, 0, .04);
+}
+
+.cb-content .cb-list-table th,
+.cb-content .cb-list-table td {
+	padding:8px 10px;
+	border-bottom-width:0;
+}
+
+.cb-content .cb-list-table thead th {
+	font-size:14px;
+	font-weight:400;
+	line-height:1.4em;
+	color:#50575e;
+	border-bottom:1px solid #c3c4c7;
+}
+
+.cb-content .cb-list-table tbody td {
+	font-size:13px;
+	line-height:1.5em;
+}
+
+.cb-content .cb-list-table tbody tr:nth-child(odd)>* {
+	--bs-table-bg-type: #f6f7f7;
+	background-color:#f6f7f7;
+}
+
+.cb-content .cb-list-table .trigger-order-list {
+	color:#2271b1;
+}
+
+.cb-content .cb-list-table .cb-list-link {
+	font-size:14px;
+	font-weight:600;
+	color:#2271b1;
+}
+
+.cb-content .cb-list-table .cb-list-link:hover {
+	color:#135e96;
+}
+
+.cb-content .cb-list-table .cb-cell-published .fa-check-circle {
+	color:#00a32a;
+}
+
+.cb-content .cb-pagination .pagination {
+	--bs-pagination-color: #2271b1;
+	--bs-pagination-bg: #f6f7f7;
+	--bs-pagination-border-color: #2271b1;
+	--bs-pagination-border-radius: 2px;
+	--bs-pagination-active-bg: var(--cb-skin-accent);
+	--bs-pagination-active-border-color: var(--cb-skin-accent);
+	--bs-pagination-hover-bg: #f0f0f1;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * FORMS — ConfigBox's own layout stays: the label ABOVE its control (the form-table's 200px label
+ * column wastes the width CBX's long labels and wide editors need). Labels take the form-table's
+ * type: #1d2327 at weight 600. Field groups are postbox-style sections; collapsible ones get
+ * WordPress's caret and a hairline, and their heading is the same open or closed.
+ * ------------------------------------------------------------------------------------------------- */
+.cb-content .cb-field {
+	font-size:14px;
+}
+
+.cb-content .cb-field .property-label {
+	margin:0 0 6px;
+	padding:0;
+	font-weight:600;
+	line-height:1.3;
+	color:#1d2327;
+}
+
+.view-admin .cb-content .cb-field.required .property-label,
+.view-admin .cb-content .property-type-translatable.required .cb-translation-label {
+	color:#1d2327;
+}
+
+.view-admin .cb-content .property-type-translatable .cb-translations .cb-translation-label {
+	font-weight:600;
+	color:#1d2327;
+}
+
+.cb-content .cb-field-group:not(.cb-field-group--toggles)>.cb-field-group-legend:before,
+.cb-content .view-adminconfig .intra-list .cb-title:before {
+	content:none;
+}
+
+.cb-content .view-adminconfig .intra-list .cb-title {
+	font-size:14px;
+	font-weight:600;
+	color:#1d2327;
+}
+
+/* Groups that are always open: a section heading over a hairline. */
+.cb-content .cb-field-group--open:not(.cb-field-group--toggles) {
+	margin:0 0 16px;
+	padding:0 0 8px;
+	border-bottom:1px solid #dcdcde;
+}
+
+.cb-content .cb-field-group--open:not(.cb-field-group--toggles)>.cb-field-group-legend {
+	font-size:1.3em;
+	font-weight:600;
+	line-height:1.4;
+	color:#1d2327;
+	margin:0 0 4px;
+}
+
+/* Groups that collapse: a postbox-stack row. The heading looks and sits the same open or closed -
+ * only the caret turns and the fields appear below it. */
+.cb-content .cb-field-group--toggles,
+.cb-content .cb-field-group--toggles.cb-field-group--open,
+.cb-content .cb-field-group--toggles.cb-field-group--closed {
+	margin:0;
+	padding:0;
+	border:0;
+	border-bottom:1px solid #dcdcde;
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-legend,
+.cb-content .cb-field-group--toggles.cb-field-group--open>.cb-field-group-legend,
+.cb-content .cb-field-group--toggles.cb-field-group--closed>.cb-field-group-legend {
+	display:block;
+	margin:0;
+	padding:10px 0;
+	font-size:14px;
+	font-weight:600;
+	line-height:1.4;
+	color:#1d2327;
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-legend:before,
+.cb-content .cb-field-group--open.cb-field-group--toggles>.cb-field-group-legend:before,
+.cb-content .cb-field-group--closed.cb-field-group--toggles>.cb-field-group-legend:before {
+	display:inline-block;
+	width:1em;
+	margin-right:6px;
+	padding:0;
+	text-align:center;
+	font-family:"Font Awesome 5 Free";
+	font-weight:900;
+	font-size:.8em;
+	color:#646970;
+	content:'\f0da';
+	transition:transform .1s ease-in-out;
+}
+
+.cb-content .cb-field-group--open.cb-field-group--toggles>.cb-field-group-legend:before {
+	transform:rotate(90deg);
+}
+
+.cb-content .cb-field-group--toggles>.cb-field-group-content {
+	padding:4px 0 16px 20px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+ * YES / NO
+ * A segmented control in wp-admin's vocabulary: a compact .button-group - two secondary buttons
+ * sharing one border (accent outline, accent text), the chosen half a primary button (accent fill).
+ * The .cb-field in the selectors outranks properties/boolean.css, which loads after this file.
+ * ------------------------------------------------------------------------------------------------ */
+
+.cb-content .cb-field.property-type-boolean .property-body,
+.cb-content .cb-field.property-type-published .property-body {
+	display:flex;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label,
+.cb-content .cb-field.property-type-published .radio-button-label {
+	flex:0 0 auto;
+	width:auto;
+	min-width:64px;
+	margin:0 0 0 -1px;
+	padding:0 12px;
+	border:1px solid var(--cb-skin-accent);
+	border-radius:0;
+	background:var(--cb-surface);
+	color:var(--cb-skin-accent);
+	font-size:13px;
+	font-weight:500;
+	line-height:30px;
+	text-align:center;
+	cursor:pointer;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:first-of-type,
+.cb-content .cb-field.property-type-published .radio-button-label:first-of-type {
+	margin-left:0;
+	border-radius:2px 0 0 2px;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:last-of-type,
+.cb-content .cb-field.property-type-published .radio-button-label:last-of-type {
+	border-radius:0 2px 2px 0;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:before,
+.cb-content .cb-field.property-type-published .radio-button-label:before {
+	display:none;
+}
+
+.cb-content .cb-field.property-type-boolean .radio-button-label:hover,
+.cb-content .cb-field.property-type-published .radio-button-label:hover {
+	background:var(--cb-surface-2);
+}
+
+.cb-content .cb-field.property-type-boolean .property-body input:checked+.radio-button-label,
+.cb-content .cb-field.property-type-published .property-body input:checked+.radio-button-label {
+	position:relative;
+	color:#fff;
+	background:var(--cb-skin-accent);
+}
+
+.cb-content .cb-field.property-type-boolean .property-body input:checked+.radio-button-label:hover,
+.cb-content .cb-field.property-type-published .property-body input:checked+.radio-button-label:hover {
+	background:var(--cb-skin-accent-darker);
+	border-color:var(--cb-skin-accent-darker);
+}
+
+.cb-content .cb-field.property-type-boolean .property-body input:focus-visible+.radio-button-label,
+.cb-content .cb-field.property-type-published .property-body input:focus-visible+.radio-button-label {
+	position:relative;
+	z-index:1;
+	box-shadow:0 0 0 1px var(--cb-surface), 0 0 0 3px var(--cb-skin-accent);
+}

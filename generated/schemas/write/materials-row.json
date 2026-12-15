@@ -1,0 +1,412 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/materials-row.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one materials-row record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "choices": {
+            "description": "Grid — For kind `choice`: the cells, one per answer (or pair of answers) - `{row_answer_id, column_answer_id, part_id}`. `column_answer_id` is 0 without a second question. A `part_id` of null says the combination needs no part; an answer with no cell is undecided and resolves to a problem line. Sending the field replaces every cell; leaving it out keeps them. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "row_answer_id": {
+                        "type": "integer",
+                        "description": "An answer of the row question (`row_question_id`)."
+                    },
+                    "column_answer_id": {
+                        "type": "integer",
+                        "description": "An answer of the column question (`column_question_id`), or 0 when the row has none."
+                    },
+                    "part_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "The part this combination needs, or null for \"no part needed\". A combination with no cell at all is undecided."
+                    }
+                },
+                "required": [
+                    "row_answer_id",
+                    "column_answer_id",
+                    "part_id"
+                ],
+                "additionalProperties": false
+            },
+            "type": "array",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "choice"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "bomchoices"
+        },
+        "column_question_id": {
+            "description": "Second question to choose by — For kind `choice`, optional: a second question - the grid's columns. Empty for a one-dimensional grid. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "choice"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "cut_length": {
+            "description": "Cut length — Length of one piece in `cut_unit`. `cut_length_calculation_id` wins when set; one of the two is required for a cut row.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "cut_length_calculation_id": {
+            "description": "Cut length calculation — A calculation giving the length of one piece in `cut_unit`. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "cut_pieces": {
+            "description": "Pieces — Number of pieces per configured unit, for a cut row. Empty means one; `cut_pieces_calculation_id` wins when set.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "cut_pieces_calculation_id": {
+            "description": "Pieces calculation — A calculation giving the number of pieces. Empty means the fixed `cut_pieces`. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "cut_unit": {
+            "default": "mm",
+            "description": "Cut unit — The unit the cut dimensions are given in: `mm`, `cm`, `m` or `in`. The consumption is converted to the part's own unit (m, m2, ...).",
+            "enum": [
+                "cm",
+                "in",
+                "m",
+                "mm"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "cut_width": {
+            "description": "Cut width — Width of one piece in `cut_unit`, for sheet material. Empty for a length-only cut.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "cut_width_calculation_id": {
+            "description": "Cut width calculation — A calculation giving the width of one piece in `cut_unit`. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "cut"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "group_id": {
+            "description": "Group — The group this row sits in, or empty. The group must belong to the same product. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "materials-group",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/materials-group.json"
+            }
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_finished_item": {
+            "default": 0,
+            "description": "Is the finished item — When true and the row applies, the part IS the configured product as the ERP stocks it; the other lines become informational.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "part"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "kind": {
+            "default": "part",
+            "description": "Kind — How the part is chosen: `part` (a fixed part, `part_id`), `choice` (a grid over the answers of `row_question_id` and optionally `column_question_id`, see `choices`), `pattern` (the part whose number `part_number_pattern` yields from the chosen answers' SKUs), `kit` (every part of `kit_id`, times the kit's quantities), or the key of a custom kind this install ships (a class under bom_row_kinds - `runlength` comes with the component); a custom kind takes its settings through `ksetting_<kind>_<field>` fields.",
+            "enum": [
+                "choice",
+                "kit",
+                "part",
+                "pattern",
+                "runlength"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "kit_id": {
+            "description": "Kit — For kind `kit`: the kit whose parts this row needs. A product transfer matches it by name on the target install. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "kit"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "materials-kit",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/materials-kit.json"
+            }
+        },
+        "measure": {
+            "default": "quantity",
+            "description": "Measure — `quantity` - a number or a calculation - or `cut` - pieces x length (x width) in `cut_unit`, with the consumption in the part's unit derived from them.",
+            "enum": [
+                "cut",
+                "quantity"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "note": {
+            "description": "Note — A maintainer's note. Never on an order.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "part_id": {
+            "description": "Part — The part this row needs, by its catalogue id. Required for kind `part`, ignored otherwise. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "part"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "part",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/part.json"
+            }
+        },
+        "part_number_pattern": {
+            "description": "Part number pattern — For kind `pattern`: the part number with placeholders in braces naming the product's questions by internal name - `PRF-{frame}-{width}`. Each is replaced by the chosen answer's SKU (or the typed value for a question without answers); the part with the resulting number is the line's part.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "pattern"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_id": {
+            "description": "Product — The product whose materials list this row belongs to. A row cannot move between products.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — An inactive row is ignored by the resolver.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "quantity": {
+            "default": 1,
+            "description": "Quantity — Fixed quantity per configured unit, in the part's unit. Overridden by `quantity_calculation_id` when that is set.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "quantity"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "quantity_calculation_id": {
+            "description": "Quantity calculation — A calculation of this product whose result is the quantity per configured unit. Empty means the fixed `quantity` is used. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "measure": {
+                    "in": [
+                        "quantity"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "rounding": {
+            "default": "none",
+            "description": "Rounding — `none`, `whole` (up to a whole unit) or `pack` (up to a multiple of the part's pack size). Applied once, on the line total.",
+            "enum": [
+                "none",
+                "pack",
+                "whole"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "row_question_id": {
+            "description": "Question to choose by — For kind `choice`: the question whose answers pick the part - the grid's rows. Must be a question of the product with predefined answers. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "kind": {
+                    "in": [
+                        "choice"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "rules": {
+            "$comment": "Rule authoring vocabulary. Runtime consumers splice the live schema here (the MCP tool cbx_describe_rules returns it).",
+            "description": "Condition — Condition over the configuration deciding whether this row applies. Empty means always. Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available. — Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available too. Reading a record returns the same form. Omit or send an empty value for \"no rule\", which means the question or answer always applies.",
+            "title": "Condition",
+            "x-configbox-property-type": "rule"
+        },
+        "scrap_percent": {
+            "default": 0,
+            "description": "Scrap percent — Percentage added to the quantity for waste, applied before rounding. 0 for none.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "valid_from": {
+            "description": "Valid from — Date from which the row applies, or empty. For a part changeover on a known date.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "valid_to": {
+            "description": "Valid to — Last date on which the row applies, or empty.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "kind",
+        "measure",
+        "product_id",
+        "rounding"
+    ],
+    "title": "materials-row (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-row",
+        "kind": "write",
+        "notWritable": {
+            "attributes": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "kind_settings": "bomkindsettings"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-row.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

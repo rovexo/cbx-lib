@@ -1,0 +1,19 @@
+/**
+ * Host adaptation — WordPress backend (wp-admin).
+ *
+ * Loaded only when ConfigBox renders inside wp-admin (see
+ * KenedoPlatformWordpress::getHostStyleSheetUrls() and
+ * docs/technical/com_configbox_host_stylesheets.md). wp-admin is a single theme — the admin
+ * colour schemes only re-tint menu and accents — so there is no theme-specific variant file.
+ */
+
+/* WordPress handles languages itself (WPML etc.), so ConfigBox's own language settings group
+ * stays hidden here. Referenced from AdminconfigModel::getPropertyDefinitions(). */
+.platform-wordpress .view-adminconfig .property-name-lang_start {
+	display:none!important;
+}
+
+/* The wp-admin sidebar stacks above Bootstrap modal backdrops; keep it underneath. */
+body.modal-open #adminmenuwrap {
+	z-index:1000;
+}

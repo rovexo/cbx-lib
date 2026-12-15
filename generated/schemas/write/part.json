@@ -1,0 +1,135 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/part.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one part record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "created_at": {
+            "description": "Created at — When the part was first recorded.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "description": {
+            "description": "Description — Longer text about the part, for the people reading a materials list.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "external_id": {
+            "description": "External id — The source system's own key for this part. Set by the import; empty for hand-made parts.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "last_sync_run_id": {
+            "description": "Last import run — The id of the import run that last delivered this part (see part-sync-run). Set by the import, empty for a hand-made part. A complete full run marks every part it did not deliver obsolete, using this id.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "last_synced_at": {
+            "description": "Last synced at — When an import last confirmed this part. Empty for hand-made parts.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "pack_size": {
+            "description": "Pack size — Units per pack, for rows that round up to whole packs. Empty when the part is not packed.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "part_number": {
+            "description": "Part number — The ERP's article number. Unique across the catalogue, and what product packages and imports match a part by. A string - leading zeros are kept.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "revision": {
+            "description": "Revision — The part's revision or version as the ERP tracks it, if it does. Frozen onto order lines.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "source_id": {
+            "description": "Part source — The import this part came from, or empty for a part made by hand. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "part-source",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/part-source.json"
+            }
+        },
+        "status": {
+            "default": "active",
+            "description": "Status — `active`, `provisional` (created by hand, adopted by the next import that delivers the same part number) or `obsolete` (no longer in its source; kept because rows may point at it).",
+            "enum": [
+                "active",
+                "obsolete",
+                "provisional"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "title": {
+            "description": "Title — The part's description as the ERP has it. A plain string, not translatable.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "unit": {
+            "default": "pc",
+            "description": "Unit of measure — The unit quantities of this part are counted in, as the ERP names it: pc, m, m2, kg, l. Free text.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "unit_cost": {
+            "description": "Cost per unit — Purchase cost of one unit in the base currency, for the cost roll-up. Optional; many shops leave it empty.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "updated_at": {
+            "description": "Updated at — When the part was last changed, by hand or by an import.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "weight": {
+            "description": "Weight per unit — Weight of one unit in the store's weight unit, for the weight roll-up of a materials list. Empty when unknown.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "part_number",
+        "status",
+        "title",
+        "unit"
+    ],
+    "title": "part (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "part",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/part.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

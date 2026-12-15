@@ -1,0 +1,68 @@
+/* The Kenedo "salesterritories" property: a sales partner's territories in the company form.
+   The chips themselves (.cb-territory-chip) are styled in sales-partner-map.css - the map shows them too. */
+
+/* The field takes the form's width: chips wrap, and the picker needs room for two dropdowns and a
+   button. The second selector outranks the host look's cap on a field's width
+   (hosts/joomla-admin-atum-native.css), whose inset lets a field's box reach back under its group's caret. */
+.cb-content .cb-field.property-type-salesterritories {
+	width: 100%;
+}
+
+.cb-content .cb-form .cb-field-group-body > .cb-field.cb-field.property-type-salesterritories {
+	width: calc(100% + var(--cb-field-inset, 0px));
+}
+
+.cb-sales-partner-territories .cb-territory-list {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+.cb-sales-partner-territories .cb-territory-overlap-mark {
+	color: var(--cb-warning);
+}
+
+.cb-sales-partner-territories .cb-no-territories {
+	color: var(--cb-text-muted);
+	margin-bottom: calc(.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-sales-partner-territories .cb-add-territory-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: calc(.75 * var(--cbx-rem, 1rem));
+	margin-top: calc(.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-sales-partner-territories .cb-territory-pick {
+	flex: 0 1 calc(16 * var(--cbx-rem, 1rem));
+	min-width: calc(12 * var(--cbx-rem, 1rem));
+}
+
+.cb-sales-partner-territories .cb-territory-pick .form-label {
+	display: block;
+	margin-bottom: calc(.5 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted);
+}
+
+.cb-sales-partner-territories .cb-territory-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(.75 * var(--cbx-rem, 1rem));
+	margin-top: calc(.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-sales-partner-territories .cb-territory-unsaved {
+	color: var(--cb-text-muted);
+}
+
+.cb-sales-partner-territories .cb-territories-map-link {
+	margin-left: auto;
+}
+
+@media (max-width: 768px) {
+	.cb-sales-partner-territories .cb-territory-pick {
+		flex-basis: 100%;
+	}
+}

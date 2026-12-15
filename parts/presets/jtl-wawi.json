@@ -1,0 +1,24 @@
+{
+  "title": "JTL-Wawi (Wawi API)",
+  "untested": true,
+  "notes": "The Wawi API sends the token as Authorization: Wawi <token> plus an app id and version header. Paging by pageNumber and pageSize. No changed-since filter is preset.",
+  "settings": {
+    "url": "https://{host}/api/eazybusiness/v1/items",
+    "method": "GET",
+    "query_template": "pageNumber={page}&pageSize={limit}",
+    "extra_headers": "X-AppId: ConfigBox\nX-AppVersion: 1.0",
+    "auth_type": "header",
+    "auth_header_name": "Authorization",
+    "auth_header_prefix": "Wawi ",
+    "pagination": "page",
+    "offset_base": "1",
+    "page_size": "100",
+    "list_path": "Items",
+    "map_part_number": "SKU",
+    "map_title": "Name",
+    "map_external_id": "Id",
+    "map_description": "Description",
+    "status_mode": "flag",
+    "status_path": "IsActive"
+  }
+}

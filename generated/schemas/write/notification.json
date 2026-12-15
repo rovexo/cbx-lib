@@ -1,0 +1,136 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/notification.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one notification record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "body": {
+            "description": "Customer body — Body of the message sent to the customer. Accepts HTML and placeholders. Write one language per key, in the flat form `body_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "send_customer": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 39,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "bodymanager": {
+            "description": "Manager body — Body of the copy sent to the store's managers. Write one language per key, in the flat form `bodymanager_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "send_manager": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 37,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — Identifies the notification in the admin. Not sent to anyone.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "send_customer": {
+            "default": 1,
+            "description": "Send to customer — Whether the customer receives this notification.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "send_manager": {
+            "default": 1,
+            "description": "Send to managers — Whether the store's managers receive a copy.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "statuscode": {
+            "description": "Status Code — The numeric status code of the order, which defines if the order is paid, saved etc.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "subject": {
+            "description": "Customer subject — Subject line of the message sent to the customer. Write one language per key, in the flat form `subject_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "send_customer": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 32,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "subjectmanager": {
+            "description": "Manager subject — Subject line of the copy sent to the store's managers. Write one language per key, in the flat form `subjectmanager_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "send_manager": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 36,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        }
+    },
+    "patternProperties": {
+        "^body_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `body`, in the flat form an admin form posts. Equivalent to a key inside `body`, and takes precedence over it.",
+            "x-configbox-derived-from": "body"
+        },
+        "^bodymanager_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `bodymanager`, in the flat form an admin form posts. Equivalent to a key inside `bodymanager`, and takes precedence over it.",
+            "x-configbox-derived-from": "bodymanager"
+        },
+        "^subject_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `subject`, in the flat form an admin form posts. Equivalent to a key inside `subject`, and takes precedence over it.",
+            "x-configbox-derived-from": "subject"
+        },
+        "^subjectmanager_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `subjectmanager`, in the flat form an admin form posts. Equivalent to a key inside `subjectmanager`, and takes precedence over it.",
+            "x-configbox-derived-from": "subjectmanager"
+        }
+    },
+    "required": [
+        "name",
+        "send_customer",
+        "statuscode"
+    ],
+    "title": "notification (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "notification",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/notification.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

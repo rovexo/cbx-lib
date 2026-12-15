@@ -1,0 +1,28 @@
+{
+  "title": "Haufe X360 (Acumatica)",
+  "untested": true,
+  "notes": "Contract-based REST API. A session login holds a licence seat - the logout URL matters. Paging by $top and $skip, filtering by LastModifiedDateTime.",
+  "settings": {
+    "url": "https://{host}/entity/Default/22.200.001/StockItem",
+    "method": "GET",
+    "query_template": "$top={limit}&$skip={offset}&{since_filter}",
+    "auth_type": "session",
+    "session_login_url": "https://{host}/entity/auth/login",
+    "session_login_body": "{\"name\": \"{username}\", \"password\": \"{password}\"}",
+    "session_token_path": "",
+    "session_logout_url": "https://{host}/entity/auth/logout",
+    "pagination": "offset",
+    "page_size": "100",
+    "since_filter": "$filter=LastModifiedDateTime gt datetimeoffset'{since}'",
+    "since_format": "iso8601_z",
+    "list_path": "",
+    "map_part_number": "InventoryID.value",
+    "map_title": "Description.value",
+    "map_external_id": "id",
+    "map_unit": "BaseUOM.value",
+    "map_weight": "DimensionWeight.value",
+    "status_mode": "values",
+    "status_path": "ItemStatus.value",
+    "status_active_values": "Active"
+  }
+}

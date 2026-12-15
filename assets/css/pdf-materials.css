@@ -1,0 +1,128 @@
+/* The production sheet PDF (dompdf). Print-first: black on white, nothing that depends on a
+   colour scheme. Layout follows pdf-orderslip.css so the header, footer and logo line up. */
+
+/* The page (A4 and its margins) is the shared one: views/pdfdocument/tmpl/styles.php */
+
+body {
+	font-family: DejaVu Sans, Helvetica, Arial, sans-serif;
+	font-size: 9pt;
+	color: #000;
+}
+
+.view-materials-pdf h1 {
+	font-size: 16pt;
+	margin: 10mm 0 6pt;
+}
+
+.view-materials-pdf h2 {
+	font-size: 11pt;
+	margin: 13.5pt 0 4.5pt;
+	padding-bottom: 2.25pt;
+	border-bottom: 0.75pt solid #000;
+}
+
+.view-materials-pdf h2 .quantity {
+	font-weight: normal;
+	color: #444;
+}
+
+.view-materials-pdf h2 .configuration-code {
+	float: right;
+	font-family: DejaVu Sans Mono, monospace;
+	font-size: 9pt;
+	font-weight: normal;
+	padding: 0.75pt 4.5pt;
+	border: 0.75pt solid #000;
+}
+
+.view-materials-pdf .sheet-facts {
+	width: 100%;
+	border-collapse: collapse;
+	margin-bottom: 7.5pt;
+}
+
+.view-materials-pdf .sheet-facts th {
+	text-align: left;
+	color: #444;
+	font-weight: normal;
+	padding: 1.5pt 6pt 1.5pt 0;
+	white-space: nowrap;
+}
+
+.view-materials-pdf .sheet-facts td {
+	padding: 1.5pt 12pt 1.5pt 0;
+}
+
+.view-materials-pdf .lines {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.view-materials-pdf .lines th,
+.view-materials-pdf .lines td {
+	padding: 3pt 4.5pt;
+	border-bottom: 0.75pt solid #bbb;
+	vertical-align: top;
+	text-align: left;
+}
+
+.view-materials-pdf .lines thead th {
+	border-bottom: 1.5pt solid #000;
+	font-size: 8pt;
+	text-transform: uppercase;
+}
+
+.view-materials-pdf .lines .num {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.view-materials-pdf .lines .part-number {
+	font-family: DejaVu Sans Mono, monospace;
+	white-space: nowrap;
+}
+
+.view-materials-pdf .lines .group {
+	display: block;
+	font-size: 8pt;
+	color: #444;
+}
+
+.view-materials-pdf .lines .attributes {
+	font-size: 8pt;
+}
+
+.view-materials-pdf .lines .attribute-name {
+	color: #444;
+}
+
+.view-materials-pdf .lines .check {
+	width: 21pt;
+	text-align: center;
+}
+
+.view-materials-pdf .lines .checkbox {
+	width: 9pt;
+	height: 9pt;
+	border: 0.75pt solid #000;
+	margin: 0 auto;
+}
+
+.view-materials-pdf .lines tr.problem td {
+	background: #eee;
+}
+
+.view-materials-pdf .problem-text {
+	font-size: 8pt;
+	font-weight: bold;
+}
+
+.view-materials-pdf .page-break {
+	page-break-before: always;
+}
+
+.view-materials-pdf .totals {
+	margin-top: 6pt;
+	text-align: right;
+	font-weight: bold;
+}

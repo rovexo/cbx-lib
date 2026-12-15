@@ -1,0 +1,101 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/payment.json",
+    "title": "Payment",
+    "description": "One payment attempt against a Commerce order, as the payment provider reported it. Written by the payment service only.",
+    "type": "object",
+    "required": [
+        "id",
+        "orderId",
+        "providerKey",
+        "providerId",
+        "status",
+        "amount",
+        "currency",
+        "transactionId",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The payment's id."
+        },
+        "orderId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The order it pays."
+        },
+        "providerKey": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Which payment provider handled it (its key, e.g. stripe)."
+        },
+        "providerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The payment provider record's id."
+        },
+        "status": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "enum": [
+                "initiated",
+                "pending",
+                "paid",
+                "failed",
+                "cancelled",
+                "refunded",
+                null
+            ],
+            "description": "Where the attempt stands."
+        },
+        "amount": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "pattern": "^-?[0-9]+\\.[0-9]+$",
+            "description": "The amount, in `currency`. A decimal string."
+        },
+        "currency": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "ISO 4217 code."
+        },
+        "transactionId": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The provider's reference for the transaction."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the attempt started. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

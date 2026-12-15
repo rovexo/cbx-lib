@@ -1,0 +1,8 @@
+/*
+ * Property-specific CSS for the Kenedo "taxclassrates" property type.
+ * Declared by KenedoPropertyTaxclassrates::getStyleSheetUrls(). Scoped under .cb-content (anti-bleed).
+ */
+
+.cb-content .property-type-taxclassrates .property-body {
+	margin-left:0px;
+}

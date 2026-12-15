@@ -1,0 +1,127 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/chat-recommendation-evidence.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one chat-recommendation-evidence record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "conversation_id": {
+            "description": "Conversation — The journal row, while it still exists - NULL once retention pruning deleted it.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-conversation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json"
+            }
+        },
+        "conversation_id_display_value": {
+            "description": "Display name of the chat-conversation record that `conversation_id` points at. Read-only and joined; NULL when the reference is unset. Write `conversation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "conversation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "conversation_ref": {
+            "description": "Conversation reference — The CADV-… id - durable even after the conversation is retention-pruned.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(32) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "created_at": {
+            "description": "Created at — When the evidence was attached.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "note": {
+            "description": "Note — What this conversation showed, in the analysis's words.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "quote": {
+            "description": "Visitor quote — What the visitor actually said, captured when the evidence was attached.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "recommendation_id": {
+            "description": "Recommendation — The recommendation this conversation backs.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-recommendation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/chat-recommendation.json"
+            }
+        },
+        "recommendation_id_display_value": {
+            "description": "Display name of the chat-recommendation record that `recommendation_id` points at. Read-only and joined; NULL when the reference is unset. Write `recommendation_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "recommendation_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        }
+    },
+    "required": [
+        "conversation_id",
+        "conversation_id_display_value",
+        "conversation_ref",
+        "created_at",
+        "id",
+        "note",
+        "quote",
+        "recommendation_id",
+        "recommendation_id_display_value"
+    ],
+    "title": "chat-recommendation-evidence",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-recommendation-evidence",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

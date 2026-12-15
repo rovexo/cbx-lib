@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<view title="Company account request">
+		<message><![CDATA[The page somebody asks for a company account on. Open to visitors: they get a shop account with the request. Where company accounts are open to everyone (Settings, Company accounts) it leads to the customer area, where the account is set up at once.]]></message>
+	</view>
+</metadata>

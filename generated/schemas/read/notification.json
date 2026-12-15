@@ -1,0 +1,151 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/notification.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one notification record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^body_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `body`. Present for every ACTIVE language; the plain `body` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "body"
+        },
+        "^bodymanager_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `bodymanager`. Present for every ACTIVE language; the plain `bodymanager` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "bodymanager"
+        },
+        "^subject_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `subject`. Present for every ACTIVE language; the plain `subject` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "subject"
+        },
+        "^subjectmanager_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `subjectmanager`. Present for every ACTIVE language; the plain `subjectmanager` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "subjectmanager"
+        }
+    },
+    "properties": {
+        "body": {
+            "description": "Customer body — Body of the message sent to the customer. Accepts HTML and placeholders.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "send_customer": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 39,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "bodymanager": {
+            "description": "Manager body — Body of the copy sent to the store's managers.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "send_manager": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 37,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — Identifies the notification in the admin. Not sent to anyone.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "send_customer": {
+            "default": "1",
+            "description": "Send to customer — Whether the customer receives this notification.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "send_manager": {
+            "default": "1",
+            "description": "Send to managers — Whether the store's managers receive a copy.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "statuscode": {
+            "description": "Status Code — The numeric status code of the order, which defines if the order is paid, saved etc.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "subject": {
+            "description": "Customer subject — Subject line of the message sent to the customer.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "send_customer": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 32,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "subjectmanager": {
+            "description": "Manager subject — Subject line of the copy sent to the store's managers.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "send_manager": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 36,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "body",
+        "bodymanager",
+        "id",
+        "name",
+        "send_customer",
+        "send_manager",
+        "statuscode",
+        "subject",
+        "subjectmanager"
+    ],
+    "title": "notification",
+    "type": "object",
+    "x-configbox": {
+        "entity": "notification",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

@@ -1,0 +1,81 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/product-detail-pane.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one product-detail-pane record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "content": {
+            "description": "Content — Rich text shown in the pane. Accepts HTML. Write one language per key, in the flat form `content_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 94,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "css_classes": {
+            "description": "CSS classes — Space-separated classes added to the pane's wrapper element. Presentation only.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "heading": {
+            "description": "Heading — The pane's title, shown as its tab or accordion label. Write one language per key, in the flat form `heading_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 93,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product whose detail page this pane appears on.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+            }
+        }
+    },
+    "patternProperties": {
+        "^content_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `content`, in the flat form an admin form posts. Equivalent to a key inside `content`, and takes precedence over it.",
+            "x-configbox-derived-from": "content"
+        },
+        "^heading_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `heading`, in the flat form an admin form posts. Equivalent to a key inside `heading`, and takes precedence over it.",
+            "x-configbox-derived-from": "heading"
+        }
+    },
+    "required": [
+        "heading",
+        "product_id"
+    ],
+    "title": "product-detail-pane (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-detail-pane",
+        "kind": "write",
+        "notWritable": {
+            "heading_icon_filename": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/product-detail-pane.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

@@ -1,0 +1,177 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/resources/invitation.json",
+    "title": "Invitation",
+    "description": "An invitation to an account in the shop - into a company with a role, or a plain customer account. Never carries the link or its token.",
+    "type": "object",
+    "required": [
+        "id",
+        "email",
+        "firstName",
+        "lastName",
+        "language",
+        "kind",
+        "companyId",
+        "role",
+        "note",
+        "status",
+        "invitedById",
+        "invitedByName",
+        "timesSentAgain",
+        "customerId",
+        "existingAccount",
+        "sentAt",
+        "openedAt",
+        "expiresAt",
+        "acceptedAt",
+        "withdrawnAt",
+        "createdAt",
+        "updatedAt"
+    ],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "description": "The invitation's id."
+        },
+        "email": {
+            "type": "string",
+            "description": "Where it was sent."
+        },
+        "firstName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "First name."
+        },
+        "lastName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Last name."
+        },
+        "language": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Language of the e-mail and the page."
+        },
+        "kind": {
+            "type": "string",
+            "description": "sales_partner (an employee of a sales partner) or direct_customer (a direct customer, with or without a company)."
+        },
+        "companyId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The company the person joins."
+        },
+        "role": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The role in that company."
+        },
+        "note": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The personal line in the e-mail."
+        },
+        "status": {
+            "type": "string",
+            "description": "sent, opened, accepted, withdrawn or expired."
+        },
+        "invitedById": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The back-office user who invited."
+        },
+        "invitedByName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Who invited, as named in the e-mail."
+        },
+        "timesSentAgain": {
+            "type": "integer",
+            "description": "How often it was sent again."
+        },
+        "customerId": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "description": "The shop account it led to."
+        },
+        "existingAccount": {
+            "type": "boolean",
+            "description": "The person had an account already and was added right away."
+        },
+        "sentAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was (last) sent. ISO 8601, UTC."
+        },
+        "openedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the link was first opened. ISO 8601, UTC."
+        },
+        "expiresAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "Until when the link works. ISO 8601, UTC."
+        },
+        "acceptedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it was accepted. ISO 8601, UTC."
+        },
+        "withdrawnAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the store withdrew it. ISO 8601, UTC."
+        },
+        "createdAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When the invitation was made. ISO 8601, UTC."
+        },
+        "updatedAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "format": "date-time",
+            "description": "When it last changed. ISO 8601, UTC."
+        }
+    },
+    "additionalProperties": false
+}

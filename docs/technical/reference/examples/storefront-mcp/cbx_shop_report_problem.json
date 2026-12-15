@@ -1,0 +1,15 @@
+{
+    "arguments": {
+        "kind": "missing_feature",
+        "trying_to": "Find a workbench with a lockable drawer for the customer.",
+        "what_happened": "No answer of the drawer question mentions a lock.",
+        "expected": "A lock option, or a note that there is none.",
+        "product_id": 1
+    },
+    "answer": {
+        "recorded": true,
+        "reference": "AGNT-TQ1QDP-4E17",
+        "kind": "missing_feature",
+        "note": "Kept for the people who run this shop. It does not reach the customer and nothing was changed - carry on, or tell the person what you could not do."
+    }
+}

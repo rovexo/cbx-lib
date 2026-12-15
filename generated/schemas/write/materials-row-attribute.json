@@ -1,0 +1,116 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/write/materials-row-attribute.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one materials-row-attribute record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "bom_item_id": {
+            "description": "Materials row — The row this attribute belongs to.",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "materials-row",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/materials-row.json"
+            }
+        },
+        "calculation_id": {
+            "description": "Calculation — The calculation evaluated, for source `calculation`. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "source": {
+                    "in": [
+                        "calculation"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+            }
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — The attribute key as production or the ERP sees it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "question_id": {
+            "description": "Question — The question read, for sources `answer_code` and `entry`. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "source": {
+                    "in": [
+                        "answer_code",
+                        "entry"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+            }
+        },
+        "source": {
+            "default": "text",
+            "description": "Source — `text`, `answer_code`, `entry` or `calculation`.",
+            "enum": [
+                "answer_code",
+                "calculation",
+                "entry",
+                "text"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "value": {
+            "description": "Fixed value — The value, for source `text`.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "source": {
+                    "in": [
+                        "text"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "bom_item_id",
+        "name",
+        "source"
+    ],
+    "title": "materials-row-attribute (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-row-attribute",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-row-attribute.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

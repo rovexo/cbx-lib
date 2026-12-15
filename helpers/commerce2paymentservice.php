@@ -1,0 +1,620 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * Commerce2PaymentService — the one place that starts a payment and the one place that marks an order paid.
+ *
+ * Both the synchronous browser return AND the asynchronous webhook funnel through applyOutcome(), so the two
+ * paths cannot diverge (the legacy bug-class where a return and an IPN marked "paid" differently). applyOutcome
+ * is idempotent (a replayed webhook is a no-op) and verifies the reported amount/currency against the FROZEN
+ * order before honouring `paid` — a spoofed or under-paid callback can never flip an order to paid.
+ *
+ * @see Commerce2PaymentProvider
+ * @see docs/cb4-specs/com_configbox_commerce2_payment_plan.md §4
+ */
+class Commerce2PaymentService {
+
+	/**
+	 * Begin a payment for a freshly-frozen order: create the ledger row (cbx_payment, status 'initiated'),
+	 * build the provider context from the FROZEN order, and call the provider's startPayment(). Records the
+	 * chosen provider/txn on the order and returns the provider's Commerce2PaymentResult (what the checkout
+	 * does next). On a provider-start failure returns a failed result; the caller decides how to surface it.
+	 *
+	 * @param object $providerRow   the enabled cbx_payment_provider row (id, provider_key, test_mode, settings)
+	 * @param object $order         the frozen cbx_order row (id, order_number, total_gross, currency, snapshots)
+	 * @param array  $urls          {returnUrl, webhookUrl, cancelUrl} absolute URLs the provider is handed
+	 * @return Commerce2PaymentResult
+	 */
+	public static function startPayment($providerRow, $order, $urls) {
+
+		$provider = Commerce2PaymentProviderRegistry::getProvider($providerRow->provider_key);
+		if (!$provider) {
+			return Commerce2PaymentResult::failed(KText::_('COMMERCE2_PAYMENT_PROVIDER_UNAVAILABLE'));
+		}
+
+		$settings = self::settingsOf($providerRow);
+
+		// Ledger row — one per attempt, append-only. The amount/currency are the FROZEN order's.
+		$paymentId = self::createLedgerRow($order, $providerRow, 'initiated');
+
+		$ctx = new Commerce2PaymentContext();
+		$ctx->orderId     = (int) $order->id;
+		$ctx->orderNumber = (string) $order->order_number;
+		$ctx->amount      = (float) $order->total_gross;
+		$ctx->currency    = (string) $order->currency;
+		$ctx->paymentId   = $paymentId;
+		$ctx->settings    = $settings;
+		$ctx->testMode    = (bool) $providerRow->test_mode;
+		$ctx->returnUrl   = isset($urls['returnUrl']) ? $urls['returnUrl'] : '';
+		$ctx->webhookUrl  = isset($urls['webhookUrl']) ? $urls['webhookUrl'] : '';
+		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
+		$ctx->billing     = self::decodeSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
+		$ctx->shipping    = self::decodeSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+
+		try {
+			$result = $provider->startPayment($ctx);
+		}
+		catch (Exception $e) {
+			KLog::log('Commerce 2 payment start failed for provider "'.$providerRow->provider_key.'": '.$e->getMessage(), 'error');
+			self::setLedgerStatus($paymentId, 'failed');
+			return Commerce2PaymentResult::failed(KText::_('COMMERCE2_PAYMENT_START_FAILED'));
+		}
+
+		// Record the chosen provider on the order + stash the result payload (display instructions / embedded
+		// client payload) on the ledger so the confirmation and bridge views can read it back without
+		// re-invoking the provider.
+		self::stampOrderProvider($order->id, $providerRow->provider_key);
+		self::storeResultPayload($paymentId, $result);
+
+		$settlesNow = ($result->action === Commerce2PaymentResult::ACTION_COMPLETE && $result->status === 'paid');
+
+		// Advance the ledger to the provider-reported status — EXCEPT 'paid', which must go through
+		// applyOutcome (setting it here first would make applyOutcome short-circuit on its already-paid
+		// idempotency guard and never mark the ORDER paid).
+		if (!empty($result->status) && !$settlesNow) {
+			self::setLedgerStatus($paymentId, $result->status);
+		}
+
+		// An offline provider that settles inline (e.g. a paid-on-place method) → run the full money-truth
+		// transition now: applyOutcome marks the ledger AND the order paid, amount-checked + idempotent.
+		if ($settlesNow) {
+			$outcome = Commerce2PaymentOutcome::paid(null, (float) $order->total_gross, (string) $order->currency);
+			self::applyOutcome((int) $order->id, $outcome, $providerRow->provider_key, $paymentId);
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Apply a normalized outcome to an order — the SINGLE money-truth transition. Idempotent + amount-checked.
+	 *
+	 *  - Resolves/creates the ledger row (by paymentId, else by provider+transactionId — the UNIQUE makes a
+	 *    replayed webhook a no-op).
+	 *  - On 'paid': verifies the reported amount/currency against the FROZEN order (a mismatch is refused and
+	 *    logged), then sets order.paid=1 / paid_on / provider+txn, advances status pending→confirmed, and marks
+	 *    the ledger 'paid'. All inside one transaction.
+	 *  - Already-paid order → no-op (returns true).
+	 *
+	 * @param int                     $orderId
+	 * @param Commerce2PaymentOutcome $outcome
+	 * @param string                  $providerKey
+	 * @param int|null                $paymentId  the ledger row, when known (return/embedded); null for a webhook
+	 * @return bool true if the outcome was applied (or was already applied); false on rejection/error
+	 */
+	public static function applyOutcome($orderId, Commerce2PaymentOutcome $outcome, $providerKey, $paymentId = null) {
+
+		$orderId = (int) $orderId;
+		$db = KenedoPlatform::getDb();
+
+		$db->setQuery("SELECT * FROM `#__cbx_order` WHERE `id` = ".$orderId);
+		$order = $db->loadObject();
+		if (!$order) {
+			KLog::log('Commerce 2 payment outcome for missing order "'.$orderId.'".', 'error');
+			return false;
+		}
+
+		// Resolve the ledger row: prefer the explicit id; else the (provider_key, transaction_id) unique.
+		$payment = self::resolveLedgerRow($paymentId, $providerKey, $outcome->transactionId, $orderId);
+
+		// Idempotency: an already-paid order (or already-paid ledger row) is a no-op success.
+		if ((int) $order->paid === 1) {
+			return true;
+		}
+		if ($payment && $payment->status === 'paid') {
+			return true;
+		}
+
+		// Non-paid outcomes just update the ledger; the order stays pending/unpaid.
+		if ($outcome->status !== 'paid') {
+			if ($payment) {
+				self::updateLedger($payment->id, $outcome, $outcome->status);
+			}
+			return true;
+		}
+
+		// --- paid: verify amount + currency against the FROZEN order before honouring it. ---
+		$expected = round((float) $order->total_gross, 2);
+		$reported = ($outcome->amount !== null) ? round((float) $outcome->amount, 2) : $expected;
+		$currencyOk = ($outcome->currency === null) || (strcasecmp((string) $outcome->currency, (string) $order->currency) === 0);
+		if ($reported < $expected || !$currencyOk) {
+			KLog::log('Commerce 2 payment amount/currency mismatch on order '.$orderId.' (expected '.$expected.' '.$order->currency.', got '.$reported.' '.$outcome->currency.') — refused.', 'error');
+			if ($payment) {
+				self::updateLedger($payment->id, $outcome, 'failed');
+			}
+			return false;
+		}
+
+		$db->startTransaction();
+		try {
+
+			$now = self::now();
+
+			// 1. The order becomes paid; pending advances to confirmed (payment is orthogonal to fulfilment,
+			//    but a paid pending order is confirmed).
+			$upd = new stdClass();
+			$upd->id = $orderId;
+			$upd->paid = 1;
+			$upd->paid_on = $now;
+			$upd->payment_provider_key = $providerKey;
+			$upd->payment_transaction_id = $outcome->transactionId;
+			if ($order->status === 'pending') {
+				$upd->status = 'confirmed';
+			}
+			$db->updateObject('#__cbx_order', $upd, 'id');
+			ConfigboxCommerceTouch::order($orderId);
+
+			// 2. The ledger row records the settlement.
+			if ($payment) {
+				self::updateLedger($payment->id, $outcome, 'paid');
+			}
+			else {
+				// No prior row (a pure webhook with no initiated row) — insert a settled one.
+				self::insertSettledLedger($orderId, $providerKey, $outcome);
+			}
+
+			$db->commitTransaction();
+		}
+		catch (Exception $e) {
+			$db->rollbackTransaction();
+			KLog::log('Commerce 2 applyOutcome failed for order '.$orderId.': '.$e->getMessage(), 'error');
+			return false;
+		}
+
+		$changes = array('paid' => array(false, true));
+		if ($order->status === 'pending') {
+			$changes['status'] = array('pending', 'confirmed');
+		}
+		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_PAID, $orderId, $changes, array('providerKey' => (string) $providerKey, 'transactionId' => $outcome->transactionId), 'paid');
+		if ($order->status === 'pending') {
+			ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_STATUS_CHANGED, $orderId, array('status' => array('pending', 'confirmed')), array(), 'confirmed:'.$now);
+		}
+
+		// An order from a purchasing system: the confirmation and the invoice go back to it.
+		ConfigboxPunchoutDocuments::onOrderChanged((int) $orderId, (string) $order->status, ($order->status === 'pending') ? 'confirmed' : (string) $order->status, false, true);
+
+		KLog::log('Commerce 2 order '.$orderId.' marked paid via "'.$providerKey.'" (txn '.$outcome->transactionId.').', 'payment');
+		return true;
+	}
+
+	// ================================================================================================
+	// Delegated payment (an AI agent pays with a credential its platform holds)
+	// ================================================================================================
+
+	/**
+	 * Charges a delegated credential for a placed order: a ledger row of its own, the provider's charge,
+	 * then the same applyOutcome every other channel goes through - amount-checked against the frozen
+	 * order, order.paid and payment.status_changed included. The credential itself is never stored.
+	 *
+	 * @param object                        $providerRow The published provider row
+	 * @param object                        $order       The frozen cbx_order row
+	 * @param Commerce2DelegatedCredential $credential
+	 * @param array                         $urls        {returnUrl, webhookUrl, cancelUrl}
+	 * @return array {paymentId, status: paid|requires_action|failed, outcome: Commerce2PaymentOutcome}
+	 */
+	public static function chargeDelegated($providerRow, $order, Commerce2DelegatedCredential $credential, $urls) {
+
+		$provider = Commerce2PaymentProviderRegistry::getProvider($providerRow->provider_key);
+		$settings = self::settingsOf($providerRow);
+		$settings->set('__test_mode', (string) (int) $providerRow->test_mode);
+
+		$paymentId = self::createLedgerRow($order, $providerRow, 'initiated');
+		self::stampOrderProvider($order->id, $providerRow->provider_key);
+
+		$ctx = self::buildContext($order, $providerRow, $settings, $paymentId, $urls);
+
+		Commerce2DelegatedHttp::setRedaction($credential);
+
+		if (($provider instanceof Commerce2DelegatedPaymentProvider) == false
+			|| !in_array($credential->type, $provider->getDelegatedCredentialTypes($settings), true)) {
+			$outcome = Commerce2PaymentOutcome::declined('The payment method cannot charge this kind of credential.', 'unsupported_credential');
+		}
+		elseif ($credential->isExpired()) {
+			$outcome = Commerce2PaymentOutcome::declined('The payment credential has expired.', 'expired_token');
+		}
+		elseif (isset($credential->allowance['max_amount']) && (int) $credential->allowance['max_amount'] < self::toMinor($ctx->amount, $ctx->currency)) {
+			$outcome = Commerce2PaymentOutcome::declined('The payment credential allows less than the order total.', 'amount_exceeds_allowance');
+		}
+		elseif (!empty($credential->allowance['currency']) && strcasecmp((string) $credential->allowance['currency'], (string) $ctx->currency) !== 0) {
+			$outcome = Commerce2PaymentOutcome::declined('The payment credential is for another currency.', 'currency_mismatch');
+		}
+		else {
+			try {
+				$outcome = $provider->chargeDelegatedCredential($ctx, $credential);
+			}
+			catch (Throwable $e) {
+				KLog::log('Delegated payment on order '.(int) $order->id.' via "'.$providerRow->provider_key.'" errored: '.$credential->scrub($e->getMessage()), 'error');
+				$outcome = Commerce2PaymentOutcome::declined('The payment service provider could not be reached.', 'processing_error');
+			}
+		}
+
+		Commerce2DelegatedHttp::setRedaction(null);
+
+		// What the ledger keeps: the provider's answer with the credential scrubbed out, and what the
+		// credential was in words.
+		$outcome->raw = array('delegated' => $credential->describe(), 'provider' => $credential->scrub($outcome->raw));
+		if ($outcome->message !== null) {
+			$outcome->message = $credential->scrub($outcome->message);
+		}
+
+		if ($outcome->status === 'paid') {
+			$applied = self::applyOutcome((int) $order->id, $outcome, $providerRow->provider_key, $paymentId);
+			$status = ($applied && self::ledgerStatus($paymentId) === 'paid') ? 'paid' : 'failed';
+			if ($status === 'failed' && !$outcome->declineCode) {
+				$outcome->declineCode = 'amount_mismatch';
+				$outcome->message = 'The payment service provider reported another amount than the order total.';
+			}
+		}
+		elseif ($outcome->status === 'requires_action') {
+			self::updateLedger($paymentId, $outcome, 'pending');
+			$status = 'requires_action';
+		}
+		else {
+			if ($outcome->status !== 'failed') {
+				$outcome->declineCode = $outcome->declineCode ?: 'processing_error';
+			}
+			self::updateLedger($paymentId, $outcome, 'failed');
+			$status = 'failed';
+		}
+
+		KLog::log('Delegated payment '.$paymentId.' on order '.(int) $order->id.' via "'.$providerRow->provider_key.'" ('.$credential->type.'): '.$status
+			.($outcome->declineCode ? ' ('.$outcome->declineCode.')' : ''), 'payment');
+
+		return array('paymentId' => $paymentId, 'status' => $status, 'outcome' => $outcome);
+	}
+
+	/**
+	 * Refunds a settled delegated payment at its provider; the ledger row becomes refunded.
+	 *
+	 * @param int $paymentId
+	 * @return Commerce2PaymentOutcome
+	 */
+	public static function refundDelegated($paymentId) {
+		return self::reverseDelegated($paymentId, 'paid', 'refunded');
+	}
+
+	/**
+	 * Cancels a delegated payment that waits for 3-D Secure; the ledger row becomes cancelled.
+	 *
+	 * @param int $paymentId
+	 * @return Commerce2PaymentOutcome
+	 */
+	public static function cancelDelegated($paymentId) {
+		return self::reverseDelegated($paymentId, 'pending', 'cancelled');
+	}
+
+	/**
+	 * @param int    $paymentId
+	 * @param string $from The ledger status it must have
+	 * @param string $to   refunded | cancelled
+	 * @return Commerce2PaymentOutcome
+	 */
+	protected static function reverseDelegated($paymentId, $from, $to) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_payment` WHERE `id` = :id", array('id' => (int) $paymentId));
+		$payment = $db->loadObject();
+
+		if (!$payment) {
+			return Commerce2PaymentOutcome::failed('There is no payment '.(int) $paymentId.'.');
+		}
+		if ($payment->status === $to) {
+			return ($to === 'refunded') ? Commerce2PaymentOutcome::refunded($payment->transaction_id) : Commerce2PaymentOutcome::cancelled('already cancelled');
+		}
+		if ($payment->status !== $from || (string) $payment->transaction_id === '') {
+			return Commerce2PaymentOutcome::failed('Payment '.(int) $paymentId.' is '.$payment->status.' - only a '.$from.' payment can be '.$to.'.');
+		}
+
+		$provider = Commerce2PaymentProviderRegistry::getProvider($payment->provider_key);
+		if (($provider instanceof Commerce2DelegatedPaymentProvider) == false) {
+			return Commerce2PaymentOutcome::failed('The payment method "'.$payment->provider_key.'" cannot '.(($to === 'refunded') ? 'refund' : 'cancel').' this payment.');
+		}
+
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_payment_provider` WHERE `provider_key` = :key ORDER BY `published` DESC, `id` LIMIT 1", array('key' => (string) $payment->provider_key));
+		$providerRow = $db->loadObject();
+		$settings = self::settingsOf($providerRow ?: new stdClass());
+		$settings->set('__test_mode', $providerRow ? (string) (int) $providerRow->test_mode : '1');
+
+		try {
+			$outcome = ($to === 'refunded') ? $provider->refundDelegatedPayment($payment, $settings) : $provider->cancelDelegatedPayment($payment, $settings);
+		}
+		catch (Throwable $e) {
+			$outcome = Commerce2PaymentOutcome::failed($e->getMessage());
+		}
+
+		if ($outcome->status === $to) {
+			$previous = json_decode((string) $payment->raw_response, true);
+			$outcome->raw = array_merge(is_array($previous) ? $previous : array(), array($to => $outcome->raw));
+			$outcome->transactionId = $payment->transaction_id;
+			self::updateLedger($payment->id, $outcome, $to);
+			KLog::log('Delegated payment '.(int) $payment->id.' on order '.(int) $payment->order_id.' '.$to.' via "'.$payment->provider_key.'".', 'payment');
+		}
+
+		return $outcome;
+	}
+
+	/**
+	 * @return Commerce2PaymentContext
+	 */
+	protected static function buildContext($order, $providerRow, $settings, $paymentId, $urls) {
+		$ctx = new Commerce2PaymentContext();
+		$ctx->orderId     = (int) $order->id;
+		$ctx->orderNumber = (string) $order->order_number;
+		$ctx->amount      = (float) $order->total_gross;
+		$ctx->currency    = (string) $order->currency;
+		$ctx->paymentId   = (int) $paymentId;
+		$ctx->settings    = $settings;
+		$ctx->testMode    = (bool) $providerRow->test_mode;
+		$ctx->returnUrl   = isset($urls['returnUrl']) ? $urls['returnUrl'] : '';
+		$ctx->webhookUrl  = isset($urls['webhookUrl']) ? $urls['webhookUrl'] : '';
+		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
+		$ctx->billing     = self::decodeSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
+		$ctx->shipping    = self::decodeSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+		return $ctx;
+	}
+
+	/**
+	 * An amount in the currency's smallest unit (cents; whole units for the zero-decimal currencies).
+	 *
+	 * @param float  $amount
+	 * @param string $currency
+	 * @return int
+	 */
+	public static function toMinor($amount, $currency = '') {
+		$zeroDecimal = array('BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF');
+		if (in_array(strtoupper((string) $currency), $zeroDecimal, true)) {
+			return (int) round((float) $amount);
+		}
+		return (int) round((float) $amount * 100);
+	}
+
+	// ================================================================================================
+	// Ledger + helpers
+	// ================================================================================================
+
+	/** Create an 'initiated' (or given-status) ledger row for an attempt. Returns its id. */
+	protected static function createLedgerRow($order, $providerRow, $status) {
+		$db = KenedoPlatform::getDb();
+		$row = new stdClass();
+		$row->id = null;
+		$row->order_id = (int) $order->id;
+		$row->provider_key = (string) $providerRow->provider_key;
+		$row->provider_id = (int) $providerRow->id;
+		$row->status = $status;
+		$row->amount = round((float) $order->total_gross, 4);
+		$row->currency = (string) $order->currency;
+		$row->currency_id = isset($order->currency_id) ? $order->currency_id : null;
+		$row->transaction_id = null;
+		$row->raw_response = null;
+		$row->created_at = self::now();
+		$row->updated_at = self::now();
+		$db->insertObject('#__cbx_payment', $row, 'id');
+		// A payment of the order started: the order changed.
+		ConfigboxCommerceTouch::order((int) $order->id);
+		self::ledgerChanged((int) $row->id, null, $status);
+		return (int) $row->id;
+	}
+
+	/** Insert an already-settled ledger row (a webhook that had no prior initiated row). */
+	protected static function insertSettledLedger($orderId, $providerKey, Commerce2PaymentOutcome $outcome) {
+		$db = KenedoPlatform::getDb();
+		$row = new stdClass();
+		$row->id = null;
+		$row->order_id = (int) $orderId;
+		$row->provider_key = (string) $providerKey;
+		$row->provider_id = null;
+		$row->status = 'paid';
+		$row->amount = ($outcome->amount !== null) ? round((float) $outcome->amount, 4) : 0;
+		$row->currency = (string) ($outcome->currency !== null ? $outcome->currency : '');
+		// The currency's id where the store has the currency the provider reported.
+		$reported = ($row->currency !== '') ? ConfigboxCurrencyHelper::getAnyCurrency($row->currency) : null;
+		$row->currency_id = $reported ? (int) $reported->id : null;
+		$row->transaction_id = $outcome->transactionId;
+		$row->raw_response = ($outcome->raw !== null) ? json_encode($outcome->raw, JSON_UNESCAPED_SLASHES) : null;
+		$row->created_at = self::now();
+		$row->updated_at = self::now();
+		$db->insertObject('#__cbx_payment', $row, 'id');
+		ConfigboxCommerceTouch::order((int) $orderId);
+		self::ledgerChanged((int) $row->id, null, 'paid');
+	}
+
+	/** Update a ledger row's status + txn + raw payload. */
+	protected static function updateLedger($paymentId, Commerce2PaymentOutcome $outcome, $status) {
+		$from = self::ledgerStatus($paymentId);
+		$db = KenedoPlatform::getDb();
+		$upd = new stdClass();
+		$upd->id = (int) $paymentId;
+		$upd->status = $status;
+		if ($outcome->transactionId !== null) {
+			$upd->transaction_id = $outcome->transactionId;
+		}
+		if ($outcome->raw !== null) {
+			$upd->raw_response = json_encode($outcome->raw, JSON_UNESCAPED_SLASHES);
+		}
+		$upd->updated_at = self::now();
+		$db->updateObject('#__cbx_payment', $upd, 'id');
+		ConfigboxCommerceTouch::child('#__cbx_payment', (int) $paymentId);
+		self::ledgerChanged($paymentId, $from, $status);
+	}
+
+	/**
+	 * Stash a start-result's client-facing payload on the ledger row so the confirmation page (offline
+	 * instructions) and the bridge view (embedded / action_required client payload) can read it back without
+	 * re-invoking the provider. Stored under known keys in raw_response.
+	 */
+	protected static function storeResultPayload($paymentId, Commerce2PaymentResult $result) {
+		$payload = array('action' => $result->action);
+		if ($result->instructionsHtml !== null) {
+			$payload['instructionsHtml'] = $result->instructionsHtml;
+		}
+		if ($result->clientPayload !== null) {
+			$payload['clientPayload'] = $result->clientPayload;
+		}
+		if ($result->message !== null) {
+			$payload['message'] = $result->message;
+		}
+		$db = KenedoPlatform::getDb();
+		$upd = new stdClass();
+		$upd->id = (int) $paymentId;
+		$upd->raw_response = json_encode($payload, JSON_UNESCAPED_SLASHES);
+		$upd->updated_at = self::now();
+		$db->updateObject('#__cbx_payment', $upd, 'id');
+	}
+
+	/** Set a ledger row's status (no txn/raw). */
+	protected static function setLedgerStatus($paymentId, $status) {
+		$from = self::ledgerStatus($paymentId);
+		$db = KenedoPlatform::getDb();
+		$upd = new stdClass();
+		$upd->id = (int) $paymentId;
+		$upd->status = $status;
+		$upd->updated_at = self::now();
+		$db->updateObject('#__cbx_payment', $upd, 'id');
+		ConfigboxCommerceTouch::child('#__cbx_payment', (int) $paymentId);
+		self::ledgerChanged($paymentId, $from, $status);
+	}
+
+	/**
+	 * @param int $paymentId
+	 * @return string|null The ledger row's status now
+	 */
+	protected static function ledgerStatus($paymentId) {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `status` FROM `#__cbx_payment` WHERE `id` = :id", array('id' => (int) $paymentId));
+		$status = $db->loadResult();
+		return ($status === null) ? null : (string) $status;
+	}
+
+	/**
+	 * payment.status_changed, when the status did change (a new row changes from null).
+	 *
+	 * @param int         $paymentId
+	 * @param string|null $from
+	 * @param string      $to
+	 */
+	protected static function ledgerChanged($paymentId, $from, $to) {
+		if ($from === $to) {
+			return;
+		}
+		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::PAYMENT_STATUS_CHANGED, (int) $paymentId, array('status' => array($from, (string) $to)), array(), (string) $to);
+	}
+
+	/** Record the chosen provider on the order (the txn is stamped only when it settles). */
+	protected static function stampOrderProvider($orderId, $providerKey) {
+		$db = KenedoPlatform::getDb();
+		$upd = new stdClass();
+		$upd->id = (int) $orderId;
+		$upd->payment_provider_key = (string) $providerKey;
+		$db->updateObject('#__cbx_order', $upd, 'id');
+		ConfigboxCommerceTouch::order($orderId);
+	}
+
+	/**
+	 * Find the ledger row for an outcome: by explicit id, else by the (provider_key, transaction_id) unique
+	 * (the webhook path), else the most recent non-terminal row for the order.
+	 *
+	 * @return object|null
+	 */
+	protected static function resolveLedgerRow($paymentId, $providerKey, $transactionId, $orderId) {
+		$db = KenedoPlatform::getDb();
+
+		if ($paymentId) {
+			$db->setQuery("SELECT * FROM `#__cbx_payment` WHERE `id` = ".(int) $paymentId);
+			$row = $db->loadObject();
+			if ($row) { return $row; }
+		}
+
+		if ($transactionId !== null && $transactionId !== '') {
+			$db->setQuery("SELECT * FROM `#__cbx_payment`
+				WHERE `provider_key` = '".$db->getEscaped($providerKey)."' AND `transaction_id` = '".$db->getEscaped($transactionId)."' LIMIT 1");
+			$row = $db->loadObject();
+			if ($row) { return $row; }
+		}
+
+		// Fall back to the latest still-open attempt for this order (a webhook with no txn echoed on our side).
+		$db->setQuery("SELECT * FROM `#__cbx_payment`
+			WHERE `order_id` = ".(int) $orderId." AND `status` IN ('initiated','pending')
+			ORDER BY `id` DESC LIMIT 1");
+		return $db->loadObject();
+	}
+
+	/**
+	 * Rebuild a Commerce2PaymentContext for an already-frozen order (for the on-page confirm / status
+	 * endpoints, which act on an order that startPayment already began). The provider row is looked up from the
+	 * order's chosen provider_key. Returns null if the provider is unavailable.
+	 *
+	 * @param object $order  the frozen cbx_order row
+	 * @param array  $urls   optional {returnUrl, cancelUrl, webhookUrl}
+	 * @return Commerce2PaymentContext|null
+	 */
+	public static function contextForOrder($order, $urls = array()) {
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `#__cbx_payment_provider`
+			WHERE `provider_key` = '".$db->getEscaped($order->payment_provider_key)."' AND `published` = 1 ORDER BY `id` LIMIT 1");
+		$providerRow = $db->loadObject();
+		if (!$providerRow) {
+			return null;
+		}
+
+		$ctx = new Commerce2PaymentContext();
+		$ctx->orderId     = (int) $order->id;
+		$ctx->orderNumber = (string) $order->order_number;
+		$ctx->amount      = (float) $order->total_gross;
+		$ctx->currency    = (string) $order->currency;
+		$ctx->settings    = self::settingsOf($providerRow);
+		$ctx->testMode    = (bool) $providerRow->test_mode;
+		$ctx->returnUrl   = isset($urls['returnUrl']) ? $urls['returnUrl'] : '';
+		$ctx->webhookUrl  = isset($urls['webhookUrl']) ? $urls['webhookUrl'] : '';
+		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
+		$ctx->billing     = self::decodeSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
+		$ctx->shipping    = self::decodeSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+
+		// The latest attempt's ledger id, so confirm can resolve the right row.
+		$db->setQuery("SELECT `id` FROM `#__cbx_payment` WHERE `order_id` = ".(int) $order->id." ORDER BY `id` DESC LIMIT 1");
+		$ctx->paymentId = (int) $db->loadResult();
+
+		return $ctx;
+	}
+
+	/** Build a settings accessor (->get($key)) over a provider row's JSON settings. */
+	public static function settingsOf($providerRow) {
+		$data = array();
+		if (!empty($providerRow->settings)) {
+			$decoded = json_decode((string) $providerRow->settings, true);
+			if (is_array($decoded)) {
+				$data = Commerce2ProviderSecrets::decryptAll($decoded);
+			}
+		}
+		return new KStorage($data);
+	}
+
+	protected static function decodeSnapshot($json) {
+		if (empty($json)) { return null; }
+		$decoded = json_decode((string) $json, true);
+		return is_array($decoded) ? $decoded : null;
+	}
+
+	protected static function now() {
+		return KenedoTimeHelper::getFormattedOnly('now', 'datetime');
+	}
+
+}

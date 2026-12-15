@@ -1,0 +1,80 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/connector.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one connector record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "after_system": {
+            "default": "1",
+            "description": "Runs after — Which system event the connector fires on.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "file": {
+            "description": "Connector File — The PHP file of this connector, in the customization folder `custom_observers`. It runs on the store events the connector listens to.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "file"
+        },
+        "file_path": {
+            "description": "Derived; filesystem path of `file`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "file",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "file",
+            "x-configbox-storage": "derived"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — Identifies the connector in the admin.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        }
+    },
+    "required": [
+        "after_system",
+        "file",
+        "file_path",
+        "id",
+        "name",
+        "ordering",
+        "published"
+    ],
+    "title": "connector",
+    "type": "object",
+    "x-configbox": {
+        "entity": "connector",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

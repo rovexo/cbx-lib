@@ -1,0 +1,43 @@
+/* Styling for the 'groupPrice' Kenedo property. Loaded via KenedoPropertyGroupPrice::getStyleSheetUrls(). */
+
+.property-type-groupPrice .price-override {
+	margin:10px 0;
+}
+
+.property-type-groupPrice>.property-label {
+	display:none;
+}
+
+.property-type-groupPrice .group-picker {
+	display:none;
+}
+
+.property-type-groupPrice .trigger-remove-price-override {
+	text-transform: lowercase;
+}
+
+.property-type-groupPrice .call-pick-group {
+	font-weight:bold;
+	margin-bottom:5px;
+}
+
+.property-type-groupPrice .trigger-add-price-override {
+	display:block;
+	margin-bottom:5px;
+}
+
+.property-type-groupPrice .trigger-add-price-override.used-already {
+	display:none;
+}
+
+.property-type-groupPrice .trigger-show-group-picker {
+
+}
+
+.property-type-groupPrice .trigger-cancel-group-picker {
+	display:none;
+}
+
+.property-type-groupPrice .price-override-blueprint {
+	display:none;
+}

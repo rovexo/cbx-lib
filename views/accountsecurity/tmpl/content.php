@@ -1,0 +1,244 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+/**
+ * @var $this ConfigboxViewAccountsecurity
+ *
+ * The content of "Account security" - on the page of its own and in the areas' tab alike. Driven by
+ * assets/javascript/accountSecurity.js (configbox/accountSecurity), which sends to the tasks of
+ * ConfigboxControllerAccountsecurity and reloads the page after a change. Secrets (the app's key,
+ * backup codes) are only ever in the answers of those tasks, never in this page.
+ */
+$hasApp = (count($this->apps) > 0);
+$isProtected = ($hasApp || count($this->passkeys) > 0 || count($this->otherFactors) > 0);
+$lastUsed = function($factor) {
+	return ($factor['lastUsedAt'] !== '') ? ConfigboxAccountSecurity::formatDate($factor['lastUsedAt']) : KText::_('ACCOUNT_SECURITY_NEVER_USED', 'Not used yet');
+};
+?>
+<div class="cb-account-security"
+	data-token="<?php echo hsc($this->formToken);?>"
+	data-return="<?php echo hsc($this->returnEncoded);?>"
+	data-msg-confirm-remove="<?php echo hsc(KText::_('ACCOUNT_SECURITY_CONFIRM_REMOVE', 'Remove this? You can no longer use it to sign in.'));?>"
+	data-msg-confirm-codes="<?php echo hsc(KText::_('ACCOUNT_SECURITY_CONFIRM_NEW_CODES', 'Make new backup codes? Your current backup codes stop working.'));?>"
+	data-msg-passkey-cancelled="<?php echo hsc(KText::_('LOGIN_PASSKEY_CANCELLED', 'The passkey was not used. You can try again.'));?>"
+	data-msg-passkey-unsupported="<?php echo hsc(KText::_('ACCOUNT_SECURITY_PASSKEY_UNSUPPORTED', 'This browser cannot make passkeys. Try another browser or your phone.'));?>"
+	data-msg-rename="<?php echo hsc(KText::_('ACCOUNT_SECURITY_RENAME_PROMPT', 'New name for this passkey'));?>">
+
+	<?php if ($this->showPrompt) { ?>
+		<section class="c2p-card c2p-status cb-account-security-prompt cb-account-security-prompt--<?php echo hsc($this->promptMode);?>" id="account-security-prompt">
+			<h2><?php echo KText::_('ACCOUNT_SECURITY_PROMPT_TITLE', 'Protect your account');?></h2>
+			<?php if ($this->promptMode === ConfigboxAccountSecurity::POLICY_REQUIRED) { ?>
+				<p><?php echo KText::_('ACCOUNT_SECURITY_PROMPT_REQUIRED_TEXT', 'For accounts like yours we ask for a second step when signing in. Please set up an authenticator app or a passkey below - then you can continue.');?></p>
+			<?php } elseif ($this->setupRequested) { ?>
+				<p><?php echo KText::_('ACCOUNT_SECURITY_PROMPT_AFTER_RESET_TEXT', 'Our staff reset the second step of your account. Please set it up again so that nobody else can sign in with just your password.');?></p>
+			<?php } else { ?>
+				<p><?php echo KText::_('ACCOUNT_SECURITY_PROMPT_TEXT', 'Add a second step to your sign-in: a code from an authenticator app on your phone, or a passkey. Then nobody can sign in with just your password.');?></p>
+			<?php } ?>
+			<?php if ($this->promptMode !== ConfigboxAccountSecurity::POLICY_REQUIRED) { ?>
+				<div class="c2p-actions">
+					<button type="button" class="btn btn-outline-secondary cb-account-security-dismiss" data-busy-label="<?php echo hsc(KText::_('ACCOUNT_SECURITY_WORKING', 'One moment...'));?>">
+						<span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+						<span class="cb-busy-label"><?php echo KText::_('ACCOUNT_SECURITY_NOT_NOW', 'Not now');?></span>
+					</button>
+				</div>
+			<?php } ?>
+		</section>
+	<?php } elseif (KRequest::getInt('prompt') === 1 && $isProtected) { ?>
+		<section class="c2p-card c2p-status cb-account-security-done" id="account-security-prompt">
+			<h2><?php echo KText::_('ACCOUNT_SECURITY_DONE_TITLE', 'Your account is protected');?></h2>
+			<p><?php echo KText::_('ACCOUNT_SECURITY_DONE_TEXT', 'From now on you confirm each sign-in with a second step.');?></p>
+			<div class="c2p-actions">
+				<a class="btn btn-primary cb-account-security-continue" href="<?php echo hsc($this->urlContinue);?>"><?php echo KText::_('ACCOUNT_SECURITY_CONTINUE', 'Continue');?></a>
+			</div>
+		</section>
+	<?php } ?>
+
+	<div class="alert alert-success cb-account-security-feedback" role="status" hidden></div>
+	<div class="alert alert-danger cb-account-security-error" role="alert" hidden></div>
+
+	<?php // ------------------------------------------------------------------------------ overview ?>
+	<section class="c2p-card cb-account-security-overview">
+		<div class="cb-account-security-state">
+			<?php if ($isProtected) { ?>
+				<span class="c2p-badge c2p-badge-ok cb-account-security-badge"><?php echo KText::_('ACCOUNT_SECURITY_STATE_ON', 'Second step on');?></span>
+				<p><?php echo KText::_('ACCOUNT_SECURITY_STATE_ON_TEXT', 'Signing in needs your password and a second step: a code from your authenticator app, a backup code or a passkey.');?></p>
+			<?php } else { ?>
+				<span class="c2p-badge cb-account-security-badge cb-account-security-badge--off"><?php echo KText::_('ACCOUNT_SECURITY_STATE_OFF', 'Password only');?></span>
+				<p><?php echo KText::_('ACCOUNT_SECURITY_STATE_OFF_TEXT', 'You sign in with your e-mail address and password. Add an authenticator app or a passkey to protect your account better.');?></p>
+			<?php } ?>
+		</div>
+	</section>
+
+	<?php // ---------------------------------------------------------------------- authenticator app ?>
+	<?php if ($this->supportsSecondFactor) { ?>
+		<section class="c2p-card cb-account-security-apps" id="account-security-apps">
+			<div class="c2p-card-head">
+				<h2><?php echo KText::_('ACCOUNT_SECURITY_APP_TITLE', 'Authenticator app');?></h2>
+			</div>
+			<p class="c2p-muted"><?php echo KText::_('ACCOUNT_SECURITY_APP_TEXT', 'An app on your phone - for example Google Authenticator, Microsoft Authenticator or 1Password - shows a new six-digit code every 30 seconds. You enter it after your password.');?></p>
+
+			<?php if ($this->apps) { ?>
+				<ul class="cb-account-security-list">
+					<?php foreach ($this->apps as $app) { ?>
+						<li class="cb-account-security-item cb-account-security-app" data-factor-id="<?php echo hsc($app['id']);?>">
+							<div class="cb-account-security-item-text">
+								<strong><?php echo hsc($app['title']);?></strong>
+								<span class="c2p-muted">
+									<?php if ($app['createdAt'] !== '') { ?><?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_ADDED_ON', 'Added %s'), ConfigboxAccountSecurity::formatDate($app['createdAt'])));?> &middot; <?php } ?>
+									<?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_LAST_USED', 'Last used: %s'), $lastUsed($app)));?>
+								</span>
+							</div>
+							<button type="button" class="btn btn-sm btn-outline-danger cb-account-security-remove"><?php echo KText::_('ACCOUNT_SECURITY_REMOVE', 'Remove');?></button>
+						</li>
+					<?php } ?>
+				</ul>
+			<?php } ?>
+
+			<div class="c2p-actions cb-account-security-app-start-row">
+				<button type="button" class="btn <?php echo $hasApp ? 'btn-outline-secondary' : 'btn-primary';?> cb-account-security-app-start" data-busy-label="<?php echo hsc(KText::_('ACCOUNT_SECURITY_WORKING', 'One moment...'));?>">
+					<span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+					<span class="cb-busy-label"><?php echo $hasApp ? KText::_('ACCOUNT_SECURITY_APP_ADD_ANOTHER', 'Add another app') : KText::_('ACCOUNT_SECURITY_APP_SET_UP', 'Set up an authenticator app');?></span>
+				</button>
+			</div>
+
+			<form class="cb-account-security-app-setup" novalidate hidden>
+				<ol class="cb-account-security-steps">
+					<li>
+						<p><?php echo KText::_('ACCOUNT_SECURITY_APP_STEP_SCAN', 'Open your authenticator app, add an account and scan this code with it.');?></p>
+						<div class="cb-account-security-qr" aria-label="<?php echo hsc(KText::_('ACCOUNT_SECURITY_APP_QR_LABEL', 'QR code for your authenticator app'));?>" role="img"></div>
+						<p class="c2p-muted cb-account-security-secret-row"><?php echo KText::_('ACCOUNT_SECURITY_APP_STEP_TYPE', 'Cannot scan? Type in this key instead:');?> <code class="cb-account-security-secret"></code></p>
+					</li>
+					<li>
+						<label class="form-label" for="cb-account-security-app-code"><?php echo KText::_('ACCOUNT_SECURITY_APP_STEP_CODE', 'Enter the six-digit code the app shows now');?></label>
+						<input class="form-control cb-account-security-code" id="cb-account-security-app-code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required />
+					</li>
+					<li>
+						<label class="form-label" for="cb-account-security-app-title"><?php echo KText::_('ACCOUNT_SECURITY_APP_STEP_NAME', 'Name it, so you recognise it later (optional)');?></label>
+						<input class="form-control" id="cb-account-security-app-title" type="text" name="title" maxlength="100" placeholder="<?php echo hsc(KText::_('ACCOUNT_SECURITY_APP_NAME_HINT', 'e.g. My phone'));?>" />
+					</li>
+				</ol>
+				<div class="c2p-actions">
+					<button type="submit" class="btn btn-primary cb-account-security-app-confirm" data-busy-label="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_CHECKING', 'Checking...'));?>">
+						<span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+						<span class="cb-busy-label"><?php echo KText::_('ACCOUNT_SECURITY_APP_CONFIRM', 'Turn on');?></span>
+					</button>
+					<button type="button" class="btn btn-outline-secondary cb-account-security-app-cancel"><?php echo KText::_('ACCOUNT_SECURITY_CANCEL', 'Cancel');?></button>
+				</div>
+			</form>
+		</section>
+
+		<?php // ------------------------------------------------------------------------ backup codes ?>
+		<section class="c2p-card cb-account-security-backup" id="account-security-backup">
+			<div class="c2p-card-head">
+				<h2><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_TITLE', 'Backup codes');?></h2>
+			</div>
+			<p class="c2p-muted"><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_TEXT', 'For when you do not have your phone: each backup code works once instead of a code from the app. Keep them somewhere safe - printed, or in your password manager.');?></p>
+
+			<?php if ($this->backupCodes && $hasApp) { ?>
+				<p class="cb-account-security-backup-count"><?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_BACKUP_LEFT', '%d of 10 codes left'), (int) $this->backupCodes['remaining']));?><?php if ($this->backupCodes['lastUsedAt'] !== '') { ?> <span class="c2p-muted">&middot; <?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_LAST_USED', 'Last used: %s'), $lastUsed($this->backupCodes)));?></span><?php } ?></p>
+			<?php } ?>
+
+			<div class="cb-account-security-codes" hidden>
+				<p class="cb-account-security-codes-lead"><strong><?php echo KText::_('ACCOUNT_SECURITY_CODES_SHOWN_ONCE', 'Save these codes now - we show them only this once.');?></strong></p>
+				<ol class="cb-account-security-codes-list"></ol>
+				<div class="c2p-actions">
+					<button type="button" class="btn btn-outline-secondary cb-account-security-codes-copy" data-done-label="<?php echo hsc(KText::_('ACCOUNT_SECURITY_CODES_COPIED', 'Copied'));?>"><?php echo KText::_('ACCOUNT_SECURITY_CODES_COPY', 'Copy codes');?></button>
+					<button type="button" class="btn btn-primary cb-account-security-codes-done"><?php echo KText::_('ACCOUNT_SECURITY_CODES_SAVED', 'I have saved them');?></button>
+				</div>
+			</div>
+
+			<?php if ($hasApp) { ?>
+				<div class="c2p-actions cb-account-security-codes-new-row">
+					<button type="button" class="btn btn-outline-secondary cb-account-security-codes-new" data-busy-label="<?php echo hsc(KText::_('ACCOUNT_SECURITY_WORKING', 'One moment...'));?>">
+						<span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+						<span class="cb-busy-label"><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_NEW', 'Make new backup codes');?></span>
+					</button>
+				</div>
+			<?php } else { ?>
+				<p class="c2p-muted cb-account-security-backup-needs-app"><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_NEEDS_APP', 'Backup codes come with an authenticator app. Please set one up first.');?></p>
+			<?php } ?>
+		</section>
+	<?php } ?>
+
+	<?php // ------------------------------------------------------------------------------- passkeys ?>
+	<?php if ($this->supportsPasskeys) { ?>
+		<section class="c2p-card cb-account-security-passkeys" id="account-security-passkeys">
+			<div class="c2p-card-head">
+				<h2><?php echo KText::_('ACCOUNT_SECURITY_PASSKEYS_TITLE', 'Passkeys');?></h2>
+			</div>
+			<p class="c2p-muted"><?php echo KText::_('ACCOUNT_SECURITY_PASSKEYS_TEXT', 'A passkey lets you sign in with your fingerprint, your face or your device PIN instead of your password. It is kept on your device or in your password manager and works only on this shop.');?></p>
+
+			<?php if ($this->passkeys) { ?>
+				<ul class="cb-account-security-list">
+					<?php foreach ($this->passkeys as $passkey) { ?>
+						<li class="cb-account-security-item cb-account-security-passkey" data-factor-id="<?php echo hsc($passkey['id']);?>" data-title="<?php echo hsc($passkey['title']);?>">
+							<div class="cb-account-security-item-text">
+								<strong class="cb-account-security-item-title"><?php echo hsc($passkey['title']);?></strong>
+								<span class="c2p-muted">
+									<?php if ($passkey['createdAt'] !== '') { ?><?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_ADDED_ON', 'Added %s'), ConfigboxAccountSecurity::formatDate($passkey['createdAt'])));?> &middot; <?php } ?>
+									<?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_LAST_USED', 'Last used: %s'), $lastUsed($passkey)));?>
+								</span>
+							</div>
+							<div class="cb-account-security-item-actions">
+								<button type="button" class="btn btn-sm btn-outline-secondary cb-account-security-rename"><?php echo KText::_('ACCOUNT_SECURITY_RENAME', 'Rename');?></button>
+								<button type="button" class="btn btn-sm btn-outline-danger cb-account-security-remove"><?php echo KText::_('ACCOUNT_SECURITY_REMOVE', 'Remove');?></button>
+							</div>
+						</li>
+					<?php } ?>
+				</ul>
+			<?php } ?>
+
+			<form class="cb-account-security-passkey-add" novalidate>
+				<label class="form-label" for="cb-account-security-passkey-title"><?php echo KText::_('ACCOUNT_SECURITY_PASSKEY_NAME', 'Name of the new passkey (optional)');?></label>
+				<div class="cb-account-security-inline">
+					<input class="form-control" id="cb-account-security-passkey-title" type="text" name="title" maxlength="100" placeholder="<?php echo hsc(KText::_('ACCOUNT_SECURITY_PASSKEY_NAME_HINT', 'e.g. Laptop, iPhone'));?>" />
+					<button type="submit" class="btn btn-primary cb-account-security-passkey-start" data-busy-label="<?php echo hsc(KText::_('LOGIN_PASSKEY_WAITING', 'Waiting for your passkey...'));?>">
+						<span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+						<span class="cb-busy-label"><?php echo KText::_('ACCOUNT_SECURITY_PASSKEY_ADD', 'Add a passkey');?></span>
+					</button>
+				</div>
+			</form>
+		</section>
+	<?php } ?>
+
+	<?php if ($this->otherFactors) { ?>
+		<section class="c2p-card cb-account-security-other">
+			<div class="c2p-card-head">
+				<h2><?php echo KText::_('ACCOUNT_SECURITY_OTHER_TITLE', 'Other sign-in checks');?></h2>
+			</div>
+			<p class="c2p-muted"><?php echo KText::_('ACCOUNT_SECURITY_OTHER_TEXT', 'You set these up on the website\'s own account page. They are asked for there when you sign in.');?></p>
+			<ul class="cb-account-security-list">
+				<?php foreach ($this->otherFactors as $factor) { ?>
+					<li class="cb-account-security-item"><div class="cb-account-security-item-text"><strong><?php echo hsc($factor['title']);?></strong><span class="c2p-muted"><?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_LAST_USED', 'Last used: %s'), $lastUsed($factor)));?></span></div></li>
+				<?php } ?>
+			</ul>
+		</section>
+	<?php } ?>
+
+	<?php // ------------------------------------------------------------------------------- password ?>
+	<section class="c2p-card cb-account-security-password" id="account-security-password">
+		<div class="c2p-card-head">
+			<h2><?php echo KText::_('ACCOUNT_SECURITY_PASSWORD_TITLE', 'Password');?></h2>
+		</div>
+		<form class="cb-account-security-password-form" novalidate>
+			<div class="cb-account-security-fields">
+				<div>
+					<label class="form-label" for="cb-account-security-current"><?php echo KText::_('ACCOUNT_SECURITY_PASSWORD_CURRENT', 'Current password');?></label>
+					<input class="form-control" id="cb-account-security-current" type="password" name="current_password" autocomplete="current-password" required />
+				</div>
+				<div>
+					<label class="form-label" for="cb-account-security-new"><?php echo KText::_('LOGIN_NEW_PASSWORD', 'New password');?></label>
+					<input class="form-control" id="cb-account-security-new" type="password" name="new_password" autocomplete="new-password" required />
+				</div>
+			</div>
+			<div class="c2p-actions">
+				<button type="submit" class="btn btn-outline-secondary cb-account-security-password-save" data-busy-label="<?php echo hsc(KText::_('ACCOUNT_SECURITY_WORKING', 'One moment...'));?>">
+					<span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+					<span class="cb-busy-label"><?php echo KText::_('ACCOUNT_SECURITY_PASSWORD_CHANGE', 'Change password');?></span>
+				</button>
+			</div>
+		</form>
+	</section>
+
+	<p class="c2p-muted cb-account-security-lost"><?php echo KText::_('ACCOUNT_SECURITY_LOST_ACCESS', 'Lost your phone and your backup codes? Please contact us - we can reset the second step of your account, and you set it up again.');?></p>
+
+</div>

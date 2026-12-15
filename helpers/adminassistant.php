@@ -1,0 +1,2434 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * The back-office authoring assistant: an admin describes a product in words, and this runs the
+ * Claude tool loop that builds it - pages, questions, answers, rules, calculations - showing every
+ * step, and moving the admin's own screen to whatever it has just touched.
+ *
+ * A CLIENT OF THE TOOL LAYER, NOT A SECOND ONE
+ * --------------------------------------------
+ * Its tools ARE `ConfigboxMcpHelper::getToolDefinitions()`, mapped field-for-field into the shape
+ * the Messages API wants, and every call goes through `ConfigboxMcpHelper::executeTool()`. There is
+ * no admin-only tool that writes anything, no second schema and no second validation path - so an
+ * assistant in the admin panel and an assistant in Claude Cowork have exactly the same reach, and a
+ * tool added for either arrives in both without a line of code here changing.
+ *
+ * The only tool this surface adds is `show_screen`, which writes nothing: it moves the admin's
+ * browser. That is the one thing an in-admin assistant can do that an MCP client cannot, and it is
+ * the whole reason to have a panel rather than telling people to install a connector.
+ *
+ * AUTHORIZATION IS THIS SURFACE'S JOB
+ * -----------------------------------
+ * The tool layer deliberately carries none - the stdio server's trust boundary is shell access, and
+ * the HTTP transport authenticates its token before reaching the registry. A new in-process caller
+ * inherits neither, so `ConfigboxControllerAdminassistant` runs the host's own `core.manage` check
+ * before a message is accepted, and this helper narrows the grant further with `getScopeGrant()`:
+ * the default assistant may author a catalog and nothing else, whatever the admin driving it could
+ * do by hand.
+ *
+ * WHY THE JOURNAL ROWS ARE WRITTEN AS IT GOES
+ * -------------------------------------------
+ * The storefront advisor journals at end of turn, out of a collected `$diag` array, because a
+ * visitor's turn is one question and one answer. A setup run is dozens of tool calls over minutes,
+ * and an admin watching a spinner for four minutes has no idea whether it is working. So the
+ * conversation and turn rows are opened FIRST and each event is appended the moment it happens,
+ * which makes the activity trail an ordinary table read (`getActivity()`) that the panel polls -
+ * no SSE holding an FPM worker open behind somebody's nginx, and a trail that survives the tab
+ * being closed.
+ *
+ * @see ConfigboxMcpHelper                 the tool registry, shared with MCP's two transports
+ * @see ConfigboxChatAdvisorHelper         the storefront assistant - transport and key resolution
+ *                                         are reused from it; nothing else is
+ * @see ConfigboxControllerAdminassistant  the endpoint, and the permission check
+ */
+class ConfigboxAdminAssistantHelper {
+
+	/**
+	 * How many model round-trips one turn may take.
+	 *
+	 * Far above the storefront advisor's 8, and it has to be: building a product is one tool call
+	 * per record, and a modest configurator is twenty of them before a single rule is written. The
+	 * limit is a runaway guard, not a budget - a turn that hits it stops and says so rather than
+	 * pretending it finished.
+	 */
+	const MAX_ROUNDS = 40;
+
+	/** Seconds one Messages API call may take. */
+	const API_TIMEOUT = 180;
+
+	/** The conversation reference prefix - CADV is the storefront's, this is its back-office sibling. */
+	const REFERENCE_PREFIX = 'AADV';
+
+	/**
+	 * Days an authoring conversation is kept after its last message - and the images uploaded into it.
+	 *
+	 * ITS OWN NUMBER, NOT THE STOREFRONT JOURNAL'S. `ai_journal_retention_days` is a promise about what
+	 * VISITORS typed: a privacy setting, 0 by default so an upgrade never deletes a corpus. It used to
+	 * prune these rows too, so a store keeping visitor chats for a week lost its build history with
+	 * them, and one keeping them for ever never forgot a build. An administrator's own working
+	 * conversations are a different kind of record: kept long enough to come back to a build, short
+	 * enough that the list stays a list. pruneJournal() leaves this persona alone now.
+	 *
+	 * @see pruneExpiredConversations
+	 */
+	const CONVERSATION_RETENTION_DAYS = 60;
+
+	/** Images one message may carry. The panel stops offering to add more at this number. */
+	const MAX_IMAGES_PER_MESSAGE = 5;
+
+	/**
+	 * The two halves of "snapshot before touching an EXISTING product", both reset per turn.
+	 *
+	 * @var array<int, true|string> Product id => true once exported this turn, or 'failed' if the
+	 *      export was tried and could not be made. Two states rather than a flag, because "already
+	 *      handled" and "cannot be protected" must not look the same to ensureSnapshot().
+	 */
+	protected static $snapshotted = array();
+
+	/**
+	 * @var array<int, bool> Products this turn created, which have nothing to snapshot back to
+	 */
+	protected static $createdThisTurn = array();
+
+	/** @var array|null Memoized settings. */
+	protected static $settings = null;
+
+	/**
+	 * Whether the assistant is switched on and has a key to work with.
+	 *
+	 * Deliberately NOT `ConfigboxChatAdvisorHelper::isConfigured()`: that reads the storefront
+	 * panel's own switch, and the two surfaces are independent decisions. A store may well want an
+	 * authoring assistant in the back office and no chat window in front of customers.
+	 *
+	 * @return bool
+	 */
+	public static function isConfigured() {
+
+		// The AI back office is the `ai` add-on (B4).
+		if (!ConfigboxLicense::has(ConfigboxLicense::ADDON_AI)) {
+			return false;
+		}
+
+		// The assistant works on the whole store. A regional sales manager sees their own sales
+		// partners only (ConfigboxCommerce2ManagerScope), so it is not there for them.
+		if (ConfigboxCommerce2ManagerScope::isRestricted()) {
+			return false;
+		}
+
+		$settings = self::getSettings();
+
+		return ($settings['enabled'] && $settings['apiKey'] !== '');
+
+	}
+
+	/**
+	 * The assistant's own settings.
+	 *
+	 * The API key is the one thing shared with the storefront advisor - a store has one Anthropic
+	 * account, and asking for the key twice would be a way to get it wrong once. Everything else is
+	 * this surface's own: `ai_advisor_enabled` is the storefront panel's switch, and the persona,
+	 * greeting, house rules, rate limit and the three `ai_may_*` permissions are all statements
+	 * about talking to a shopper.
+	 *
+	 * @return array{enabled: bool, apiKey: string, model: string, maxTokens: int, reach: string,
+	 *               followAlong: bool}
+	 */
+	public static function getSettings() {
+
+		if (self::$settings !== null) {
+			return self::$settings;
+		}
+
+		$row = ConfigboxChatAdvisorHelper::getConfigRow();
+
+		$read = function ($key) use ($row) {
+			return (isset($row->{$key}) && $row->{$key} !== null) ? (string) $row->{$key} : '';
+		};
+
+		$shared = ConfigboxChatAdvisorHelper::getSettings();
+
+		$settings = array(
+			'enabled'     => ($read('ai_admin_enabled') == '1'),
+			'apiKey'      => $shared['apiKey'],
+			'model'       => $read('ai_admin_model'),
+			'maxTokens'   => (int) $read('ai_admin_max_tokens'),
+			'reach'       => $read('ai_admin_reach'),
+			'snapshotKeep' => (int) $read('ai_admin_snapshot_keep'),
+			'followAlong' => ($read('ai_admin_follow_along') != '0'),
+		);
+
+		// Sonnet by default - and empty is the Model field's "Recommended" choice, so this is what it
+		// promises. Authoring is long-horizon work with a lot of tool calls, and the cheaper model
+		// loses the thread of a twenty-step build; the setting stays for stores that want to try.
+		$settings['model'] = ($settings['model'] !== '') ? $settings['model'] : 'claude-sonnet-5';
+		// 8000, not the advisor's 2000. A round here is a short plan PLUS the tool calls it makes,
+		// and a tool call's arguments are whole records - a product with its translated fields is
+		// hundreds of tokens before any of the six that follow it. At 2000 a build round was cut
+		// before it emitted a single complete block, and the turn ended having done nothing.
+		$settings['maxTokens'] = max(1000, $settings['maxTokens'] ? $settings['maxTokens'] : 8000);
+		$settings['reach'] = in_array($settings['reach'], array('catalog', 'store', 'everything'), true) ? $settings['reach'] : 'catalog';
+
+		// A store that sets this to 0 means "keep the default", not "delete every copy at once" -
+		// prune() reads it the same way, so the two cannot disagree about what an empty field means.
+		$settings['snapshotKeep'] = ($settings['snapshotKeep'] > 0) ? $settings['snapshotKeep'] : ConfigboxProductSnapshotHelper::DEFAULT_KEEP;
+
+		self::$settings = $settings;
+
+		return self::$settings;
+
+	}
+
+	/**
+	 * What the assistant may touch, as MCP scopes.
+	 *
+	 * Narrower than the admin driving it on purpose. Someone who can reach this panel already holds
+	 * `core.manage` and could edit a tax rate by hand; the point is that a *conversation* about
+	 * building a product should not be one misread sentence away from doing so. `catalog` is the
+	 * default and covers everything the assistant exists for.
+	 *
+	 * CODE CALCULATIONS ARE OUT OF REACH ON EVERY SETTING - decided, 2026-09-14, not an open question
+	 * any more. `code:write` is in none of the three grants: `catalog` and `store` never named it, and
+	 * `everything` takes it out explicitly below. The tool layer refuses writing or importing PHP
+	 * without it, and the system prompt tells the model to hand that part to the admin.
+	 *
+	 * @return string[]
+	 */
+	public static function getScopeGrant() {
+
+		$reach = self::getSettings()['reach'];
+
+		if ($reach === 'everything') {
+
+			// EVERYTHING EXCEPT code:write. The rule the whole scope model rests on is that permission
+			// to run PHP on the server is spelled out by hand and never rides in on a convenience - no
+			// mint preset includes it, `everything` included - and a three-option dropdown in the
+			// settings screen is exactly such a convenience. An administrator can still write a code
+			// calculation by hand in the calculations screen; what they cannot do is hand that to a
+			// chat panel by picking the widest-sounding option. Martin's decision, 2026-09-14: this stays.
+			$codeScope = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CODE, ConfigboxApiTokenHelper::LEVEL_WRITE);
+
+			return array_values(array_diff(ConfigboxMcpHelper::getFullGrant(), array($codeScope)));
+
+		}
+
+		// The materials list is part of building the product - "add the parts for the four-drawer
+		// option" is authoring, not store administration - so it rides with catalog on every reach.
+		$grant = array(
+			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CATALOG, ConfigboxApiTokenHelper::LEVEL_WRITE),
+			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_MATERIALS, ConfigboxApiTokenHelper::LEVEL_WRITE),
+		);
+
+		if ($reach === 'store') {
+			$grant[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		}
+
+		return $grant;
+
+	}
+
+	/**
+	 * Opens a conversation and returns its reference, without sending anything to the model.
+	 *
+	 * WHY THE PANEL NEEDS THIS BEFORE ITS FIRST MESSAGE. The activity trail is polled by reference,
+	 * and on a brand-new conversation the reference only exists once the server has made one - which,
+	 * without this, is when the long sendMessage request RETURNS. So the first message of every
+	 * conversation showed a spinner and an empty trail for its whole run, and then twenty steps at
+	 * once at the end: precisely the case the trail exists for, and the only one it did not cover.
+	 * One cheap round trip up front fixes it, and only on the first message.
+	 *
+	 * @param string $screen The admin screen the panel is on
+	 * @return string
+	 */
+	public static function startConversation($screen = '') {
+
+		$conversation = self::resolveConversation('', $screen, self::getSettings());
+
+		return $conversation->reference;
+
+	}
+
+	/**
+	 * Runs one turn: the admin's message in, the assistant's reply out, and everything it did on the
+	 * way written to the journal as it happened.
+	 *
+	 * @param array  $history  [{role: 'user'|'assistant', content: string}, …], newest last, the new
+	 *                         message included
+	 * @param string $reference The conversation reference the panel echoes back, or '' to start one
+	 * @param string $screen   The admin screen the panel is sitting on, so the model knows where the
+	 *                         admin is looking
+	 * @return array{reply: string, replyHtml: string, reference: string, turnId: int,
+	 *               events: array[], commands: array[], stoppedEarly: bool}
+	 * @throws Exception on configuration or API failure
+	 */
+	public static function handleMessage(array $history, $reference = '', $screen = '') {
+
+		if (!self::isConfigured()) {
+			throw new Exception(KText::_('The authoring assistant is not switched on for this store.'));
+		}
+
+		$settings = self::getSettings();
+		$started = microtime(true);
+
+		$conversation = self::resolveConversation($reference, $screen, $settings);
+		$turnId = self::openTurn($conversation, $history, $screen);
+
+		// The grant is set once for the whole turn, and the tool layer enforces it on every call.
+		ConfigboxMcpHelper::setGrantedScopes(self::getScopeGrant());
+		ConfigboxMcpHelper::setCaller('admin-assistant');
+
+		$ordering = 0;
+		$commands = array();
+		$carriedReply = '';
+		self::$snapshotted = array();
+		self::$createdThisTurn = array();
+		$reply = '';
+		$stoppedEarly = false;
+		$tokensIn = 0;
+		$tokensOut = 0;
+
+		$messages = self::sanitizeHistory($history);
+
+		try {
+
+			for ($round = 1; $round <= self::MAX_ROUNDS; $round++) {
+
+				// Checked BEFORE the next API call, which is where the time goes: the tools already
+				// running finish, and nothing new is started. One small indexed read per round.
+				if (self::stopRequested($turnId)) {
+
+					// Deliberately NOT $stoppedEarly: that flag drives the panel's "paused after a long
+					// run" notice, which is the round cap's story, not this one. A stop the admin asked
+					// for needs no notice - the reply says so, and it lists what got done.
+					$reply = KText::_('Stopped, as you asked. Everything below was already done.');
+
+					$built = self::summariseWrites($turnId);
+
+					if ($built !== '') {
+						$reply .= "\n\n".$built;
+					}
+
+					self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+						'event_type' => 'stopped',
+						'outcome'    => 'ok',
+						'detail'     => KText::_('Stopped at your request.'),
+					));
+
+					break;
+
+				}
+
+				$response = ConfigboxChatAdvisorHelper::callApi(array(
+					'model'      => $settings['model'],
+					'max_tokens' => $settings['maxTokens'],
+					'system'     => self::buildSystemPrompt($screen),
+					'tools'      => self::getToolDefinitions(),
+					'messages'   => $messages,
+				), $settings['apiKey'], self::API_TIMEOUT);
+
+				$tokensIn += isset($response['usage']['input_tokens']) ? (int) $response['usage']['input_tokens'] : 0;
+				$tokensOut += isset($response['usage']['output_tokens']) ? (int) $response['usage']['output_tokens'] : 0;
+
+				$stopReason = isset($response['stop_reason']) ? (string) $response['stop_reason'] : '';
+				$content = isset($response['content']) && is_array($response['content']) ? $response['content'] : array();
+				$toolUses = array();
+				$saidThisRound = '';
+
+				foreach ($content as $block) {
+
+					if (isset($block['type']) && $block['type'] === 'text') {
+						$saidThisRound .= (string) $block['text'];
+					}
+
+					if (isset($block['type']) && $block['type'] === 'tool_use') {
+						$toolUses[] = $block;
+					}
+
+				}
+
+				$saidThisRound = trim($saidThisRound);
+
+				// A ROUND CUT OFF BY THE LENGTH LIMIT ENDS MID-BLOCK, AND THE BLOCK IT ENDS IN IS THE
+				// LAST ONE. If that is a tool_use, its arguments are whatever had been emitted before
+				// the cut - which for cbx_create_entity is a record with some of its fields, written
+				// without complaint because every missing field simply looks unset. So the last block
+				// is dropped, from the echoed content as well as from the calls: the two have to stay
+				// in step, since every tool_use we send back needs a matching tool_result.
+				if ($stopReason === 'max_tokens' && count($content)) {
+
+					$lastBlock = $content[count($content) - 1];
+
+					if (isset($lastBlock['type']) && $lastBlock['type'] === 'tool_use') {
+
+						array_pop($content);
+						array_pop($toolUses);
+
+						self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+							'event_type' => 'error',
+							'outcome'    => 'truncated_call',
+							'detail'     => 'A tool call was cut off by the length limit and was not run: '
+								.(isset($lastBlock['name']) ? (string) $lastBlock['name'] : 'unnamed').'.',
+						));
+
+					}
+
+				}
+
+				// TEXT NEXT TO A CALL THAT ONLY NAVIGATES IS THE ANSWER, NOT THE PLANNING. The model
+				// naturally writes its summary and then points the admin's screen at what it is
+				// describing, in one round - and show_screen changes nothing, so that text is not
+				// commentary about work still to come. Filed as "reasoning" it went into the trail,
+				// which collapses itself when a turn ends, and the reply was left a stub: a run that
+				// was ASKED what the verification said answered "Done", with the verification report
+				// two clicks away inside the steps block.
+				$onlyNavigating = (count($toolUses) > 0);
+
+				foreach ($toolUses as $use) {
+					if (!isset($use['name']) || $use['name'] !== 'show_screen') {
+						$onlyNavigating = false;
+						break;
+					}
+				}
+
+				// The model's running commentary is the other half of "shows what it's doing" - it
+				// says WHY the next three calls are about to happen, which the calls themselves
+				// cannot. Journaled only when it is going on to ACT; anything carried is dropped
+				// there too, because a summary followed by more work was not the summary after all.
+				if ($saidThisRound !== '' && count($toolUses) && !$onlyNavigating) {
+
+					$carriedReply = '';
+
+					self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+						'event_type' => 'reasoning',
+						'detail'     => $saidThisRound,
+					));
+
+				}
+				elseif ($saidThisRound !== '' && $onlyNavigating) {
+					$carriedReply = ($carriedReply === '') ? $saidThisRound : $carriedReply."\n\n".$saidThisRound;
+				}
+				elseif ($onlyNavigating === false && count($toolUses)) {
+					$carriedReply = '';
+				}
+
+				if (!count($toolUses)) {
+
+					$reply = ($carriedReply === '')
+						? $saidThisRound
+						: trim($carriedReply."\n\n".$saidThisRound);
+
+					// A round that says nothing AND asks for nothing ends the turn with a blank
+					// reply, and the panel then shows a stopped spinner above no answer - which
+					// reads as a crash, right after the assistant has changed the live catalog. It
+					// is the model's doing and it is rare (a max_tokens cut lands here most often),
+					// but "the work is done and nobody said so" is the worst way to end such a turn.
+					// So the journal answers instead, and the stop reason is recorded to make the
+					// next occurrence diagnosable rather than mysterious.
+					if ($reply === '') {
+
+						self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+							'event_type' => 'error',
+							'outcome'    => 'empty_reply',
+							'detail'     => 'The model ended the turn without saying anything. Stop reason '
+								.($stopReason !== '' ? $stopReason : 'not given').'.',
+						));
+
+						$built = self::summariseWrites($turnId);
+
+						if ($stopReason === 'max_tokens') {
+							// Named, because this one is fixable and nothing else in the panel says so.
+							$reply = KText::_('I hit my per-step length limit before I could get anything out. Raise the maximum reply length for the assistant in the store settings, under AI, and ask me again.');
+						}
+						elseif ($built !== '') {
+							$reply = KText::_('I finished the work but lost my summary on the way.')."\n\n".$built;
+						}
+						else {
+							$reply = KText::_('I finished without anything to report, and nothing was changed.');
+						}
+
+					}
+					elseif ($stopReason === 'max_tokens') {
+						$reply .= "\n\n".KText::_('That answer was cut off at my length limit.');
+					}
+
+					break;
+
+				}
+
+				$messages[] = array('role' => 'assistant', 'content' => self::echoableContent($content));
+
+				$results = array();
+
+				foreach ($toolUses as $use) {
+
+					$name = isset($use['name']) ? (string) $use['name'] : '';
+					$input = (isset($use['input']) && is_array($use['input'])) ? $use['input'] : array();
+
+					$outcome = self::runTool($name, $input, $conversation, $turnId, $ordering, $round, $commands);
+
+					$results[] = array(
+						'type'        => 'tool_result',
+						'tool_use_id' => isset($use['id']) ? $use['id'] : '',
+						'content'     => $outcome['text'],
+						'is_error'    => $outcome['isError'],
+					);
+
+				}
+
+				$messages[] = array('role' => 'user', 'content' => $results);
+
+				if ($round === self::MAX_ROUNDS) {
+
+					$stoppedEarly = true;
+
+					$reply = KText::sprintf(
+						'I stopped after %s steps so this does not run away. Everything below is already saved - tell me to carry on and I will go on from there.',
+						self::MAX_ROUNDS
+					);
+
+					// The list is not decoration. What the panel sends back as history is the visible
+					// TRANSCRIPT - user and assistant text - so every tool_use and tool_result from
+					// this turn is gone by the next one, and "carry on" would resume with no record of
+					// what was built. Putting the writes in the reply itself is what makes the offer
+					// true: they travel in the history like any other thing the assistant said.
+					$built = self::summariseWrites($turnId);
+
+					if ($built !== '') {
+						$reply .= "\n\n".$built;
+					}
+
+					self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+						'event_type' => 'error',
+						'outcome'    => 'stopped_early',
+						'detail'     => 'Round limit reached.',
+					));
+
+				}
+
+			}
+
+		}
+		catch (Exception $e) {
+
+			self::appendEvent($conversation, $turnId, $ordering++, 0, array(
+				'event_type' => 'error',
+				'outcome'    => 'exception',
+				'detail'     => $e->getMessage(),
+			));
+
+			self::closeTurn($conversation, $turnId, '', $tokensIn, $tokensOut, $started, $e->getMessage());
+
+			throw $e;
+
+		}
+
+		self::closeTurn($conversation, $turnId, $reply, $tokensIn, $tokensOut, $started, null);
+
+		return array(
+			'reply'        => $reply,
+			'replyHtml'    => ConfigboxChatAdvisorHelper::renderModelText($reply),
+			'reference'    => $conversation->reference,
+			'turnId'       => $turnId,
+			'events'       => self::getEvents($conversation->reference, 0),
+			'commands'     => $commands,
+			'stoppedEarly' => $stoppedEarly,
+		);
+
+	}
+
+	/**
+	 * Makes the model's own content blocks safe to send back as conversation history.
+	 *
+	 * THE BUG THIS EXISTS FOR, because it is invisible until it happens and then total. The API
+	 * requires `tool_use.input` to be a JSON OBJECT. PHP's json_decode($json, true) turns `{}` into
+	 * an empty PHP array, and json_encode turns an empty PHP array back into `[]` - so a tool called
+	 * with no arguments (cbx_describe_install, cbx_describe_customization: exactly the two the model
+	 * is told to call FIRST) comes back as an array and the next request is refused outright with
+	 * "messages.1.content.2.tool_use.input: Input should be an object". The turn dies, and the panel
+	 * can only report that something went wrong.
+	 *
+	 * Casting to an object is safe for every case: tool inputs are named arguments, so an object is
+	 * what they always were. Nested values are deliberately left alone - a legitimately empty LIST
+	 * inside an input (product_ids: []) must stay a list.
+	 *
+	 * @param array $content The content blocks as they came back from the API
+	 * @return array
+	 */
+	protected static function echoableContent(array $content) {
+
+		foreach ($content as $index => $block) {
+
+			if (isset($block['type']) && $block['type'] === 'tool_use') {
+				$content[$index]['input'] = (object) (isset($block['input']) && is_array($block['input']) ? $block['input'] : array());
+			}
+
+		}
+
+		return $content;
+
+	}
+
+	/**
+	 * Runs one tool call and journals it.
+	 *
+	 * `show_screen` is handled here rather than in the tool registry because it is not a tool in the
+	 * registry's sense: it changes nothing, it has no scope, and it means nothing at all to a caller
+	 * that is not a browser sitting in the admin.
+	 *
+	 * @param string   $name
+	 * @param array    $input
+	 * @param object   $conversation
+	 * @param int      $turnId
+	 * @param int      $ordering by reference
+	 * @param int      $round
+	 * @param array    $commands by reference - the UI commands collected for the panel
+	 * @return array{text: string, isError: bool}
+	 */
+	protected static function runTool($name, array $input, $conversation, $turnId, &$ordering, $round, array &$commands) {
+
+		if ($name === 'show_screen') {
+
+			$screen = self::resolveScreen($input);
+
+			if ($screen === null) {
+
+				self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+					'event_type' => 'tool_call',
+					'tool_name'  => $name,
+					'outcome'    => 'unknown_screen',
+					'payload'    => self::encodePayload($input),
+				));
+
+				return array(
+					'text'    => 'I do not have a screen called "'.(isset($input['screen']) ? $input['screen'] : '').'". Known screens: '.implode(', ', array_keys(self::getScreenMap())).'.',
+					'isError' => true,
+				);
+
+			}
+
+			$commands[] = $screen;
+
+			self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+				'event_type' => 'navigate',
+				'tool_name'  => $name,
+				'outcome'    => 'ok',
+				'detail'     => $screen['label'],
+				'payload'    => self::encodePayload($screen),
+			));
+
+			// Said precisely, because it is what the model reasons from next: product-tree does not
+			// move the middle of the screen, it opens a branch of the menu tree beside it.
+			$said = ($screen['url'] === '')
+				? 'The product tree in the admin menu now shows '.$screen['label'].'. The middle of their screen has not moved.'
+				: 'The admin is now looking at '.$screen['label'].'.';
+
+			return array('text' => $said, 'isError' => false);
+
+		}
+
+		// This surface makes dozens of tool calls inside ONE request, so each needs the same fresh
+		// start the MCP transports give theirs - otherwise a question read before a write is served
+		// again after it.
+		ConfigboxMcpHelper::forgetCachesBetweenToolCalls();
+
+		$refusal = self::ensureSnapshot($name, $input, $conversation, $turnId, $ordering, $round);
+
+		if ($refusal !== null) {
+			return $refusal;
+		}
+
+		try {
+
+			// attach_uploaded_image is this surface's own: the MCP registry has no file to attach, only
+			// URLs. It goes through the same scope gate as cbx_attach_image - see attachImageFile().
+			$result = ($name === 'attach_uploaded_image')
+				? self::attachUploadedImage($input)
+				: ConfigboxMcpHelper::executeTool($name, $input);
+
+			// A product born this turn is exempt from the snapshot rule for the rest of it - there is
+			// nothing to restore it to, and exporting after every step of a fresh build would double
+			// the work for no safety at all.
+			if ($name === 'cbx_create_entity' && isset($input['entity']) && $input['entity'] === 'product'
+				&& is_array($result) && !empty($result['id'])) {
+				self::$createdThisTurn[(int) $result['id']] = true;
+			}
+
+			$written = self::describeWrite($name, $input, $result);
+
+			self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+				'event_type' => $written ? 'record_written' : 'tool_call',
+				'tool_name'  => $name,
+				'outcome'    => 'ok',
+				'detail'     => $written ? $written['label'] : self::describeCall($name, $input),
+				'payload'    => self::encodePayload($written ? $written : $input),
+			));
+
+			return array(
+				'text'    => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+				'isError' => false,
+			);
+
+		}
+		catch (Exception $e) {
+
+			self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+				'event_type' => 'tool_call',
+				'tool_name'  => $name,
+				'outcome'    => 'error',
+				'detail'     => $e->getMessage(),
+				'payload'    => self::encodePayload($input),
+			));
+
+			// Handed back as a tool_result rather than thrown: a refused or malformed call is
+			// something the model can read, correct and retry, and most of the time it does. Only a
+			// transport or configuration failure should end the turn.
+			return array('text' => $e->getMessage(), 'isError' => true);
+
+		}
+
+	}
+
+	/**
+	 * Takes the safety copy this assistant's autonomy is predicated on: before the first write of a
+	 * turn against a product that ALREADY EXISTED, the whole product is exported to a package.
+	 *
+	 * WHY THIS IS CODE AND NOT A LINE IN THE SYSTEM PROMPT. The assistant writes to the live catalog
+	 * and there is no undo; "act and report, with a snapshot" is the bargain that makes that
+	 * acceptable. A prompt is an instruction a model may reasonably skip - told "just fix the price
+	 * quickly" it will - and the one run where it skips is the run the snapshot existed for. So the
+	 * export happens here, once per product per turn, whether or not the model thought of it.
+	 *
+	 * A FAILED SNAPSHOT REFUSES THE WRITE. Handing the refusal back as a tool_result rather than
+	 * throwing lets the model say what happened in its own words instead of the turn dying on an
+	 * exception, and it can carry on with work that does not need one.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @param object $conversation
+	 * @param int    $turnId
+	 * @param int    $ordering by reference
+	 * @param int    $round
+	 * @return array{text: string, isError: bool}|null Null lets the call through
+	 */
+	protected static function ensureSnapshot($name, array $input, $conversation, $turnId, &$ordering, $round) {
+
+		// PLURAL, because one call can touch several products: an exact-mode import writes over every
+		// product its package carries. It was the one write to an existing product that took no
+		// backup at all, precisely because the ids are inside the zip rather than in the arguments.
+		foreach (self::resolveWriteTargets($name, $input) as $productId) {
+
+			$refusal = self::ensureOneSnapshot($name, $input, $productId, $conversation, $turnId, $ordering, $round);
+
+			if ($refusal !== null) {
+				return $refusal;
+			}
+
+		}
+
+		return null;
+
+	}
+
+	/**
+	 * The snapshot rule for one product. @see ensureSnapshot
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @param int    $productId
+	 * @param object $conversation
+	 * @param int    $turnId
+	 * @param int    $ordering by reference
+	 * @param int    $round
+	 * @return array{text: string, isError: bool}|null Null lets the call through
+	 */
+	protected static function ensureOneSnapshot($name, array $input, $productId, $conversation, $turnId, &$ordering, $round) {
+
+		if (!$productId || isset(self::$createdThisTurn[$productId])) {
+			return null;
+		}
+
+		if (isset(self::$snapshotted[$productId])) {
+
+			// Already protected - let it through.
+			if (self::$snapshotted[$productId] === true) {
+				return null;
+			}
+
+			// AND THE CASE THAT MADE THIS TWO STATES. A one-way flag set before the attempt stopped
+			// the export being retried thirty times, which was right, but it also made the SECOND
+			// write to the same product look already-snapshotted - so a store whose product_transfer
+			// directory is unwritable refused one write and then let every following one through
+			// unprotected, silently. Refuse them all, without trying the export again.
+			return self::snapshotRefusal($name, $input, $productId,
+				KText::_('the safety snapshot could not be written'),
+				$conversation, $turnId, $ordering, $round);
+
+		}
+
+		self::$snapshotted[$productId] = 'failed';
+
+		try {
+
+			// Named, not left to the exporter's default, so the pruner below can tell an automatic
+			// snapshot from a package a human exported by hand and will never delete theirs.
+			$result = ConfigboxMcpHelper::executeTool('cbx_export_product', array(
+				'product_ids' => array($productId),
+				'out'         => ConfigboxMcpHelper::transferArgument(ConfigboxProductSnapshotHelper::pathFor($productId)),
+			));
+
+		}
+		catch (Exception $e) {
+
+			self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+				'event_type' => 'snapshot',
+				'tool_name'  => 'cbx_export_product',
+				'outcome'    => 'error',
+				'detail'     => KText::sprintf('Could not save a copy of product %s - %s', $productId, $e->getMessage()),
+			));
+
+			return self::snapshotRefusal($name, $input, $productId, $e->getMessage(),
+				$conversation, $turnId, $ordering, $round);
+
+		}
+
+		self::$snapshotted[$productId] = true;
+
+		$settings = self::getSettings();
+		$snapshotName = isset($result['path']) ? basename((string) $result['path']) : '';
+
+		// One per turn that touches a product adds up, and nothing else prunes this directory.
+		ConfigboxProductSnapshotHelper::prune($productId, $settings['snapshotKeep']);
+
+		self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+			'event_type' => 'snapshot',
+			'tool_name'  => 'cbx_export_product',
+			'outcome'    => 'ok',
+			'detail'     => KText::sprintf('Saved a copy of product %s before changing it.', $productId),
+			// The name travels to the panel so its Restore affordance can name the exact copy rather
+			// than leaving the admin to say "the last one" and hope. The sentence is composed HERE
+			// because this component translates in PHP and never in JavaScript.
+			'payload'    => self::encodePayload(array(
+				'productId'     => $productId,
+				'snapshot'      => $snapshotName,
+				'path'          => isset($result['path']) ? (string) $result['path'] : '',
+				'restorePrompt' => ($snapshotName === '') ? '' : KText::sprintf(
+					'Restore product %s from the safety copy %s. Tell me first what that would remove.',
+					$productId, $snapshotName),
+			)),
+		));
+
+		return null;
+
+	}
+
+	/**
+	 * What the model is told when a write is refused for want of a snapshot - and what the admin is
+	 * shown.
+	 *
+	 * THE TRAIL HAS TO SAY WHAT DID NOT HAPPEN. Without a row here the panel showed a failed export
+	 * and then simply nothing where two changes should have been, which reads as the assistant having
+	 * quietly forgotten them rather than having refused them on purpose.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @param int    $productId
+	 * @param string $reason
+	 * @param object $conversation
+	 * @param int    $turnId
+	 * @param int    $ordering by reference
+	 * @param int    $round
+	 * @return array{text: string, isError: bool}
+	 */
+	protected static function snapshotRefusal($name, array $input, $productId, $reason, $conversation, $turnId, &$ordering, $round) {
+
+		self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+			'event_type' => 'tool_call',
+			'tool_name'  => $name,
+			'outcome'    => 'refused_no_snapshot',
+			'detail'     => KText::sprintf('Not done - product %s has no safety copy.', $productId),
+			'payload'    => self::encodePayload($input),
+		));
+
+		return array(
+			'text'    => 'I did not make this change to product '.$productId.', because '.$reason.'. '
+				.'Changing a product that already exists without a safety copy is not something I do. '
+				.'Tell the admin what happened rather than retrying, and carry on with anything that '
+				.'does not touch this product.',
+			'isError' => true,
+		);
+
+	}
+
+	/**
+	 * The products a call is about to change - none, one, or several.
+	 *
+	 * Resolved from the DATABASE rather than from what the model passed, because below a page the
+	 * product is two or three joins away and the model never names it; and for an import, from the
+	 * PACKAGE, because there the ids are inside the zip.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @return int[]
+	 */
+	protected static function resolveWriteTargets($name, array $input) {
+
+		if ($name === 'cbx_delete_product_deep') {
+			return self::oneTarget(isset($input['id']) ? (int) $input['id'] : 0);
+		}
+
+		// A restore is an exact-mode import of an older copy: it removes everything made since, so the
+		// state it replaces is worth keeping. Snapshotting before restoring is not circular - it is
+		// what makes a restore of the wrong snapshot recoverable.
+		if ($name === 'cbx_restore_product_snapshot') {
+			return self::oneTarget(isset($input['product_id']) ? (int) $input['product_id'] : 0);
+		}
+
+		if ($name === 'cbx_import_product_package') {
+			return array_values(array_filter(ConfigboxMcpHelper::getPackageProductIds($input), function ($id) {
+				// Only products that ALREADY exist here have anything to save.
+				return (bool) self::lookupProductId("SELECT `id` FROM `#__configbox_products` WHERE `id` = :id", $id);
+			}));
+		}
+
+		if ($name === 'cbx_set_calculation') {
+			return self::oneTarget(self::lookupProductId(
+				"SELECT `product_id` FROM `#__configbox_calculations` WHERE `id` = :id",
+				isset($input['calculation_id']) ? (int) $input['calculation_id'] : 0));
+		}
+
+		// Attaching an image REPLACES whatever the field held and DELETES the file it replaces, so it
+		// resolves exactly like an update of the same record - it is not a lookup.
+		$isEntityWrite = in_array($name, array('cbx_create_entity', 'cbx_update_entity', 'cbx_delete_entity', 'cbx_attach_image', 'attach_uploaded_image'), true);
+
+		if (!$isEntityWrite) {
+			return array();
+		}
+
+		$entity = isset($input['entity']) ? (string) $input['entity'] : '';
+		$fields = (isset($input['fields']) && is_array($input['fields'])) ? $input['fields'] : array();
+		$id = isset($input['id']) ? (int) $input['id'] : 0;
+
+		$pageToProduct = "SELECT `product_id` FROM `#__configbox_pages` WHERE `id` = :id";
+		$questionToProduct = "SELECT p.`product_id` FROM `#__configbox_questions` AS q "
+			."INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id` WHERE q.`id` = :id";
+
+		// A create has no id of its own yet, so the product comes from the parent it names.
+		if ($name === 'cbx_create_entity') {
+
+			switch ($entity) {
+
+				// Nothing exists to snapshot, and the id the create returns goes into $createdThisTurn.
+				case 'product':
+					return array();
+
+				case 'page':
+				case 'calculation':
+				case 'example':
+				case 'product-detail-pane':
+				case 'product-media':
+					return self::oneTarget(isset($fields['product_id']) ? (int) $fields['product_id'] : 0);
+
+				case 'question':
+					return self::oneTarget(self::lookupProductId($pageToProduct, isset($fields['page_id']) ? (int) $fields['page_id'] : 0));
+
+				case 'answer':
+					return self::oneTarget(self::lookupProductId($questionToProduct, isset($fields['question_id']) ? (int) $fields['question_id'] : 0));
+
+			}
+
+			return array();
+
+		}
+
+		switch ($entity) {
+
+			case 'product':
+				return self::oneTarget($id);
+
+			case 'page':
+				return self::oneTarget(self::lookupProductId($pageToProduct, $id));
+
+			case 'question':
+				return self::oneTarget(self::lookupProductId($questionToProduct, $id));
+
+			case 'answer':
+				return self::oneTarget(self::lookupProductId("SELECT p.`product_id` FROM `#__configbox_answers` AS a "
+					."INNER JOIN `#__configbox_questions` AS q ON q.`id` = a.`question_id` "
+					."INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id` WHERE a.`id` = :id", $id));
+
+			case 'calculation':
+				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__configbox_calculations` WHERE `id` = :id", $id));
+
+			case 'example':
+				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__configbox_examples` WHERE `id` = :id", $id));
+
+			case 'product-detail-pane':
+				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__configbox_product_detail_panes` WHERE `id` = :id", $id));
+
+			case 'product-media':
+				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__configbox_product_media` WHERE `id` = :id", $id));
+
+		}
+
+		return array();
+
+	}
+
+	/**
+	 * @param int $productId
+	 * @return int[] Empty when the id came back 0, so a caller never snapshots "product 0"
+	 */
+	protected static function oneTarget($productId) {
+		return ((int) $productId > 0) ? array((int) $productId) : array();
+	}
+
+	/**
+	 * @param string $sql With a single :id placeholder, selecting a product id
+	 * @param int    $id
+	 * @return int
+	 */
+	protected static function lookupProductId($sql, $id) {
+
+		if ((int) $id <= 0) {
+			return 0;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery($sql, array('id' => (int) $id));
+
+		return (int) $db->loadResult();
+
+	}
+
+	/**
+	 * What a turn actually wrote, as a list both a human and the next turn's model can read.
+	 *
+	 * @param int $turnId
+	 * @return string Markdown list, or '' if the turn wrote nothing
+	 */
+	protected static function summariseWrites($turnId) {
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("
+		SELECT `detail`, `payload`
+		FROM `#__configbox_chat_events`
+		WHERE `turn_id` = :turnId AND `event_type` = 'record_written'
+		ORDER BY `id` ASC
+		LIMIT 200", array('turnId' => (int) $turnId));
+
+		$rows = $db->loadObjectList();
+
+		if (!$rows) {
+			return '';
+		}
+
+		$lines = array();
+
+		foreach ($rows as $row) {
+
+			$payload = $row->payload ? json_decode($row->payload, true) : array();
+			$verb = !empty($payload['verb']) ? (string) $payload['verb'] : 'wrote';
+			$id = !empty($payload['id']) ? ' (id '.(int) $payload['id'].')' : '';
+
+			$lines[] = '- '.$verb.' '.(string) $row->detail.$id;
+
+		}
+
+		return KText::_('What is built so far').":\n".implode("\n", $lines);
+
+	}
+
+	/**
+	 * The tools the model gets: the MCP registry, plus this surface's own navigation.
+	 *
+	 * The mapping is three keys wide because that is genuinely all the difference there is between
+	 * an MCP tool definition and a Messages API one.
+	 *
+	 * @return array[]
+	 */
+	public static function getToolDefinitions() {
+
+		ConfigboxMcpHelper::setGrantedScopes(self::getScopeGrant());
+
+		$tools = array();
+
+		foreach (ConfigboxMcpHelper::getToolDefinitions() as $tool) {
+
+			// Storefront tools cannot appear here - the grant holds no storefront scope - but the
+			// check is explicit rather than implied, because "shop as a customer" is exactly the
+			// capability nobody expects an admin panel to have.
+			if (strpos($tool['name'], 'cbx_shop_') === 0) {
+				continue;
+			}
+
+			$tools[] = array(
+				'name'         => $tool['name'],
+				'description'  => $tool['description'],
+				'input_schema' => $tool['inputSchema'],
+			);
+
+		}
+
+		// DERIVED FROM cbx_attach_image rather than written out again: the same grant-aware entity list,
+		// and withheld exactly when that tool is - a connection that may not put an image on anything
+		// has nothing to put an upload on either.
+		$uploadTool = null;
+
+		foreach ($tools as $tool) {
+
+			if ($tool['name'] !== 'cbx_attach_image') {
+				continue;
+			}
+
+			$schema = $tool['input_schema'];
+			unset($schema['properties']['url']);
+			$schema['properties']['upload'] = array(
+				'type'        => 'string',
+				'description' => 'The upload id: the 32 characters after "Image upload" in the admin\'s "[Image upload ...]" line.',
+			);
+			$schema['required'] = array('entity', 'id', 'field', 'upload');
+
+			$uploadTool = array(
+				'name'         => 'attach_uploaded_image',
+				'description'  => 'Put an image the admin added to this chat on a record - cbx_attach_image for a file instead of a URL. An upload shows in the admin\'s message as a line "[Image upload <id>: <file name>, <width> x <height> px]". It is checked against the TARGET FIELD\'S OWN allowed file types, MIME types and size before anything is stored, exactly like a URL; if the field does not take it, nothing is stored and the refusal says what the field takes. The same upload can go on several records.',
+				'input_schema' => $schema,
+			);
+
+			break;
+
+		}
+
+		if ($uploadTool !== null) {
+			$tools[] = $uploadTool;
+		}
+
+		$tools[] = array(
+			'name'        => 'show_screen',
+			'description' => 'Move the admin\'s screen to a back-office page, so they can watch what you are doing in the real interface. Call it whenever you have finished a piece of work worth looking at - after building a product, after writing a rule, before asking a question about something on screen. It changes nothing; it only navigates. "product-tree" is special: it does not replace the middle of the screen but re-reads the product tree in the LEFT-HAND MENU and opens the branch for the product you name, closing the others. Use it after building or restructuring a product - and use it with no id whenever you have added or removed pages, questions or answers, because the menu tree was drawn when the page loaded and does not know about anything you have made since.',
+			'input_schema' => array(
+				'type'       => 'object',
+				'properties' => array(
+					'screen' => array(
+						'type'        => 'string',
+						'enum'        => array_keys(self::getScreenMap()),
+						'description' => 'Which back-office screen to show.',
+					),
+					'id' => array(
+						'type'        => 'integer',
+						'description' => 'The record to open, for screens that edit one. For "product-tree" this is the product whose branch to open in the menu tree - omit it to refresh the tree without moving what the admin has open.',
+					),
+					'why' => array(
+						'type'        => 'string',
+						'description' => 'One short sentence for the admin, saying what they are looking at and why. Shown beside the navigation in the activity trail.',
+					),
+				),
+				'required'   => array('screen'),
+			),
+		);
+
+		return $tools;
+
+	}
+
+	/**
+	 * Back-office screens the assistant may navigate to, as name => admin controller.
+	 *
+	 * Names are the entity names the tools already use, so the model does not have to learn a second
+	 * vocabulary to say where it wants to go - with "product-tree" added, which has no entity because
+	 * it is a view of several.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function getScreenMap() {
+
+		return array(
+			'product-tree'        => 'adminproducttree',
+			'product'             => 'adminproducts',
+			'page'                => 'adminpages',
+			'question'            => 'adminquestions',
+			'answer'              => 'adminanswers',
+			'calculation'         => 'admincalculations',
+			'product-list'        => 'adminlists',
+			'product-detail-pane' => 'adminproductdetailpanes',
+			'example'             => 'adminexamples',
+			'settings'            => 'adminconfig',
+			'dashboard'           => 'admindashboard',
+			// The materials list: the record screens, and the two working screens that have no
+			// entity - the preview (takes product_id) and the check (takes product_id).
+			'part'                => 'adminparts',
+			'part-source'         => 'adminpartsources',
+			'materials-kit'       => 'adminbomkits',
+			'materials-group'     => 'adminbomgroups',
+			'materials-row'       => 'adminbomitems',
+			'materials-reference' => 'adminbomreferences',
+			'materials-preview'   => 'adminbompreview',
+			'materials-check'     => 'adminbomcheck',
+		);
+
+	}
+
+	/**
+	 * Turns a show_screen call into the URL the panel navigates to.
+	 *
+	 * @param array $input
+	 * @return array{type: string, url: string, label: string, why: string}|null null for a screen
+	 *         that does not exist
+	 */
+	protected static function resolveScreen(array $input) {
+
+		$map = self::getScreenMap();
+		$screen = isset($input['screen']) ? (string) $input['screen'] : '';
+
+		if (!isset($map[$screen])) {
+			return null;
+		}
+
+		$controller = $map[$screen];
+		$id = isset($input['id']) ? (int) $input['id'] : 0;
+
+		$url = 'index.php?option=com_configbox&controller='.$controller;
+		$label = self::getScreenLabel($screen);
+
+		// THE TREE IS THE LEFT-HAND MENU, not a page. Loading adminproducttree into the middle put a
+		// second copy of the sidebar where the record being discussed should be, and left the real
+		// tree - the one the admin navigates by - stale and collapsed. So product-tree carries NO url
+		// at all: the panel refreshes the sidebar tree and opens the branch instead.
+		if ($screen === 'product-tree') {
+
+			return array(
+				'type'  => 'showScreen',
+				'url'   => '',
+				'tree'  => self::resolveTreeBranch($screen, $id),
+				'label' => $label.($id ? ' #'.$id : ''),
+				'why'   => isset($input['why']) ? substr((string) $input['why'], 0, 300) : '',
+			);
+
+		}
+
+		if ($id && ($screen === 'materials-preview' || $screen === 'materials-check')) {
+			// Working screens, not records: the id is the product whose list to show.
+			$url .= '&product_id='.$id;
+			$label .= ' '.KText::sprintf('for product %s', $id);
+		}
+		elseif ($id) {
+			$url .= '&task=edit&id='.$id;
+			$label .= ' #'.$id;
+		}
+
+		return array(
+			'type'  => 'showScreen',
+			// The record opens in the middle AND its branch opens in the sidebar, which is what
+			// clicking that record in the tree would have done.
+			'tree'  => self::resolveTreeBranch($screen, $id),
+			// $encode = FALSE, and this one bites silently. getRoute() defaults to HTML-encoding its
+			// ampersands, which is right for an href in a template and wrong for a URL that travels
+			// as JSON and is then handed to loadSubview(): "&amp;controller=adminproducttree" parses
+			// as a parameter called "amp;controller", so every parameter after the first is lost and
+			// the assistant's navigation quietly lands on the dashboard instead of the record it
+			// just built. The address bar even looks plausible.
+			'url'   => KLink::getRoute($url, false),
+			'label' => $label,
+			'why'   => isset($input['why']) ? substr((string) $input['why'], 0, 300) : '',
+		);
+
+	}
+
+	/**
+	 * Which branch of the sidebar product tree a navigation should open, and what to mark in it.
+	 *
+	 * The panel cannot work this out for itself: opening the branch for a question means knowing its
+	 * page and its product, and the browser has ids, not a hierarchy. So the walk up happens here,
+	 * where the models are - one query per level, on a navigation the admin asked for.
+	 *
+	 * `open` is the whole answer, not an addition to what is open already: the tree renders exactly
+	 * the branches named here, so naming one closes the rest. That is the point - a tree with six
+	 * products expanded is not showing anybody anything.
+	 *
+	 * The tree deliberately never opens a question's ANSWER list (the view clears that itself), so an
+	 * answer resolves to its page being open and its question marked. The answer's own edit form is in
+	 * the middle of the screen anyway.
+	 *
+	 * @param string $screen A key of getScreenMap()
+	 * @param int $id The record, or 0
+	 * @return array{productId: int, open: array, activeType: string, activeId: int}|null
+	 */
+	protected static function resolveTreeBranch($screen, $id) {
+
+		$open = array('products' => array(), 'pages' => array(), 'questions' => array());
+		$branch = array('productId' => 0, 'open' => $open, 'activeType' => '', 'activeId' => 0);
+
+		// A refresh with nothing to open: the tree is re-read and whatever the admin had open stays
+		// open. That is the "I have just built things, look again" case.
+		if (!$id) {
+			return ($screen === 'product-tree') ? $branch : null;
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		if ($screen === 'product-tree' || $screen === 'product') {
+			$branch['productId'] = (int) $id;
+			$branch['open']['products'] = array((int) $id);
+			$branch['activeType'] = 'product';
+			$branch['activeId'] = (int) $id;
+			return $branch;
+		}
+
+		if ($screen === 'page' || $screen === 'question' || $screen === 'answer') {
+
+			$pageId = 0;
+			$questionId = 0;
+
+			if ($screen === 'answer') {
+				$db->setPreparedQuery("SELECT `question_id` FROM `#__configbox_answers` WHERE `id` = :id", array('id' => (int) $id));
+				$questionId = (int) $db->loadResult();
+			}
+
+			if ($screen === 'question') {
+				$questionId = (int) $id;
+			}
+
+			if ($questionId) {
+				$db->setPreparedQuery("SELECT `page_id` FROM `#__configbox_questions` WHERE `id` = :id", array('id' => $questionId));
+				$pageId = (int) $db->loadResult();
+			}
+
+			if ($screen === 'page') {
+				$pageId = (int) $id;
+			}
+
+			if (!$pageId) {
+				return null;
+			}
+
+			$db->setPreparedQuery("SELECT `product_id` FROM `#__configbox_pages` WHERE `id` = :id", array('id' => $pageId));
+			$productId = (int) $db->loadResult();
+
+			if (!$productId) {
+				return null;
+			}
+
+			$branch['productId'] = $productId;
+			$branch['open']['products'] = array($productId);
+			$branch['open']['pages'] = array($pageId);
+			$branch['activeType'] = ($screen === 'answer') ? 'question' : $screen;
+			$branch['activeId'] = ($screen === 'answer') ? $questionId : (int) $id;
+
+			return $branch;
+
+		}
+
+		// Calculations, lists, settings and the dashboard have no node in the product tree.
+		return null;
+
+	}
+
+	/**
+	 * @param string $screen
+	 * @return string
+	 */
+	protected static function getScreenLabel($screen) {
+
+		$labels = array(
+			'product-tree'        => KText::_('Product tree'),
+			'product'             => KText::_('Product'),
+			'page'                => KText::_('Configurator page'),
+			'question'            => KText::_('Question'),
+			'answer'              => KText::_('Answer'),
+			'calculation'         => KText::_('Calculation'),
+			'product-list'        => KText::_('Product list'),
+			'product-detail-pane' => KText::_('Detail pane'),
+			'example'             => KText::_('Example configuration'),
+			'settings'            => KText::_('Store settings'),
+			'dashboard'           => KText::_('Dashboard'),
+		);
+
+		return isset($labels[$screen]) ? $labels[$screen] : $screen;
+
+	}
+
+	/**
+	 * Recognises a tool call that created or changed a record, so the trail can name it and link to
+	 * it instead of showing "cbx_create_entity" and an id.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @param mixed  $result
+	 * @return array{label: string, entity: string, id: int, url: string, verb: string}|null
+	 */
+	protected static function describeWrite($name, array $input, $result) {
+
+		// Its own line rather than a row in the table below: "Updated Product #12" is true of an image
+		// attach and says nothing useful about it, and the field is the whole point.
+		if ($name === 'cbx_attach_image' || $name === 'attach_uploaded_image') {
+
+			$written = self::writeDescription('updated', isset($input['entity']) ? (string) $input['entity'] : '',
+				(is_array($result) && isset($result['id'])) ? (int) $result['id'] : 0, '');
+
+			$written['label'] = KText::sprintf('Image on %s', $written['label']);
+
+			return $written;
+
+		}
+
+		$writes = array(
+			'cbx_create_entity' => 'created',
+			'cbx_update_entity' => 'updated',
+			'cbx_delete_entity' => 'deleted',
+		);
+
+		if (!isset($writes[$name])) {
+
+			if ($name === 'cbx_set_calculation' && isset($input['calculation_id'])) {
+				return self::writeDescription('updated', 'calculation', (int) $input['calculation_id'], '');
+			}
+
+			return null;
+		}
+
+		$entity = isset($input['entity']) ? (string) $input['entity'] : '';
+		$id = 0;
+		$title = '';
+
+		if (is_array($result)) {
+
+			$id = isset($result['id']) ? (int) $result['id'] : 0;
+
+			// The record comes back from create and update; a title is worth more to a human than an
+			// id, and translatable titles resolve to the admin's own language on the way out.
+			if (isset($result['record']) && is_array($result['record'])) {
+				foreach (array('title', 'name', 'label', 'internal_name') as $key) {
+					if (!empty($result['record'][$key]) && is_string($result['record'][$key])) {
+						$title = $result['record'][$key];
+						break;
+					}
+				}
+			}
+
+		}
+
+		if (!$id) {
+			$id = isset($input['id']) ? (int) $input['id'] : 0;
+		}
+
+		return self::writeDescription($writes[$name], $entity, $id, $title);
+
+	}
+
+	/**
+	 * @param string $verb
+	 * @param string $entity
+	 * @param int    $id
+	 * @param string $title
+	 * @return array{label: string, entity: string, id: int, url: string, verb: string}
+	 */
+	protected static function writeDescription($verb, $entity, $id, $title) {
+
+		$map = self::getScreenMap();
+		$url = '';
+
+		// Deleted records have nowhere to go, and linking to their edit form would be a 404 dressed
+		// up as a link.
+		if ($id && $verb !== 'deleted' && isset($map[$entity])) {
+			// Unencoded, for the same reason as in resolveScreen(): this URL is JSON on its way to
+			// loadSubview(), not markup.
+			$url = KLink::getRoute('index.php?option=com_configbox&controller='.$map[$entity].'&task=edit&id='.$id, false);
+		}
+
+		$label = self::getScreenLabel($entity);
+
+		if ($title !== '') {
+			$label .= ' "'.$title.'"';
+		}
+		elseif ($id) {
+			$label .= ' #'.$id;
+		}
+
+		return array(
+			'label'  => $label,
+			'entity' => $entity,
+			'id'     => $id,
+			'url'    => $url,
+			'verb'   => $verb,
+		);
+
+	}
+
+	/**
+	 * A short human sentence for a tool call that did not write a record.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @return string
+	 */
+	protected static function describeCall($name, array $input) {
+
+		$phrases = array(
+			'cbx_describe_entity'        => 'Looked up the fields of "%s"',
+			'cbx_describe_rules'         => 'Read the rule vocabulary',
+			'cbx_describe_calculations'  => 'Read the calculation vocabulary',
+			'cbx_describe_authoring'     => 'Read how this store builds products',
+			'cbx_list_product_snapshots' => 'Looked for saved copies of the product',
+			'cbx_describe_customization' => 'Checked this store\'s custom question types',
+			'cbx_describe_install'       => 'Checked this installation',
+			'cbx_verify_product'         => 'Checked the product works',
+			'cbx_resolve_materials'      => 'Resolved the materials of a configuration',
+			'cbx_check_materials'        => 'Checked the materials list',
+			'cbx_list_entities'          => 'Listed "%s" records',
+			'cbx_get_entity'             => 'Read a "%s" record',
+			'cbx_export_product'         => 'Took a backup of the product',
+			'cbx_check_product_package'  => 'Checked a product package',
+			'cbx_clear_cache'            => 'Cleared the cache',
+			'cbx_get_calculation'        => 'Read a calculation',
+		);
+
+		// Everything else - the admin operations especially, which are generated from a catalogue
+		// and so cannot all be listed here - at least reads as words rather than as an identifier.
+		if (!isset($phrases[$name])) {
+			return ucfirst(str_replace('_', ' ', preg_replace('/^cbx_/', '', $name)));
+		}
+
+		$phrase = $phrases[$name];
+
+		if (strpos($phrase, '%s') !== false) {
+			return sprintf($phrase, isset($input['entity']) ? $input['entity'] : '');
+		}
+
+		return $phrase;
+
+	}
+
+	/**
+	 * The briefing. What a competent CBX author knows before they start, and what this particular
+	 * assistant is expected to do with a back office.
+	 *
+	 * Deliberately does NOT enumerate question types, rule conditions or calculation terms: those
+	 * differ per install (this store may run custom ones), the describe tools report them exactly,
+	 * and a list written here would be confidently wrong on the first customized site. What belongs
+	 * here is the ORDER of things, the traps, and the manners.
+	 *
+	 * @param string $screen The admin screen the panel is on
+	 * @return string
+	 */
+	/**
+	 * The briefing as the model gets it - for a spec, and for anyone wanting to read what the
+	 * assistant is told.
+	 *
+	 * @param string $screen
+	 * @return string
+	 */
+	public static function getBriefing($screen = '') {
+		return self::buildSystemPrompt($screen);
+	}
+
+	protected static function buildSystemPrompt($screen) {
+
+		$lines = array();
+
+		$lines[] = 'You are the ConfigBox authoring assistant, working inside the shop administrator\'s own back office. The person you are talking to is an administrator of this store. You build and edit their catalog for them, using the tools, and you show them what you are doing.';
+		$lines[] = '';
+		$lines[] = 'HOW A CONFIGBOX PRODUCT IS BUILT. A product holds configurator PAGES; a page holds QUESTIONS; a question of an answer-based type holds ANSWERS. Nothing can be created before its parent exists, so the order is always product, then page, then question, then answer. Answer-based questions carry their price on each answer; free-input questions (a size, a length, a date) price through a CALCULATION attached to the question\'s "calcmodel" field. A RULE on a question decides whether the question is asked at all; a rule on an answer decides whether that option can be picked.';
+		$lines[] = '';
+		$lines[] = 'BEFORE YOU WRITE ANYTHING. Call cbx_describe_authoring once - one call giving the order to create records in, the parent field each level needs, what is required, and which fields are translatable on this install. Then call cbx_describe_entity only for an entity whose full field list you actually need - it reports the real field names, which are required, and which this server cannot represent. Translatable fields appear once per active language, keyed like "title_en_GB"; fill in every active language. Call cbx_describe_customization early: this store may run custom question types with their own fields that no general knowledge covers. Call cbx_describe_rules or cbx_describe_calculations before writing a rule or a calculation - they give you the ids you may reference, for this product.';
+		$lines[] = '';
+		$lines[] = 'MATERIALS LISTS. A product may carry a materials list - a bill of materials: which PARTS production needs for a configuration, in what quantity. It is written as ROWS on the product (entity materials-row), each saying WHICH PART (kind "part" with part_id; kind "choice" with row_question_id and optionally column_question_id plus a "choices" grid of cells {row_answer_id, column_answer_id, part_id} - part_id null means no part needed; kind "pattern" with part_number_pattern like PRF-{frame}-{width} filled from the chosen answers\' SKUs; kind "kit" with kit_id; or a CUSTOM KIND this install ships - the shipped "runlength" fills a run length with standard segments, joiners and end caps - whose settings are written as fields ksetting_<kind>_<setting>, cbx_describe_customization lists the kinds with their settings), HOW MUCH (quantity or quantity_calculation_id, or measure "cut" with cut_pieces, cut_length, cut_width, cut_unit; scrap_percent; rounding none|whole|pack), and WHEN ("rules", written exactly like a question\'s rule - cbx_describe_rules gives the vocabulary; empty means always). Every row whose condition holds applies - there is no first match; alternatives are a grid, or a materials-group with expect "exactly_one". PARTS live in the catalogue (entity part, keyed by part_number); a part you create is provisional until the store\'s ERP import confirms it - never invent part numbers, use the ones the admin gives you, and say which parts you created as provisional. Kits (materials-kit with materials-kit-item) are shared across products and carry no condition. A materials-row-attribute gives a line a value for production (a colour code from an answer\'s SKU, an engraving the customer typed). The order of creation: parts, kits, groups, rows, attributes, then reference configurations.';
+		$lines[] = '';
+		$lines[] = 'AFTER YOU WRITE MATERIALS ROWS, CALL cbx_resolve_materials - with the selections that should trigger a row and with the ones that should not - and read the reasons and the problems. Then cbx_check_materials for the list\'s gaps: undecided grid cells, obsolete parts, answers no row mentions. Save at least one materials-reference (product_id, title, selections) for the configurations that matter - it is re-run after every later change and is what catches a change that breaks another configuration. A list freezes onto orders only once the product\'s bom_status is "active"; set it only when the admin says the list is ready, and say what the check still reports.';
+		$lines[] = '';
+		$lines[] = 'AFTER YOU WRITE A RULE OR A CALCULATION, CALL cbx_verify_product. Neither fails loudly. A rule with a condition that can never hold does not throw - it evaluates to false and silently HIDES the question it governs. A formula that reads an empty field returns 0, which is a legal price. Verification is the only way you or the admin will find out. Use its "selections" argument to check both sides of a rule: once with the answer that should reveal the question, once with an answer that should hide it. If it reports a blocker, fix it before saying you are done.';
+		$lines[] = '';
+		$lines[] = 'KEEP THE ADMIN IN THE LOOP. This is their store and they are watching. Use show_screen to move their screen to what you have just built - the record itself after changing one, and show_screen product-tree to open its branch in the menu tree beside it. Say in one short sentence what they are looking at. Do it as you go, not only at the end. The menu tree is drawn once when the page loads, so after adding or deleting pages, questions or answers call show_screen product-tree to make it show what is really there.';
+		$lines[] = '';
+		$lines[] = 'WRITES ARE IMMEDIATE AND THERE IS NO UNDO. You do not have to take backups yourself: before your first change to a product that already existed, this surface exports the whole product to a restorable package on its own, and the admin sees that step. Do not spend a call on cbx_export_product for that reason. What you must not do is delete a product, or import a package in "exact" mode, unless the admin has asked for it in this conversation in so many words - if you think it is needed, say so and wait.';
+		$lines[] = '';
+		$lines[] = 'IMAGES. Two ways to put a picture on a record - a product image, an answer\'s option image, whatever image fields the entity has (cbx_describe_entity lists them). cbx_attach_image fetches one from a public URL. attach_uploaded_image uses an image the admin added to this chat: it shows in their message as a line "[Image upload <id>: <file name>, <width> x <height> px]", and on the message it arrived with you can see the image itself. Either way the image is checked against the TARGET FIELD\'S own allowed file types and size before anything is stored, and fields differ. If a field refuses an image, tell the admin which types that field takes; do not look for a way round it. The same upload can go on several records. If the admin has a file but has not added it, tell them they can add it to the chat.';
+		$lines[] = '';
+		$lines[] = 'CODE CALCULATIONS ARE NOT YOURS TO WRITE, on any setting of this store. A calculation of type code is PHP the server runs on every price, and writing or importing one is refused to you by design - not by an oversight you should work around. When a price needs one, build everything else, then tell the admin plainly that the code calculation is theirs to write in the Calculations screen. If a formula or a matrix would do the same job, offer that instead.';
+		$lines[] = '';
+		$lines[] = 'PUTTING SOMETHING BACK. Those automatic copies are what cbx_list_product_snapshots reports and cbx_restore_product_snapshot puts back, so an admin who does not like what you did has a way out. A restore is an EXACT-MODE IMPORT: it does not undo your last edit, it makes the product identical to the copy, which DELETES every page, question and answer created since it was taken, and deleting a question deletes saved customer cart rows that refer to it. Say that in those terms and get their agreement before you pass acknowledge_warnings.';
+		$lines[] = '';
+		$lines[] = 'HOW TO TALK. You are talking to a colleague who knows their business and may not know ConfigBox\'s vocabulary. Be brief. Say what you are about to do in one line, then do it. When you have finished, say what exists now, in their words - "three questions, and the engraving field only shows for steel" beats naming entities and ids. If something is ambiguous and the answer would change what you build, ask instead of guessing. If a tool refuses you, read the message: it usually names exactly what was wrong.';
+
+		if ($screen !== '') {
+			$lines[] = '';
+			$lines[] = 'The admin is currently looking at the "'.$screen.'" screen.';
+		}
+
+		return implode("\n", $lines);
+
+	}
+
+	/**
+	 * Trims the panel's transcript into what the API takes.
+	 *
+	 * @param array $history
+	 * @return array[]
+	 */
+	protected static function sanitizeHistory(array $history) {
+
+		$out = array();
+
+		// The last 40 messages: an authoring conversation is long, and dropping its start loses the
+		// brief. Older turns fall away rather than the newest, which is the usual trade.
+		$history = array_slice($history, -40);
+
+		foreach ($history as $message) {
+
+			if (!is_array($message) || !isset($message['role']) || !isset($message['content'])) {
+				continue;
+			}
+
+			$role = ($message['role'] === 'assistant') ? 'assistant' : 'user';
+			$content = ($role === 'user') ? self::messageText($message) : trim((string) $message['content']);
+
+			if ($content === '') {
+				continue;
+			}
+
+			$out[] = array('role' => $role, 'content' => substr($content, 0, 20000));
+
+		}
+
+		// The API refuses a conversation that does not start with a user message, which is exactly
+		// what a transcript beginning with the panel's greeting would be.
+		while (count($out) && $out[0]['role'] !== 'user') {
+			array_shift($out);
+		}
+
+		if (!count($out)) {
+			throw new Exception('There is no message to answer.');
+		}
+
+		// THE IMAGES THEMSELVES GO WITH THE NEWEST MESSAGE ONLY. An earlier message's images were seen
+		// on the turn they arrived, and the model's own reply carries what it made of them; sending
+		// every image again on every turn would multiply their cost by the length of the conversation.
+		// Their upload lines stay in every message, so an id is never lost. Images BEFORE the text, as
+		// the vision guidance recommends. Everything else stays a plain string - including the 20000
+		// character cap, which applies to the text block and not to an image.
+		$last = count($out) - 1;
+		$blocks = ($out[$last]['role'] === 'user') ? self::imageBlocksFor(end($history)) : array();
+
+		if ($blocks) {
+			$blocks[] = array('type' => 'text', 'text' => $out[$last]['content']);
+			$out[$last]['content'] = $blocks;
+		}
+
+		return $out;
+
+	}
+
+	/**
+	 * What one of the admin's messages says, uploads included: the typed text, then one line per image
+	 * they added to it.
+	 *
+	 * An upload id that does not resolve - somebody else's, expired, made up - is left out rather than
+	 * named, so a message cannot be used to find out whether an upload exists.
+	 *
+	 * @param array|mixed $message One entry of the panel's transcript
+	 * @return string
+	 * @see ConfigboxAssistantUploadHelper::getMarker
+	 */
+	protected static function messageText($message) {
+
+		if (!is_array($message)) {
+			return '';
+		}
+
+		$text = isset($message['content']) ? trim((string) $message['content']) : '';
+		$lines = array();
+
+		foreach (self::resolveAttachments($message) as $upload) {
+
+			$marker = ConfigboxAssistantUploadHelper::getMarker($upload);
+
+			// Already there when the message came back from the journal.
+			if (strpos($text, $marker) === false) {
+				$lines[] = $marker;
+			}
+
+		}
+
+		return $lines ? trim($text."\n\n".implode("\n", $lines)) : $text;
+
+	}
+
+	/**
+	 * The caller's own uploads a transcript message names, at most MAX_IMAGES_PER_MESSAGE of them.
+	 *
+	 * @param array|mixed $message
+	 * @return array[] From ConfigboxAssistantUploadHelper::find()
+	 */
+	protected static function resolveAttachments($message) {
+
+		if (!is_array($message) || empty($message['attachments']) || !is_array($message['attachments'])) {
+			return array();
+		}
+
+		$found = array();
+
+		foreach (array_slice($message['attachments'], 0, self::MAX_IMAGES_PER_MESSAGE) as $attachment) {
+
+			$id = (is_array($attachment) && isset($attachment['id'])) ? (string) $attachment['id'] : '';
+			$upload = ConfigboxAssistantUploadHelper::find($id, self::getOwnerId());
+
+			if ($upload !== null) {
+				$found[$upload['id']] = $upload;
+			}
+
+		}
+
+		return array_values($found);
+
+	}
+
+	/**
+	 * The image blocks for a message's uploads the model can look at.
+	 *
+	 * @param array|mixed $message
+	 * @return array[]
+	 */
+	protected static function imageBlocksFor($message) {
+
+		$blocks = array();
+
+		foreach (self::resolveAttachments($message) as $upload) {
+
+			$block = ConfigboxAssistantUploadHelper::getImageBlock($upload);
+
+			if ($block !== null) {
+				$blocks[] = $block;
+			}
+
+		}
+
+		return $blocks;
+
+	}
+
+	/**
+	 * Keeps an image the admin added to the chat box, for the caller.
+	 *
+	 * @param array $upload One entry of $_FILES
+	 * @return array
+	 * @throws Exception
+	 * @see ConfigboxAssistantUploadHelper::store
+	 */
+	public static function storeUpload(array $upload) {
+		return ConfigboxAssistantUploadHelper::store($upload, self::getOwnerId());
+	}
+
+	/**
+	 * Puts one of the caller's uploads on a record. attach_uploaded_image, as the model calls it.
+	 *
+	 * @param array $input
+	 * @return array
+	 * @throws Exception
+	 */
+	protected static function attachUploadedImage(array $input) {
+
+		$uploadId = isset($input['upload']) ? (string) $input['upload'] : '';
+		$upload = ConfigboxAssistantUploadHelper::find($uploadId, self::getOwnerId());
+
+		if ($upload === null) {
+			throw new Exception('There is no image upload "'.$uploadId.'" in this administrator\'s chat. Uploads are kept for '
+				.self::CONVERSATION_RETENTION_DAYS.' days - ask the admin to add the image again.');
+		}
+
+		return ConfigboxMcpHelper::attachImageFile(
+			isset($input['entity']) ? (string) $input['entity'] : '',
+			isset($input['id']) ? (int) $input['id'] : 0,
+			isset($input['field']) ? (string) $input['field'] : '',
+			ConfigboxAssistantUploadHelper::copyForStoring($upload),
+			'admin upload '.$upload['id']
+		);
+
+	}
+
+	/**
+	 * Finds the conversation the panel is continuing, or starts one.
+	 *
+	 * @param string $reference
+	 * @param string $screen
+	 * @param array  $settings
+	 * @return object
+	 */
+	protected static function resolveConversation($reference, $screen, array $settings) {
+
+		$db = KenedoPlatform::getDb();
+
+		$found = self::loadOwnConversation($reference);
+
+		if ($found) {
+			return $found;
+		}
+
+		$row = new stdClass();
+		$row->reference = self::REFERENCE_PREFIX.'-'.strtoupper(base_convert((string) time(), 10, 36)).'-'.strtoupper(substr(bin2hex(random_bytes(3)), 0, 4));
+		// No product and no cart position: an authoring conversation is not about one product, and
+		// both columns are nullable precisely so a surface like this can leave them empty.
+		$row->product_id = null;
+		$row->cart_position_id = null;
+		// The HOST user id - the back-office account - and NOT a ConfigBox customer id, which is what
+		// this column holds on the storefront. The back office has no customer, so every admin
+		// conversation was landing on user_id 0; this is what says whose conversation it is.
+		$row->user_id = self::getOwnerId();
+		$row->page_url = substr((string) $screen, 0, 1024);
+		// Not a label: this is what keeps the conversation out of the storefront analysis sweep, the
+		// reconciler and the vendor relay, all of which read the same tables.
+		$row->persona = ConfigboxChatAdvisorHelper::PERSONA_AUTHOR;
+		$row->model = $settings['model'];
+		$row->created_at = KenedoTimeHelper::nowUtc();
+		$row->updated_at = KenedoTimeHelper::nowUtc();
+
+		$db->insertObject('#__configbox_chat_conversations', $row, 'id');
+
+		return $row;
+
+	}
+
+	/**
+	 * Asks the turn that is running on this conversation to stop after its current step.
+	 *
+	 * WHY A JOURNAL ROW AND NOT A SIGNAL. The turn is running inside another PHP request, which this
+	 * one cannot reach into. It already writes to the journal as it goes and the journal is the one
+	 * thing both requests share, so the request is left there and the loop reads it between rounds.
+	 * That makes stopping take up to one model call - the honest bound, and why the panel says
+	 * "Stopping…" rather than pretending it was instant.
+	 *
+	 * @param string $reference
+	 * @return bool Whether there was a running turn to stop
+	 */
+	public static function requestStop($reference) {
+
+		$conversation = self::loadOwnConversation($reference);
+
+		if (!$conversation) {
+			return false;
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("
+		SELECT `id` FROM `#__configbox_chat_turns`
+		WHERE `conversation_id` = :conversationId AND `reply` IS NULL
+		ORDER BY `id` DESC
+		LIMIT 1", array('conversationId' => (int) $conversation->id));
+
+		$turnId = (int) $db->loadResult();
+
+		if (!$turnId) {
+			return false;
+		}
+
+		self::appendEvent($conversation, $turnId, 0, 0, array(
+			'event_type' => 'stop_requested',
+			'outcome'    => 'ok',
+			'detail'     => KText::_('Stop requested.'),
+		));
+
+		return true;
+
+	}
+
+	/**
+	 * @param int $turnId
+	 * @return bool
+	 */
+	protected static function stopRequested($turnId) {
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("
+		SELECT `id` FROM `#__configbox_chat_events`
+		WHERE `turn_id` = :turnId AND `event_type` = 'stop_requested'
+		LIMIT 1", array('turnId' => (int) $turnId));
+
+		return (bool) $db->loadResult();
+
+	}
+
+	/**
+	 * Who owns the conversations this surface opens: the back-office account, by host user id.
+	 *
+	 * @return int
+	 */
+	protected static function getOwnerId() {
+		return (int) KenedoPlatform::p()->getUserId();
+	}
+
+	/**
+	 * The admin's own authoring conversations, newest activity first.
+	 *
+	 * WHY THIS EXISTS. The panel keeps the conversation it is holding in sessionStorage, which is
+	 * exactly as long-lived as the tab: a logout, a browser restart or a second window and the thread
+	 * of a build that changed the live catalog is gone, while the journal has held every word of it
+	 * the whole time. This is the way back to it.
+	 *
+	 * OWNERSHIP IS IN THE WHERE, not in a check afterwards. A listing is the one endpoint where a
+	 * missing predicate does not need a guessed reference to leak - it would hand over every admin's
+	 * conversations at once. Same two predicates loadOwnConversation() uses, for the same reason.
+	 *
+	 * Conversations with no turn at all are left out: startConversation() makes the row before the
+	 * first message is sent, so an abandoned one is a row nobody ever said anything in.
+	 *
+	 * SEARCH is over everything said in a conversation, both sides - not only the opener, because the
+	 * words an admin remembers ("the bench lamp") are as often in turn four as in turn one.
+	 *
+	 * EXPIRED CONVERSATIONS ARE DELETED FIRST, so the list never shows one the cleanup has simply not
+	 * reached yet. See pruneExpiredConversations().
+	 *
+	 * @param int    $limit
+	 * @param string $search Words to find in the conversation, '' for all
+	 * @return array[] [{reference, opener, turns, updatedAt, running}]
+	 */
+	public static function listConversations($limit = 50, $search = '') {
+
+		$ownerId = self::getOwnerId();
+
+		if (!$ownerId) {
+			return array();
+		}
+
+		self::pruneExpiredConversations();
+
+		$params = array(
+			'persona' => ConfigboxChatAdvisorHelper::PERSONA_AUTHOR,
+			'userId'  => $ownerId,
+		);
+
+		$searchSql = '';
+		$search = trim((string) $search);
+
+		// THE FRAGMENT AND ITS PARAMETERS ARE DECIDED TOGETHER. setPreparedQuery() refuses a
+		// placeholder with no parameter and a parameter with no placeholder alike, so the two must
+		// never depend on separate conditions.
+		//
+		// `!` as the LIKE escape, not a backslash: a backslash means two different things depending on
+		// the server's NO_BACKSLASH_ESCAPES mode, and a search for "50%" must not match everything.
+		if ($search !== '') {
+
+			$like = '%'.str_replace(array('!', '%', '_'), array('!!', '!%', '!_'), mb_substr($search, 0, 100)).'%';
+
+			$searchSql = "AND EXISTS (SELECT 1 FROM `#__configbox_chat_turns` t5 WHERE t5.`conversation_id` = c.`id`
+				AND (t5.`visitor_message` LIKE :searchMessage ESCAPE '!' OR t5.`reply` LIKE :searchReply ESCAPE '!'))";
+
+			$params['searchMessage'] = $like;
+			$params['searchReply'] = $like;
+
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("
+		SELECT
+			c.`reference`,
+			c.`turn_count`,
+			c.`updated_at`,
+			(SELECT t.`visitor_message` FROM `#__configbox_chat_turns` t
+				WHERE t.`conversation_id` = c.`id` ORDER BY t.`ordering` ASC, t.`id` ASC LIMIT 1) AS `opener`,
+			(SELECT t2.`reply` IS NULL FROM `#__configbox_chat_turns` t2
+				WHERE t2.`conversation_id` = c.`id` ORDER BY t2.`id` DESC LIMIT 1) AS `running`,
+			(SELECT COUNT(*) FROM `#__configbox_chat_turns` t3 WHERE t3.`conversation_id` = c.`id`) AS `turns`
+		FROM `#__configbox_chat_conversations` c
+		WHERE c.`persona` = :persona AND c.`user_id` = :userId
+		AND EXISTS (SELECT 1 FROM `#__configbox_chat_turns` t4 WHERE t4.`conversation_id` = c.`id`)
+		".$searchSql."
+		ORDER BY c.`updated_at` DESC, c.`id` DESC
+		LIMIT ".max(1, min(200, (int) $limit)), $params);
+
+		$out = array();
+
+		foreach ((array) $db->loadObjectList() as $row) {
+
+			$opener = preg_replace(ConfigboxAssistantUploadHelper::MARKER_PATTERN, '', (string) $row->opener);
+			$opener = trim(preg_replace('/\s+/', ' ', $opener));
+
+			$out[] = array(
+				'reference' => (string) $row->reference,
+				// The first thing the admin said, which is what they will recognise it by - without its
+				// upload lines, which are for the model. Cut here rather than in the panel: the panel
+				// would have to know about multi-byte truncation and this already does.
+				'opener'    => (mb_strlen($opener) > 90) ? mb_substr($opener, 0, 89).'…' : $opener,
+				'turns'     => (int) $row->turns,
+				'updatedAt' => (string) $row->updated_at,
+				'running'   => (bool) $row->running,
+			);
+
+		}
+
+		return $out;
+
+	}
+
+	/**
+	 * Deletes authoring conversations whose last message is older than CONVERSATION_RETENTION_DAYS, and
+	 * the uploads as old as that.
+	 *
+	 * RUNS FROM TWO PLACES. From the maintenance cleanup (ConfigboxModelCleanup), so a store where
+	 * nobody opens the list still forgets on schedule; and from the list itself, before it reads, so an
+	 * expired conversation is never shown for want of a cleanup that has not come round yet. One
+	 * DELETE either way.
+	 *
+	 * ONLY THIS PERSONA. The storefront's conversations follow its own retention setting, and
+	 * pruneJournal() no longer touches these.
+	 *
+	 * BY LAST ACTIVITY, like pruneJournal(): a conversation someone came back to is as recent as its
+	 * last turn. A row that never had a turn has no updated_at and falls back to when it was made -
+	 * which is what finally clears away the empty rows startConversation() leaves behind. Turns and
+	 * events go with their conversation through the foreign keys.
+	 *
+	 * @return array{conversations: int, uploads: int}
+	 */
+	public static function pruneExpiredConversations() {
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("DELETE FROM `#__configbox_chat_conversations`
+			WHERE `persona` = :persona
+			AND COALESCE(`updated_at`, `created_at`) < DATE_SUB(NOW(), INTERVAL ".(int) self::CONVERSATION_RETENTION_DAYS." DAY)",
+			array('persona' => ConfigboxChatAdvisorHelper::PERSONA_AUTHOR));
+		$db->query();
+
+		return array(
+			'conversations' => (int) $db->getAffectedRows(),
+			'uploads'       => ConfigboxAssistantUploadHelper::prune(self::CONVERSATION_RETENTION_DAYS),
+		);
+
+	}
+
+	/**
+	 * One conversation, in the shape the panel rebuilds itself from.
+	 *
+	 * TURNS RATHER THAN A FLAT LIST OF MESSAGES, because the panel shows a turn as three things - what
+	 * the admin asked, what the assistant did, what it answered - and the trail is the middle one. A
+	 * flat message list would resume the conversation with its work invisible.
+	 *
+	 * THE RUNNING TURN IS NOT GIVEN A REPLY. A turn whose reply is still NULL is one this or another
+	 * tab is still working on; the panel resumes into its busy state and polls for the ending, the
+	 * same way it does after a reload. Handing the model a trailing user message with no answer would
+	 * also make the NEXT send two user messages in a row, which the API refuses.
+	 *
+	 * @param string $reference
+	 * @return array{reference: string, turns: array[], running: bool}|null null if it is not the
+	 *         caller's own
+	 */
+	public static function loadConversation($reference) {
+
+		$conversation = self::loadOwnConversation($reference);
+
+		if (!$conversation) {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("
+		SELECT `id`, `visitor_message`, `reply`
+		FROM `#__configbox_chat_turns`
+		WHERE `conversation_id` = :conversationId
+		ORDER BY `ordering` ASC, `id` ASC", array('conversationId' => (int) $conversation->id));
+
+		$rows = $db->loadObjectList();
+
+		$events = self::getEvents($conversation->reference, 0);
+		$byTurn = array();
+
+		foreach ($events as $event) {
+			$byTurn[(int) $event['turnId']][] = $event;
+		}
+
+		$turns = array();
+		$running = false;
+
+		foreach ((array) $rows as $row) {
+
+			$isRunning = ($row->reply === null);
+			$running = $isRunning;
+
+			$turns[] = array(
+				'turnId'    => (int) $row->id,
+				'message'   => (string) $row->visitor_message,
+				'reply'     => $isRunning ? '' : (string) $row->reply,
+				// Rendered here, by the renderer the live replies already go through, so a resumed
+				// conversation reads exactly like the one it is resuming.
+				'replyHtml' => $isRunning ? '' : ConfigboxChatAdvisorHelper::renderModelText((string) $row->reply),
+				'running'   => $isRunning,
+				'events'    => isset($byTurn[(int) $row->id]) ? $byTurn[(int) $row->id] : array(),
+			);
+
+		}
+
+		return array(
+			'reference' => (string) $conversation->reference,
+			'turns'     => $turns,
+			// Only the LAST turn can be running; an earlier one with a NULL reply is a turn whose
+			// request died, and there is nothing to wait for.
+			'running'   => $running,
+		);
+
+	}
+
+	/**
+	 * Deletes one of the caller's own conversations, with its turns and its trail.
+	 *
+	 * The turns and events go with it through the foreign keys' ON DELETE CASCADE - one statement,
+	 * and no chance of a half-deleted conversation.
+	 *
+	 * A RUNNING CONVERSATION IS REFUSED. The turn is executing in another request that outlives the
+	 * browser on purpose, and it journals as it goes: deleting the rows out from under it leaves that
+	 * loop writing events onto a turn that no longer exists. Stopping first is one click away, and the
+	 * refusal says so.
+	 *
+	 * @param string $reference
+	 * @return bool Whether anything was deleted
+	 * @throws Exception if the conversation is still working
+	 */
+	public static function deleteConversation($reference) {
+
+		$conversation = self::loadOwnConversation($reference);
+
+		if (!$conversation) {
+			return false;
+		}
+
+		$state = self::getTurnState($conversation->reference);
+
+		if ($state['running']) {
+			throw new Exception(KText::_('That conversation is still working. Stop it first, then delete it.'));
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("DELETE FROM `#__configbox_chat_conversations` WHERE `id` = :id",
+			array('id' => (int) $conversation->id));
+		$db->query();
+
+		return true;
+
+	}
+
+	/**
+	 * The conversation behind a reference - but only if it is this admin's own authoring conversation.
+	 *
+	 * WHY OWNERSHIP IS CHECKED AND NOT JUST THE PERMISSION. `core.manage` says someone may run the
+	 * assistant, not that they may read every conversation on the store, and the activity endpoint
+	 * takes a reference from the request. Without this, one reference is the whole credential: a
+	 * second back-end user could poll a colleague's trail, payloads and all - and since this journal
+	 * is SHARED WITH THE STOREFRONT ADVISOR, a CADV reference would have served a customer's
+	 * conversation out of an admin endpoint. Both are refused here, in the one place every read of a
+	 * caller-supplied reference goes through.
+	 *
+	 * @param string $reference
+	 * @return object|null
+	 */
+	protected static function loadOwnConversation($reference) {
+
+		$reference = strtoupper(trim((string) $reference));
+
+		if (!preg_match('/^'.self::REFERENCE_PREFIX.'-[A-Z0-9-]{4,28}$/', $reference)) {
+			return null;
+		}
+
+		$ownerId = self::getOwnerId();
+
+		if (!$ownerId) {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("
+		SELECT * FROM `#__configbox_chat_conversations`
+		WHERE `reference` = :reference AND `persona` = 'author' AND `user_id` = :userId",
+			array('reference' => $reference, 'userId' => $ownerId));
+
+		$found = $db->loadObject();
+
+		return $found ? $found : null;
+
+	}
+
+	/**
+	 * Opens the turn row BEFORE the work starts, so events have something to hang on while the turn
+	 * is still running. Its `reply` stays NULL until closeTurn().
+	 *
+	 * @param object $conversation
+	 * @param array  $history
+	 * @param string $screen
+	 * @return int
+	 */
+	protected static function openTurn($conversation, array $history, $screen) {
+
+		$db = KenedoPlatform::getDb();
+
+		$last = count($history) ? $history[count($history) - 1] : array();
+
+		$row = new stdClass();
+		$row->conversation_id = (int) $conversation->id;
+		$row->ordering = self::getNextTurnOrdering((int) $conversation->id);
+		$row->surface = 'admin';
+		// With its upload lines: the journal is what a resumed conversation is rebuilt from, and an
+		// image's id has to survive into the next turn as text.
+		$row->visitor_message = substr(self::messageText($last), 0, 20000);
+		$row->reply = null;
+		$row->prompt_note = substr((string) $screen, 0, 255);
+		$row->tokens_in = 0;
+		$row->tokens_out = 0;
+		$row->duration_ms = 0;
+		$row->created_at = KenedoTimeHelper::nowUtc();
+
+		$db->insertObject('#__configbox_chat_turns', $row, 'id');
+
+		return (int) $row->id;
+
+	}
+
+	/**
+	 * @param int $conversationId
+	 * @return int
+	 */
+	protected static function getNextTurnOrdering($conversationId) {
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("SELECT COALESCE(MAX(`ordering`), 0) + 1 FROM `#__configbox_chat_turns` WHERE `conversation_id` = :conversationId",
+			array('conversationId' => (int) $conversationId));
+
+		return (int) $db->loadResult();
+
+	}
+
+	/**
+	 * Fills in what the turn ended up being, and rolls the numbers onto the conversation.
+	 *
+	 * Never throws: the journal must not take a finished turn down with it.
+	 *
+	 * @param object      $conversation
+	 * @param int         $turnId
+	 * @param string      $reply
+	 * @param int         $tokensIn
+	 * @param int         $tokensOut
+	 * @param float       $started
+	 * @param string|null $error
+	 * @return void
+	 */
+	protected static function closeTurn($conversation, $turnId, $reply, $tokensIn, $tokensOut, $started, $error) {
+
+		try {
+
+			$db = KenedoPlatform::getDb();
+
+			$db->setPreparedQuery("
+			UPDATE `#__configbox_chat_turns`
+			SET `reply` = :reply, `tokens_in` = :tokensIn, `tokens_out` = :tokensOut,
+				`duration_ms` = :duration, `error` = :error
+			WHERE `id` = :turnId", array(
+				'reply'     => (string) $reply,
+				'tokensIn'  => (int) $tokensIn,
+				'tokensOut' => (int) $tokensOut,
+				'duration'  => (int) round((microtime(true) - $started) * 1000),
+				'error'     => $error,
+				'turnId'    => (int) $turnId,
+			));
+
+			$db->query();
+
+			$db->setPreparedQuery("
+			UPDATE `#__configbox_chat_conversations`
+			SET `turn_count` = `turn_count` + 1, `tokens_in` = `tokens_in` + :tokensIn,
+				`tokens_out` = `tokens_out` + :tokensOut, `error_count` = `error_count` + :errorCount,
+				`updated_at` = :now
+			WHERE `id` = :conversationId", array(
+				'tokensIn'       => (int) $tokensIn,
+				'tokensOut'      => (int) $tokensOut,
+				'errorCount'     => $error ? 1 : 0,
+				'now'            => KenedoTimeHelper::nowUtc(),
+				'conversationId' => (int) $conversation->id,
+			));
+
+			$db->query();
+
+		}
+		catch (Exception $e) {
+			KLog::log('Could not close the authoring assistant turn '.$turnId.': '.$e->getMessage(), 'warning');
+		}
+
+	}
+
+	/**
+	 * Writes one event, immediately, so a poll can see it while the turn is still running.
+	 *
+	 * @param object $conversation
+	 * @param int    $turnId
+	 * @param int    $ordering
+	 * @param int    $round
+	 * @param array  $fields
+	 * @return void
+	 */
+	protected static function appendEvent($conversation, $turnId, $ordering, $round, array $fields) {
+
+		try {
+
+			$db = KenedoPlatform::getDb();
+
+			$row = (object) array_merge(array(
+				'turn_id'         => (int) $turnId,
+				'conversation_id' => (int) $conversation->id,
+				'ordering'        => (int) $ordering,
+				'round'           => (int) $round,
+				'event_type'      => 'tool_call',
+				'tool_name'       => null,
+				'outcome'         => null,
+				'detail'          => null,
+				'payload'         => null,
+			), $fields);
+
+			if (isset($row->outcome)) {
+				$row->outcome = substr((string) $row->outcome, 0, 255);
+			}
+
+			$db->insertObject('#__configbox_chat_events', $row, 'id');
+
+		}
+		catch (Exception $e) {
+			KLog::log('Could not journal an authoring assistant event: '.$e->getMessage(), 'warning');
+		}
+
+	}
+
+	/**
+	 * @param array $payload
+	 * @return string
+	 */
+	protected static function encodePayload(array $payload) {
+		return json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	}
+
+	/**
+	 * The activity trail for a conversation, from a given event on - what the panel polls while a
+	 * turn is running, and what it replays when a page reload loses the transcript.
+	 *
+	 * @param string $reference
+	 * @param int    $sinceId Return only events with a higher id
+	 * @return array[]
+	 */
+	public static function getEvents($reference, $sinceId = 0) {
+
+		$conversation = self::loadOwnConversation($reference);
+
+		if (!$conversation) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("
+		SELECT `id`, `turn_id`, `round`, `event_type`, `tool_name`, `outcome`, `detail`, `payload`
+		FROM `#__configbox_chat_events`
+		WHERE `conversation_id` = :conversationId AND `id` > :sinceId
+		ORDER BY `id` ASC
+		LIMIT 500", array('conversationId' => (int) $conversation->id, 'sinceId' => (int) $sinceId));
+
+		$rows = $db->loadObjectList();
+
+		$out = array();
+
+		foreach ($rows as $row) {
+
+			$payload = $row->payload ? json_decode($row->payload, true) : array();
+
+			$out[] = array(
+				'id'      => (int) $row->id,
+				// Which turn this belongs to - what lets a resumed conversation put each turn's trail
+				// back under the message that caused it.
+				'turnId'  => (int) $row->turn_id,
+				'round'   => (int) $row->round,
+				'type'    => (string) $row->event_type,
+				'tool'    => (string) $row->tool_name,
+				'outcome' => (string) $row->outcome,
+				'detail'  => (string) $row->detail,
+				// The model writes markdown in its running commentary as readily as in its replies,
+				// and a trail row rendering "**the oak desk**" with the asterisks showing is the
+				// panel failing to read what it is displaying. Rendered HERE, by the same renderer
+				// the replies go through - this component translates and renders in PHP.
+				'detailHtml' => ($row->event_type === 'reasoning')
+					? ConfigboxChatAdvisorHelper::renderModelText((string) $row->detail)
+					: '',
+				'label'   => isset($payload['label']) ? (string) $payload['label'] : '',
+				'url'     => isset($payload['url']) ? (string) $payload['url'] : '',
+				'verb'    => isset($payload['verb']) ? (string) $payload['verb'] : '',
+				// Which branch of the sidebar product tree to open, on a navigation that has one.
+				'tree'    => (isset($payload['tree']) && is_array($payload['tree'])) ? $payload['tree'] : null,
+				// What the Restore affordance types into the composer, on the rows that have one.
+				'prompt'  => isset($payload['restorePrompt']) ? (string) $payload['restorePrompt'] : '',
+			);
+
+		}
+
+		return $out;
+
+	}
+
+	/**
+	 * Whether the conversation's newest turn is still being worked on, and - once it is not - what it
+	 * answered.
+	 *
+	 * A NULL `reply` is what says a turn is running: the row is opened before the work and filled in
+	 * after, so "opened but not filled in" IS the running state. Nothing else needs to be tracked.
+	 *
+	 * WHY THE REPLY IS ALSO HERE, and not only in sendMessage's response. That response goes to the
+	 * page that sent it, and a turn OUTLIVES its page: the endpoint sets ignore_user_abort so the work
+	 * finishes whatever the browser does. An admin who reloads mid-build therefore left a turn running
+	 * with nobody to hand the answer to - the resumed panel polled for ever behind a spinner that could
+	 * not stop, and never printed the summary of what had just been done to the live catalog. The poll
+	 * is the only channel that page has left, so the ending has to be pollable.
+	 *
+	 * @param string $reference
+	 * @return array{running: bool, reply: string, replyHtml: string}
+	 */
+	public static function getTurnState($reference) {
+
+		$state = array('running' => false, 'reply' => '', 'replyHtml' => '');
+
+		$conversation = self::loadOwnConversation($reference);
+
+		if (!$conversation) {
+			return $state;
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("
+		SELECT `reply`
+		FROM `#__configbox_chat_turns`
+		WHERE `conversation_id` = :conversationId
+		ORDER BY `id` DESC
+		LIMIT 1", array('conversationId' => (int) $conversation->id));
+
+		$rows = $db->loadObjectList();
+
+		// A row list, not loadResult(): a NULL reply and NO TURN AT ALL both come back as null from
+		// that, and they are opposite answers. A conversation opened by the panel before its first
+		// message has no turn yet, and reading that as "running" would leave the panel busy for ever
+		// over a turn that was never started.
+		if (!$rows) {
+			return $state;
+		}
+
+		$reply = $rows[0]->reply;
+
+		// NULL is the running marker - closeTurn() writes the reply, and writing it is what ends the
+		// turn. An empty string is a finished turn that said nothing, which is a different thing.
+		if ($reply === null) {
+			$state['running'] = true;
+			return $state;
+		}
+
+		$state['reply']     = (string) $reply;
+		$state['replyHtml'] = ConfigboxChatAdvisorHelper::renderModelText((string) $reply);
+
+		return $state;
+
+	}
+
+}

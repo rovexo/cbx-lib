@@ -1,0 +1,211 @@
+{
+    "$id": "https://rovexo.com/configbox/schemas/read/shipping-method.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one shipping-method record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title"
+        }
+    },
+    "properties": {
+        "deliverytime": {
+            "description": "Delivery time — Lead time shown to customers, as free text. Display only.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "external_id": {
+            "description": "External id — Identifier used by a fulfilment system for this option.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(100) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "maxweight": {
+            "description": "Maximum weight — Heaviest configuration this option is offered for.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) unsigned NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "minweight": {
+            "description": "Minimum weight — Lightest configuration this option is offered for.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) unsigned NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "price": {
+            "description": "Price — Charge for this option, before tax.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "shipper_id": {
+            "description": "Carrier — The carrier providing this option.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "shipper",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/shipper.json"
+            }
+        },
+        "shipper_id_display_value": {
+            "description": "Display name of the shipper record that `shipper_id` points at. Read-only and joined; NULL when the reference is unset. Write `shipper_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "shipper_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "shipper_title": {
+            "description": "Column carried onto the record by the `shipper_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "shipper_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "taxclass_id": {
+            "description": "Tax class — Tax class applied to the delivery charge.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "tax-class",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/tax-class.json"
+            }
+        },
+        "taxclass_id_display_value": {
+            "description": "Display name of the tax-class record that `taxclass_id` points at. Read-only and joined; NULL when the reference is unset. Write `taxclass_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "taxclass_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "title": {
+            "description": "Name — The delivery option as customers read it at checkout.",
+            "type": "string",
+            "x-configbox-langtype": 45,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "zone_id": {
+            "description": "Zone — Geographic zone this option is offered in. Others do not see it.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "zone",
+                "property": "id",
+                "schema": "https://rovexo.com/configbox/schemas/read/zone.json"
+            }
+        },
+        "zone_id_display_value": {
+            "description": "Display name of the zone record that `zone_id` points at. Read-only and joined; NULL when the reference is unset. Write `zone_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "zone_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "zone_label": {
+            "description": "Column carried onto the record by the `zone_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "zone_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        }
+    },
+    "required": [
+        "deliverytime",
+        "external_id",
+        "id",
+        "maxweight",
+        "minweight",
+        "ordering",
+        "price",
+        "published",
+        "shipper_id",
+        "shipper_id_display_value",
+        "shipper_title",
+        "taxclass_id",
+        "taxclass_id_display_value",
+        "title",
+        "zone_id",
+        "zone_id_display_value",
+        "zone_label"
+    ],
+    "title": "shipping-method",
+    "type": "object",
+    "x-configbox": {
+        "entity": "shipping-method",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}
