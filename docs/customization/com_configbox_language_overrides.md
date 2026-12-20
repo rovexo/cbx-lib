@@ -9,8 +9,8 @@ and `overrides.ini` only touches one of them. §1 sorts that out; get it right a
 edit.
 
 Read `com_configbox_customization_overview.md` first. All paths are relative to the component root
-`docroot/components/com_configbox/`. Source references are point-in-time (component **3.4.1**) — verify
-against the code.
+`docroot/components/com_configbox/`. File and line references can move between versions:
+check them against the code of your installation.
 
 ---
 
@@ -66,8 +66,8 @@ only ship the `overrides.ini` for languages you actually customize.
 
 ## 3. Finding the key to override
 
-Keys are looked up **upper-cased** (`_()` does `strtoupper($key)`, `:261`), so override keys are by
-convention ALL_CAPS and match case-insensitively. To find the key for a piece of text:
+Keys are looked up **upper-cased** (`_()` does `strtoupper($key)`, `:261`), so override keys are written
+in ALL_CAPS. A key in the file that is not all upper case is never found. The text in the code may be in any case. To find the key for a piece of text:
 
 - **Grep the shipped INI files** for the visible text:
   `grep -ri "SKU/Code Segment" language/` → gives you the key (e.g. `FIELD_LABEL_COMPONENT_SKU`).
@@ -107,6 +107,29 @@ Each line replaces the shipped string for that key in that language. INI gotchas
 - A parse error logs and the whole override file is skipped (`:223-226`) — if your overrides "don't apply",
   check the INI syntax first.
 
+### Example: how the AI advisor words a rule
+
+The product advisor says a rule as one sentence (`availableWhen`, and in place of a reply that names only
+some of a rule's alternatives). Each part of that sentence is a key a store can word its own way:
+
+| Key | English | Used for |
+|---|---|---|
+| `CHATADVISOR_RULE_ONLY_WITH` | `%1$s is only available with %2$s.` | a rule: %1 what it is of, %2 the alternatives |
+| `CHATADVISOR_RULE_NOT_WITH` | `%1$s is not available with %2$s.` | a rule of "is not" conditions (or a negated one) |
+| `CHATADVISOR_RULE_ANSWER_OF` | `%1$s (%2$s)` | answers of one question: %1 the answers, %2 the question |
+| `CHATADVISOR_RULE_WORD_OR` | `or` | between answers of one question |
+| `CHATADVISOR_RULE_OR_WITH` / `_AND_WITH` | `or with` / `and with` | before the next question's part |
+| `CHATADVISOR_RULE_OTHER_THAN`, `_BELOW`, `_UP_TO`, `_FROM`, `_ABOVE` | `%1$s other than %2$s`, `%1$s below %2$s`, … | other comparisons: %1 the question, %2 the value |
+| `CHATADVISOR_CLAIM_STAYS` | `%1$s stays %2$s.` | put in place of a reply's claim of a change the configuration does not have |
+
+```ini
+; data/customization/language_overrides/en-GB/overrides.ini
+CHATADVISOR_RULE_ONLY_WITH="%1$s comes only with %2$s."
+```
+
+The core's own test of this (ACC-15 in `tests/specs/frontend/chat-advisor-accuracy.spec.ts`) adds exactly
+that line and checks the advisor's reply uses it.
+
 ---
 
 ## 5. Deployment checklist
@@ -136,7 +159,7 @@ data/customization/
   and is translated in the admin, not here (§1).
 - **Loaded last → wins.** Your keys override shipped frontend *and* backend strings for that language
   (`:195`).
-- **Keys are upper-cased on lookup** — write ALL_CAPS keys; matching is case-insensitive (§3).
+- **Keys are upper-cased on lookup** — write ALL_CAPS keys; a lower-case key in the file is never found (§3).
 - **Per language tag** — add an `overrides.ini` under each `<tag>/` you want to change.
 - **Quote values, single line, valid INI** — a parse error drops the whole file silently (§4).
 - **Find keys by grepping `language/`** for the visible text, or for the `KText::_('KEY')` call.

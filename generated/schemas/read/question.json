@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/question.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/question.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one question record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -31,6 +31,28 @@
         }
     },
     "properties": {
+        "answer_layout": {
+            "default": "grid",
+            "description": "Answer layout — How a `radiobuttons` or `images` question lays out its answers in the configurator. `grid` (the default): tiles side by side, as many in a row as the column fits. `row`: one answer per row with the price at the right edge. `compact`: small buttons as wide as their text. `pictures`: large pictures, one to three in a row; a question without answer pictures shows as `grid`. Presentation only.",
+            "enum": [
+                "compact",
+                "grid",
+                "pictures",
+                "row"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "images",
+                        "radiobuttons"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
         "asproducttitle": {
             "default": "0",
             "description": "Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
@@ -108,7 +130,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_display_value": {
@@ -142,7 +164,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_id_max_val_display_value": {
@@ -176,7 +198,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_id_min_val_display_value": {
@@ -217,7 +239,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_recurring_display_value": {
@@ -253,7 +275,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_weight_display_value": {
@@ -515,21 +537,6 @@
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
-        "is_shapediver_control": {
-            "default": "0",
-            "description": "Drives a ShapeDiver parameter — Whether selections here are pushed to the 3D model. Requires `shapediver_parameter_id` and a page whose visualization type is `shapediver`.",
-            "type": "string",
-            "x-configbox-applies-when": {
-                "joinedby_page_id_to_pages_visualization_type": {
-                    "in": [
-                        "shapediver"
-                    ]
-                }
-            },
-            "x-configbox-datatype": "varchar(1) NOT NULL",
-            "x-configbox-logical-type": "boolean",
-            "x-configbox-property-type": "boolean"
-        },
         "maxval": {
             "description": "Maximum value — Highest value accepted, when `set_max_value` is `static`.",
             "type": [
@@ -593,7 +600,7 @@
             "x-configbox-references": {
                 "entity": "page",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/page.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/page.json"
             }
         },
         "page_id_display_value": {
@@ -844,20 +851,6 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
-        "shapediver_parameter_id": {
-            "description": "ShapeDiver parameter — The parameter name in the ShapeDiver model that this question's value is written to.",
-            "type": "string",
-            "x-configbox-applies-when": {
-                "is_shapediver_control": {
-                    "in": [
-                        "1"
-                    ]
-                }
-            },
-            "x-configbox-datatype": "varchar(255) NOT NULL",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "shapediverparameter"
-        },
         "show_in_overview": {
             "default": "1",
             "description": "Show in summaries — Whether this question appears in cart lines, quotes and order confirmations. `GET /cart/getCart` returns only the questions with this set - read `getConfiguration` for the complete configuration.",
@@ -911,6 +904,23 @@
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
+        },
+        "textarea_rows": {
+            "description": "Lines shown — How many lines high a `textarea` question's field is (1-50). It does not limit what is typed. Null: the usual height. Presentation only.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "textarea"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "tinyint unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
         },
         "title": {
             "description": "Title — The question as the customer reads it, shown as its heading and in summaries.",
@@ -1015,6 +1025,7 @@
         }
     },
     "required": [
+        "answer_layout",
         "asproducttitle",
         "behavior_on_activation",
         "behavior_on_changes",
@@ -1046,7 +1057,6 @@
         "id",
         "input_restriction",
         "internal_name",
-        "is_shapediver_control",
         "joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing",
         "joinedby_page_id_to_pages_product_id",
         "joinedby_page_id_to_pages_product_id_display_value",
@@ -1073,11 +1083,11 @@
         "rules",
         "set_max_value",
         "set_min_value",
-        "shapediver_parameter_id",
         "show_in_overview",
         "show_unit",
         "slider_steps",
         "text_calcmodel",
+        "textarea_rows",
         "title",
         "title_display",
         "unit",

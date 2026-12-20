@@ -5,10 +5,9 @@
 
 ## Why
 
-A sales partner's quote is the partner's **offer to its own customer**. Martin: *"the sales partner offers
-it to the end customer and that end customer may accept it. Maybe make it that the sales partner can set
-quote stages the way Pipedrive does it. And three statuses open, won and closed. Plus a field expected close
-date. Make the structure suitable for CRM systems like Pipedrive and Salesforce."*
+A sales partner's quote is the partner's **offer to its own customer**. The customer may
+accept it; the partner moves it through quote stages of its own, with the statuses open, won and lost and an
+expected close date. The structure suits CRM systems such as Pipedrive and Salesforce.
 
 So every sales partner quote carries a **deal** - the partner's sales tracking towards its customer - kept
 apart from the quote's own `status`:
@@ -19,7 +18,7 @@ apart from the quote's own `status`:
 | Who moves it | the store, the buyer, the validity date, accepting | the partner (area, API), and conversion to an order (won) |
 | Who sees it | everybody the quote is for | the partner that raised it and the store - never the partner's customer |
 
-"Closed" in Martin's words is stored and served as **`lost`** (label *Lost*, the close button *Close as
+A closed deal that was not won is stored and served as **`lost`** (label *Lost*, the close button *Close as
 lost*): in CRM vocabulary both outcomes are "closed" (Salesforce `IsClosed`, Pipedrive `close_time`), so a
 status named `closed` would be ambiguous. `deal_closed_at` is set for won and lost alike.
 
@@ -111,6 +110,13 @@ as the partner area.
 `sampledata/definition.php` gives the Fjordholm demo partner quotes a `deal` (stage, status, close date
 relative to the quote's creation, lost reason); `ConfigboxSampleDataHelper::seedDeals()` writes them straight
 onto the quotes, also onto quotes of earlier runs, without webhooks, and is idempotent.
+
+## Titles in a language without a language pack
+
+The default stages are seeded with titles for the languages ConfigBox ships. In any other (en-US, de-AT)
+`Commerce2DealService::pickTitle()` takes the same language of another region, then the store's default language,
+then en-GB - where titles are read, so it holds for a language made active later. Migration 3.8.336 stored the
+missing ones for the languages active then.
 
 ## Tests
 

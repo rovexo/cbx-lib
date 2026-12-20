@@ -10,7 +10,7 @@ what its detail page, listing tile and configurator look like.
 - **Title** and **SEF Segment** — per language; the name customers read and the product's URL slug.
 - **In which product lists do you want to show this product?** — the catalogs that carry it.
 - **Should the product be displayed?** — the master visibility switch; keep it **No** while building.
-- **Visualization** — none, **Composite Image** (2D layers) or **ShapeDiver** (3D). Choosing
+- **Visualization** — none or **Composite Image** (2D layers). Choosing
   Composite shows the preview frame straight away, so an empty gap beside the questions means
   the artwork is not uploaded yet. The base image is optional; layers can render over nothing.
 - **Base price** and tax class — the price before any options are chosen.

@@ -5,7 +5,8 @@ defined('CB_VALID_ENTRY') or die();
  * (ConfigboxCommerce2CompanyChange), shared by the partner area's and the customer area's Company tab.
  * The company record stays as it is until the store has checked the request.
  *
- * Required three times by a company tab, each time with $changePart set to what to print:
+ * Rendered three times by a company tab (customer area: renderView(), partner area: renderPartOf()), each time with
+ * $this->changePart set to what to print:
  *
  *   'button'  the "Edit company details" button that opens the dialog (in the company card's head);
  *             for somebody who may not ask (a member who is not an administrator), a line saying who can
@@ -19,8 +20,8 @@ defined('CB_VALID_ENTRY') or die();
  * urlRequestChange, urlWithdrawChange, mayRequestChange.
  *
  * @var $this ConfigboxViewCommerce2Partner|ConfigboxViewCommerce2customer
- * @var string $changePart
  */
+$changePart = (string) $this->changePart;
 
 $change = $this->changeRequest;
 $dialogId = 'commerce2-company-change-dialog';
@@ -28,7 +29,7 @@ $dialogId = 'commerce2-company-change-dialog';
 if ($changePart === 'button') {
 
 	if ($this->mayRequestChange) { ?>
-		<button type="button" class="btn btn-outline-secondary btn-sm button-commerce2-company-change-open" data-c2p-dialog="<?php echo $dialogId;?>" aria-haspopup="dialog">
+		<button type="button" class="cb-btn cb-btn-outline cb-btn-sm button-commerce2-company-change-open" data-c2p-dialog="<?php echo $dialogId;?>" aria-haspopup="dialog">
 			<?php echo KText::_('COMPANY_CHANGE_EDIT_BUTTON', 'Edit company details');?>
 		</button>
 	<?php }
@@ -44,7 +45,7 @@ if ($changePart === 'status') {
 
 	$changeClass = array('pending' => 'c2p-status-pending', 'applied' => 'c2p-status-done', 'declined' => 'c2p-status-rejected'); ?>
 
-	<section class="c2p-card c2p-status c2p-company-facts <?php echo hsc(isset($changeClass[$change['status']]) ? $changeClass[$change['status']] : '');?> commerce2-company-change-status" data-status="<?php echo hsc($change['status']);?>">
+	<section class="cb-card c2p-card c2p-status c2p-company-facts <?php echo hsc(isset($changeClass[$change['status']]) ? $changeClass[$change['status']] : '');?> commerce2-company-change-status" data-status="<?php echo hsc($change['status']);?>">
 		<h2>
 			<?php if ($change['status'] === 'pending') { ?>
 				<?php echo hsc(sprintf(KText::_('COMPANY_CHANGE_PENDING_ON', 'Change requested on %s - waiting for review'), KenedoTimeHelper::getFormatted($change['requestedAt'], 'date')));?>
@@ -88,8 +89,8 @@ if ($changePart === 'status') {
 		<?php if ($change['status'] === 'pending' && $this->mayRequestChange) { ?>
 			<form method="post" action="<?php echo hsc($this->urlWithdrawChange);?>" class="c2p-change-actions commerce2-company-change-withdraw-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('company-change-withdraw', KText::_('COMPANY_CHANGE_WITHDRAW_CONFIRM', 'Withdraw your change request?'));?>>
 				<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
-				<button type="button" class="btn btn-outline-secondary btn-sm button-commerce2-company-change-edit" data-c2p-dialog="<?php echo $dialogId;?>" aria-haspopup="dialog"><?php echo KText::_('COMPANY_CHANGE_EDIT_REQUEST', 'Change the request');?></button>
-				<button type="submit" class="btn btn-outline-secondary btn-sm button-commerce2-company-change-withdraw"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMPANY_CHANGE_WITHDRAW', 'Withdraw');?></button>
+				<button type="button" class="cb-btn cb-btn-outline cb-btn-sm button-commerce2-company-change-edit" data-c2p-dialog="<?php echo $dialogId;?>" aria-haspopup="dialog"><?php echo KText::_('COMPANY_CHANGE_EDIT_REQUEST', 'Change the request');?></button>
+				<button type="submit" class="cb-btn cb-btn-outline cb-btn-sm button-commerce2-company-change-withdraw"><?php echo KText::_('COMPANY_CHANGE_WITHDRAW', 'Withdraw');?></button>
 			</form>
 		<?php } ?>
 	</section>
@@ -108,7 +109,7 @@ if ($changePart !== 'dialog' || !$this->mayRequestChange) {
 
 			<div class="modal-header">
 				<h2 class="modal-title" id="<?php echo $dialogId;?>-title"><?php echo KText::_('COMPANY_CHANGE_EDIT_BUTTON', 'Edit company details');?></h2>
-				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php echo hsc(KText::_('Cancel'));?>"></button>
+				<button type="button" class="cb-icon-btn" data-bs-dismiss="modal" aria-label="<?php echo hsc(KText::_('Cancel'));?>"><?php echo ConfigboxStorefrontIconHelper::get('close');?></button>
 			</div>
 
 			<div class="modal-body">
@@ -142,8 +143,10 @@ if ($changePart !== 'dialog' || !$this->mayRequestChange) {
 												<option value="<?php echo hsc($code);?>"<?php echo (strtoupper($value) === $code) ? ' selected="selected"' : '';?>><?php echo hsc($name);?></option>
 											<?php } ?>
 										</select>
-									<?php } else {
-										$type = in_array($field['input'], array('email', 'tel'), true) ? $field['input'] : 'text'; ?>
+									<?php } elseif ($field['input'] === 'tel') {
+										echo ConfigboxPhoneHelper::renderField($field['name'], $value, array('id' => $id, 'countryField' => 'country_code', 'required' => $required));
+									} else {
+										$type = ($field['input'] === 'email') ? 'email' : 'text'; ?>
 										<input type="<?php echo hsc($type);?>" id="<?php echo hsc($id);?>" name="<?php echo hsc($field['name']);?>" value="<?php echo hsc($value);?>"<?php echo $required ? ' required="required"' : '';?> />
 									<?php } ?>
 								</div>
@@ -159,8 +162,8 @@ if ($changePart !== 'dialog' || !$this->mayRequestChange) {
 			</div>
 
 			<div class="modal-footer">
-				<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php echo KText::_('Cancel');?></button>
-				<button type="submit" class="btn btn-primary button-commerce2-company-change-send"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMPANY_CHANGE_SEND', 'Send the request');?></button>
+				<button type="button" class="cb-btn cb-btn-outline" data-bs-dismiss="modal"><?php echo KText::_('Cancel');?></button>
+				<button type="submit" class="cb-btn cb-btn-primary button-commerce2-company-change-send"><?php echo KText::_('COMPANY_CHANGE_SEND', 'Send the request');?></button>
 			</div>
 
 		</form>

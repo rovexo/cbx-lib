@@ -14,6 +14,20 @@ CBX screen is either a **list** (find, sort, publish, copy, delete) or an **edit
 every screen in the store. The only thing that depends on your host is where that menu lives and
 how your storefront pages get built — so start by picking your platform.
 
+> **You are not on your own.** Any question about CBX gets an answer from an AI that has read
+> this whole guide — see [Get answers with AI](../ai-assistant/get-answers-with-ai.md). And once
+> the store is set up, the [AI Backend Assistant](../ai-assistant/run-your-store-with-the-backend-assistant.md)
+> builds products, rules and prices for you from a description, and can take over much of the
+> store's daily work while you watch.
+
+## New here? Three steps
+
+1. **[Install CBX](install-cbx.md)** — what your server needs, the download, the licence key.
+2. **[Set up the store](run-the-setup-wizard.md)** — languages, taxes, store information, currency.
+3. **[Build your first product](build-your-first-product.md)** — one small example from start to finish.
+
+Later: **[Update CBX](update-cbx.md)**.
+
 ## 1. Pick your platform
 
 CBX runs inside Joomla, WordPress or Magento 2. Read the one article for *your* host and

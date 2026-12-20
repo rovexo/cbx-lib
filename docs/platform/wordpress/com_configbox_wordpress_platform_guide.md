@@ -67,6 +67,48 @@ WordPress has no component/frontname router, so the adapter builds one out of st
   equivalent of Joomla's component dispatch (controller/task resolution, output buffering,
   observer-filtered output).
 
+### Names, IDs and old addresses of the hidden posts
+
+- **The ID stays.** A save updates the record's posts (`ConfigboxWordpressHelper::replacePosts()`), so menu entries and
+  SEO plugins that refer to a post ID keep working. Post meta you add stays too.
+- **One word per language.** The same URL segment in two languages gives `/en/desk/` and `/de/desk/`, without a `-2`,
+  with CBX Languages and with WPML.
+- **Old addresses.** After a product's or a list's URL segment changed, its old addresses redirect (301) to the new one, in the same
+  language. CBX remembers every old word, for the days in Settings › Old Alias Lifetime.
+- **Product lists** have a **SEF Segment** per language; it is the post's name. The update to 4.0 takes over the names the posts
+  have, so no list's address changes. WordPress cleans the word (`sanitize_title()`).
+- **Words other posts use.** `KenedoPlatformWordpress::isAddressWordTaken()` is asked before a product or list gets a new word.
+  Taken is a word that a published top-level page has, or a post when the permalinks are `/%postname%/` (in any language: a
+  page's language belongs to the plugin that translates the site), and a word another product's or list's post has in that
+  language. A taken word gets a number behind it (`about-2`). The filter `configbox_address_word_taken` (`$taken`, `$word`,
+  `$languageTag`, `$recordType` `list`|`product`, `$recordId`) lets a site name more of its addresses, for example those of a
+  custom post type at the top level.
+
+### The checkout's steps
+
+The steps between the cart and the order ([Addresses of the checkout's steps](../../customization/storefront/step-addresses.md))
+have the same words as on Joomla, without `.html`, built by `getRoute()` from `ConfigboxStepAddresses::getUrlSegments()` and
+read back on `init` by the plugin's `configbox_step_addresses_inject_params()` (its existence tells `getRoute()` it can):
+
+| Step | English | German |
+|---|---|---|
+| Checkout or quote | `/en/cart/checkout-or-quote` | `/de/warenkorb/kasse-oder-angebot` |
+| Checkout, a quote's checkout | `/en/checkout`, `/en/checkout/quote/7` | `/de/kasse`, `/de/kasse/angebot/7` |
+| A new address on the way, payment | `/en/checkout/addresses`, `/en/checkout/payment/9` | `/de/kasse/adressen`, `/de/kasse/zahlung/9` |
+| Save the cart, classic quote request and its thank-you page | `/en/cart/save`, `/en/cart/request-quote`, `/en/cart/quote-requested/9` | `/de/warenkorb/speichern`, … |
+
+- **The first word.** The cart's steps hang off the cart page's own address (its hidden `cb_internal` post, whose name is
+  the cart's address word, Settings › `url_segment_cart` per language: `cart` and `warenkorb` on the demo site); the others stand on the checkout word below home. WordPress
+  has no menu item that would give them another one.
+- **A page of the site wins.** A published page at the checkout word (WooCommerce's `/checkout`, for one) keeps its
+  address: `KenedoPlatformWordpress::isStepWordTakenByPage()` is asked when the link is written and when the address is
+  read, and the steps that stand on the word then keep their plain `?option=com_configbox&view=…` links. The filter
+  `configbox_step_word_taken` (`$taken`, `$word`) lets a site name more.
+- **Title.** WordPress has no breadcrumb; where a step's view sets no title, the entry it adds to the breadcrumb
+  (`addToHostBreadcrumb()`) becomes the page title (the save-cart page: "Save Cart").
+- Old query-string addresses still open the step (no redirect on WordPress); task links, the payment provider's return,
+  cancel and webhook addresses stay as they are. The language switcher and `hreflang` lead to the same step.
+
 ### The `/cbx-api/` endpoint
 
 > **The `cb-api` → `cbx-api` rename is complete on WordPress** (adapter side landed 2026-08-27).
@@ -255,9 +297,9 @@ the commercial plugin is not installed).
 
 ## 11. Requirements & lifecycle
 
-Activation checks (and deactivates on failure): PHP 7.1–8.4 (8.0 excluded), WordPress 5.0–6.99
-(the ceiling is enforced, so a WordPress 7.0 host refuses activation until it is raised),
-the ionCube loader (15+ on PHP 8.4, 14+ on 8.3, 13+ below), and the usual PHP extensions
+Activation checks (and deactivates on failure): PHP 8.1–8.5, WordPress 5.0–7.99
+(both limits are enforced),
+the ionCube loader (15.5+ on PHP 8.5, 15+ on 8.4, 14+ on 8.3, 13+ below), and the usual PHP extensions
 (gd, mbstring, mysqli, xml, zip, openssl, …). Uninstall (delete via the Plugins screen) runs
 `uninstall.php`, which drops all `configbox_*`/`cbcheckout_*` tables (removing referencing
 foreign-key constraints first); the hidden CPT rows are not cleaned up.

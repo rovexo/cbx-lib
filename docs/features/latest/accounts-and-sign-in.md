@@ -30,7 +30,8 @@ dealer's new employee means passwords sent by e-mail.
 - A sign-in card opens over the page when needed, and the action carries on afterwards with the
   configuration intact.
 - Invite a person by e-mail: they choose a password and land signed in, in the right company and role.
-- Customer area and partner area with everything in one place, and who is signed in at the top.
+- Customer area and partner area with everything in one place; the Account tab shows who is signed in and has
+  **Log out**.
 - The store and the website always agree on who is signed in, and Log out ends both.
 - A second sign-in step (authenticator app, backup codes) and passkeys, set up by the customer, with
   a reset in the back office for someone who lost their phone.
@@ -75,9 +76,6 @@ tested on Joomla; the WordPress and Magento entry points are still to be wired.
 - [The invitations list](../../admin-guide/commerce/img/invitations-list.jpeg) — dark version too
 - [The page behind the invitation link](../../admin-guide/commerce/img/invitations-welcome.jpeg) — needs retaking (old top bar, a test address)
 - [The customer area](../../admin-guide/commerce/img/customer-area-overview.jpeg)
-- Visual wanted: the sign-in card opening over the configurator after "Add to a quote".
-- Visual wanted: Account security in the customer area (authenticator app, backup codes, passkeys)
-  and the **Sign-in security** card on a customer record.
 
 ---
 

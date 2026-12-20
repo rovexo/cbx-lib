@@ -1,9 +1,30 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/question.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/question.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one question record. `required` applies to creation; an update may send any subset.",
     "properties": {
+        "answer_layout": {
+            "default": "grid",
+            "description": "Answer layout — How a `radiobuttons` or `images` question lays out its answers in the configurator. `grid` (the default): tiles side by side, as many in a row as the column fits. `row`: one answer per row with the price at the right edge. `compact`: small buttons as wide as their text. `pictures`: large pictures, one to three in a row; a question without answer pictures shows as `grid`. Presentation only.",
+            "enum": [
+                "compact",
+                "grid",
+                "pictures",
+                "row"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "images",
+                        "radiobuttons"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
         "asproducttitle": {
             "default": 0,
             "description": "Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
@@ -72,7 +93,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_id_max_val": {
@@ -89,7 +110,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_id_min_val": {
@@ -106,7 +127,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_recurring": {
@@ -130,7 +151,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_weight": {
@@ -149,7 +170,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calendar_days_max": {
@@ -340,20 +361,6 @@
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
-        "is_shapediver_control": {
-            "default": 0,
-            "description": "Drives a ShapeDiver parameter — Whether selections here are pushed to the 3D model. Requires `shapediver_parameter_id` and a page whose visualization type is `shapediver`.",
-            "type": "boolean",
-            "x-configbox-applies-when": {
-                "joinedby_page_id_to_pages_visualization_type": {
-                    "in": [
-                        "shapediver"
-                    ]
-                }
-            },
-            "x-configbox-logical-type": "boolean",
-            "x-configbox-property-type": "boolean"
-        },
         "maxval": {
             "description": "Maximum value — Highest value accepted, when `set_max_value` is `static`.",
             "type": "number",
@@ -405,7 +412,7 @@
             "x-configbox-references": {
                 "entity": "page",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/page.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/page.json"
             }
         },
         "prefill_on_init": {
@@ -556,19 +563,6 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
-        "shapediver_parameter_id": {
-            "description": "ShapeDiver parameter — The parameter name in the ShapeDiver model that this question's value is written to.",
-            "type": "string",
-            "x-configbox-applies-when": {
-                "is_shapediver_control": {
-                    "in": [
-                        "1"
-                    ]
-                }
-            },
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "shapediverparameter"
-        },
         "show_in_overview": {
             "default": 1,
             "description": "Show in summaries — Whether this question appears in cart lines, quotes and order confirmations. `GET /cart/getCart` returns only the questions with this set - read `getConfiguration` for the complete configuration.",
@@ -618,6 +612,19 @@
             },
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
+        },
+        "textarea_rows": {
+            "description": "Lines shown — How many lines high a `textarea` question's field is (1-50). It does not limit what is typed. Null: the usual height. Presentation only.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "textarea"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
         },
         "title": {
             "description": "Title — The question as the customer reads it, shown as its heading and in summaries. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
@@ -749,11 +756,11 @@
         "entity": "question",
         "kind": "write",
         "notWritable": {
-            "assignments": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "el_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+            "assignments": "childentries — is a list of records of their own; store them through their own entity",
+            "el_image": "image — needs a file upload; a file name sent as the value cannot be stored"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/question.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json",
         "readOnly": [
             "id"
         ]

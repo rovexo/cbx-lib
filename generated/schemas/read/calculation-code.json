@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/calculation-code.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/calculation-code.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one calculation-code record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -33,7 +33,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "question_id_a_display_value": {
@@ -60,7 +60,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "question_id_b_display_value": {
@@ -87,7 +87,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "question_id_c_display_value": {
@@ -114,7 +114,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "question_id_d_display_value": {

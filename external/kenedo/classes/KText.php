@@ -152,11 +152,21 @@ class KText {
 	 */
 	protected static function determineLanguage() {
 
-		// Get the platform language
-		$languageTag = KenedoPlatform::p()->getLanguageTag();
+		$platform = KenedoPlatform::p();
 
 		// Get CB's active languages
 		$activeLanguages = KenedoLanguageHelper::getActiveLanguageTags();
+
+		// A platform whose back office can be in another language than the website (WordPress: the person's profile)
+		if (method_exists($platform, 'getBackOfficeLanguageTag')) {
+			$languageTag = $platform->getBackOfficeLanguageTag();
+			if ($languageTag !== '' && in_array($languageTag, $activeLanguages)) {
+				return $languageTag;
+			}
+		}
+
+		// Get the platform language
+		$languageTag = $platform->getLanguageTag();
 
 		// If the platform language isn't an active CB language, then fall back to default language from CB settings
 		if (in_array($languageTag, $activeLanguages) == false) {

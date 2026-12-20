@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1390 620" width="1390" height="620" role="img" aria-label="Becoming a sales partner">
+<title>Becoming a sales partner</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#454c57"/></marker></defs>
+<rect width="1390" height="620" fill="#f3f4ef"/>
+<text x="28" y="46" font-family="'Space Grotesk', Inter, system-ui, sans-serif" font-weight="600" font-size="24" fill="#12161c">Becoming a sales partner</text>
+<text x="28" y="72" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" fill="#454c57">Needs Turn on sales partners. US-6a.1 and 6a.2.</text>
+<text x="224" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">ENTRY</text>
+<text x="418" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">APPLY</text>
+<text x="418" y="128" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#0e5a5e">US-6a.1</text>
+<text x="612" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">CONFIRMATION</text>
+<text x="806" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">WAITING</text>
+<text x="806" y="128" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#0e5a5e">US-6a.2</text>
+<text x="1000" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">DECISION</text>
+<text x="1194" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">PARTNER AREA</text>
+<text x="28" y="166" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">Guest</text>
+<text x="28" y="186" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Not signed in.</text>
+<rect x="224" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Sign-in page</text>
+<text x="236" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Become a sales partner</text>
+<rect x="418" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">commerce2partnerrequest</text>
+<text x="430" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">The application with the</text>
+<text x="430" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">shop account in the same</text>
+<text x="430" y="219" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">form</text>
+<line x1="395" y1="194.0" x2="415" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="624" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">E-mail confirms the</text>
+<text x="624" y="187" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">request</text>
+<text x="624" y="206" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">With a link to it</text>
+<line x1="589" y1="194.0" x2="609" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="806" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">partner-pending</text>
+<text x="818" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">&quot;We have your request…&quot;;</text>
+<text x="818" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">shop as a regular</text>
+<text x="818" y="219" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">customer meanwhile</text>
+<line x1="783" y1="194.0" x2="803" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1000" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="1012" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Approved</text>
+<line x1="977" y1="194.0" x2="997" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1194" y="146" width="168" height="96" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1206" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">partner-approved</text>
+<text x="1206" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">Overview, Quotes,</text>
+<text x="1206" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">Orders, Customers,</text>
+<text x="1206" y="219" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">Company</text>
+<line x1="1171" y1="194.0" x2="1191" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="276" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">Signed-in customer</text>
+<text x="28" y="296" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Never applied.</text>
+<rect x="224" y="256" width="168" height="76" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Partner area</text>
+<text x="236" y="299" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">partner-apply</text>
+<rect x="418" y="256" width="168" height="76" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Application form</text>
+<text x="430" y="299" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Without the account part</text>
+<line x1="395" y1="294.0" x2="415" y2="294.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612" y="256" width="168" height="76" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="624" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">E-mail confirms the</text>
+<text x="624" y="297" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">request</text>
+<line x1="589" y1="294.0" x2="609" y2="294.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="806" y="256" width="168" height="76" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">partner-pending</text>
+<line x1="783" y1="294.0" x2="803" y2="294.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1000" y="256" width="168" height="76" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="1012" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Approved</text>
+<line x1="977" y1="294.0" x2="997" y2="294.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1194" y="256" width="168" height="76" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1206" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">partner-approved</text>
+<line x1="1171" y1="294.0" x2="1191" y2="294.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="366" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">Declined</text>
+<rect x="224.5" y="346.5" width="167" height="95" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="308.0" y="398.0" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="418.5" y="346.5" width="167" height="95" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="502.0" y="398.0" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="612.5" y="346.5" width="167" height="95" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="696.0" y="398.0" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="806" y="346" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="370" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">partner-pending</text>
+<rect x="1000" y="346" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="1012" y="370" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">partner-declined</text>
+<text x="1012" y="389" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">The store&#x27;s note; &quot;Apply</text>
+<text x="1012" y="404" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">again&quot;; customer account</text>
+<text x="1012" y="419" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">unchanged</text>
+<line x1="977" y1="394.0" x2="997" y2="394.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1194" y="346" width="168" height="96" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1206" y="370" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Apply again</text>
+<text x="1206" y="389" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">Back to the form</text>
+<line x1="1171" y1="394.0" x2="1191" y2="394.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="476" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">Paused</text>
+<text x="28" y="496" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">The store paused the</text>
+<text x="28" y="512" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">company.</text>
+<rect x="224.5" y="456.5" width="167" height="95" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="308.0" y="508.0" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="418.5" y="456.5" width="167" height="95" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="502.0" y="508.0" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="612.5" y="456.5" width="167" height="95" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="696.0" y="508.0" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="806.5" y="456.5" width="167" height="95" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="890.0" y="508.0" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="1000" y="456" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="1012" y="480" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">partner-paused</text>
+<text x="1012" y="499" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">&quot;The sales partner</text>
+<text x="1012" y="514" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">account of your company</text>
+<text x="1012" y="529" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">is paused.&quot;</text>
+<rect x="1194" y="456" width="168" height="96" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1206" y="480" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">No partner tools</text>
+<text x="1206" y="499" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">Until the store resumes</text>
+<text x="1206" y="514" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">it</text>
+<line x1="1171" y1="504.0" x2="1191" y2="504.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="584" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">With sales partners off, every partner address shows &quot;This store does not work with sales partners&quot;.</text>
+</svg>

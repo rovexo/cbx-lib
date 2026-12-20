@@ -25,16 +25,21 @@
 	text-shadow: none;
 	background-image:none;
 	box-shadow:none;
-	color: var(--cb-text-inverse, #fff);
+	color: var(--cb-primary-contrast, var(--cb-text-inverse, #fff));
 	background-color:var(--cb-primary, #337ab7);
 	border-color:var(--cb-primary-border, #245580);
 }
 
 .cb-content .btn-primary:not([href]):hover,
 .cb-content .btn-primary:hover {
-	color: var(--cb-text-inverse, #fff);
+	color: var(--cb-primary-contrast, var(--cb-text-inverse, #fff));
 	background-color: var(--cb-primary-hover, #265a88);
 	border-color: var(--cb-primary-hover-border, #204d74);
+}
+
+/* Joomla's template paints these white in every dialog, unreadable on the dark scheme's light fill */
+.cb-content .modal .btn.btn-primary:not([href]) {
+	color: var(--cb-primary-contrast, var(--cb-text-inverse, #fff));
 }
 
 .cb-content .btn.btn-default {
@@ -91,6 +96,13 @@
 	padding-left:0px;
 }
 
+/* Joomla Cassiopeia's back-to-top button stands above everything (z-index 10000), also above an open dialog's
+   buttons: on a phone a tap on "Send" scrolled up instead */
+body.modal-open .back-to-top-link {
+	/* Not visibility: the shown button has Bootstrap's .visible, which is !important */
+	display: none;
+}
+
 .cb-content .modal {
 	background: var(--cb-overlay, rgba(0,0,0,0.5));
 	margin-left:0;
@@ -117,36 +129,6 @@
 
 .cb-content .clear {
 	clear: both;
-}
-
-.cb-content .rating-stars {
-	margin-left:-1px;
-	margin-right:-1px;
-}
-
-.cb-content .rating-star {
-	display: inline-block;
-	font-size: 20px;
-	padding: 0 1px;
-}
-
-.cb-content .rating-star:before {
-	font-family: "Font Awesome 5 Free";
-}
-
-.cb-content .rating-star.empty-star:before {
-	content:"\f005";
-	font-weight:normal;
-}
-
-.cb-content .rating-star.half-star:before {
-	content:"\f5c0";
-	font-weight: 800;
-}
-
-.cb-content .rating-star.full-star:before {
-	content:"\f005";
-	font-weight: 800;
 }
 
 .view-record .order-overview-table {
@@ -227,53 +209,9 @@
 	margin:20px 0;
 }
 
-/* The standalone login and register pages (view=user, layout=login/register) */
-#layout-login .cb-login-form,
-#layout-register .cb-register-form {
+/* The standalone login page (view=user, layout=login) */
+#layout-login .cb-login-form {
 	max-width:420px;
-}
-
-#layout-login .cb-login-form .form-floating,
-#layout-register .cb-register-form .form-floating {
-	margin:10px 0;
-}
-
-/* The time zone's searchable select in a floating-label field: room for the label above the value */
-#layout-register .cb-register-form .form-floating > .ts-wrapper .ts-control {
-	min-height: calc(calc(3.5 * var(--cbx-rem, 1rem)) + var(--bs-border-width, 1px) * 2);
-	padding-top: calc(1.625 * var(--cbx-rem, 1rem));
-	padding-bottom: calc(.625 * var(--cbx-rem, 1rem));
-	padding-left: calc(.75 * var(--cbx-rem, 1rem));
-}
-
-#layout-register .cb-register-form .form-floating > .ts-wrapper ~ label {
-	transform: scale(.85) translateY(calc(-.5 * var(--cbx-rem, 1rem))) translateX(calc(.15 * var(--cbx-rem, 1rem)));
-	z-index: 3;
-	pointer-events: none;
-}
-
-#layout-login .cb-login-messages,
-#layout-register .cb-register-messages {
-	margin:10px 0;
-}
-
-#layout-login .cb-login-messages:empty,
-#layout-register .cb-register-messages:empty {
-	display:none;
-}
-
-#layout-login .cb-login-register-hint {
-	margin-top:12px;
-}
-
-#layout-register .cb-form-buttons {
-	display:flex;
-	justify-content:space-between;
-	margin-top:12px;
-}
-
-.view-product .wrapper-buttons {
-	margin:20px 0;
 }
 
 /* Chosen overrides */
@@ -370,17 +308,6 @@ body.single-cb_internal .entry-header {
 	display:inline-block!important;
 }
 
-
-.view-rfq .wrapper-buttons {
-	margin-top:20px;
-	margin-bottom:20px;
-}
-
-.view-rfq .form-control[type=text],
-.view-rfq .form-control[type=password],
-.view-rfq textarea.form-control{
-	border-radius:0;
-}
 /* Tom Select: the search field of the dropdown_input plugin ==========================================
  *
  * The plugin puts a real input at the top of an open dropdown; the magnifier is what makes it read as a
@@ -400,7 +327,7 @@ body.single-cb_internal .entry-header {
 	padding-left: calc(2.1 * var(--cbx-rem, 1rem));
 }
 
-/* "Signed in as <name>" with Log out - head of the partner area, customer area and account page
+/* "Signed in as <name>" with Log out - Account tab of the partner area and customer area, account page
    (ConfigboxUserHelper::getSignedInBarHtml()). */
 .cb-signed-in {
 	display: flex;
@@ -584,18 +511,18 @@ body.single-cb_internal .entry-header {
 }
 
 /* A button that opens a form below it ("Reset two-factor sign-in", "Set up a system", "Rename") is a
- * <details> whose <summary> is a .btn. Bootstrap's inline-block .btn drops the native triangle, so it
- * read as a button that acts at once; a caret after the label - down closed, up open - says it opens.
+ * <details> whose <summary> is a button (Bootstrap's .btn, the storefront's .cb-btn or .cb-link without a
+ * chevron of its own). Neither shows the native triangle, so it read as a button that acts at once; a caret after the label - down closed, up open - says it opens.
  * .cb-disclosure-inline is the same caret on a <button aria-expanded> that shows more below it ("More"). */
-.cb-content details > summary.btn {
+.cb-content details > summary:is(.btn, .cb-btn, .cb-link) {
 	list-style: none;
 }
 
-.cb-content details > summary.btn::-webkit-details-marker {
+.cb-content details > summary:is(.btn, .cb-btn, .cb-link)::-webkit-details-marker {
 	display: none;
 }
 
-.cb-content details > summary.btn::after,
+.cb-content details > summary:is(.btn, .cb-btn, .cb-link):not(:has(> .cb-icon))::after,
 .cb-content .cb-disclosure-inline::after {
 	content: "";
 	display: inline-block;
@@ -609,7 +536,7 @@ body.single-cb_internal .entry-header {
 	transition: transform .15s ease-in-out;
 }
 
-.cb-content details[open] > summary.btn::after,
+.cb-content details[open] > summary:is(.btn, .cb-btn, .cb-link):not(:has(> .cb-icon))::after,
 .cb-content .cb-disclosure-inline[aria-expanded="true"]::after {
 	vertical-align: 0;
 	transform: rotate(-135deg);
@@ -617,8 +544,207 @@ body.single-cb_internal .entry-header {
 
 @media (prefers-reduced-motion: reduce) {
 	.cb-content .cb-disclosure::before,
-	.cb-content details > summary.btn::after,
+	.cb-content details > summary:is(.btn, .cb-btn, .cb-link):not(:has(> .cb-icon))::after,
 .cb-content .cb-disclosure-inline::after {
 		transition: none;
 	}
+}
+
+/* --- Phone number (ConfigboxPhoneHelper::renderField(), configbox/phonefield) ----------------------
+ *
+ * One frame around two parts: the country code (a Tom Select) and the number. The frame carries what a
+ * field has - border, radius, ground, focus ring, error - and the parts carry none of it. The storefront's
+ * tokens where the page has them, Bootstrap's values elsewhere. On every page, because every form that
+ * asks for a phone number has one - and not below .cb-content, because dialogs are moved to the end of the
+ * page (the dealer locator's contact form). The class is doubled to win over Tom Select's own rules.
+ * ------------------------------------------------------------------------------------------------ */
+
+.cb-phone.cb-phone,
+.cb-phone.cb-phone * {
+	box-sizing: border-box;
+}
+
+.cb-phone.cb-phone {
+	position: relative;
+	display: flex;
+	align-items: stretch;
+	width: 100%;
+	min-height: var(--cb-control-height, 44px);
+	border: 1px solid var(--cb-field-border, var(--cb-border, var(--bs-border-color, #ced4da)));
+	border-radius: var(--cb-radius-control, var(--bs-border-radius, 6px));
+	background: var(--cb-surface, var(--bs-body-bg, #fff));
+	color: var(--cb-text, var(--bs-body-color, #212529));
+	font-size: var(--cb-field-text, var(--cb-text-md, inherit));
+}
+
+/* A phone zooms the page into a field under 16px on focus: at least that on a touch screen (storefront.css,
+ * --cb-field-text; the fallback is for a phone field outside the component's pages) */
+@media (pointer: coarse) {
+	.cb-phone.cb-phone {
+		font-size: max(16px, var(--cb-field-text, var(--cb-text-md, 1em)));
+	}
+}
+
+.cb-phone.cb-phone:hover {
+	border-color: var(--cb-text-muted, var(--bs-secondary-color, #6c757d));
+}
+
+.cb-phone.cb-phone:focus-within {
+	border-color: var(--cb-text, currentColor);
+	outline: var(--cb-focus-ring, 3px solid currentColor);
+	outline-offset: 2px;
+}
+
+.cb-phone.cb-phone:has([aria-invalid="true"], .is-invalid),
+.is-invalid > .cb-phone {
+	border-color: var(--cb-danger, var(--bs-danger, #dc3545));
+	box-shadow: inset 0 0 0 1px var(--cb-danger, transparent);
+}
+
+.cb-phone.cb-phone input.cb-phone-number {
+	flex: 1 1 0;
+	/* Not the browser's own 20 characters: the frame has to fit a 320 px screen */
+	width: 0;
+	min-width: 0;
+	min-height: 0;
+	height: auto;
+	margin: 0;
+	/* Less on the right: "0664 1234567" fits the field on a 320 px screen */
+	padding: 0 var(--cb-gap-xs, 6px) 0 var(--cb-gap-lg, 12px);
+	border: 0;
+	border-radius: inherit;
+	background: transparent none;
+	color: inherit;
+	font: inherit;
+	box-shadow: none;
+	outline: none;
+}
+
+/* Until the country code is there, its place is kept - nothing moves when it arrives */
+.cb-phone.cb-phone > select.cb-phone-country:not(.tomselected) {
+	width: 92px;
+	border: 0;
+}
+
+/* The list opens across the whole frame, not across the 92 px of the code: the wrapper is no box to it */
+.cb-phone.cb-phone .ts-wrapper.cb-phone-country {
+	position: static;
+	flex: 0 0 92px;
+	width: 92px;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.cb-phone.cb-phone .ts-wrapper.cb-phone-country .ts-control {
+	display: flex;
+	align-items: center;
+	flex-wrap: nowrap;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	padding: 0 28px 0 var(--cb-gap-lg, 12px);
+	border: 0;
+	border-right: 1px solid var(--cb-border, var(--bs-border-color, #ced4da));
+	border-radius: calc(var(--cb-radius-control, var(--bs-border-radius, 6px)) - 1px) 0 0 calc(var(--cb-radius-control, var(--bs-border-radius, 6px)) - 1px);
+	background: transparent none;
+	color: inherit;
+	font: inherit;
+	box-shadow: none;
+	outline: none;
+	cursor: pointer;
+}
+
+.cb-phone-hint {
+	margin-top: 4px;
+	font-size: .875em;
+	color: var(--cb-text-muted, var(--bs-secondary-color, #6c757d));
+}
+
+.cb-phone-hint[hidden] {
+	display: none;
+}
+
+/* The ring is around both parts; the ground says that the country code has the focus */
+.cb-phone.cb-phone .ts-wrapper.cb-phone-country.focus .ts-control {
+	background-color: var(--cb-ground, var(--bs-tertiary-bg, #f1f3f5));
+}
+
+/* The arrow in the text's colour: Bootstrap's is a picture with near-black in it, unseen on a dark ground */
+.cb-phone.cb-phone .ts-wrapper.cb-phone-country .ts-control::after {
+	content: '';
+	position: absolute;
+	top: calc(50% - 6px);
+	right: 10px;
+	width: 7px;
+	height: 7px;
+	margin: 0;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+	opacity: 0.75;
+	pointer-events: none;
+}
+
+.cb-phone.cb-phone .ts-wrapper.cb-phone-country .ts-control > .item {
+	color: inherit;
+	white-space: nowrap;
+}
+
+.cb-phone.cb-phone .ts-wrapper.cb-phone-country .ts-dropdown {
+	top: 100%;
+	left: 0;
+	right: 0;
+	width: auto;
+	max-width: 420px;
+	margin-top: 4px;
+	border: var(--cb-line-width, 1px) solid var(--cb-border, var(--bs-border-color, #ced4da));
+	border-radius: var(--cb-radius-popover, var(--bs-border-radius, 6px));
+	background: var(--cb-surface, var(--bs-body-bg, #fff));
+	color: var(--cb-text, var(--bs-body-color, #212529));
+	overflow: hidden;
+}
+
+.cb-phone.cb-phone .ts-wrapper.cb-phone-country .ts-dropdown .dropdown-input {
+	min-height: 44px;
+	border: 0;
+	border-bottom: 1px solid var(--cb-border, var(--bs-border-color, #ced4da));
+	background-color: transparent;
+	color: inherit;
+	box-shadow: none;
+	outline: none;
+}
+
+.cb-phone.cb-phone .ts-wrapper.cb-phone-country .ts-dropdown .dropdown-input::placeholder {
+	color: var(--cb-text-muted, var(--bs-secondary-color, #6c757d));
+	opacity: 1;
+}
+
+.cb-phone.cb-phone .ts-dropdown .option {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 44px;
+	padding: 6px var(--cb-gap-lg, 12px);
+}
+
+.cb-phone.cb-phone .ts-dropdown .option[hidden] {
+	display: none;
+}
+
+.cb-phone.cb-phone .ts-dropdown .option.active {
+	background: var(--cb-ground, var(--bs-tertiary-bg, #f1f3f5));
+	color: inherit;
+}
+
+.cb-phone.cb-phone .ts-dropdown .option.selected {
+	font-weight: 600;
+}
+
+.cb-phone.cb-phone .cb-phone-option-code {
+	flex: none;
+	color: var(--cb-text-muted, var(--bs-secondary-color, #6c757d));
+	font-variant-numeric: tabular-nums;
 }

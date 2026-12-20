@@ -3,6 +3,23 @@ defined('CB_VALID_ENTRY') or die();
 
 class ConfigboxViewConfiguratorpage extends KenedoView {
 
+	/**
+	 * The browser tab's title for a configurator page: "Configure <product>" for a one-page product, else
+	 * "<product> - <page>" - the part configurator.js exchanges on a page switch. Also used by the
+	 * WordPress shell view (wpconfigurator), which renders before the configurator arrives by XHR.
+	 *
+	 * @param object $product
+	 * @param object $page
+	 * @param int $pageCount
+	 * @return string
+	 */
+	public static function getDocumentTitleFor($product, $page, $pageCount) {
+		if ((int) $pageCount === 1) {
+			return KText::sprintf('Configure %s', $product->title);
+		}
+		return $product->title.' - '.$page->title;
+	}
+
 	public $component = 'com_configbox';
 	public $controllerName = 'configuratorpage';
 
@@ -96,6 +113,20 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 	public $canQuickEdit;
 
 	/**
+	 * @var ConfigboxPageLayout Where the picture, the overview and the questions go, per screen size:
+	 *      the product's layout, else the store's default. The template renders its areas and blocks;
+	 *      a custom template asks it before rendering a block (showsBlock()).
+	 * @see ConfigboxPageLayout
+	 */
+	public $pageLayout;
+
+	/**
+	 * @var bool Whether the price bar links to the overview: the overview shows on a phone (the link
+	 *      shows only there)
+	 */
+	public $showSummaryLink = true;
+
+	/**
 	 * @var bool $showVisualization Indicates if the product visualization should be shown
 	 */
 	public $showVisualization;
@@ -186,13 +217,20 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 	 */
 	public $finishButtonClasses;
 
-	/** @var bool Somebody of a sales partner: the configuration can go into a quote (ConfigboxCommerce2Partner::getConfiguratorFinishOptions) */
+	/** @var bool The configuration can go into a quote (ConfigboxBuyingOptions::forConfigurator()) */
 	public $showAddToQuote = false;
 
 	/** @var bool A visitor who is not signed in: "Add to a quote" asks them to sign in first (configbox/loginModal) */
 	public $quoteNeedsLogin = false;
 	/** @var bool The configuration can go into the cart - not for a sales partner that may not place orders */
 	public $showAddToCart = true;
+
+	/**
+	 * @var bool The price bar shows the finish buttons and both are offered: on a phone the bar then
+	 *           keeps the price and Add to cart, and "Add to a quote" stands under the questions
+	 *           (navigation.php, rendered for it also where the page has no Back/Next buttons)
+	 */
+	public $showQuoteUnderQuestions = false;
 
 	/**
 	 * @var string $nextButtonClasses CSS classes for the next-button
@@ -265,29 +303,86 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 	 */
 	public $useGaEnhancedTracking;
 
+	/**
+	 * @var int The current page's position among the product's pages, from 1
+	 */
+	public $pageNumber = 1;
+
+	/**
+	 * @var string What a page switch announces to assistive technology ("Step 2 of 3: Legs and
+	 *      extras"), '' for a product with one page
+	 */
+	public $pageAnnouncement = '';
+
+	/**
+	 * @var bool Whether the price bar shows the price: the customer may see prices and the product
+	 *      shows them in its overview
+	 */
+	public $showBarPrices = false;
+
+	/**
+	 * @var string The dispatch time for the price bar ("Ships in 5 days"), '' when the product has none
+	 */
+	public $dispatchText = '';
+
+	/**
+	 * @var bool Whether the price bar stays at the bottom of the screen (Settings > Configurator). Off: it
+	 *      stands in the page after the questions (.cb-pricebar-inflow) and is no obstruction at the bottom.
+	 */
+	public $priceBarSticky = true;
+
+	/**
+	 * @var bool Whether the price bar shows the second amount - the gross amount beside a net price
+	 *      (Settings > Configurator, pricebar_second_line). The tax statement and the dispatch time stay either
+	 *      way; with gross prices there is no second amount.
+	 */
+	public $showBarSecondLine = true;
+
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/jquery.ui-1.12.1/jquery-ui-prefixed.css';
+		// The customer select in the dialog "Add to a quote"
+		if (ConfigboxCommerce2Settings::isEnabled()) {
+			$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		}
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/configurator.css';
 
-		if (ConfigboxChatAdvisorHelper::isConfigured()) {
-			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/chatadvisor.css';
-		}
-
 		return $urls;
+	}
+
+	/**
+	 * The finish buttons - "Add to cart", "Add to a quote", or both - as this visitor gets them
+	 * (ConfigboxViewFinishbuttons). The one call a page template, the stock ones or a custom one, makes
+	 * to place them: which buttons, the sign-in before a quote and everything the buttons do come from
+	 * the component.
+	 *
+	 * @param string $primaryClasses   Classes of the main button
+	 * @param string $buttonClasses    Classes of both buttons
+	 * @param string $secondaryClasses Classes of the other button
+	 * @param string $only             'cart' or 'quote' for that button alone (where it is offered), '' for all
+	 * @return string
+	 */
+	function getFinishButtonsHtml($primaryClasses = 'btn-primary', $buttonClasses = 'btn', $secondaryClasses = 'btn-outline-secondary', $only = '') {
+		return KenedoView::getView('ConfigboxViewFinishbuttons')
+			->setButtonClasses($buttonClasses, $primaryClasses, $secondaryClasses)
+			->setOnly($only)
+			->setProductId((int) $this->productId)
+			->getHtml();
 	}
 
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/configurator::initConfiguratorPage';
+		// The host's pinned header, for the sticky columns (--cb-host-header-height)
+		$calls[] = 'configbox/stickytop::init';
+		// The overview's page groups open and close (views/blockpricing)
+		$calls[] = 'configbox/disclosure::initOnce';
 
-		// Also for a visitor not signed in yet: their "Add to a quote" signs them in first.
-		if (ConfigboxCommerce2Partner::getConfiguratorFinishOptions()['quote']) {
+		// Whoever the page was made for: after a sign-in on it other buttons apply, a quote button of the host's
+		// product page may stand outside this view, and the page may come from a page cache.
+		if (ConfigboxCommerce2Settings::isEnabled()) {
 			$calls[] = 'configbox/commerce2quotedialog::initQuoteDialog';
-		}
-
-		if (ConfigboxChatAdvisorHelper::isConfigured()) {
-			$calls[] = 'configbox/chatadvisor::initPanel';
 		}
 
 		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
@@ -304,12 +399,18 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 	}
 
 	/**
-	 * Adds cart position id, product id and page id to the view's attributes as data attributes
+	 * Adds cart position id, product id and page id to the view's attributes as data attributes, and the
+	 * language the configurator speaks: the browser hyphenates long answer names by it (configurator.css),
+	 * and the host page's own lang may be another or missing.
 	 * @return string
 	 */
 	function getViewAttributes() {
 		$attributeString = parent::getViewAttributes();
+		$attributeString .= ' lang="'.hsc(KText::getLanguageTag()).'"';
 		$attributeString .= ' data-cart-position-id="'.intval($this->cartPositionId).'" data-product-id="'.intval($this->productId).'" data-page-id="'.intval($this->pageId).'"';
+		// What a question says when its answer could not be saved (configurator.js, onSelectionNotSaved)
+		$attributeString .= ' data-text-not-saved="'.hsc(KText::_('CONFIGURATOR_ANSWER_NOT_SAVED', 'This answer is not saved yet, and the price does not include it. We try again with your next step.')).'"';
+		$attributeString .= ' data-text-reload-needed="'.hsc(KText::_('CONFIGURATOR_ANSWER_RELOAD_NEEDED', 'We could not save one of your answers. Please reload the page and check your selections.')).'"';
 		return $attributeString;
 	}
 
@@ -344,6 +445,9 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 		// Add assets here since we do not do renderView
 		$this->addAssets();
 
+		// In place before any of the scripts above has loaded
+		KenedoPlatform::p()->addScriptDeclaration(self::getEarlyEntriesJs(), true, true);
+
 		// Get the chosen template (in pages the admin can choose from different templates)
 		$layoutName = ($this->page->layoutname) ? $this->page->layoutname : 'default';
 
@@ -365,12 +469,157 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 			}
 		}
 
+		// The configurator's dialogs (configbox/dialog) for every page template, the custom ones too
+		echo $this->getViewOutput('dialogs');
+
 		// The chat advisor panel is NOT rendered here on purpose: this method also produces the
 		// FRAGMENT that getPageHtml/switchPage inject into a live page, and a panel inside the
 		// fragment stacks a second panel onto the one already floating there (two inputs, two
 		// message logs - "the chat is stuck"). The controller's display() task - the full-page
 		// path only - renders it after this view. @see ConfigboxControllerConfiguratorpage::display()
 
+	}
+
+	/**
+	 * The page is there to be used before its scripts are. This one is part of the page itself and
+	 * - notes what a visitor chooses or types until the questions answer (.questions-init-done):
+	 *   configurator.replayEarlyEntries() then hands it to the question types;
+	 * - keeps every field at what the server sent when the browser fills in what the field held at an
+	 *   earlier visit (Back): that is no answer - no event tells of it - and the stored configuration
+	 *   may have changed since;
+	 * - holds a click on a step, Back, Next or a finish button until then, the control showing busy, and
+	 *   clicks again once the noted answers are handed over: the normal handlers send those first, check
+	 *   what is missing and go on. The last such click counts. Where the scripts do not come, a link is
+	 *   followed after ten seconds, and a button without a URL is given back.
+	 *
+	 * On WordPress and Magento the shell views (wpconfigurator, m2configurator) print it: this view arrives
+	 * there by XHR, which prints no script declarations.
+	 *
+	 * @return string
+	 */
+	public static function getEarlyEntriesJs() {
+		return <<<'JS'
+(function() {
+
+	if (window.cbEarlyEntries) {
+		return;
+	}
+
+	const entries = window.cbEarlyEntries = [];
+	const answered = new Set();
+
+	const putBack = (selector) => {
+		document.querySelectorAll('.view-configuratorpage .question :is(' + selector + ')').forEach((field) => {
+			if (answered.has(field.closest('.question'))) {
+				return;
+			}
+			if (field.type === 'checkbox' || field.type === 'radio') {
+				field.checked = field.defaultChecked;
+			}
+			else if (field.options) {
+				Array.from(field.options).forEach((option) => { option.selected = option.defaultSelected; });
+			}
+			else {
+				const value = (field.type === 'file') ? '' : field.defaultValue;
+				if (field.value !== value) {
+					field.value = value;
+				}
+			}
+		});
+	};
+
+	// WebKit fills the fields in while it parses them. Chromium does so later, but not in an input without
+	// autocomplete
+	const guardFields = () => {
+		putBack('input, select, textarea');
+		document.querySelectorAll('.view-configuratorpage .question input').forEach((input) => { input.autocomplete = 'off'; });
+	};
+
+	// A host may print this script before the questions
+	if (document.querySelector('.view-configuratorpage .question')) {
+		guardFields();
+	}
+	else {
+		document.addEventListener('DOMContentLoaded', guardFields);
+	}
+	if (performance.getEntriesByType('navigation')[0]?.type !== 'navigate') {
+		window.addEventListener('pageshow', () => putBack('select, textarea'), {once: true});
+	}
+
+	const note = (event) => {
+		const question = event.target.closest?.('.view-configuratorpage .question');
+		if (!question) {
+			return;
+		}
+		answered.add(question);
+		if (!question.closest('.questions-init-done')) {
+			entries.push({field: event.target, type: event.type});
+		}
+	};
+	document.addEventListener('input', note, true);
+	document.addEventListener('change', note, true);
+
+	const CLICK_LIMIT_MS = 10000;
+	let heldClick = null;
+
+	const isReady = (control) => control.closest('.view-configuratorpage').matches('.view-init-done.questions-init-done');
+
+	const setBusy = (control, busy) => {
+		control.classList.toggle('is-busy', busy);
+		control.setAttribute('aria-busy', String(busy));
+	};
+
+	const dropClick = () => {
+		if (heldClick) {
+			window.clearInterval(heldClick.timer);
+			setBusy(heldClick.control, false);
+			heldClick = null;
+		}
+	};
+
+	const holdClick = (event) => {
+		const control = event.target.closest?.('.view-configuratorpage :is(.trigger-switch-page, .trigger-add-to-cart, .trigger-add-to-quote)');
+		if (!control || isReady(control)) {
+			return;
+		}
+		const url = /^(#|javascript:|$)/.test(control.getAttribute('href') ?? '') ? '' : control.href;
+		// A new tab or window is the browser's business
+		if (url && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+			return;
+		}
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		if (heldClick?.control === control || control.getAttribute('aria-current') === 'step') {
+			return;
+		}
+
+		dropClick();
+		setBusy(control, true);
+		const end = Date.now() + CLICK_LIMIT_MS;
+		const timer = window.setInterval(() => {
+			const ready = isReady(control);
+			if (control.isConnected && !ready && Date.now() < end) {
+				return;
+			}
+			dropClick();
+			if (!control.isConnected) {
+				return;
+			}
+			if (ready) {
+				control.click();
+			}
+			else if (url) {
+				window.location.assign(url);
+			}
+		}, 50);
+		heldClick = {control, timer};
+	};
+	document.addEventListener('click', holdClick, true);
+	// Left another way: not to be done when the browser shows this page again
+	window.addEventListener('pagehide', dropClick);
+
+})();
+JS;
 	}
 
 	function prepareTemplateVars() {
@@ -403,6 +652,12 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 			return;
 		}
 
+		// Where the picture, the overview and the questions go. A block it leaves out everywhere is
+		// not prepared below.
+		$this->pageLayout = ConfigboxPageLayout::forProduct($this->product);
+		// Only where the overview shows on a phone, and the store has the link (Settings > Configurator)
+		$this->showSummaryLink = $this->pageLayout->showsBlockAt('overview', 'phone') && (string) CbSettings::getInstance()->get('pricebar_summary_link') !== '0';
+
 		// Get the page
 		$this->page = $pageModel->getPage($this->pageId);
 
@@ -433,6 +688,11 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 
 		foreach ($pages as $page) {
 			$this->pageSequence[] = intval($page->id);
+		}
+
+		$this->pageNumber = array_search(intval($this->pageId), $this->pageSequence) + 1;
+		if (count($pages) > 1) {
+			$this->pageAnnouncement = sprintf(KText::_('CONFIGURATOR_STEP_ANNOUNCEMENT', 'Step %s of %s: %s'), $this->pageNumber, count($pages), $this->page->title);
 		}
 
 		$this->showTabNavigation = (count($pages) > 1 && ($this->product->page_nav_show_tabs == 1 or ($this->product->page_nav_show_tabs == 2 && CbSettings::getInstance()->get('page_nav_show_tabs') == 1)));
@@ -487,12 +747,12 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 		$this->prevButtonClasses 	= 'cb-page-nav-prev trigger-switch-page';
 		$this->finishButtonClasses  = 'cb-page-nav-finish add-to-cart-button trigger-add-to-cart trigger-ga-track-add-to-cart';
 
-		// Somebody of a sales partner puts the configuration in a quote - and in the cart only where
-		// the company may place orders.
-		$finishOptions = ConfigboxCommerce2Partner::getConfiguratorFinishOptions();
+		// Only what this customer can do: a quote where they may ask for one, the cart where it leads somewhere
+		$finishOptions = ConfigboxBuyingOptions::forConfigurator((int) $this->productId);
 		$this->showAddToQuote = $finishOptions['quote'];
 		$this->showAddToCart = $finishOptions['cart'];
 		$this->quoteNeedsLogin = !empty($finishOptions['quoteNeedsLogin']);
+		$this->showQuoteUnderQuestions = ($this->showFinishButton && !($this->showButtonNavigation && $this->showNextButton) && $this->showAddToCart && $this->showAddToQuote);
 
 		if ($this->prevPage) {
 			$this->prevButtonClasses .= ' page-id-'.$this->prevPage->id;
@@ -505,13 +765,7 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 		$this->urlFinishButton  = '';
 
 		// Set the HTML document's title
-		if (count($pages) == 1) {
-			$documentTitle = KText::sprintf('Configure %s', $this->product->title);
-		}
-		else {
-			$documentTitle = $this->product->title.' - '.$this->page->title;
-		}
-		KenedoPlatform::p()->setDocumentTitle($documentTitle);
+		KenedoPlatform::p()->setDocumentTitle(self::getDocumentTitleFor($this->product, $this->page, count($pages)));
 
 		// Process content plugins for description
 		if (!empty($this->page->description)) {
@@ -525,7 +779,8 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 		// These are menu item parameters from Joomla
 		$this->params = KenedoPlatform::p()->getAppParameters();
 		$this->showPageHeading = ($this->params->get('show_page_heading', 1) && $this->params->get('page_title','') != '');
-		$this->pageHeading = (count($pages) > 1) ? $this->product->title . ' - '.$this->page->title : $this->product->title;
+		// With the steps shown, they name the page
+		$this->pageHeading = (count($pages) > 1 && !$this->showTabNavigation) ? $this->product->title . ' - '.$this->page->title : $this->product->title;
 
 		$this->showProductDetailPanes = false;
 
@@ -585,11 +840,9 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 			unset($view);
 		}
 
-		if ($this->product->visualization_type == 'shapediver') {
-			$this->showVisualization = true;
-			$shapeDiverView = KenedoView::getView('ConfigboxViewSdvisualization');
-			$shapeDiverView->setProductId($this->productId)->setPositionId($this->cartPositionId);
-			$this->visualizationHtml = $shapeDiverView->getHtml();
+		if ($this->pageLayout->showsBlock('visualization') == false) {
+			$this->showVisualization = false;
+			$this->visualizationHtml = '';
 		}
 		elseif ($this->product->visualization_type == 'composite' && ConfigboxProductImageHelper::hasProductImage($this->cartPositionId)) {
 			$this->showVisualization = true;
@@ -608,10 +861,24 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 		}
 
 		$selectionsView = KenedoView::getView('ConfigboxViewBlockpricing');
-		$this->selectionsHtml = $selectionsView->setPageId($this->pageId)->getHtml();
+		$selectionsView->setPageId($this->pageId);
+		if ($this->pageLayout->showsBlock('overview')) {
+			$this->selectionsHtml = $selectionsView->getHtml();
+		}
+		else {
+			// No overview on the page: only what the price bar reads - the totals and the note on
+			// prices on request - not the overview's templates.
+			$selectionsView->pricing = $positionModel->getPricing();
+			$selectionsView->showPricesOnRequest = ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote();
+			$this->selectionsHtml = '';
+		}
 		$this->pricingView = $selectionsView;
 
 		$this->showNetPrices = ConfigboxPrices::showNetPrices();
+		$this->showBarPrices = (ConfigboxConfiguratorApiHelper::mayShowPrices($this->product->id) && !empty($this->pricingView->pricing));
+		$this->dispatchText = ($this->product->dispatch_time > 0) ? sprintf(KText::_('PRICEBAR_DISPATCH_DAYS', 'Ships in %s days'), intval($this->product->dispatch_time)) : '';
+		$this->priceBarSticky = ((string) CbSettings::getInstance()->get('pricebar_sticky') !== '0');
+		$this->showBarSecondLine = ((string) CbSettings::getInstance()->get('pricebar_second_line') !== '0');
 
 		$changePageUrls = true;
 
@@ -628,23 +895,18 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 			'hasQuantityQuestion'		=> ConfigboxQuestion::hasCartQuantityQuestion($this->product->id),
 			'productId'					=> $this->product->id,
 			'pageId'					=> $this->page->id,
-			'product'					=> $this->product,
+			// Without the prices this customer may not see: they are not in the page source either.
+			'product'					=> ConfigboxConfiguratorApiHelper::withoutHiddenPrices($this->product, $this->product->id),
 			'page'						=> $this->page,
 			// The question VIEWS' data, not the records: each entry is the record's own keys with the
 			// view's computed values over the top — the same flat shape this blob carried when the
 			// view still wrote those values onto the records themselves.
-			'questions'					=> $this->questionsData,
+			'questions'					=> ConfigboxConfiguratorApiHelper::withoutHiddenPrices($this->questionsData, $this->product->id, true),
 			'dateFormat'				=> KText::_('CALENDAR_DATEFORMAT_JS', 'M d, yy'),
 			'blockNavigationOnMissing'  => (bool) $this->blockNavigationOnMissing,
 			'pageSequence'				=> $this->pageSequence,
 			'changeUrlsOnNav'			=> $changePageUrls,
 		);
-
-		// A customer who may not see prices gets none in the page source either.
-		if (ConfigboxConfiguratorApiHelper::canSeePricing() == false) {
-			$configuratorData['product'] = ConfigboxConfiguratorApiHelper::withoutPriceData($configuratorData['product']);
-			$configuratorData['questions'] = ConfigboxConfiguratorApiHelper::withoutPriceData($configuratorData['questions']);
-		}
 
 		$this->configuratorDataJson = json_encode($configuratorData);
 

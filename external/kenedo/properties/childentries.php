@@ -212,6 +212,11 @@ class KenedoPropertyChildentries extends KenedoProperty {
 
 	}
 
+	/** Assembles no value: the rows are records of their own. */
+	public function getUnwritableReason() {
+		return 'is a list of records of their own; store them through their own entity';
+	}
+
 	public function getSelectsForGetRecord($selectAliasPrefix = '', $selectAliasOverride = '') {
 		return array();
 	}

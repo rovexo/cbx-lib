@@ -76,15 +76,64 @@ class ConfigboxViewCustomerform extends KenedoView {
 	public $languageDropDownHtml;
 
 	/**
+	 * @var bool $isStorefront If the form shows in the storefront's look (storefront.css). The back office keeps its
+	 *                         own: plain Bootstrap fields, billing and delivery side by side
+	 */
+	public $isStorefront = true;
+
+	/**
+	 * @var string $addressSection billing or shipping - the address address_rows.php writes
+	 * @see ConfigboxViewCustomerform::renderAddressRows()
+	 */
+	public $addressSection = 'billing';
+
+	/**
+	 * @var KenedoProperty[] $storeFields The fields the store has added to the customer and wants in this form, for
+	 *                                    tmpl/store_fields.php. Keys are the fields' names
+	 * @see ConfigboxModelCustomers::getStorePropertiesForForm()
+	 */
+	public $storeFields = array();
+
+	/**
+	 * The browser's auto-fill tokens by field, without the billing_/shipping_ part. They get the section in front
+	 * ("billing postal-code"), so a browser keeps the two addresses apart.
+	 * @var string[]
+	 */
+	const AUTOCOMPLETE = array(
+		'company_name'		=> 'organization',
+		'salutation_id'		=> 'honorific-prefix',
+		'first_name'		=> 'given-name',
+		'last_name'			=> 'family-name',
+		'address_line_1'	=> 'address-line1',
+		'address_line_2'	=> 'address-line2',
+		'postal_code'		=> 'postal-code',
+		'city'				=> 'address-level2',
+		'city_id'			=> 'address-level2',
+		'state_id'			=> 'address-level1',
+		'country_id'		=> 'country-name',
+		'email'				=> 'email',
+	);
+
+	/**
 	 * @return ConfigboxModelCustomerForm
 	 */
 	public function getDefaultModel() {
 		return KenedoModel::getModel('ConfigboxModelCustomerForm');
 	}
 
+	/**
+	 * @return ConfigboxModelCustomers
+	 */
+	protected function getCustomersModel() {
+		return KenedoModel::getModel('ConfigboxModelCustomers');
+	}
+
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		if (KenedoPlatform::p()->isAdminArea() == false) {
+			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		}
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/customerform.css';
 		return $urls;
 	}
@@ -103,6 +152,8 @@ class ConfigboxViewCustomerform extends KenedoView {
 
 	function prepareTemplateVars() {
 
+		$this->isStorefront = (KenedoPlatform::p()->isAdminArea() == false);
+
 		if (empty($this->formType)) {
 			$this->setFormType(KRequest::getKeyword('form_type', 'profile'));
 		}
@@ -114,6 +165,9 @@ class ConfigboxViewCustomerform extends KenedoView {
 		if (empty($this->customerFields)) {
 			$this->customerFields = ConfigboxUserHelper::getUserFields();
 		}
+
+		$this->storeFields = $this->getCustomersModel()->getStorePropertiesForForm($this->formType);
+		$this->getCustomersModel()->addStorePropertyValues($this->customerData);
 
 		if (empty($this->fieldCssClasses)) {
 			$this->fieldCssClasses = $this->getFieldCssClasses($this->formType, $this->customerData);
@@ -154,10 +208,10 @@ class ConfigboxViewCustomerform extends KenedoView {
 
 		$options = array();
 		foreach ($languages as $language) {
-			$options[$language->tag] = $language->label;
+			$options[$language->tag] = $this->getLanguageName($language, $languages);
 		}
 
-		$this->languageDropDownHtml = KenedoHtml::getSelectField('language_tag', $options, $this->customerData->language_tag, KText::getLanguageCode(), false, 'chosen-dropdown form-select');
+		$this->languageDropDownHtml = KenedoHtml::getSelectField('language_tag', $options, $this->customerData->language_tag, KText::getLanguageCode(), false, $this->getSelectCssClasses(), NULL, $this->getFieldAttributes('language_tag'));
 
 		$this->userIsAdmin = KenedoPlatform::p()->isAdminArea() && KenedoPlatform::p()->isAuthorized('com_configbox.core.manage');
 
@@ -167,7 +221,7 @@ class ConfigboxViewCustomerform extends KenedoView {
 		foreach ($groups as $group) {
 			$data[$group->id] = $group->title;
 		}
-		$this->groupDropDownHtml = KenedoHtml::getSelectField('group_id', $data, $this->customerData->group_id, null, false, 'chosen-dropdown form-select');
+		$this->groupDropDownHtml = KenedoHtml::getSelectField('group_id', $data, $this->customerData->group_id, null, false, $this->getSelectCssClasses(), NULL, $this->getFieldAttributes('group_id'));
 
 		$this->allowDeliveryAddress = ($this->customerFields['shipping_same_as_billing']->{'show_'.$this->formType} == '1');
 
@@ -210,6 +264,328 @@ class ConfigboxViewCustomerform extends KenedoView {
 	public function setUseLoginForm($bool) {
 		$this->useLoginForm = $bool;
 		return $this;
+	}
+
+	/**
+	 * @return string CSS classes of the form's selects. chosen-dropdown makes them searchable (configbox/tomselect)
+	 */
+	public function getSelectCssClasses() {
+		return 'chosen-dropdown '.($this->isStorefront ? 'cb-field' : 'form-select');
+	}
+
+	/**
+	 * What a field says about itself, for the visitor's browser, for screen readers and for configbox/fielderrors:
+	 * the auto-fill token, whether it has to be filled in, and what to say when it is empty or wrong.
+	 *
+	 * @param string $fieldName
+	 * @return string[] HTML attributes
+	 */
+	public function getFieldAttributes($fieldName) {
+
+		$attributes = array('aria-describedby' => $fieldName.'_error');
+
+		$parts = explode('_', $fieldName, 2);
+		if (in_array($parts[0], array('billing', 'shipping')) && isset(self::AUTOCOMPLETE[$parts[1]])) {
+			$attributes['autocomplete'] = $parts[0].' '.self::AUTOCOMPLETE[$parts[1]];
+		}
+
+		// In the back office the browser would fill in the address of the member of staff
+		if ($this->isStorefront == false) {
+			$attributes['autocomplete'] = 'off';
+		}
+
+		if ($this->isRequired($fieldName)) {
+			$attributes['data-required'] = '1';
+			$attributes['aria-required'] = 'true';
+			$attributes['data-message-missing'] = isset($this->storeFields[$fieldName])
+				? $this->getCustomersModel()->getStorePropertyMissingMessage($this->storeFields[$fieldName])
+				: ConfigboxUserHelper::getUserFieldMessage($fieldName, 'empty_field');
+		}
+
+		// State, county and city get their entries once the level above is chosen: built with a search field, the
+		// list need not be built anew when it grows (configbox/tomselect)
+		if (preg_match('/_(state|county|city)_id$/', $fieldName)) {
+			$attributes['data-always-search'] = '1';
+		}
+
+		return $attributes;
+
+	}
+
+	/**
+	 * @param string $fieldName
+	 * @return bool If the store asks for the field in this form (Settings, Customer Fields; a field of the store's
+	 *              own says so in its definition)
+	 */
+	public function isRequired($fieldName) {
+
+		if (isset($this->storeFields[$fieldName])) {
+			$property = $this->storeFields[$fieldName];
+			// With appliesWhen it depends on the other values: the server tells
+			return $property->isRequired() && !$property->getPropertyDefinition('appliesWhen') && $this->getCustomersModel()->isStorePropertyInForm($property, $this->formType);
+		}
+
+		return isset($this->customerFields[$fieldName]) && $this->customerFields[$fieldName]->{'require_'.$this->formType} == '1';
+	}
+
+	/**
+	 * Writes the fields both addresses have (tmpl/address_rows.php).
+	 *
+	 * @param string $section billing or shipping
+	 */
+	public function renderAddressRows($section) {
+		$this->addressSection = $section;
+		$this->renderView('address_rows');
+	}
+
+	/**
+	 * Editing an account that exists (in the back office, or a signed-in customer's profile) keeps "Automatic"
+	 * until somebody picks a zone; a guest or a new account gets the zone preselected.
+	 *
+	 * @return string HTML of the time zone select
+	 */
+	public function getTimeZoneSelectHtml() {
+
+		$zone = (string) $this->customerData->timezone;
+		$isAccount = !empty($this->customerData->id) && empty($this->customerData->is_temporary);
+
+		if (!$this->isStorefront || $isAccount) {
+			return ConfigboxTimeZoneHelper::getRecordSelectHtml($zone, 'timezone', 'timezone', $this->getSelectCssClasses(), $this->getFieldAttributes('timezone'));
+		}
+
+		return ConfigboxTimeZoneHelper::getAccountSelectHtml($zone, 'timezone', 'timezone', $this->getSelectCssClasses(), $this->getFieldAttributes('timezone'));
+
+	}
+
+	/**
+	 * A text field with its label and its message line.
+	 *
+	 * @param string $fieldName
+	 * @param string $label
+	 * @param string $type text or email
+	 * @param string|int|null $value NULL for what the customer's record says
+	 * @param string[] $extraAttributes More HTML attributes, name => value
+	 * @param string $unit Shown beside the field
+	 * @return string HTML
+	 */
+	public function getTextFieldHtml($fieldName, $label, $type = 'text', $value = NULL, $extraAttributes = array(), $unit = '') {
+
+		$attributes = $extraAttributes + array(
+			'class' => $this->isStorefront ? 'cb-field' : 'form-control',
+			'type' => $type,
+			'id' => $fieldName,
+			'name' => $fieldName,
+			'value' => (string) ($value === NULL ? $this->customerData->$fieldName : $value),
+		) + $this->getFieldAttributes($fieldName);
+
+		if ($type == 'email') {
+			$attributes['inputmode'] = 'email';
+			$attributes['autocapitalize'] = 'off';
+			$attributes['spellcheck'] = 'false';
+			$attributes['data-validate'] = 'email';
+			$attributes['data-message-invalid'] = ConfigboxUserHelper::getUserFieldMessage($fieldName, 'invalid_value');
+		}
+
+		$html = '<input'.$this->renderAttributes($attributes).' />';
+
+		if ($unit !== '') {
+			$html = $this->isStorefront
+				? '<div class="cb-field-row">'.$html.'<span class="cb-field-unit">'.hsc($unit).'</span></div>'
+				: '<div class="input-group">'.$html.'<span class="input-group-text">'.hsc($unit).'</span></div>';
+		}
+
+		return $this->getFieldHtml($fieldName, $label, $html);
+
+	}
+
+	/**
+	 * A field the store has added to the customer (tmpl/store_fields.php), in the form's own look: a text, a longer
+	 * text, a number, a choice, a yes/no or a phone number. Any other type, the store's own included, writes its
+	 * control itself (KenedoProperty::getBodyAdmin()); label, mark and message line are the form's.
+	 *
+	 * @param KenedoProperty $property
+	 * @return string HTML
+	 */
+	public function getStoreFieldHtml($property) {
+
+		$fieldName = $property->propertyName;
+		$label = $property->getPropertyDefinition('label', $fieldName);
+		$value = $this->customerData->$fieldName;
+		$property->setData($this->customerData);
+
+		$unit = (string) $property->getPropertyDefinition('unit', '');
+
+		// The older kinds of text (price, time) are the type's own to write
+		$type = ($property->getPropertyDefinition('stringType', 'string') == 'string') ? $property->getType() : '';
+
+		switch ($type) {
+
+			case 'boolean':
+				return $this->getYesNoHtml($fieldName, $label, $value === null ? (bool) $property->getPropertyDefinition('default') : $value == 1);
+
+			case 'dropdown':
+			case 'radio':
+				$value = (string) ($value === null ? $property->getPropertyDefinition('default', '') : $value);
+				$options = array('' => KText::_('Please choose')) + $property->getPropertyDefinition('choices', array());
+				// A stored value that is no choice any more is shown, not replaced
+				$options += array($value => $value);
+				return $this->getFieldHtml($fieldName, $label, KenedoHtml::getSelectField($fieldName, $options, $value, null, false, $this->getSelectCssClasses(), null, $this->getFieldAttributes($fieldName)));
+
+			case 'phone':
+				return $this->getFieldHtml($fieldName, $label, ConfigboxPhoneHelper::renderField($fieldName, (string) $value, array(
+					'countryField' => 'billing_country_id',
+					'class'        => $this->isStorefront ? '' : 'cb-phone-admin',
+					'attributes'   => $this->getFieldAttributes($fieldName),
+				)));
+
+			case 'number':
+				return $this->getTextFieldHtml($fieldName, $label, 'text', $property->getFormValue(), array('inputmode' => 'decimal'), $unit);
+
+			case 'string':
+				$value = (string) ($value === null ? $property->getPropertyDefinition('default', '') : $value);
+				$attributes = $property->getPropertyDefinition('maxLength') ? array('maxlength' => (int) $property->getPropertyDefinition('maxLength')) : array();
+				$optionTags = $property->getPropertyDefinition('optionTags', array());
+				if (isset($optionTags['USE_TEXTAREA'])) {
+					$attributes += array(
+						'class' => $this->isStorefront ? 'cb-field' : 'form-control',
+						'id' => $fieldName,
+						'name' => $fieldName,
+						'rows' => (int) $property->getPropertyDefinition('rows', 3),
+					) + $this->getFieldAttributes($fieldName);
+					return $this->getFieldHtml($fieldName, $label, '<textarea'.$this->renderAttributes($attributes).'>'.hsc($value).'</textarea>');
+				}
+				return $this->getTextFieldHtml($fieldName, $label, 'text', $value, $attributes, $unit);
+
+		}
+
+		return $this->getFieldHtml($fieldName, $label, $property->getBodyAdmin());
+
+	}
+
+	/**
+	 * @param string[] $attributes name => value
+	 * @return string ' name="value"' for each, escaped
+	 */
+	protected function renderAttributes(array $attributes) {
+		$html = '';
+		foreach ($attributes as $name => $value) {
+			$html .= ' '.$name.'="'.hsc((string) $value).'"';
+		}
+		return $html;
+	}
+
+	/**
+	 * The phone number of an address: the country code, which follows the address's country, and the number.
+	 *
+	 * @param string $section billing or shipping
+	 * @return string HTML
+	 */
+	public function getPhoneFieldHtml($section) {
+
+		$fieldName = $section.'_phone';
+
+		return $this->getFieldHtml($fieldName, KText::_('Phone'), ConfigboxPhoneHelper::renderField($fieldName, $this->customerData->$fieldName, array(
+			'countryField' => $section.'_country_id',
+			'autocomplete' => $section,
+			'class'        => $this->isStorefront ? '' : 'cb-phone-admin',
+			'attributes'   => $this->getFieldAttributes($fieldName),
+		)));
+
+	}
+
+	/**
+	 * A field: the label above it, the control, and under it the line that says what is wrong. The line keeps its
+	 * height (customerform.css), so nothing moves when a message shows.
+	 *
+	 * @param string $fieldName
+	 * @param string $label
+	 * @param string $controlHtml
+	 * @return string HTML
+	 */
+	public function getFieldHtml($fieldName, $label, $controlHtml) {
+
+		$cssClasses = isset($this->fieldCssClasses[$fieldName]) ? $this->fieldCssClasses[$fieldName] : 'customer-field customer-field-'.$fieldName;
+
+		$html = '<div class="'.hsc($cssClasses).'"><div class="form-field">';
+		$html .= '<label class="'.($this->isStorefront ? 'cb-label' : 'form-label').'" for="'.hsc($fieldName).'">'.hsc($label).$this->getOptionalMarkHtml($fieldName).'</label>';
+		$html .= $controlHtml;
+		$html .= '<p class="cb-error-text invalid-feedback" id="'.hsc($fieldName).'_error"></p>';
+		$html .= '</div></div>';
+
+		return $html;
+
+	}
+
+	/**
+	 * @param string $fieldName
+	 * @return string HTML of the word "optional" after the label, as in the Commerce checkout. Empty for a field the
+	 *                store asks for (it gets a star, customerform.css) and in the back office.
+	 */
+	protected function getOptionalMarkHtml($fieldName) {
+
+		if ($this->isStorefront == false || $this->isRequired($fieldName) || in_array($fieldName, array('language_tag', 'timezone'))) {
+			return '';
+		}
+
+		return ' <span class="cb-optional">'.KText::_('COMMERCE2_PARTNER_OPTIONAL', 'optional').'</span>';
+
+	}
+
+	/**
+	 * A language's name in the language of the page ("Deutsch"). With its region only where the store has the same
+	 * language twice ("Französisch (Kanada)"). Without PHP's intl it is the name the host has for it.
+	 *
+	 * @param object $language
+	 * @param object[] $languages All active ones
+	 * @return string
+	 */
+	protected function getLanguageName($language, $languages) {
+
+		if (!class_exists('Locale')) {
+			return $language->label;
+		}
+
+		$sameLanguage = 0;
+		foreach ($languages as $other) {
+			if (Locale::getPrimaryLanguage($other->tag) == Locale::getPrimaryLanguage($language->tag)) {
+				$sameLanguage++;
+			}
+		}
+
+		$name = ($sameLanguage > 1) ? Locale::getDisplayName($language->tag, KText::getLanguageTag()) : Locale::getDisplayLanguage($language->tag, KText::getLanguageTag());
+
+		return $name ? $name : $language->label;
+
+	}
+
+	/**
+	 * A Yes/No choice as two radio buttons.
+	 *
+	 * @param string $fieldName
+	 * @param string $label
+	 * @param bool $isYes
+	 * @param string $extraHtml Goes after the label (the button with more information)
+	 * @return string HTML
+	 */
+	public function getYesNoHtml($fieldName, $label, $isYes, $extraHtml = '') {
+
+		$cssClasses = isset($this->fieldCssClasses[$fieldName]) ? $this->fieldCssClasses[$fieldName] : 'customer-field customer-field-'.$fieldName;
+
+		$html = '<div class="'.hsc($cssClasses).'">';
+		$html .= '<div class="form-field customer-form-choice" role="radiogroup" aria-labelledby="'.hsc($fieldName).'-label">';
+		$html .= '<div class="group-label"><span class="'.($this->isStorefront ? 'cb-label' : 'form-label').'" id="'.hsc($fieldName).'-label">'.hsc($label).'</span>'.$extraHtml.'</div>';
+
+		foreach (array('yes' => KText::_('CBYES'), 'no' => KText::_('CBNO')) as $choice => $choiceLabel) {
+			$id = $fieldName.'-'.$choice;
+			$input = '<input type="radio" id="'.hsc($id).'" name="'.hsc($fieldName).'" value="'.($choice == 'yes' ? '1' : '0').'"'.(($choice == 'yes') == $isYes ? ' checked="checked"' : '').' />';
+			$html .= '<label class="cb-check" for="'.hsc($id).'">'.$input.'<span>'.hsc($choiceLabel).'</span></label>';
+		}
+
+		$html .= '<p class="cb-error-text invalid-feedback" id="'.hsc($fieldName).'_error"></p>';
+		$html .= '</div></div>';
+
+		return $html;
+
 	}
 
 	/**
@@ -342,6 +718,10 @@ class ConfigboxViewCustomerform extends KenedoView {
 
 			// Finally add imploded array to cssClasses
 			$cssClasses[$fieldName] = implode(' ', $classes);
+		}
+
+		foreach (array_keys($this->storeFields) as $fieldName) {
+			$cssClasses[$fieldName] = 'customer-field customer-field-'.$fieldName.' store-field'.($this->isRequired($fieldName) ? ' required-field' : '');
 		}
 
 		return $cssClasses;

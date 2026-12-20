@@ -6,7 +6,7 @@ abstract class ConfigboxCondition {
 	/**
 	 * @var ConfigboxCondition[] Holds the singleton pattern-like ConfigboxConditions
 	 */
-	static private $instances = array();
+	static protected $instances = array();
 
 	/**
 	 * @var string[] Cache for names of all condition classes (built-in and custom)
@@ -31,7 +31,7 @@ abstract class ConfigboxCondition {
 	 * @return ConfigboxCondition actually sub-class of it
 	 * @throws Exception when if type's class is not found or no $type was provided
 	 */
-	final static function getCondition($type) {
+	static function getCondition($type) {
 
 		// Load any condition classes
 		self::loadConditionClasses();
@@ -72,7 +72,7 @@ abstract class ConfigboxCondition {
 	 * Loads the PHP class files dealing with condition types.
 	 * There are the system conditions and optionally custom ones.
 	 */
-	private static function loadConditionClasses() {
+	protected static function loadConditionClasses() {
 
 		if (!self::$conditionClassesLoaded) {
 

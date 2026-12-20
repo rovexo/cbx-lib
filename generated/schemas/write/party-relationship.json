@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/party-relationship.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/party-relationship.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one party-relationship record. `required` applies to creation; an update may send any subset.",
@@ -17,7 +17,7 @@
             "x-configbox-references": {
                 "entity": "party",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
         "id": {
@@ -53,7 +53,7 @@
             "x-configbox-references": {
                 "entity": "party",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
         "updated_at": {
@@ -87,7 +87,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/party-relationship.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/party-relationship.json",
         "readOnly": [
             "id"
         ]

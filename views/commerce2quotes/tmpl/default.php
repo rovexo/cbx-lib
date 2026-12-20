@@ -23,14 +23,19 @@ defined('CB_VALID_ENTRY') or die();
 				</tr>
 			</thead>
 			<tbody>
-				<?php foreach ($this->quotes as $q) { ?>
+				<?php foreach ($this->quotes as $q) {
+					$state = ConfigboxStorefrontCommerceHelper::getQuoteState($q, (int) $this->partyId);
+					$checkout = ConfigboxStorefrontCommerceHelper::getQuoteCheckout($q, (int) $this->partyId); ?>
 					<tr class="commerce2-quote-row status-<?php echo hsc($q->status);?>">
 						<td class="commerce2-quote-number"><?php echo hsc($q->quote_number);?></td>
-						<td class="commerce2-quote-status"><?php echo hsc(isset($this->statusLabels[$q->status]) ? $this->statusLabels[$q->status] : $q->status);?></td>
+						<td class="commerce2-quote-status"><span class="cb-badge <?php echo $state['badge'];?>"><?php echo hsc($state['label']);?></span></td>
 						<td class="commerce2-quote-total"><?php echo Commerce2QuoteService::pricesAreReleased($q) ? cbdocprice($q->total_gross, $q) : hsc(KText::_('COMMERCE2_PARTNER_PRICES_FOLLOW', 'follows'));?></td>
-						<td class="commerce2-quote-valid"><?php echo hsc(($q->valid_until && substr((string) $q->valid_until, 0, 4) !== '0000') ? KenedoTimeHelper::getFormattedOnly((string) $q->valid_until, 'date') : '—');?></td>
+						<td class="commerce2-quote-valid"><?php echo hsc(ConfigboxStorefrontCommerceHelper::getValidUntilText($q));?><?php if ($checkout && $checkout['daysLeft'] !== '') { ?><div class="cb-hint commerce2-quote-days-left"><?php echo hsc($checkout['daysLeft']);?></div><?php } ?></td>
 						<td class="commerce2-quote-actions">
-							<a class="btn btn-default" href="<?php echo $this->quoteUrls[$q->id];?>"><?php echo KText::_('COMMERCE2_STORE_QUOTE_VIEW');?></a>
+							<?php if ($checkout) { ?>
+								<a class="cb-link commerce2-quote-checkout" href="<?php echo $checkout['url'];?>"><?php echo hsc($checkout['label']);?></a>
+							<?php } ?>
+							<a class="cb-link" href="<?php echo $this->quoteUrls[$q->id];?>"><?php echo KText::_('COMMERCE2_STORE_QUOTE_VIEW');?></a>
 						</td>
 					</tr>
 				<?php } ?>

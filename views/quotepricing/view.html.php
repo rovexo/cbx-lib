@@ -13,6 +13,9 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewQuotepricing extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
 	public $component = 'com_configbox';
 	public $controllerName = 'quotepricing';
 
@@ -90,6 +93,7 @@ class ConfigboxViewQuotepricing extends KenedoView {
 		$urls = parent::getStyleSheetUrls();
 		// The list's filters are searchable Tom Selects (configbox/approvals).
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/approvals.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/quotepricing.css';
@@ -192,20 +196,6 @@ class ConfigboxViewQuotepricing extends KenedoView {
 		$platform = KenedoPlatform::p();
 		if (ConfigboxApprovals::mayDecideStore() && $platform->getBackOfficeAccessLevel($platform->getUserId())) {
 			$this->urlBackOffice = ConfigboxApprovals::getBackOfficeUrl('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId);
-		}
-	}
-
-	/**
-	 * @param string $status
-	 * @return string The badge's class for a status
-	 */
-	public function getStatusClass($status) {
-		switch ($status) {
-			case 'requested': return 'c2p-badge-pending';
-			case 'sent':      return 'c2p-badge-open';
-			case 'accepted':
-			case 'converted': return 'c2p-badge-completed';
-			default:          return 'c2p-badge-cancelled';
 		}
 	}
 

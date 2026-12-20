@@ -1,7 +1,17 @@
+/* global define, cbrequire */
+
 /**
  * @module configbox/customerform
+ *
+ * The customer form (views/customerform) in the classic checkout, the quotation request, Save cart, the account
+ * page and the back office, and the country, state, county and city selects of the storefront's other address forms.
+ *
+ * A page that sends the form does three things: validate() - the fields the store asks for are there and the e-mail
+ * addresses look right, without a request; getCustomerFormData() for what to send; displayValidationIssues() with
+ * what the server refuses. Both checks say it the same way (configbox/fielderrors): the message in the line under
+ * the field, the focus in the first such field.
  */
-define(['cbj', 'bootstrap', 'configbox/tomselect'], function(cbj, bootstrap, tomselect) {
+define(['cbj', 'bootstrap', 'configbox/tomselect', 'configbox/fielderrors'], function(cbj, bootstrap, tomselect, fieldErrors) {
 
 	"use strict";
 
@@ -47,8 +57,20 @@ define(['cbj', 'bootstrap', 'configbox/tomselect'], function(cbj, bootstrap, tom
 			return;
 		}
 
+		// Opened while its entries were still on their way: putting them in closes it, so it is opened again, with
+		// what the customer has typed so far
+		const isOpen = el.tomselect.isOpen && !el.disabled;
+		const typed = el.tomselect.control_input.value;
+
 		el.tomselect.clearOptions();
 		el.tomselect.sync();
+
+		if (isOpen) {
+			el.tomselect.focus();
+			el.tomselect.open();
+			el.tomselect.setTextboxValue(typed);
+			el.tomselect.refreshOptions();
+		}
 	}
 
 	/**
@@ -87,6 +109,157 @@ define(['cbj', 'bootstrap', 'configbox/tomselect'], function(cbj, bootstrap, tom
 	}
 
 	/**
+	 * Fetches the entries of a cascade select (the states of a country, the counties of a state, the cities of a
+	 * county). Its field shows a spinner meanwhile. A request that gets lost is sent again, twice.
+	 *
+	 * @param {HTMLSelectElement} select
+	 * @param {HTMLSelectElement} source The select of the level above
+	 * @param {string} task getStates, getCounties or getCities
+	 * @param {Object} params
+	 * @returns {Promise<?Object[]>} NULL when a later choice asked for other entries in the meantime - then the later
+	 *          answer is the one that counts - or when it failed for good: then the field is there, empty, and a click
+	 *          on it tries again. (Kept hidden, as it is for a country without states, nobody could choose a state.)
+	 */
+	async function fetchChoices(select, source, task, params) {
+
+		const field = select.closest('.customer-field');
+		const request = String(Number(select.dataset.request ?? 0) + 1);
+		select.dataset.request = request;
+
+		field?.classList.add('is-loading');
+		field?.setAttribute('aria-busy', 'true');
+
+		const server = await new Promise((resolve) => { cbrequire(['configbox/server'], resolve); });
+		let items = null;
+
+		for (const pause of [0, 500, 2000]) {
+
+			await new Promise((resolve) => { setTimeout(resolve, pause); });
+
+			// Another entry was chosen above in the meantime
+			if (select.dataset.request !== request) {
+				return null;
+			}
+
+			try {
+				items = await server.makeRequest('customerform', task, params);
+				break;
+			}
+			catch (e) {
+				console.error(`configbox/customerform: ${task} failed`, e);
+			}
+		}
+
+		if (select.dataset.request !== request) {
+			return null;
+		}
+
+		if (!items) {
+			emptyChoices(cbj(select));
+			field?.classList.remove('has-no-data');
+			field?.addEventListener('click', () => {
+				// Captured: a disabled Tom Select keeps the click. Unless a choice above has asked again already.
+				if (select.disabled) {
+					cbj(source).trigger('change');
+				}
+			}, {once: true, capture: true});
+			return null;
+		}
+
+		field?.classList.remove('is-loading');
+		field?.removeAttribute('aria-busy');
+
+		return items;
+	}
+
+	/**
+	 * Puts fetched entries into a cascade select, under its "please choose", and lets the next level follow.
+	 *
+	 * @param {jQuery} jqSelect
+	 * @param {Object[]} items
+	 * @param {string} textKey
+	 */
+	function fillChoices(jqSelect, items, textKey) {
+		resetOptions(jqSelect);
+		jqSelect.prop('disabled', false);
+		items.forEach((item) => {
+			jqSelect.get(0).add(new Option(item[textKey], item.id));
+		});
+		refreshDropdown(jqSelect);
+		jqSelect.trigger('change');
+	}
+
+	/**
+	 * The level above is not chosen: nothing to choose here.
+	 *
+	 * @param {jQuery} jqSelect
+	 */
+	function emptyChoices(jqSelect) {
+		const select = jqSelect.get(0);
+		// An answer still under way is for a choice that is gone
+		select.dataset.request = String(Number(select.dataset.request ?? 0) + 1);
+		const field = select.closest('.customer-field');
+		field?.classList.remove('is-loading');
+		field?.removeAttribute('aria-busy');
+		select.replaceChildren(new Option(select.dataset.placeholderWithoutParent ?? '', '0', true, true));
+		select.disabled = true;
+		refreshDropdown(jqSelect);
+		jqSelect.trigger('change');
+	}
+
+	/**
+	 * Marks a field wrong with its message, or takes the mark off. Besides what configbox/fielderrors does, the
+	 * classes this form has always had: .invalid on the field, .is-invalid on the control (Bootstrap, the back office).
+	 *
+	 * @param {HTMLElement} control
+	 * @param {string} message '' for a field that is fine
+	 */
+	function setMark(control, message) {
+
+		fieldErrors.setMark(control, message);
+
+		const field = control.closest('.customer-field');
+		field?.classList.toggle('invalid', message !== '');
+		control.classList.toggle('is-invalid', message !== '');
+
+		// A customized template may have the message's element without the id
+		if (!document.getElementById(`${control.id}_error`)) {
+			field?.querySelector('.invalid-feedback')?.replaceChildren(message);
+		}
+	}
+
+	/**
+	 * @param {HTMLElement} field a .customer-field
+	 * @returns {HTMLElement|null} The input, select or textarea the customer uses, the one its message line is named after
+	 */
+	function getControl(field) {
+		const id = field.querySelector('.invalid-feedback[id$="_error"]')?.id.replace(/_error$/, '');
+		// A yes/no choice has its name's id on the group, not on a control
+		return (id && field.querySelector(`:is(input, select, textarea)#${CSS.escape(id)}`)) || getNamedControl(field);
+	}
+
+	/**
+	 * @param {HTMLElement} field a .customer-field
+	 * @returns {HTMLElement|null} The control that holds the field's value under its name. The same one for a plain field.
+	 */
+	function getNamedControl(field) {
+		return Array.from(field.querySelectorAll('input, select, textarea')).find((element) => element.name) ?? null;
+	}
+
+	/**
+	 * @param {HTMLElement} field a .customer-field
+	 * @returns {boolean} Whether the customer can answer it: asked for by the store, not a level without entries, not
+	 *          in the delivery address while that is the same as billing. Language and time zone count while they are
+	 *          folded: their Change opens them.
+	 */
+	function isInUse(field) {
+		if (field.matches('.unused-field, .has-no-data')) {
+			return false;
+		}
+		return field.closest('.cb-customer-prefs') !== null || field.getClientRects().length > 0;
+	}
+
+	/**
 	 * @exports configbox/customerform
 	 */
 	let module = {
@@ -95,8 +268,7 @@ define(['cbj', 'bootstrap', 'configbox/tomselect'], function(cbj, bootstrap, tom
 
 			cbj('.view-customerform .cb-popover').each(function() {
 				new bootstrap.Popover(this, {});
-			})
-
+			});
 
 			// Enhance the form's selects with Tom Select (BS5 theme). Idempotent: Tom Select stores its instance on
 			// element.tomselect, so already-enhanced selects (initCustomerFormEach re-runs on XHR re-injection, and the
@@ -105,8 +277,41 @@ define(['cbj', 'bootstrap', 'configbox/tomselect'], function(cbj, bootstrap, tom
 			// one first (the time zone select, configbox/timezone), its wrapper matches the class too - and has no
 			// options, which threw and left the form without its Save handler.
 			cbj('.view-customerform select.chosen-dropdown').each(function() {
-				tomselect.enhance(this);
+				tomselect.enhance(this, { allowEmptyOption: true });
 			});
+
+			cbj('.view-customerform .cb-customer-prefs').each(function() {
+				module.describePrefs(this);
+			});
+		},
+
+		/**
+		 * Writes the quiet line that stands for the language and time zone fields ("E-mails in English ·
+		 * times in Europe/Vienna"): what the two selects hold now, a field the store does not ask for left out.
+		 *
+		 * @param {HTMLElement} prefs the .cb-customer-prefs block (views/customerform/tmpl/address_fields.php)
+		 */
+		describePrefs: function(prefs) {
+			const text = prefs.querySelector('.cb-customer-prefs-text');
+			const parts = [];
+			const add = function(fieldName, pattern) {
+				const field = prefs.querySelector(`.customer-field-${fieldName}:not(.unused-field) select`);
+				let option = field?.selectedOptions[0] ?? null;
+				// A zone the server only guessed is set to the browser's by configbox/timezone, silently and
+				// maybe after this ran: name the one it will be
+				if (field?.dataset.cbTimezoneGuess === '1') {
+					const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+					option = (browserZone && field.querySelector(`option[value="${CSS.escape(browserZone)}"]`)) || option;
+				}
+				const label = option?.textContent.trim() ?? '';
+				// "Automatic" is nothing to tell beside the language
+				if (label !== '' && (option.value !== '' || parts.length === 0)) {
+					parts.push(pattern.replace('%s', label));
+				}
+			};
+			add('language_tag', text.dataset.textLanguage);
+			add('timezone', text.dataset.textTimezone);
+			text.textContent = parts.join(' · ');
 		},
 
 		/**
@@ -128,518 +333,213 @@ define(['cbj', 'bootstrap', 'configbox/tomselect'], function(cbj, bootstrap, tom
 
 		initCustomerForm: function() {
 
-			// Hide or show the delivery address section
+			// Language and time zone: Change opens the two fields under their quiet line
+			cbj(document).on('click', '.view-customerform .cb-customer-prefs-change', function() {
+				const fields = document.getElementById(this.getAttribute('aria-controls'));
+				const opening = this.getAttribute('aria-expanded') !== 'true';
+				this.setAttribute('aria-expanded', opening ? 'true' : 'false');
+				fields.hidden = !opening;
+			});
+
+			cbj(document).on('change', '.view-customerform .cb-customer-prefs select', function() {
+				module.describePrefs(this.closest('.cb-customer-prefs'));
+			});
+
+			// Same as billing: the delivery address is open while it is not ticked
 			cbj(document).on('change', '.view-customerform .trigger-toggle-same-delivery', function() {
 
-				if (cbj(this).prop('checked') === true) {
-					// Hide the delivery fields
-					cbj(this).closest('.customer-form-sections').removeClass('show-delivery-fields');
+				const sections = this.closest('.customer-form-sections');
+
+				// Opened for the first time, the delivery address starts as a copy of the billing address. One that
+				// is there already (the form came with it open) is the customer's own.
+				if (!this.checked && this.dataset.gotToggled !== '1') {
+					module.copyBillingToDelivery(sections);
 				}
-				else {
+				this.dataset.gotToggled = '1';
 
-					// Copy over billing to delivery (but only the first time the user un-checks 'same as billing').
-					// .data('got-toggled') is unset (=== undefined) on the first toggle, so a plain truthiness check
-					// gates the one-time copy. (The old code compared against the string 'undefined', which was never
-					// true, so the copy never ran.)
-					if (!cbj(this).data('got-toggled')) {
-
-						cbj(this).data('got-toggled', true);
-
-						let customerFields = cbj(this).closest('.view-customerform').data('customer-fields');
-						let formType = cbj(this).closest('.view-customerform').find('#form_type').val();
-
-						// Copy info over from billing (each shipping_* field has a billing_* pendant)
-						for (let key in customerFields) {
-							if (customerFields.hasOwnProperty(key)) {
-								let obj = customerFields[key];
-								if (obj['show_' + formType] == '1' && obj.field_name.indexOf('shipping_') === 0) {
-
-									let billingField = cbj('#' + obj.field_name.replace(/^shipping_/, 'billing_'));
-									let deliveryField = cbj('#' + obj.field_name);
-
-									if (deliveryField.length && billingField.length) {
-
-										if (deliveryField.is('select')) {
-											// Selects (salutation/country/state/county) can hold a different option set than
-											// their billing pendant (the cascades rebuild state/county per country). Clone the
-											// billing select's options AND value so the copied value is always selectable -
-											// this mirrors billing exactly without racing the country->state->county AJAX chain.
-											deliveryField.html(billingField.html());
-											deliveryField.val(billingField.val());
-											// Re-sync Tom Select with the cloned options + value
-											refreshDropdown(deliveryField);
-										}
-										else {
-											deliveryField.val(billingField.val());
-										}
-
-									}
-								}
-							}
-						}
-
-					}
-
-					// The copied values are as valid as their billing originals - clear any stale invalid marks
-					const shippingSection = cbj(this).closest('.customer-form-sections').find('.customer-form-section-delivery');
-					shippingSection.find('.is-invalid').removeClass('is-invalid');
-					shippingSection.find('.customer-field').removeClass('invalid');
-					shippingSection.find('.invalid-feedback').text('');
-
-					// Make the delivery fields show up
-					cbj(this).closest('.customer-form-sections').addClass('show-delivery-fields');
-
-				}
-
+				sections.classList.toggle('show-delivery-fields', !this.checked);
+				this.setAttribute('aria-expanded', this.checked ? 'false' : 'true');
 			});
 
-			// Checking the box 'I have an account' makes the login box appear (and vice versa)
-			cbj(document).on('change', '.recurring-customer-login #show-login', function() {
-				let loginBox = cbj(this).closest('.recurring-customer-login').find('.login-wrapper').show();
-				if (cbj(this).prop('checked') === true) {
-					loginBox.show();
-				}
-				else {
-					loginBox.hide();
-				}
+			// "Sign in" above the form: the store's sign-in card in a dialog (password, second step, forgotten
+			// password), then the form again, with the customer's address
+			cbj(document).on('click', '.view-customerform .trigger-customer-sign-in', function() {
+				module.signIn(this);
 			});
 
-			// Clicks on the customer form login button make a call to the user controller and then the customer form reloads
-			cbj(document).on('click', '.recurring-customer-login .trigger-login', function() {
-
-				// Deal with multiple mouse clicks
-				if (cbj(this).hasClass('processing')) {
-					return;
+			// A changed field is no longer marked. The browser's auto-fill sets the <select> behind a Tom Select.
+			cbj(document).on('input change', '.view-customerform .customer-field :input', function() {
+				if (this.getAttribute('aria-invalid') === 'true') {
+					setMark(this, '');
 				}
-
-				// Add the spinner to the button
-				cbj(this).addClass('processing');
-
-				let wrapper = cbj(this).closest('.recurring-customer-login');
-
-				// Reset any feedback
-				wrapper.find('.feedback').text('');
-
-				let username = wrapper.find('.input-username').val();
-				let password = wrapper.find('.input-password').val();
-
-				cbrequire(['configbox/server'], function (server) {
-
-					// requestLogin resolves a CbResponse for every status now (401 on a bad password), so
-					// there is one path and no `errorMessage` key to remember.
-					server.requestLogin(username, password)
-
-						.then(function(response) {
-
-							if (!response.ok) {
-								wrapper.find('.login-box .form-control').addClass('is-invalid');
-								const feedback = wrapper.find('.login-box .feedback');
-								if (feedback.length !== 0) {
-									feedback.text(response.errors.join(' '));
-								}
-								else {
-									window.alert(response.errors.join('\n'));
-								}
-								return;
-							}
-
-							cbj(document).trigger('cbLogin');
-							let refreshUrl = wrapper.closest('.view-customerform').data('view-url');
-							wrapper.closest('.view-customerform').load(refreshUrl, function() {
-								cbj(document).trigger('cbViewInjected');
-							});
-
-						})
-						.catch(function() {
-							window.alert(wrapper.find('.login-box').data('text-send-failed') || 'The sign-in could not be sent. Please check your connection and try again.');
-						})
-						.then(function() {
-							wrapper.find('.login-box .processing').removeClass('processing');
-						});
-
-				});
-
-			});
-
-			// Clicking on 'Recover Password' makes the right box appear
-			cbj(document).on('click', '.recurring-customer-login .trigger-recover-password', function() {
-
-				// Copy the email address from login-box over to recover box
-				let email = cbj(this).closest('.login-wrapper').find('.input-username').val();
-				if (email) {
-					cbj(this).closest('.recurring-customer-login').find('.recover-box .input-username').val(email);
+				if (this.tagName === 'SELECT') {
+					refreshIfFilledOutside(cbj(this));
 				}
-
-				cbj(this).closest('.recurring-customer-login').find('.login-box').hide();
-				cbj(this).closest('.recurring-customer-login').find('.recover-box').show();
-				cbj(this).closest('.recurring-customer-login').find('.change-password-box').hide();
-			});
-
-			// Clicking on 'Cancel' brings back the login box
-			cbj(document).on('click', '.recurring-customer-login .trigger-cancel-recovery', function() {
-				cbj(this).closest('.recurring-customer-login').find('.login-box').show();
-				cbj(this).closest('.recurring-customer-login').find('.recover-box').hide();
-				cbj(this).closest('.recurring-customer-login').find('.change-password-box').hide();
-			});
-
-			// Keystrokes in text fields remove the invalid-flag
-			cbj(document).on('keyup', '.view-customerform .customer-field .form-control', function() {
-				cbj(this).removeClass('is-invalid');
-				cbj(this).closest('.customer-field').removeClass('invalid').find('.invalid-feedback').text('');
-			});
-
-			// Changes in dropdowns remove the invalid-flag
-			cbj(document).on('change', '.view-customerform .customer-field select', function() {
-				cbj(this).removeClass('is-invalid');
-				cbj(this).closest('.customer-field').removeClass('invalid').find('.invalid-feedback').text('');
-			});
-
-			// Typing in the login/recovery boxes clears a failed attempt's invalid marks
-			cbj(document).on('keyup', '.recurring-customer-login .form-control', function() {
-				cbj(this).closest('.login-box, .recover-box, .change-password-box').find('.is-invalid').removeClass('is-invalid');
-			});
-
-			// Clicks on 'Recover Password' make the server send out an email with a code and the next panel appears
-			cbj(document).on('click', '.recurring-customer-login .trigger-request-verification-code', function() {
-
-				// Deal with multiple mouse clicks
-				if (cbj(this).hasClass('processing')) {
-					return;
-				}
-
-				// Add the spinner to the button
-				cbj(this).addClass('processing');
-
-				// Get the email address from the form
-				let email = cbj(this).closest('.recover-box').find('.input-username').val();
-
-				// Get a reference to the box wrapper
-				let wrapper = cbj(this).closest('.recurring-customer-login');
-
-				// Reset any feedback
-				wrapper.find('.feedback').text('');
-
-				cbrequire(['configbox/server'], function (server) {
-
-					// Get the verification email sent
-					server.requestPasswordChangeVerificationCode(email)
-
-						.done(function(response){
-							if (response.success === false) {
-								if (wrapper.find('.recover-box .feedback').length !== 0) {
-									wrapper.find('.recover-box .feedback').text(response.errorMessage);
-								}
-								else {
-									window.alert(response.errorMessage);
-								}
-							}
-							else {
-								wrapper.find('.recover-box').hide();
-								wrapper.find('.change-password-box').show();
-							}
-						})
-						.always(function(){
-							wrapper.find('.recover-box .processing').removeClass('processing');
-						});
-
-				});
-
-			});
-
-			// Clicking on 'Change Password' sends code and new password to the server. If all goes well, the customer
-			// gets logged in and the customer form reloads.
-			cbj(document).on('click', '.recurring-customer-login .trigger-change-password', function() {
-
-				// Deal with multiple mouse clicks
-				if (cbj(this).hasClass('processing')) {
-					return;
-				}
-
-				// Add the spinner to the button
-				cbj(this).addClass('processing');
-
-				// Get the email address from the form
-				let code = cbj(this).closest('.change-password-box').find('.input-verification').val();
-				let password = cbj(this).closest('.change-password-box').find('.input-new-password').val();
-
-				// Get a reference to the box wrapper
-				let wrapper = cbj(this).closest('.recurring-customer-login');
-
-				// Reset any feedback
-				wrapper.find('.feedback').text('');
-
-				cbrequire(['configbox/server'], function (server) {
-
-					// Send the email for the verification code
-					server.requestPasswordChange(code, password, true)
-
-						/**
-						 * @param {JsonResponses.submitPasswordAndCode} response
-						 */
-						.done(function(response) {
-
-							if (response.success === false) {
-								cbj.each(response.errors, function(i, error){
-									wrapper.find('.change-password-box .feedback').append('<div>'+error.message+'</div>');
-								});
-							}
-							else {
-								let refreshUrl = wrapper.closest('.view-customerform').data('view-url');
-								cbj(document).trigger('cbLogin');
-								wrapper.closest('.view-customerform').load(refreshUrl, function() {
-									cbj(document).trigger('cbViewInjected');
-								});
-							}
-						})
-						.always(function(){
-							wrapper.find('.processing').removeClass('processing');
-						});
-
-
-				});
-
-			});
-
-			// Hitting the enter key on the customer form login form triggers a click on the respective primary button
-			cbj(document).on('keyup', '.recurring-customer-login', function(event) {
-
-				// We're only interested in 'Enter'
-				if(event.which !== 13) {
-					return;
-				}
-
-				// Prepare the wrapper for convenience
-				let wrapper = cbj(this).closest('.recurring-customer-login');
-
-				// See what's the origin, afterwards check in which box we're in
-				let origin = cbj(event.target);
-
-				if (origin.closest('.login-box').length !== 0) {
-					wrapper.find('.trigger-login').trigger('click');
-				}
-
-				if (origin.closest('.recover-box').length !== 0) {
-					wrapper.find('.trigger-request-verification-code').trigger('click');
-				}
-				if (origin.closest('.change-password-box').length !== 0) {
-					wrapper.find('.trigger-change-password').trigger('click');
-				}
-
 			});
 
 			// From here on it's all about things that appear in many different views:
 			// We put that here instead of in a separate module to avoid another request to speed things up.
 
-			// CUSTOMER FORM: If a country dropdown changes, it updates the state dropdown
-			cbj(document).on('change', 'select.updates-states', function() {
+			// A country fills its states
+			cbj(document).on('change', 'select.updates-states', async function() {
 
 				// In case the change was triggered by the browser's address auto-fill, update the enhanced dropdown
 				refreshIfFilledOutside(cbj(this));
 
-				// Get the selected ID
-				let countryId = parseInt(cbj(this).val());
+				const countryId = parseInt(cbj(this).val()) || 0;
+				const stateDropdown = cbj(`#${cbj(this).data('state-select-id')}`);
 
-				// Get the ID of the state dropdown
-				let stateSelectId = cbj(this).data('state-select-id');
-
-				// Get the connected state dropdown
-				let stateDropdown = cbj('#' + stateSelectId);
-
-				// If there is no state dropdown, stop doing things
 				if (stateDropdown.length === 0) {
 					return;
 				}
 
-				// No country ID means we we remove all options from the state dropdown
 				if (countryId === 0) {
-					stateDropdown.html('<option value="0" selected="selected"></option>');
-					stateDropdown.prop('disabled', true);
-					refreshDropdown(stateDropdown);
-					stateDropdown.trigger('change');
+					emptyChoices(stateDropdown);
 					return;
 				}
 
-				cbrequire(['configbox/server'], function(configbox) {
+				const states = await fetchChoices(stateDropdown.get(0), this, 'getStates', {country_id: countryId});
 
-					configbox.makeRequest('customerform', 'getStates', {country_id : countryId})
-
-						.done(function(states) {
-
-							// Remove any existing options and un-disable it
-							resetOptions(stateDropdown);
-							stateDropdown.prop('disabled', false);
-
-							// Mark the field in case we got no options for it
-							if (states.length === 0) {
-								stateDropdown.closest('.customer-field').addClass('has-no-data');
-							}
-							else {
-								stateDropdown.closest('.customer-field').removeClass('has-no-data');
-							}
-
-							// Loop and add the options
-							cbj.each(states, function(i, item) {
-								stateDropdown.append('<option value="'+item.id+'">'+item.name+'</option>');
-							});
-
-							// Re-sync Tom Select with the new options, then dispatch change to drive the next cascade
-							refreshDropdown(stateDropdown);
-							stateDropdown.trigger('change');
-
-						});
-
-				});
-
+				if (states) {
+					stateDropdown.closest('.customer-field').toggleClass('has-no-data', states.length === 0);
+					fillChoices(stateDropdown, states, 'name');
+				}
 			});
 
-			// CUSTOMER FORM: If a state dropdown changes, it updates the county dropdown
-			cbj(document).on('change', '.view-customerform select.updates-counties, .commerce2-partner-view select.updates-counties', function() {
+			// A state fills its counties
+			cbj(document).on('change', '.view-customerform select.updates-counties, .commerce2-partner-view select.updates-counties', async function() {
 
-				// In case the change was triggered by the browser's address auto-fill, update the enhanced dropdown
 				refreshIfFilledOutside(cbj(this));
 
-				// Get the selected ID
-				let stateId = parseInt(cbj(this).val());
+				const stateId = parseInt(cbj(this).val()) || 0;
+				const countyDropdown = cbj(`#${cbj(this).data('county-select-id')}`);
 
-				// Get the ID of the state dropdown
-				let countySelectId = cbj(this).data('county-select-id');
-
-				// Get the connected county dropdown
-				let countyDropdown = cbj('#' + countySelectId);
-
-				// If there is none, stop doing things
 				if (countyDropdown.length === 0) {
 					return;
 				}
 
-				// If the user selected no state, clear the county dropdown
 				if (stateId === 0) {
-					countyDropdown.html('<option value="0" selected="selected"></option>');
-					countyDropdown.prop('disabled', true);
-					refreshDropdown(countyDropdown);
-					countyDropdown.trigger('change');
+					emptyChoices(countyDropdown);
 					return;
 				}
 
-				cbrequire(['configbox/server'], function(configbox) {
+				const counties = await fetchChoices(countyDropdown.get(0), this, 'getCounties', {state_id: stateId});
 
-					configbox.makeRequest('customerform', 'getCounties', {state_id : stateId})
-
-						.done(function(counties) {
-
-							// Remove any existing options and un-disable it
-							resetOptions(countyDropdown);
-							countyDropdown.prop('disabled', false);
-
-							// Mark the field in case we got no options for it
-							if (counties.length === 0) {
-								countyDropdown.closest('.customer-field').addClass('has-no-data');
-							}
-							else {
-								countyDropdown.closest('.customer-field').removeClass('has-no-data');
-							}
-
-							// Loop and add the options
-							cbj.each(counties, function(i, county) {
-								countyDropdown.append('<option value="'+county.id+'">'+county.county_name+'</option>');
-							});
-
-							// Re-sync Tom Select with the new options, then dispatch change to drive the next cascade
-							refreshDropdown(countyDropdown);
-							countyDropdown.trigger('change');
-
-						});
-				});
-
+				if (counties) {
+					countyDropdown.closest('.customer-field').toggleClass('has-no-data', counties.length === 0);
+					fillChoices(countyDropdown, counties, 'county_name');
+				}
 			});
 
-			// CUSTOMER FORM: If a county dropdown changes, it updates the connected city dropdown
-			cbj(document).on('change', '.view-customerform select.updates-cities, .commerce2-partner-view select.updates-cities', function() {
+			// A county fills its cities. The city is typed unless the county has a list of them.
+			cbj(document).on('change', '.view-customerform select.updates-cities, .commerce2-partner-view select.updates-cities', async function() {
 
-				// The form the selects are in - the shop's customer form or one of the storefront's
-				// address forms; the city's text field is found within it.
-				const form = cbj(this).closest('.view-customerform, .commerce2-partner-view');
-
-				// In case the change was triggered by the browser's address auto-fill, update the enhanced dropdown
 				refreshIfFilledOutside(cbj(this));
 
-				// Get the selected ID
-				let countyId = parseInt(cbj(this).val());
-
-				// Get the ID of the state dropdown
-				let citySelectId = cbj(this).data('city-select-id');
-
-				// Get the city dropdown
-				let cityDropdown = cbj('#' + citySelectId);
+				const countyId = parseInt(cbj(this).val()) || 0;
+				const citySelectId = cbj(this).data('city-select-id');
+				const cityDropdown = cbj(`#${citySelectId}`);
 
 				if (cityDropdown.length === 0) {
 					return;
 				}
 
-				if (countyId === 0) {
-					// Unselect a possible value in the city dropdown
-					cityDropdown.val('0');
-					refreshDropdown(cityDropdown);
-					cityDropdown.trigger('change');
-					// Mark it as not used
-					cityDropdown.closest('.customer-field').addClass('uses-textfield-instead');
-					// Get the CSS class part for the city text field
-					let textField = citySelectId.replace(/_id$/, '');
-					// Remove the unused mark - this should make the city text field input appear
-					form.find('.customer-field-'+textField).removeClass('uses-dropdown-instead');
+				let cities = [];
+
+				if (countyId !== 0) {
+					cities = await fetchChoices(cityDropdown.get(0), this, 'getCities', {county_id: countyId});
+					if (!cities) {
+						return;
+					}
+				}
+
+				// The form the selects are in - this one or another of the storefront's address forms. The text
+				// field's name is the select's without _id.
+				const textField = cbj(this).closest('.view-customerform, .commerce2-partner-view').find(`.customer-field-${citySelectId.replace(/_id$/, '')}`);
+				const hasList = cities.length > 0;
+
+				cityDropdown.closest('.customer-field').toggleClass('uses-textfield-instead', !hasList).removeClass('has-no-data');
+				textField.toggleClass('uses-dropdown-instead', hasList);
+
+				if (hasList) {
+					textField.find('input').val('');
+					fillChoices(cityDropdown, cities, 'city_name');
+				}
+				else {
+					emptyChoices(cityDropdown);
+				}
+			});
+
+		},
+
+		/**
+		 * Signs a returning customer in without leaving the page, then loads the form again with their address.
+		 *
+		 * @param {HTMLButtonElement} button
+		 * @returns {Promise<void>}
+		 */
+		signIn: async function(button) {
+
+			if (button.classList.contains('is-busy')) {
+				return;
+			}
+
+			button.classList.add('is-busy');
+			button.setAttribute('aria-busy', 'true');
+
+			try {
+				const loginModal = await new Promise((resolve) => { cbrequire(['configbox/loginModal'], resolve); });
+				if (await loginModal.ensureLoggedIn()) {
+					const view = button.closest('.view-customerform');
+					view.outerHTML = await cbj.get(view.dataset.viewUrl);
+					cbj(document).trigger('cbViewInjected');
+				}
+			}
+			finally {
+				button.classList.remove('is-busy');
+				button.removeAttribute('aria-busy');
+			}
+		},
+
+		/**
+		 * Copies the billing address to the delivery fields the store asks for.
+		 *
+		 * A select can hold other entries than its counterpart (state, county and city follow their country, state and
+		 * county), so the entries come along with the choice, and so does what the field says about itself ("no
+		 * states"). That gives the billing address exactly, without asking the server for the same lists again.
+		 *
+		 * @param {HTMLElement} sections .customer-form-sections
+		 */
+		copyBillingToDelivery: function(sections) {
+
+			const stateClasses = ['has-no-data', 'uses-dropdown-instead', 'uses-textfield-instead'];
+
+			sections.querySelectorAll('.customer-form-section-delivery .customer-field:not(.unused-field)').forEach((field) => {
+
+				const delivery = getNamedControl(field);
+				const billing = delivery ? sections.querySelector(`[name="${delivery.name.replace(/^shipping_/, 'billing_')}"]`) : null;
+
+				if (!billing) {
 					return;
 				}
 
-				cbrequire(['configbox/server'], function(configbox) {
+				if (delivery.tagName === 'SELECT') {
+					delivery.innerHTML = billing.innerHTML;
+					delivery.disabled = billing.disabled;
+				}
 
-					configbox.makeRequest('customerform', 'getCities', {county_id: countyId})
+				delivery.value = billing.value;
+				setMark(getControl(field), '');
 
-						.done(function (cities) {
+				if (delivery.tagName === 'SELECT') {
+					refreshDropdown(cbj(delivery));
+				}
 
-							// Remove any existing options and un-disable it
-							resetOptions(cityDropdown);
-							cityDropdown.prop('disabled', false);
-
-							// If there are no cities for that county, remove any existing city options and show the city textfield
-							if (cities.length === 0) {
-								// Unselect a possible value in the city dropdown
-								cityDropdown.val('0');
-								refreshDropdown(cityDropdown);
-								cityDropdown.trigger('change');
-								// Mark it as not used
-								cityDropdown.closest('.customer-field').addClass('uses-textfield-instead');
-								// Get the CSS class part for the city text field
-								let textField = citySelectId.replace(/_id$/, '');
-								// Remove the unused mark - this should make the city text field input appear
-								form.find('.customer-field-' + textField).removeClass('uses-dropdown-instead');
-								return;
-							}
-
-							// Hide the city textfield (just in case it's currently shown)
-							cityDropdown.closest('.customer-field').removeClass('has-no-data uses-textfield-instead');
-
-							// Get the CSS class part for the city text field..
-							let cityFieldName = citySelectId.replace(/_id$/, '');
-							// .. empty the value in city text field
-							form.find('.customer-field-' + cityFieldName + ' input[type="text"]').val('');
-							// ..and hide the text field block
-							form.find('.customer-field-' + cityFieldName).addClass('uses-dropdown-instead');
-
-							// Loop and add the options
-							cbj.each(cities, function(i, city) {
-								cityDropdown.append('<option value="'+city.id+'">'+city.city_name+'</option>');
-							});
-
-							// Re-sync Tom Select with the new options, then dispatch change
-							refreshDropdown(cityDropdown);
-							cityDropdown.trigger('change');
-
-						});
-
+				const billingField = billing.closest('.customer-field');
+				stateClasses.forEach((name) => {
+					field.classList.toggle(name, billingField.classList.contains(name));
 				});
-
 			});
-
 		},
 
 		getCustomerFormData: function() {
@@ -691,38 +591,115 @@ define(['cbj', 'bootstrap', 'configbox/tomselect'], function(cbj, bootstrap, tom
 		},
 
 		/**
-		 * Shows validation issues in customer form, Bootstrap-style: the field's control gets
-		 * .is-invalid and the message lands in the field's .invalid-feedback element.
-		 * @param {(Array|JsonResponses.storeCustomerResponseData.validationIssues)} issues
-		 * @see ConfigboxViewCustomerform
+		 * Checks the fields the customer sees before anything is sent: filled in where the store asks for them, e-mail
+		 * addresses of the right form. Everything else - and these again - is the server's to check.
+		 *
+		 * @returns {boolean} false when something is missing or wrong: then it says so under each such field, and the
+		 *          first one has the focus
 		 */
-		displayValidationIssues : function(issues) {
+		validate: function() {
 
-			// Start from a clean slate
 			module.removeValidationIssues();
 
-			// Flag the fields with issues, write the issue message. The envelope's problem details
-			// name the field `field`; the model's own issue arrays say `fieldName` - accept both, so
-			// customization code passing the model shape keeps working.
-			for (let i in issues) {
-				if (issues.hasOwnProperty(i)) {
-					const field = cbj('.customer-field-' + (issues[i].field || issues[i].fieldName));
-					field.addClass('invalid');
-					field.find('.form-control, select').addClass('is-invalid');
-					field.find('.invalid-feedback').text(issues[i].message);
+			let isValid = true;
+
+			document.querySelectorAll('.view-customerform .customer-field').forEach((field) => {
+
+				const control = getControl(field);
+
+				if (!control || !isInUse(field)) {
+					return;
 				}
+
+				// Only "please choose" in the list: the level above is asked for, not this one
+				if (control.tagName === 'SELECT' && control.options.length < 2) {
+					return;
+				}
+
+				const message = fieldErrors.getProblem(control);
+
+				if (message !== '') {
+					setMark(control, message);
+					isValid = false;
+				}
+			});
+
+			if (!isValid) {
+				module.showFirstIssue();
 			}
 
+			return isValid;
 		},
 
 		/**
-		 * Removes any shown validation issues
+		 * Says what the server refused, under the fields it is about, and puts the focus into the first of them. What
+		 * is about no field on the page stands under the form.
+		 *
+		 * @param {(Array|JsonResponses.storeCustomerResponseData.validationIssues)} issues The envelope's problem
+		 *        details name the field `field`, the model's own issues `fieldName`: both are fine
+		 * @see ConfigboxViewCustomerform
 		 */
-		removeValidationIssues : function() {
-			const scope = cbj('.view-customerform');
-			scope.find('.customer-field').removeClass('invalid');
-			scope.find('.is-invalid').removeClass('is-invalid');
-			scope.find('.invalid-feedback').text('');
+		displayValidationIssues: function(issues) {
+
+			module.removeValidationIssues();
+
+			const others = [];
+
+			Object.values(issues ?? {}).forEach((issue) => {
+
+				const name = issue.field || issue.fieldName || '';
+
+				// The city is a list or a text field: the message belongs to the one that shows
+				const field = [name, name.replace(/_city_id$/, '_city'), name.replace(/_city$/, '_city_id')]
+					.map((candidate) => document.querySelector(`.view-customerform .customer-field-${CSS.escape(candidate)}`))
+					.find((candidate) => candidate && isInUse(candidate));
+
+				const control = field ? getControl(field) : null;
+
+				if (control) {
+					setMark(control, issue.message);
+				}
+				else if (!others.includes(issue.message)) {
+					others.push(issue.message);
+				}
+			});
+
+			document.querySelector('.view-customerform .customer-form-message')?.replaceChildren(others.join(' '));
+
+			module.showFirstIssue();
+		},
+
+		/**
+		 * Puts the focus into the first field that is marked. Language and time zone are opened when the problem is
+		 * theirs.
+		 */
+		showFirstIssue: function() {
+
+			document.querySelectorAll('.view-customerform .cb-customer-prefs:has(.customer-field.is-invalid)').forEach((prefs) => {
+				prefs.querySelector('.cb-customer-prefs-fields').hidden = false;
+				prefs.querySelector('.cb-customer-prefs-change').setAttribute('aria-expanded', 'true');
+			});
+
+			const form = document.querySelector('.view-customerform');
+
+			if (form) {
+				fieldErrors.focusFirstInvalid(form);
+			}
+		},
+
+		/**
+		 * Takes every mark and message off.
+		 */
+		removeValidationIssues: function() {
+
+			document.querySelectorAll('.view-customerform .customer-field').forEach((field) => {
+				const control = getControl(field);
+				if (control) {
+					setMark(control, '');
+				}
+			});
+
+			document.querySelector('.view-customerform .customer-form-message')?.replaceChildren();
 		}
 
 	};

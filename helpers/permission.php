@@ -5,7 +5,7 @@ class ConfigboxPermissionHelper {
 
 		$groupId = ConfigboxUserHelper::getGroupId($userId);
 		$group = ConfigboxUserHelper::getGroupData($groupId);
-		return (boolean)$group->enable_see_pricing;
+		return (bool)$group->enable_see_pricing;
 
 	}
 
@@ -13,7 +13,7 @@ class ConfigboxPermissionHelper {
 
 		$groupId = ConfigboxUserHelper::getGroupId($userId);
 		$group = ConfigboxUserHelper::getGroupData($groupId);
-		return (boolean)$group->enable_save_order;
+		return (bool)$group->enable_save_order;
 
 	}
 
@@ -21,7 +21,7 @@ class ConfigboxPermissionHelper {
 
 		$groupId = ConfigboxUserHelper::getGroupId($userId);
 		$group = ConfigboxUserHelper::getGroupData($groupId);
-		return (boolean)$group->enable_checkout_order;
+		return (bool)$group->enable_checkout_order;
 
 	}
 
@@ -29,7 +29,7 @@ class ConfigboxPermissionHelper {
 
 		$groupId = ConfigboxUserHelper::getGroupId($userId);
 		$group = ConfigboxUserHelper::getGroupData($groupId);
-		return (boolean)$group->enable_request_quotation;
+		return (bool)$group->enable_request_quotation;
 
 	}
 
@@ -37,7 +37,7 @@ class ConfigboxPermissionHelper {
 
 		$groupId = ConfigboxUserHelper::getGroupId($userId);
 		$group = ConfigboxUserHelper::getGroupData($groupId);
-		return (boolean)$group->b2b_mode;
+		return (bool)$group->b2b_mode;
 
 	}
 
@@ -171,6 +171,26 @@ class ConfigboxPermissionHelper {
 		// yet) nor gets the classic quotation, which prints the calculated prices. They request a
 		// Commerce 2 quote instead - see ConfigboxConfiguratorApiHelper::mayOrderWithoutQuote().
 		if (($action == 'checkoutOrder' || $action == 'requestQuote') && ConfigboxConfiguratorApiHelper::mayOrderWithoutQuote() == false) {
+			return false;
+		}
+
+		// A cart whose price nobody was shown is not checked out; with Commerce on its quote is the Commerce one, with
+		// Commerce off the classic quotation waits for the store (controllers rfq and quotation).
+		if (($action == 'checkoutOrder' || ($action == 'requestQuote' && ConfigboxCommerce2Settings::isEnabled()))
+			&& ConfigboxBuyingOptions::needsStorePrice($cartDetails)) {
+			return false;
+		}
+
+		// Once Commerce is live its checkout takes the place of the classic one, and a sales partner whose
+		// company may not place orders (its "May place orders") raises quotes only.
+		if ($action == 'checkoutOrder' && ConfigboxCommerce2Settings::isEnabled()
+			&& (ConfigboxCommerce2Settings::isLive() || ConfigboxCommerce2Partner::mayPlaceOrders((int) ConfigboxCommerce2Party::getCurrentPartyId()) == false)) {
+			return false;
+		}
+
+		// The classic quotation goes with its button: where the cart asks for a Commerce quote instead (Commerce
+		// live, or on trial without the classic buttons), its address does not answer either.
+		if ($action == 'requestQuote' && ConfigboxCommerce2Settings::showsClassicCartButtons() == false) {
 			return false;
 		}
 

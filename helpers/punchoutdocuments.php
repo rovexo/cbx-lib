@@ -389,7 +389,6 @@ class ConfigboxPunchoutDocuments {
 		$response = curl_exec($handle);
 		$http = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
 		$error = ($response === false) ? (string) curl_error($handle) : '';
-		curl_close($handle);
 
 		if ($response === false) {
 			throw new Exception('Could not reach '.$url.': '.$error);

@@ -56,7 +56,7 @@ $statusBadges = array('approved' => 'success', 'suspended' => 'warning');
 				<div class="cb-dash-kpi cb-manager-home-kpi-orders">
 					<div class="cb-dash-kpi-label"><?php echo KText::_('COMMERCE2_MANAGER_HOME_KPI_ORDERS', 'Orders in the last 30 days');?></div>
 					<div class="cb-dash-kpi-value"><?php echo (int) $this->ordersLast30;?></div>
-					<div class="cb-dash-kpi-note"><?php echo hsc(sprintf(KText::_('COMMERCE2_MANAGER_HOME_ORDERS_NET', '%s net'), number_format($this->ordersNetLast30, 2).' '.$this->currency));?> · <a class="ajax-target-link" href="<?php echo $this->urlOrders;?>"><?php echo KText::_('COMMERCE2_MANAGER_HOME_OPEN_ORDERS', 'Open the orders');?></a></div>
+					<div class="cb-dash-kpi-note"><?php echo hsc(sprintf(KText::_('COMMERCE2_MANAGER_HOME_ORDERS_NET', '%s net'), ConfigboxCurrencyHelper::getFormattedIn($this->ordersNetLast30, $this->currency)));?> · <a class="ajax-target-link" href="<?php echo $this->urlOrders;?>"><?php echo KText::_('COMMERCE2_MANAGER_HOME_OPEN_ORDERS', 'Open the orders');?></a></div>
 				</div>
 
 			</div>

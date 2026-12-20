@@ -21,11 +21,21 @@ class Commerce2ConvertService {
 	/**
 	 * Convert a quote to an order.
 	 *
-	 * @param int $quoteId
+	 * With $provisional the copy is an order that waits for its online payment (ConfigboxCommerce2Provisional): a
+	 * placeholder number, hidden, and NOT linked to the quote - the quote stays open, a second Pay makes a second
+	 * copy, and only the copy that gets paid becomes the quote's order (linkPaidCopy()). No webhook, no won deal yet.
+	 *
+	 * With $treatment the order is taxed for it - a quote that names no address, ordered in its checkout for the
+	 * address chosen there (VAT follows the destination). Its net prices and discount stay; only the tax and the totals
+	 * follow, inside the same transaction, so the order's webhook and everything after it carry the order's own tax.
+	 *
+	 * @param int         $quoteId
+	 * @param bool        $provisional
+	 * @param object|null $treatment ConfigboxTaxTreatment's answer for the order's addresses; null: the quote's tax
 	 * @return int the new order id
 	 * @throws Exception if the quote is missing, already converted, or a write fails (rolled back)
 	 */
-	public static function convert($quoteId) {
+	public static function convert($quoteId, $provisional = false, $treatment = null) {
 
 		$quoteId = (int) $quoteId;
 		$db = KenedoPlatform::getDb();
@@ -46,7 +56,7 @@ class Commerce2ConvertService {
 		try {
 
 			// --- 1. The order (verbatim copy of the quote's frozen header) ------------------------------
-			$order = self::orderFromQuote($quote);
+			$order = self::orderFromQuote($quote, $provisional);
 			$db->insertObject('#__cbx_order', $order, 'id');
 			$orderId = (int) $order->id;
 
@@ -93,6 +103,20 @@ class Commerce2ConvertService {
 				}
 			}
 
+			// --- 4b. Taxed for the address it goes to, where the quote named none ------------------------
+			if ($treatment) {
+				Commerce2QuoteService::retaxForAddress('order', $orderId, $treatment);
+			}
+
+			// --- 5. A copy that waits for its payment: hidden, the quote open (linkPaidCopy() links them) --
+			if ($provisional) {
+				$db->setPreparedQuery("UPDATE `#__cbx_order` SET `awaiting_payment` = 1, `checkout_state` = :state WHERE `id` = :id",
+					array('state' => ConfigboxCommerce2Provisional::buildState(0, $quoteId), 'id' => $orderId));
+				$db->query();
+				$db->commitTransaction();
+				return $orderId;
+			}
+
 			// --- 5. Link the two documents and mark the quote converted (both sides, one transaction) ---
 			$orderUpdate = new stdClass();
 			$orderUpdate->id = $orderId;
@@ -115,6 +139,9 @@ class Commerce2ConvertService {
 			// whoever accepted it (the partner, its customer, an approver, the store, an assistant).
 			Commerce2DealService::markWonOnConversion($quoteId);
 
+			// Its e-mails, written once the request is done (ConfigboxCommerce2OrderMail)
+			ConfigboxCommerce2OrderMail::orderCreated($orderId, 'quote');
+
 			return $orderId;
 		}
 		catch (Exception $e) {
@@ -123,18 +150,60 @@ class Commerce2ConvertService {
 		}
 	}
 
+	/**
+	 * The paid copy of a quote (convert() with $provisional, promoted by its payment) becomes the quote's order: the
+	 * two are linked and the quote is converted, the webhook goes out and a sales partner's deal is won - what convert()
+	 * does at once for an order that needs no payment first.
+	 *
+	 * Never throws on the quote's state: the money is in and the order exists whatever happened to the quote meanwhile.
+	 * A quote that became another order already (a second tab paid too) is left as it is and the order stands alone,
+	 * logged for the store.
+	 *
+	 * @param int $orderId The promoted order
+	 * @param int $quoteId The quote it was copied from
+	 * @return bool Whether the quote is this order's now
+	 */
+	public static function linkPaidCopy($orderId, $quoteId) {
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `converted_order_id` = :order, `status` = 'converted' WHERE `id` = :quote AND `converted_order_id` IS NULL",
+			array('order' => (int) $orderId, 'quote' => (int) $quoteId));
+		$db->query();
+
+		if ((int) $db->getAffectedRows() !== 1) {
+			KLog::log('Commerce order '.(int) $orderId.' was paid for quote '.(int) $quoteId.', which is another order already: the order stands on its own.', 'error');
+			return false;
+		}
+
+		$db->setPreparedQuery("UPDATE `#__cbx_order` SET `origin_quote_id` = :quote WHERE `id` = :order", array('quote' => (int) $quoteId, 'order' => (int) $orderId));
+		$db->query();
+		ConfigboxCommerceTouch::quote((int) $quoteId);
+
+		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_CREATED, (int) $orderId, array(), array('quoteId' => (int) $quoteId), 'created');
+		Commerce2DealService::markWonOnConversion((int) $quoteId);
+
+		return true;
+	}
+
 	// ================================================================================================
 	// Builders
 	// ================================================================================================
 
-	/** Build the order header from the quote header — copying frozen values verbatim. */
-	protected static function orderFromQuote($quote) {
+	/**
+	 * Build the order header from the quote header — copying frozen values verbatim.
+	 *
+	 * @param object $quote
+	 * @param bool   $provisional A copy that waits for its payment: a placeholder number, the store's next one is not used up
+	 * @return object
+	 */
+	protected static function orderFromQuote($quote, $provisional = false) {
 
 		$now = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
 
 		$order = new stdClass();
 		$order->id = null;
-		$order->order_number = self::nextOrderNumber();
+		$order->order_number = $provisional ? ConfigboxCommerce2Provisional::placeholderNumber() : self::nextOrderNumber();
 		$order->author_party_id = (int) $quote->author_party_id;
 		$order->customer_party_id = (int) $quote->customer_party_id;
 		$order->created_by_party_id = isset($quote->created_by_party_id) ? $quote->created_by_party_id : null;
@@ -179,6 +248,14 @@ class Commerce2ConvertService {
 			$order->agent_client_id = isset($quote->agent_client_id) ? $quote->agent_client_id : null;
 			$order->agent_token_id = isset($quote->agent_token_id) ? $quote->agent_token_id : null;
 			$order->agent_label = isset($quote->agent_label) ? $quote->agent_label : null;
+		}
+
+		// The store approved the agent's order before it was checked out (a customer who pays first -
+		// ConfigboxAgentAccess::decideStoreApproval()): the order carries that decision as well.
+		if (isset($quote->store_approval_status) && (string) $quote->store_approval_status === 'approved' && ConfigboxUpdateHelper::tableFieldExists('#__cbx_order', 'store_approval_decided_at')) {
+			$order->store_approval_note = $quote->store_approval_note;
+			$order->store_approval_decided_at = $quote->store_approval_decided_at;
+			$order->store_approval_decided_by_user_id = $quote->store_approval_decided_by_user_id;
 		}
 
 		$order->created_at = $now;

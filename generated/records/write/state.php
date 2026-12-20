@@ -26,13 +26,13 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $custom_2    Custom field 2 — Free-text slot for integrations. Not interpreted by ConfigBox.
  * @property string          $custom_3    Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox.
  * @property string          $custom_4    Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox.
- * @property string          $fips_number FIPS code — US federal code for the state, where one applies.
+ * @property string          $fips_number FIPS code — Two-digit FIPS code of a US state or Canadian province: a visitor's state is preselected with it when visitor geolocation is on. Empty for all other countries.
  * @property int|string      $id          Identifies the record on an update; empty or absent on a create.
  * @property string          $iso_code    ISO code — ISO 3166-2 subdivision code, e.g. `US-CA`.
  * @property string          $name        Name — The state or province name as shown to customers.
  * @property int|string      $ordering    Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.
  * @property bool|string     $published   Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
- * @property string          $tax_class_rates
+ * @property string          $tax_class_rates Tax rates — This state's own rate per tax class, in percent - 0 means no tax is charged there, an empty value that the place has no rate of its own (sent as `tax_rate_tcr_<taxClassId>`, with a tax code as `tax_code_tcr_<taxClassId>`). It replaces the country's and the class's default rate for addresses in this state unless their county or city has a rate of its own: the most specific place wins, rates are never added.
  * @property string          $timezone    Time zone — IANA time zone name for customers whose address is in this state, unless they chose their own. Empty: the country's zone. Filled in for the states of countries with several zones (US, CA, AU, BR, MX, RU) when installed.
  *
  * Assembled under OTHER keys, so they carry no property of their own here:

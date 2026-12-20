@@ -12,7 +12,7 @@ Source references are point-in-time (component **3.8.265**, December 2026); veri
 | Rules, reading, changing | `helpers/commerce2partnerteam.php` (`ConfigboxCommerce2PartnerTeam`) |
 | Schema | `helpers/updates/3.8.265.php` |
 | Visibility | `Commerce2QuoteService::visibilityCondition()` / `getQuotesOpenForLines()`, `Commerce2CommissionService::getPartnerTotals($partnerId, $ownOfPartyId)`, the customers tab's counts (`ConfigboxViewCommerce2Partner`) |
-| Partner area Company tab | `views/commerce2partner/tmpl/colleagues.php`, `colleague_roles_help.php`; acts in `ConfigboxControllerCommerce2Partner::runColleagueAct()` |
+| Partner area Company tab | `views/commerce2partner/tmpl/tab_company.php`, which renders `colleagues.php` (and that `colleague_roles_help.php`) with `renderView()`; acts in `ConfigboxControllerCommerce2Partner::runColleagueAct()` |
 | Invitations | `ConfigboxInvitationHelper::invite(..., $inviterPartyId)`, `acceptsWithAccount()`, `acceptWithAccount()`, `joinCompany()`; landing page state `join` |
 | Suspension | D's `#__cbx_party_relationship.suspended_at` and `ConfigboxCommerce2Mandate::setSuspension()` / `isSuspendedPlatformUser()` (no longer limited to rows with a `role`) |
 | Back office | `ConfigboxModelCompanyUsers::getPartnerRoleListValue()`, `companies.setPartnerRole`, `companies.liftMemberSuspension` (both kinds), `configbox/companyRecord` (`.cb-partner-role-change`) |

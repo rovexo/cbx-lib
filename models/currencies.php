@@ -159,7 +159,7 @@ class ConfigboxModelCurrencies extends KenedoModel {
 			$success = $db->query();
 		}
 	
-		return (boolean) $success;
+		return (bool) $success;
 	
 	}
 
@@ -182,7 +182,7 @@ class ConfigboxModelCurrencies extends KenedoModel {
 			$success = $db->query();
 		}
 	
-		return (boolean) $success;
+		return (bool) $success;
 	
 	}
 

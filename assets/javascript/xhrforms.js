@@ -18,7 +18,8 @@
  *    (output_mode=view_only) and its view put in place of this one, so every list, figure and form
  *    shows what the server renders now - nothing is worked out here. The server's sentence ("The
  *    address was saved.") is said in a notice that stays for a few seconds. `cbViewInjected` then
- *    sets the fresh view up as on a page load (Tom Select, formissues, ...).
+ *    sets the fresh view up as on a page load (Tom Select, formissues, ...). What the server marked
+ *    with `data-xhr-focus` in the fresh view (the address just saved) is scrolled to and focused.
  *
  * The server half is ConfigboxXhrFormHelper (helpers/xhrform.php), which describes the answer. Every
  * form carries the session's form token (ConfigboxFormTokenHelper); new FormData(form) sends it along.
@@ -64,6 +65,26 @@ define(['cbj', 'configbox/server', 'configbox/formissues'], function(cbj, server
 		notice.textContent = message;
 		notice.hidden = false;
 		notice.dataset.timer = String(window.setTimeout(() => { notice.hidden = true; }, NOTICE_SHOWN_MS));
+	};
+
+	/**
+	 * What the save changed, where the server marked it with `data-xhr-focus` (the address just added or
+	 * changed, the list an address was removed from), is brought into view and gets the focus: the form
+	 * may be far below it, and the change would happen out of sight.
+	 *
+	 * @param {HTMLElement} view The fresh view
+	 */
+	const showChanged = (view) => {
+
+		const target = view.querySelector('[data-xhr-focus]');
+
+		if (!target) {
+			return;
+		}
+
+		const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+		target.scrollIntoView({ block: 'center', behavior: still ? 'instant' : 'smooth' });
+		target.focus({ preventScroll: true });
 	};
 
 	/**
@@ -251,6 +272,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues'], function(cbj, server
 		}
 
 		notify(fresh, message, false);
+		showChanged(fresh);
 
 		// For whoever held the form (configbox/formmodal puts the focus back where the person was).
 		document.dispatchEvent(new CustomEvent('cb:xhrform-replaced', { detail: { view: fresh } }));

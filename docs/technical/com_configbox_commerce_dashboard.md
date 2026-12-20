@@ -10,7 +10,7 @@ This page is about how it is built.
 
 | Piece | What it does |
 |---|---|
-| `helpers/commerce2dashboard.php` — `ConfigboxCommerce2Dashboard` | All figures: `mayShow()`, `getPanel()`, the filtered list links (`getListLink()`) |
+| `helpers/commerce2dashboard.php` — `ConfigboxCommerce2Dashboard` | All figures: `mayShow()`, `getPanel()`, the filtered list links (`getQuotesLink()`, `getOrdersLink()`) |
 | `views/commerce2dashboard/` — `ConfigboxViewCommerce2dashboard` | The panel as an embeddable piece (`getHtml()`); no controller opens it |
 | `assets/javascript/commerceDashboard.js` — `configbox/commerceDashboard::initPanel` | Range switch, the four trend figures, two SVG column charts with hover/keyboard tooltips, the table view |
 | `assets/css/dashboard.css` (`.cb-c2dash*`), `assets/css/admin-theme.css` (`--cb-chart-*`) | Layout; chart colours for light, dark and OS-dark |
@@ -36,8 +36,9 @@ partner split is not offered (everything they see is partner sales).
   tries to accept it - the Sent tile says how many are overdue). *Waiting for your approval* is
   `ConfigboxAgentAccess::getPendingStoreApprovals()` (agent orders, still quotes) and links to
   `salesorders&show=agentorders`.
-- **Links** - `getListLink()` sets every filter of the list's model: the counted one to its value,
-  every other to `all`. Kenedo lists remember filters per session; without the reset a sales partner
+- **Links** - `getQuotesLink()` goes through `ConfigboxQuotePricing::getListLink()`, which replaces every
+  filter of the quotes list by the ones given. `getOrdersLink()` sets every filter of the orders list's
+  model: the counted one to its value, every other to `all`. Kenedo lists remember filters per session; without the reset a sales partner
   chosen yesterday would make the list disagree with the tile.
 - **Money** - one figure per document: `total_net` when the store's default customer group
   (`ConfigboxCommerce2Company::getStoreDefaultGroupId()`) is in B2B mode, else `total_gross`. Only

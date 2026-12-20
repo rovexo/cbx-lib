@@ -24,7 +24,7 @@
  * Bootstrap is the component's own (AMD), never the host's global; its events are native ones,
  * heard with addEventListener.
  */
-define(['bootstrap', 'configbox/customerform', 'configbox/formissues'], function(bootstrap, customerform, formissues) {
+define(['bootstrap', 'configbox/customerform', 'configbox/formissues', 'configbox/phonefield'], function(bootstrap, customerform, formissues, phonefield) {
 
 	"use strict";
 
@@ -97,6 +97,10 @@ define(['bootstrap', 'configbox/customerform', 'configbox/formissues'], function
 				if (name !== 'for' && !name.startsWith('aria-') && !name.startsWith('data-')) {
 					return;
 				}
+				// A phone field names its country select by name, which can be the same word as an id
+				if (name === 'data-country-field') {
+					return;
+				}
 				let changed = false;
 				const value = attribute.value.split(/\s+/).map((token) => {
 					if (renamed.has(token)) {
@@ -137,7 +141,7 @@ define(['bootstrap', 'configbox/customerform', 'configbox/formissues'], function
 		heading?.remove();
 
 		form.querySelectorAll('script').forEach((script) => script.remove());
-		form.classList.remove('c2p-card', 'is-wanted');
+		form.classList.remove('cb-card', 'c2p-card', 'is-wanted');
 		form.classList.add('c2p-modal-form');
 		renameIds(form, `-m${counter}`);
 
@@ -147,7 +151,7 @@ define(['bootstrap', 'configbox/customerform', 'configbox/formissues'], function
 		if (actions) {
 			const cancel = document.createElement('button');
 			cancel.type = 'button';
-			cancel.className = 'btn btn-outline-secondary c2p-modal-cancel';
+			cancel.className = 'cb-btn cb-btn-outline c2p-modal-cancel';
 			cancel.setAttribute('data-bs-dismiss', 'modal');
 			cancel.textContent = link.dataset.modalCancel || '';
 			actions.appendChild(cancel);
@@ -162,13 +166,15 @@ define(['bootstrap', 'configbox/customerform', 'configbox/formissues'], function
 				<div class="modal-content">
 					<div class="modal-header">
 						<h2 class="modal-title" id="${titleId}"></h2>
-						<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+						<button type="button" class="cb-icon-btn" data-bs-dismiss="modal">
+							<svg class="cb-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+						</button>
 					</div>
 					<div class="modal-body"></div>
 				</div>
 			</div>`;
 		modal.querySelector('.modal-title').textContent = title;
-		modal.querySelector('.btn-close').setAttribute('aria-label', link.dataset.modalClose || link.dataset.modalCancel || '');
+		modal.querySelector('.cb-icon-btn').setAttribute('aria-label', link.dataset.modalClose || link.dataset.modalCancel || '');
 		modal.querySelector('.modal-body').appendChild(form);
 		modal.dataset.formModalFor = link.dataset.formModal;
 
@@ -205,9 +211,10 @@ define(['bootstrap', 'configbox/customerform', 'configbox/formissues'], function
 			}));
 		});
 
-		// The area's selects (Tom Select; the address cascade is bound to the document) and the field
-		// checks, as on a page load - the view's own init calls ran already and do not run again.
+		// The area's selects (Tom Select; the address cascade is bound to the document), the phone fields and
+		// the field checks, as on a page load - the view's own init calls ran already and do not run again.
 		customerform.initAddressSelectsEach();
+		phonefield.init(form);
 		formissues.watch(form);
 
 		instance.show();

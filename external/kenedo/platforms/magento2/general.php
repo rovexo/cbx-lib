@@ -416,6 +416,7 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 		KSession::delete('user_id', 'com_configbox');
 
 		$this->dropPrivateContentCookie();
+		$this->dropPageCacheContext();
 
 	}
 
@@ -425,16 +426,60 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 	 * controllers do the same; without it a sign-in or sign-out made by ConfigBox - mid-page, by XHR -
 	 * left the header showing the previous visitor until something else invalidated it.
 	 */
+	/**
+	 * Makes this response drop Magento's X-Magento-Vary cookie, so the next page is not taken from the page
+	 * cache for the visitor kind of before. The cookie names the kind of visitor (signed in, customer group,
+	 * ConfigBox's price gate and buying options) and is written at the end of every response from the HTTP
+	 * context, which was filled at the START of the request - for a sign-in or sign-out made by ConfigBox
+	 * mid-page, by XHR, that is the visitor of before. The next full page then came from the cache as a guest's
+	 * (the "Sign In" link, the guest's prices and buttons) for somebody signed in, or the other way round.
+	 * With the context empty Magento deletes the cookie (PageCache HttpPlugin, sendVary()); the next page is
+	 * rendered for whoever is signed in then, and sets the right one. Magento's own LoginPost gets the same from
+	 * the page it redirects to, which the page cache never serves.
+	 */
+	protected function dropPageCacheContext() {
+		try {
+			/** @var \Magento\Framework\App\Http\Context $context */
+			$context = $this->getM2ObjectManager()->get('Magento\Framework\App\Http\Context');
+			foreach (array_keys((array) $context->getData()) as $name) {
+				$context->unsValue($name);
+			}
+			// And now, for an answer that leaves without Magento's response object (ConfigBox's XHR answers)
+			$cookies = $this->getM2ObjectManager()->get('Magento\Framework\Stdlib\Cookie\PhpCookieManager');
+			if ($cookies->getCookie('X-Magento-Vary')) {
+				$metadata = $this->getM2ObjectManager()->get('Magento\Framework\Stdlib\Cookie\CookieMetadataFactory')->createCookieMetadata();
+				$metadata->setPath('/');
+				$cookies->deleteCookie('X-Magento-Vary', $metadata);
+			}
+		}
+		catch (\Throwable $e) {
+			KLog::log('Could not reset Magento\'s page cache context after a sign-in or sign-out: '.$e->getMessage(), 'warning');
+		}
+	}
+
 	protected function dropPrivateContentCookie() {
 		try {
 			$om = $this->getM2ObjectManager();
 			/** @var \Magento\Framework\Stdlib\Cookie\PhpCookieManager $cookies */
 			$cookies = $om->get('Magento\Framework\Stdlib\Cookie\PhpCookieManager');
+			$factory = $om->get('Magento\Framework\Stdlib\Cookie\CookieMetadataFactory');
 			if ($cookies->getCookie('mage-cache-sessid')) {
-				$metadata = $om->get('Magento\Framework\Stdlib\Cookie\CookieMetadataFactory')->createCookieMetadata();
+				$metadata = $factory->createCookieMetadata();
 				$metadata->setPath('/');
 				$cookies->deleteCookie('mage-cache-sessid', $metadata);
 			}
+			// And make the next page reload every section. Dropping mage-cache-sessid alone is not enough:
+			// customer-data.js keeps what its storage holds and reloads only sections that sections.xml
+			// says a POST touched - which it learns from Magento's jQuery ajaxComplete, and ConfigBox signs
+			// in through its own jQuery. So the header kept greeting a guest after a ConfigBox sign-in.
+			// section_data_clean is the cookie customer-data.js reads on start for exactly this.
+			$public = $factory->createPublicCookieMetadata();
+			$public->setPath('/');
+			$public->setDuration(3600);
+			$public->setHttpOnly(false);
+			// A word, not '1': the script reads the cookie through jquery-storageapi, which makes '1' the
+			// number 1, and underscore's isEmpty() calls every number empty (Magento writes a store code).
+			$cookies->setPublicCookie('section_data_clean', 'cbx-sign-in', $public);
 		}
 		catch (\Throwable $e) {
 			KLog::log('Could not delete the cookie mage-cache-sessid: '.$e->getMessage(), 'warning');
@@ -556,6 +601,7 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 			$session->setCustomerDataAsLoggedIn($customer);
 			$session->regenerateId();
 			$this->dropPrivateContentCookie();
+			$this->dropPageCacheContext();
 			return true;
 		}
 		catch (\Throwable $e) {
@@ -695,6 +741,39 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
         return $path;
 	}
 
+    /**
+     * The language the back office is shown in: the signed-in admin's "Interface Locale", as for Magento's own
+     * screens. Where ConfigBox does not have that language of the country (de-AT), the same language of another
+     * country (de-DE). Asked for by KText (optional platform method).
+     *
+     * @return string e.g. de-DE; '' outside the back office, or where ConfigBox has no such language
+     */
+    public function getBackOfficeLanguageTag() {
+
+		if ($this->isAdminArea() == false) {
+			return '';
+		}
+
+		// The interface, not Magento\Framework\Locale\Resolver: in the back office it stands for the resolver that
+		// knows the admin, the class itself only ever says the store's language.
+		$locale = (string) $this->getM2ObjectManager()->get('Magento\Framework\Locale\ResolverInterface')->getLocale();
+		$languageTag = str_replace('_', '-', $locale);
+		$activeTags = KenedoLanguageHelper::getActiveLanguageTags();
+
+		if ($languageTag === '' || in_array($languageTag, $activeTags)) {
+			return $languageTag;
+		}
+
+		foreach ($activeTags as $activeTag) {
+			if (strtok($activeTag, '-') === strtok($languageTag, '-')) {
+				return $activeTag;
+			}
+		}
+
+		return '';
+
+    }
+
     public function getLanguageTag() {
 		$objectManager = $this->getM2ObjectManager();
 		$store = $objectManager->get('Magento\Store\Api\Data\StoreInterface');
@@ -781,6 +860,12 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 
             $this->stylesheetUrls[] = $path;
             $GLOBALS['document']['stylesheets'][$path] = $path;
+
+            // The store's custom.css stays behind a stylesheet a later view added (KenedoPlatform::getUrlsWithCustomCssLast())
+            if (KenedoPlatform::isCustomCssUrl($path) == false) {
+                $this->stylesheetUrls = array_values(KenedoPlatform::getUrlsWithCustomCssLast($this->stylesheetUrls));
+                $GLOBALS['document']['stylesheets'] = KenedoPlatform::getUrlsWithCustomCssLast($GLOBALS['document']['stylesheets']);
+            }
         }
 	}
 	
@@ -913,14 +998,19 @@ public function autoload($className, $classPath) {
 				'type' => $isHtml ? \Magento\Framework\Mail\MimeInterface::TYPE_HTML : \Magento\Framework\Mail\MimeInterface::TYPE_TEXT,
 			)));
 
+			$files = array();
+
 			foreach ((array) $attachmentPath as $path) {
 				if (!is_string($path) || $path === '' || !is_file($path) || !is_readable($path)) {
 					continue;
 				}
-				$parts[] = $partFactory->create(array(
+				$file = array(
 					'content' => (string) file_get_contents($path),
 					'type' => (function_exists('mime_content_type') && mime_content_type($path)) ? mime_content_type($path) : 'application/octet-stream',
 					'fileName' => basename($path),
+				);
+				$files[] = $file;
+				$parts[] = $partFactory->create($file + array(
 					'disposition' => \Magento\Framework\Mail\MimeInterface::DISPOSITION_ATTACHMENT,
 					'encoding' => \Magento\Framework\Mail\MimeInterface::ENCODING_BASE64,
 				));
@@ -943,6 +1033,7 @@ public function autoload($className, $classPath) {
 			}
 
 			$message = $om->get('Magento\Framework\Mail\EmailMessageInterfaceFactory')->create($messageData);
+			$this->keepMailAttachments($message, $files);
 			$om->get('Magento\Framework\Mail\TransportInterfaceFactory')->create(array('message' => $message))->sendMessage();
 
 			return true;
@@ -955,12 +1046,51 @@ public function autoload($className, $classPath) {
 
 	}
 
-	public function getGeneratorTag() {
+	/**
+	 * Puts a mail's attachments back where Magento dropped them: since its mail classes build on Symfony (seen in
+	 * 2.4.9), Magento\Framework\Mail\MimeMessage keeps the first text part only and sends a mail without its files,
+	 * silently. Does nothing where the message has all its parts (older versions, or one that keeps them again).
+	 * Made from the files, not from Magento's parts: those turn a text file into mail text without a name.
+	 *
+	 * @param object $message Magento\Framework\Mail\EmailMessageInterface
+	 * @param array[] $files each with content, type and fileName
+	 */
+	protected function keepMailAttachments($message, array $files) {
 
+		if (!$files || !method_exists($message, 'getSymfonyMessage')) {
+			return;
+		}
+
+		$symfonyMessage = $message->getSymfonyMessage();
+		$body = $symfonyMessage->getBody();
+
+		if (!$body || $body instanceof \Symfony\Component\Mime\Part\AbstractMultipartPart) {
+			return;
+		}
+
+		$fileParts = array_map(function($file) {
+			return new \Symfony\Component\Mime\Part\DataPart($file['content'], $file['fileName'], $file['type']);
+		}, $files);
+
+		$symfonyMessage->setBody(new \Symfony\Component\Mime\Part\Multipart\MixedPart($body, ...$fileParts));
 	}
 
-	public function setGeneratorTag($string) {
+	/** @var string ConfigBox's text for the generator meta tag, '' for none */
+	protected $generatorTag = '';
 
+	/** @return string */
+	public function getGeneratorTag() {
+		return $this->generatorTag;
+	}
+
+	/**
+	 * Printed by the module's Plugin\Result\GeneratorTag: Magento has rendered the head before a product page's
+	 * ConfigBox view sets this.
+	 *
+	 * @param string $string
+	 */
+	public function setGeneratorTag($string) {
+		$this->generatorTag = (string) $string;
 	}
 
 	public function getUrlBase() {
@@ -1095,6 +1225,26 @@ public function autoload($className, $classPath) {
 
 	public function setDocumentTitle($string) {
 		$this->documentTitle = (string) $string;
+	}
+
+	/** Magento's breadcrumbs block belongs to its catalogue pages; ConfigBox views draw their own. */
+	public function addToHostBreadcrumb($title, $url = '') {
+		return false;
+	}
+
+	/** @inheritDoc */
+	public function hasProductListPage($listId) {
+		return false;
+	}
+
+	/** @inheritDoc */
+	public function isAddressWordTaken($word, $languageTag, $recordType, $recordId) {
+		return false;
+	}
+
+	/** @inheritDoc */
+	public function setCanonicalUrl($url) {
+		// Magento prints its own
 	}
 
 	public function setMetaTag($tag,$content) {
@@ -1348,19 +1498,176 @@ public function autoload($className, $classPath) {
 		return false;
 	}
 
+	/**
+	 * Magento's own rule (AccountManagement::checkPasswordStrength()): its minimum length and number of kinds of
+	 * characters. What it refuses beside that (spaces around it, more than 256 characters) it says itself.
+	 *
+	 * @param string $password
+	 * @return bool
+	 */
 	public function passwordMeetsStandards($password) {
-		if (mb_strlen($password) < 8) {
+
+		$standards = $this->getPasswordStandards();
+		$password = (string) $password;
+
+		if (mb_strlen($password) < $standards['length']) {
 			return false;
 		}
-		if ( preg_match("/[0-9]/", $password) == 0 || preg_match("/[a-zA-Z]/", $password) == 0) {
+
+		$kinds = 0;
+		foreach (array('/[0-9]/', '/[A-Z]/', '/[a-z]/', '/[^a-zA-Z0-9]/') as $pattern) {
+			$kinds += preg_match($pattern, $password);
+		}
+
+		return ($kinds >= $standards['kinds']);
+	}
+
+	public function getPasswordStandardsText() {
+
+		$standards = $this->getPasswordStandards();
+
+		if ($standards['kinds'] <= 1) {
+			return sprintf(KText::_('PASSWORD_RULE_LENGTH', 'At least %s characters'), $standards['length']).'.';
+		}
+
+		return sprintf(KText::_('PASSWORD_RULE_LENGTH_AND_KINDS', 'At least %s characters, with at least %s of these: small letters, capital letters, digits, special characters.'), $standards['length'], $standards['kinds']);
+	}
+
+	/**
+	 * Stores > Configuration > Customers > Customer Configuration > Password Options. Read without a store, as
+	 * Magento does when it checks a password: a value set for one website or store view has no effect there.
+	 *
+	 * @return int[] length, kinds
+	 */
+	protected function getPasswordStandards() {
+
+		/** @var \Magento\Framework\App\Config\ScopeConfigInterface $config */
+		$config = $this->getM2ObjectManager()->get('Magento\Framework\App\Config\ScopeConfigInterface');
+
+		return array(
+			'length' => max(1, (int) $config->getValue('customer/password/minimum_password_length')),
+			'kinds'  => (int) $config->getValue('customer/password/required_character_classes_number'),
+		);
+	}
+
+	/**
+	 * Magento keeps the language of an account as the customer's store view (customer_entity.store_id): Magento's
+	 * own e-mails to the customer are in that store view's language. The store view of the customer's website
+	 * whose locale (general/locale/code) is the tag - or else has the same language - becomes theirs. Where no
+	 * store view speaks it, nothing changes: Magento has no language beside its store views.
+	 *
+	 * @param int $userId Magento customer id
+	 * @param string $languageTag e.g. de-DE
+	 * @return bool|null true when the store view was changed, false when it already was that one, NULL where no
+	 *                   store view of the customer's website has that language (or the customer is unknown)
+	 */
+	/**
+	 * Magento's Catalog Search: the module's Model\Search\SiteSearchAdapter writes each product's document into the
+	 * hidden searchable attribute cbx_search_text of the Magento products that sell it, one value per store view in
+	 * that store's language. Writing it is what marks those products for Magento's indexer ("Update by Schedule":
+	 * the attribute table's changelog, so the next indexer run re-reads them; "Update on Save": at once).
+	 * @param int[] $productIds
+	 * @return bool|null NULL before the module's attribute exists (setup:upgrade not run yet)
+	 */
+	public function updateSearchIndex(array $productIds) {
+		return $this->getM2ObjectManager()->get('Rovexo\Cbx\Model\Search\SiteSearchAdapter')->update($productIds);
+	}
+
+	/**
+	 * Sample data: moves a demo person's Magento customer account to a new e-mail address. Magento's login is the
+	 * address, so this changes the login too. Idempotent: an account already on the new address is a success.
+	 *
+	 * @param int    $platformUserId the Magento customer id
+	 * @param string $oldEmail
+	 * @param string $newEmail
+	 * @return bool false if the account does not exist or another account of its website has the new address
+	 */
+	public function sampleDataChangeUserEmail($platformUserId, $oldEmail, $newEmail) {
+
+		$repository = $this->getM2CustomerRepository();
+		$newEmail = trim((string) $newEmail);
+
+		try {
+			$customer = $repository->getById((int) $platformUserId);
+		}
+		catch (\Magento\Framework\Exception\NoSuchEntityException $e) {
+			return false;
+		}
+
+		if (strcasecmp((string) $customer->getEmail(), $newEmail) === 0) {
+			return true;
+		}
+
+		try {
+			$taken = $repository->get($newEmail, (int) $customer->getWebsiteId());
+			if ((int) $taken->getId() !== (int) $customer->getId()) {
+				return false;
+			}
+		}
+		catch (\Magento\Framework\Exception\NoSuchEntityException $e) {
+			// The address is free
+		}
+
+		try {
+			$customer->setEmail($newEmail);
+			$repository->save($customer);
+		}
+		catch (\Exception $e) {
+			KLog::log('Sample data: the e-mail of Magento customer ' . (int) $platformUserId . ' could not be changed: ' . $e->getMessage(), 'error');
 			return false;
 		}
 
 		return true;
 	}
 
-	public function getPasswordStandardsText() {
-		return KText::_('Your password should contain at least 8 characters and should contain numbers and letters.');
+	public function setUserLanguage($userId, $languageTag) {
+
+		$languageTag = str_replace('_', '-', trim((string) $languageTag));
+
+		if ((int) $userId <= 0 || $languageTag === '') {
+			return null;
+		}
+
+		try {
+			$repository = $this->getM2CustomerRepository();
+			$customer = $repository->getById((int) $userId);
+			$om = $this->getM2ObjectManager();
+			/** @var \Magento\Store\Model\StoreManagerInterface $stores */
+			$stores = $om->get('Magento\Store\Model\StoreManagerInterface');
+			/** @var \Magento\Framework\App\Config\ScopeConfigInterface $config */
+			$config = $om->get('Magento\Framework\App\Config\ScopeConfigInterface');
+
+			$exact = null;
+			$sameLanguage = null;
+			foreach ($stores->getWebsite((int) $customer->getWebsiteId())->getStores() as $store) {
+				$locale = str_replace('_', '-', (string) $config->getValue('general/locale/code', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $store->getId()));
+				if ($locale === $languageTag && $exact === null) {
+					$exact = (int) $store->getId();
+				}
+				if (strtok($locale, '-') === strtok($languageTag, '-') && $sameLanguage === null) {
+					$sameLanguage = (int) $store->getId();
+				}
+			}
+
+			$storeId = ($exact !== null) ? $exact : $sameLanguage;
+
+			if ($storeId === null) {
+				return null;
+			}
+
+			if ((int) $customer->getStoreId() === $storeId) {
+				return false;
+			}
+
+			$customer->setStoreId($storeId);
+			$repository->save($customer);
+			return true;
+		}
+		catch (\Throwable $e) {
+			KLog::log('Could not set the store view of Magento customer '.(int) $userId.' to language '.$languageTag.': '.$e->getMessage(), 'warning');
+			return null;
+		}
+
 	}
 
 	/**
@@ -1601,6 +1908,31 @@ public function autoload($className, $classPath) {
 	 */
 	public function hostOwnsCheckout() {
 		return true;
+	}
+
+	/**
+	 * @see InterfaceKenedoPlatform::hostOwnsProductPages()
+	 * @return bool
+	 */
+	public function hostOwnsProductPages() {
+		return true;
+	}
+
+	/**
+	 * The shop's start page in the current store view: where "Continue shopping" and "Configure a product"
+	 * lead on Magento, which has no ConfigBox product list. Optional platform method, asked for with
+	 * method_exists() (ConfigboxStorefrontCatalogHelper::getProductListUrl()).
+	 *
+	 * @return string '' when the URL builder is not available
+	 */
+	public function getHostShopUrl() {
+		try {
+			return (string) $this->getM2ObjectManager()->get('Magento\Framework\UrlInterface')->getUrl('');
+		}
+		catch (\Throwable $e) {
+			KLog::log('Could not build the Magento shop URL: '.$e->getMessage(), 'warning');
+			return '';
+		}
 	}
 
 	/**
@@ -2101,8 +2433,9 @@ public function autoload($className, $classPath) {
 
 	/**
 	 * The storefront pages of ConfigBox product $productId, one per store view - read with method_exists()
-	 * by the product edit form's "View in the shop" buttons (views/adminproduct/view.html.php). Each entry
-	 * is array('label' => store view name, 'url' => absolute URL).
+	 * by the product edit form's "View in the shop" link (views/adminproduct/view.html.php), which shows the one
+	 * in the back office's language, else the default store view's. Each entry is array('label' => store view
+	 * name, 'url' => absolute URL, 'language' => de-DE, 'default' => is it the default store view).
 	 *
 	 * Per store view, the Magento product mapped to it (configbox_product_id) is loaded in that store's
 	 * scope, so a product disabled or hidden in one view is left out there, and the URL carries that
@@ -2131,6 +2464,9 @@ public function autoload($className, $classPath) {
 				$mappedIds[] = (int) $product->getId();
 			}
 
+			$scopeConfig = $objectManager->get('Magento\Framework\App\Config\ScopeConfigInterface');
+			$defaultView = $this->getM2StoreManager()->getDefaultStoreView();
+
 			foreach ($this->getM2StoreManager()->getStores(false) as $store) {
 				if (!$store->isActive()) {
 					continue;
@@ -2145,7 +2481,13 @@ public function autoload($className, $classPath) {
 					}
 					$url = (string) $product->getUrlModel()->getUrl($product, array('_scope' => (int) $store->getId(), '_nosid' => true));
 					if ($url !== '') {
-						$urls[] = array('label' => (string) $store->getName(), 'url' => $url);
+						$locale = (string) $scopeConfig->getValue('general/locale/code', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $store->getId());
+						$urls[] = array(
+							'label' => (string) $store->getName(),
+							'url' => $url,
+							'language' => str_replace('_', '-', $locale),
+							'default' => ($defaultView && (int) $defaultView->getId() === (int) $store->getId()),
+						);
 						break;
 					}
 				}
@@ -3371,6 +3713,10 @@ public function autoload($className, $classPath) {
 
 	public function storefrontMenuItemExists(array $page, $languageTag) {
 		return false;
+	}
+
+	public function setStorefrontMenuItemsVisible(array $page, $visible) {
+		return 0;
 	}
 
 	public function createStorefrontMenuItem(array $page, $languageTag, $title) {

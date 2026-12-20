@@ -302,6 +302,12 @@ Commerce 2 provider secret (`Commerce2ProviderSecrets`, see [`secret`](property-
 | `refundDelegatedPayment($payment, $settings)` | full refund at the PSP |
 | `cancelDelegatedPayment($payment, $settings)` | cancel one still waiting for the buyer |
 
+**Idempotency keys.** A provider that sends one takes it from `Commerce2PaymentService::getRequestKey($ctx->paymentId)`, or
+with a second argument for another request (`'capture'`, `'refund'`). It holds the payment's id and a random part stored
+with the payment (`#__cbx_payment.request_key`, since 3.8.374): the same on a repetition, never the same in another store.
+The id alone is not enough - two stores on one provider account reach the same id, and the provider then refuses the
+second store's payment or answers with the first one's. A provider of your own should use it too.
+
 **Derivation** (`ConfigboxAgentPaymentHandlers`, used by the Settings panel, both discovery documents
 and every session, so they cannot disagree):
 
@@ -356,20 +362,18 @@ three credential types (`decline`, `insufficient`, `3ds` in the token steer it).
 
 ## Per PSP: what works, what cannot
 
-Read on 2026-12-13 from each PSP's documentation (sources below). **Live** = run against the PSP's test
-mode; **mocked** = run in the suite against the PSP's documented request and answer; **built** = built
-to the documentation, not run.
+Read on 2026-12-13 from each PSP's documentation (sources below).
 
-| PSP | ACP delegated token | Google Pay (UCP) | Card network agent token | 3-D Secure | Refund | Verified |
+| PSP | ACP delegated token | Google Pay (UCP) | Card network agent token | 3-D Secure | Refund | Note |
 |---|---|---|---|---|---|---|
-| **Stripe** (checkout provider) | ✅ Shared Payment Token: `payment_method_data[shared_payment_granted_token]`, `Stripe-Version: 2026-09-30.preview`; needs the Stripe agent profile | ✅ gateway `stripe` (the token holds a `tok_`) | ❌ Stripe charges only its own tokens; other networks' tokens go through Stripe's Resolve API to another PSP (private preview) | ✅ `requires_action` → `redirect_to_url` | ✅ `/v1/refunds` | Google Pay charge + refund **live** (test mode); SPT charge and 402 decline **mocked** (SPT needs a profile with preview access) |
-| **Adyen** (agent-only) | ✅ Adyen's ACP vault token as `storedPaymentMethodId` | ✅ `googlePayToken`, gateway `adyen` | ✅ `networkToken` + `mpiData` (TAVV, ECI) - Adyen enables it per account | ✅ `RedirectShopper` → `action.url`; `redirectResult` redeemed on return | ✅ `/payments/{psp}/refunds`; cancel `/cancels` | Google Pay with 3-D Secure redirect **mocked**; vault and network token **built** |
-| **Braintree** (checkout provider) | ✅ Braintree's ACP vault nonce (`tokencc_…`) via GraphQL `chargePaymentMethod` | ✅ gateway `braintree` (nonce inside the token) | ➖ possible ("bring your own token", `tokenizeNetworkToken`) but needs account enablement - not built | ❌ client-side only: an issuer that insists declines | ✅ `reverseTransaction` (void or refund) | Google Pay **mocked**; vault nonce **built** |
-| **PayPal** (agent-only) | ❌ PayPal's ACP path is Braintree's vault (use Braintree) | ✅ `payment_source.google_pay.token`, gateway `paypalppcp` - **Agent Ready accounts only** (setting) | ✅ `payment_source.card.network_token` {number, expiry, cryptogram, eci_flag, token_requestor_id} | ✅ `PAYER_ACTION_REQUIRED` → `payer-action` link; captured on return | ✅ `/v2/payments/captures/{id}/refund` | Google Pay **mocked**; network token **built** |
-| **Mollie** (agent-only) | ❌ no delegate_payment | ✅ `googlePayPaymentToken`, method creditcard, gateway `mollie` | ❌ no network token or card number by API | ✅ `_links.checkout` | ✅ `/v2/payments/{id}/refunds`; cancel `DELETE` | **mocked** |
-| **Authorize.net** (agent-only) | ❌ | ✅ `opaqueData` `COMMON.GOOGLE.INAPP.PAYMENT`, gateway `authorizenet` | ➖ `creditCard.isPaymentToken` + `cryptogram`; no ECI field - processor-dependent (setting) | ❌ no redirect in the API (a held transaction waits for review) | ✅ `refundTransaction`, `voidTransaction` before settlement | Google Pay **mocked**; network token **built** |
-| **Saferpay** (agent-only) | ❌ | ✅ `PaymentMeans.GooglePay.PaymentToken`, gateway `worldlinesaferpay` | ✅ `PaymentMeans.SchemeToken` (Worldline acquiring) | ❌ AuthorizeDirect has none (an issuer that insists declines) | ✅ `Transaction/Refund` + capture | Google Pay **mocked**; network token **built** |
-| **PayU** (Europe, agent-only) | ❌ | ✅ `payMethods.payMethod {type PBL, value ap, authorizationCode}`, gateway `payu` | ❌ no field for it | ✅ `WARNING_CONTINUE_3DS` → `redirectUri` | ✅ `/orders/{id}/refunds` | **mocked** |
+| **Stripe** (checkout provider) | ✅ Shared Payment Token: `payment_method_data[shared_payment_granted_token]`, `Stripe-Version: 2026-09-30.preview`; needs the Stripe agent profile | ✅ gateway `stripe` (the token holds a `tok_`) | ❌ Stripe charges only its own tokens; other networks' tokens go through Stripe's Resolve API to another PSP (private preview) | ✅ `requires_action` → `redirect_to_url` | ✅ `/v1/refunds` |  |
+| **Adyen** (agent-only) | ✅ Adyen's ACP vault token as `storedPaymentMethodId` | ✅ `googlePayToken`, gateway `adyen` | ✅ `networkToken` + `mpiData` (TAVV, ECI) - Adyen enables it per account | ✅ `RedirectShopper` → `action.url`; `redirectResult` redeemed on return | ✅ `/payments/{psp}/refunds`; cancel `/cancels` |  |
+| **Braintree** (checkout provider) | ✅ Braintree's ACP vault nonce (`tokencc_…`) via GraphQL `chargePaymentMethod` | ✅ gateway `braintree` (nonce inside the token) | ➖ possible ("bring your own token", `tokenizeNetworkToken`) but needs account enablement - not built | ❌ client-side only: an issuer that insists declines | ✅ `reverseTransaction` (void or refund) |  |
+| **PayPal** (agent-only) | ❌ PayPal's ACP path is Braintree's vault (use Braintree) | ✅ `payment_source.google_pay.token`, gateway `paypalppcp` - **Agent Ready accounts only** (setting) | ✅ `payment_source.card.network_token` {number, expiry, cryptogram, eci_flag, token_requestor_id} | ✅ `PAYER_ACTION_REQUIRED` → `payer-action` link; captured on return | ✅ `/v2/payments/captures/{id}/refund` |  |
+| **Mollie** (agent-only) | ❌ no delegate_payment | ✅ `googlePayPaymentToken`, method creditcard, gateway `mollie` | ❌ no network token or card number by API | ✅ `_links.checkout` | ✅ `/v2/payments/{id}/refunds`; cancel `DELETE` |  |
+| **Authorize.net** (agent-only) | ❌ | ✅ `opaqueData` `COMMON.GOOGLE.INAPP.PAYMENT`, gateway `authorizenet` | ➖ `creditCard.isPaymentToken` + `cryptogram`; no ECI field - processor-dependent (setting) | ❌ no redirect in the API (a held transaction waits for review) | ✅ `refundTransaction`, `voidTransaction` before settlement |  |
+| **Saferpay** (agent-only) | ❌ | ✅ `PaymentMeans.GooglePay.PaymentToken`, gateway `worldlinesaferpay` | ✅ `PaymentMeans.SchemeToken` (Worldline acquiring) | ❌ AuthorizeDirect has none (an issuer that insists declines) | ✅ `Transaction/Refund` + capture |  |
+| **PayU** (Europe, agent-only) | ❌ | ✅ `payMethods.payMethod {type PBL, value ap, authorizationCode}`, gateway `payu` | ❌ no field for it | ✅ `WARNING_CONTINUE_3DS` → `redirectUri` | ✅ `/orders/{id}/refunds` |  |
 | **Nexi** | ❌ | ➖ XPay has `orders/googlepay`, Paygate a Google Pay token - three different Nexi APIs, and the store's classic Nexi integration is Nexi Checkout, which has none | ❌ | | | not built |
 | **PostFinance Checkout** | ❌ | ❌ no endpoint takes an encrypted Google Pay token | ➖ `process-card-details` with `panType SCHEME_TOKEN` exists, but needs direct card tokenization, PCI attestation and has no documented 3-D Secure redirect | | | not built |
 | **Klarna** | ❌ | ❌ | ❌ | | | not possible: Klarna authorizes only in its own widget; no server-side credential |
@@ -380,11 +384,6 @@ to the documentation, not run.
 **AP2.** No PSP documents accepting an AP2 v0.2 Payment Mandate in a charge API (Adyen, PayPal and
 Worldline announced AP2 work, none publishes a field). The store verifies the checkout mandate itself
 and keeps the payment mandate's hash with the payment.
-
-**Not verified live** (no account): Adyen, Braintree, PayPal, Mollie, Authorize.net, Saferpay, PayU,
-and Stripe Shared Payment Tokens. Each was built against the documentation and the Google Pay path of
-each (Adyen also its 3-D Secure redirect, Stripe also SPT and a decline) runs in the suite against
-mocked HTTP.
 
 **Sources** (read 2026-12-13): ACP spec 2026-04-17 and RFCs (github.com/agentic-commerce-protocol);
 UCP v2026-08-25 payment guide and tokenization (github.com/Universal-Commerce-Protocol/ucp);

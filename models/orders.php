@@ -3,6 +3,15 @@ defined('CB_VALID_ENTRY') or die();
 
 class ConfigboxModelOrders extends KenedoModel {
 
+	/** Carts nobody has ordered: Not ordered, In Checkout */
+	const STATUSES_UNFINISHED = array(0, 1);
+
+	/** Saved carts */
+	const STATUSES_SAVED = array(8);
+
+	/** Quotation sent, Quotation requested */
+	const STATUSES_QUOTATION = array(11, 14);
+
 	/**
 	 * Memo-caches getOrders results
 	 * @var object[]
@@ -242,6 +251,7 @@ class ConfigboxModelOrders extends KenedoModel {
 		$statusCodes = KenedoObserver::triggerEvent('onConfigBoxGetStatusCodes', array(), true);
 
 		foreach ($orders as $order) {
+			$order->statusBadgeKind = $this->getStatusBadgeKind($order->status);
 			if (isset($statusCodes[$order->status])) {
 				$order->statusCodeString = $statusCodes[$order->status];
 			}
@@ -264,6 +274,67 @@ class ConfigboxModelOrders extends KenedoModel {
 		return $query;
 	}
 
+	/**
+	 * The classic orders list's quick row: what kind of record to show. The list holds carts, quotations
+	 * and orders alike - only the status tells them apart. '' is everything, the one place that also shows
+	 * carts nobody has ordered (Not ordered, In Checkout).
+	 *
+	 * @return string[] kind => label
+	 */
+	function getOrderKinds() {
+		return array(
+			''           => KText::_('ORDERS_KIND_ALL', 'Everything'),
+			'quotations' => KText::_('Quotations'),
+			'saved'      => KText::_('ORDERS_KIND_SAVED', 'Saved carts'),
+			'orders'     => KText::_('Orders'),
+		);
+	}
+
+	/**
+	 * Whether a status belongs to a kind of the quick row. Orders are whatever is neither a cart nor a
+	 * quotation, so a status a customization adds counts as one.
+	 *
+	 * @param int    $status
+	 * @param string $kind See getOrderKinds()
+	 * @return bool
+	 */
+	function isStatusOfKind($status, $kind) {
+
+		$status = (int) $status;
+
+		if ($kind === 'quotations') {
+			return in_array($status, self::STATUSES_QUOTATION, true);
+		}
+		if ($kind === 'saved') {
+			return in_array($status, self::STATUSES_SAVED, true);
+		}
+		if ($kind === 'orders') {
+			return (in_array($status, array_merge(self::STATUSES_UNFINISHED, self::STATUSES_SAVED, self::STATUSES_QUOTATION), true) === false);
+		}
+
+		return true;
+
+	}
+
+	/**
+	 * The colour of a status' badge: what kind of state it is, not a colour per status.
+	 *
+	 * @param int $status
+	 * @return string See KenedoViewHelper::getBadgeHtml()
+	 */
+	function getStatusBadgeKind($status) {
+
+		$kinds = array(
+			0 => 'warning', 1 => 'warning', 2 => 'warning', 15 => 'warning',
+			3 => 'success', 4 => 'success', 5 => 'success',
+			6 => 'danger', 7 => 'danger', 9 => 'danger', 10 => 'danger',
+			11 => 'info', 14 => 'info',
+		);
+
+		return $kinds[(int) $status] ?? 'secondary';
+
+	}
+
 	function _buildQueryWhere($filters) {
 	    
 		$db = KenedoPlatform::getDb();
@@ -273,6 +344,18 @@ class ConfigboxModelOrders extends KenedoModel {
 
 		if ($filters['filter_status'] != '' && $filters['filter_status'] != -1) {
 			$where[] = 'o.status = '.intval($filters['filter_status']);
+		}
+
+		// The quick row's kind - the status above narrows within it
+		$kind = $filters['filter_kind'] ?? '';
+		if ($kind === 'quotations') {
+			$where[] = 'o.status IN ('.implode(',', self::STATUSES_QUOTATION).')';
+		}
+		elseif ($kind === 'saved') {
+			$where[] = 'o.status IN ('.implode(',', self::STATUSES_SAVED).')';
+		}
+		elseif ($kind === 'orders') {
+			$where[] = 'o.status NOT IN ('.implode(',', array_merge(self::STATUSES_UNFINISHED, self::STATUSES_SAVED, self::STATUSES_QUOTATION)).')';
 		}
 
 		if ($filters['filter_nameorder']) {
@@ -331,23 +414,30 @@ class ConfigboxModelOrders extends KenedoModel {
 		return $total;
 	}
 
+	/**
+	 * @param array $filters The list's filters; only statuses of the chosen kind are offered
+	 * @return string HTML of the select
+	 */
 	function getStatusDropdown($filters) {
 
 		$statusCodes = KenedoObserver::triggerEvent('onConfigBoxGetStatusCodes', array(), true);
 
 		$options = array();
-		$options[-1] = KText::_('Select Status');
-			
+		$options[-1] = KText::_('QUOTE_FILTER_ANY', 'All');
+
 		foreach ($statusCodes as $key=>$code) {
-			$options[$key] = $code;
+			if ($this->isStatusOfKind($key, $filters['filter_kind'] ?? '')) {
+				$options[$key] = $code;
+			}
 		}
-		
-		$selectedStatusId = $filters['filter_status'];
-		$selectBox = KenedoHtml::getSelectField('filter_status', $options, $selectedStatusId, -1, false, 'cb-list-filter form-select');
-		
-		return $selectBox;
+
+		$selected = ($filters['filter_status'] === '' || $filters['filter_status'] === null) ? -1 : (int) $filters['filter_status'];
+
+		// The list goes by the applied value until the Filter button is pressed (kenedo.js, getListFilters)
+		return KenedoHtml::getSelectField('filter_status', $options, $selected, -1, false, 'cb-list-filter form-select', null, array('data-applied-value' => $selected));
+
 	}
-	
+
 	function getUserOrders() {
 		
 		$userId = ConfigboxUserHelper::getUserId();

@@ -40,6 +40,12 @@ else {
 	$value = NULL;
 }
 
+// A retired choice (`retiredChoices`) is offered only to the record that has it: shown as its value, kept on save.
+$retired = $this->getPropertyDefinition('retiredChoices', array());
+if ($isEditForm && is_array($retired) && $value !== NULL && !array_key_exists((string) $value, $options) && array_key_exists((string) $value, $retired)) {
+	$options[(string) $value] = $retired[(string) $value];
+}
+
 if ($isEditForm && !array_key_exists((string) $value, $options)) {
 	if ($value === NULL || $value === '') {
 		$options = array('' => KText::_('JOIN_NONE_SELECTED')) + $options;

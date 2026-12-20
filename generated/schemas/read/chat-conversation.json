@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/chat-conversation.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/chat-conversation.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one chat-conversation record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -121,7 +121,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         },
         "product_id_display_value": {
@@ -150,6 +150,44 @@
             "x-configbox-datatype": "int unsigned NOT NULL",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "number"
+        },
+        "review_attempts": {
+            "default": "0",
+            "description": "Failed review attempts — How often the review of this conversation failed since its last turn. After a few attempts the scheduled analysis no longer tries. Zero once a review is stored.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "review_error": {
+            "description": "Reason of the failed review — cut-off (the answer reached its length limit without a review), empty (the answer held no review), provider (the AI provider refused this request or sent nothing usable) or outage (the provider was down or took no requests; not counted as an attempt).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(20) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "review_error_detail": {
+            "description": "Detail of the failed review — The provider and its answer in short, for example \"Anthropic, HTTP 400\".",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "review_failed_at": {
+            "description": "Last failed review — When the review last failed (UTC). Empty when the last review succeeded or none was tried. A failure from before the last activity no longer counts.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
         },
         "satisfaction": {
             "description": "Satisfaction — Rating the customer left, when they left one.",
@@ -273,6 +311,10 @@
         "product_id_display_value",
         "reference",
         "refusal_count",
+        "review_attempts",
+        "review_error",
+        "review_error_detail",
+        "review_failed_at",
         "satisfaction",
         "satisfaction_note",
         "selection_count",

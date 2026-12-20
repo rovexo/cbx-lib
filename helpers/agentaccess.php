@@ -1842,12 +1842,12 @@ class ConfigboxAgentAccess {
 
 		if ($agent['clientId'] !== '') {
 			$db->setPreparedQuery("SELECT COALESCE(SUM(".ConfigboxDocumentCurrency::sqlToBase('`total_net`')."), 0) FROM `#__cbx_order`
-				WHERE `agent_client_id` = ? AND (`author_party_id` = ? OR `created_by_party_id` = ?) AND `status` != 'cancelled' AND `created_at` >= ?",
+				WHERE `agent_client_id` = ? AND (`author_party_id` = ? OR `created_by_party_id` = ?) AND `status` != 'cancelled' AND `created_at` >= ? AND ".ConfigboxCommerce2Provisional::sqlVisible(),
 				array($agent['clientId'], (int) $partyId, (int) $partyId, $monthStart));
 		}
 		else {
 			$db->setPreparedQuery("SELECT COALESCE(SUM(".ConfigboxDocumentCurrency::sqlToBase('`total_net`')."), 0) FROM `#__cbx_order`
-				WHERE `agent_token_id` = ? AND `agent_client_id` IS NULL AND `status` != 'cancelled' AND `created_at` >= ?",
+				WHERE `agent_token_id` = ? AND `agent_client_id` IS NULL AND `status` != 'cancelled' AND `created_at` >= ? AND ".ConfigboxCommerce2Provisional::sqlVisible(),
 				array($agent['tokenId'], $monthStart));
 		}
 
@@ -1893,13 +1893,15 @@ class ConfigboxAgentAccess {
 	}
 
 	/**
-	 * The store approves or declines an agent's order. Approving turns the quote into the order.
+	 * The store approves or declines an agent's order. Approving turns the quote into the order where the customer
+	 * orders on account; for one who pays first (requesterChecksOut()) the quote stays open, approved, and goes to its
+	 * checkout - the customer is mailed the link, the agent reads it on the quote.
 	 *
 	 * @param int    $quoteId
 	 * @param bool   $approve
 	 * @param string $note     The store's message to the customer.
 	 * @param int    $byUserId The back-office user.
-	 * @return int The order's id when approved, 0 when declined.
+	 * @return int The order's id when approved and ordered; 0 when declined, or approved for a customer who pays first.
 	 * @throws KenedoValidationException
 	 */
 	public static function decideStoreApproval($quoteId, $approve, $note = '', $byUserId = 0) {
@@ -1932,7 +1934,21 @@ class ConfigboxAgentAccess {
 		$requesterId = !empty($quote->approval_requested_by_party_id) ? (int) $quote->approval_requested_by_party_id : (int) $quote->author_party_id;
 		$orderId = 0;
 
-		if ($approve) {
+		// Who asked pays first (not on account): no order before the payment. Approved, the quote is checked out and paid
+		// like any quote - by the customer or their agent (the store's approval counts there: Commerce2QuoteService::
+		// clearForOrder()). On account the approval makes the order, as always.
+		$checksOut = $approve && self::requesterChecksOut($requesterId);
+
+		if ($checksOut) {
+			$blocker = Commerce2QuoteService::getAcceptBlocker($quote, true);
+			if ($blocker !== '') {
+				$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `store_approval_status` = 'pending', `store_approval_decided_at` = NULL, `store_approval_decided_by_user_id` = NULL, `store_approval_note` = NULL WHERE `id` = ?", array($quoteId));
+				$db->query();
+				ConfigboxCommerceTouch::quote($quoteId);
+				throw new KenedoValidationException($blocker);
+			}
+		}
+		elseif ($approve) {
 
 			try {
 				$orderId = (int) Commerce2QuoteService::accept($quoteId, $requesterId, null, true, true);
@@ -1965,6 +1981,23 @@ class ConfigboxAgentAccess {
 		KLog::log('Agent order (quote '.$quoteId.') was '.($approve ? 'approved -> order '.$orderId : 'declined').' by back-office user '.(int) $byUserId.'.', 'debug');
 
 		return $orderId;
+	}
+
+	/**
+	 * Whether an agent's order the store approves goes to its customer's checkout instead of becoming the order at once:
+	 * the person who asked pays first (ConfigboxBuyingOptions::ordersOnAccount(), whose event a store's observer can
+	 * answer) and the store runs the checkout.
+	 *
+	 * @param int $requesterId
+	 * @return bool
+	 */
+	public static function requesterChecksOut($requesterId) {
+
+		if (ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+			return false;
+		}
+
+		return !ConfigboxBuyingOptions::ordersOnAccount((int) $requesterId, null);
 	}
 
 	/**
@@ -2056,6 +2089,9 @@ class ConfigboxAgentAccess {
  */
 class ConfigboxAgentAccessMail extends ConfigboxCommerce2PartnerMail {
 
+	/** What onConfigboxCommerceBeforeMail calls these mails ($mail['type']) */
+	const MAIL_TYPE = 'ai_agent';
+
 	/**
 	 * @param string $link A storefront page's link before routing.
 	 * @return string Its absolute address, wherever the mail is sent from.
@@ -2107,14 +2143,15 @@ class ConfigboxAgentAccessMail extends ConfigboxCommerce2PartnerMail {
 	 * @param string[] $recipients
 	 * @param string   $subject
 	 * @param string   $body
+	 * @param array    $button The main action: array(url, label) - a button, the address small below it
 	 * @return int How many went out.
 	 */
-	protected static function sendToAll(array $recipients, $subject, $body) {
+	protected static function sendToAll(array $recipients, $subject, $body, array $button = array()) {
 
 		$sent = 0;
 
 		foreach ($recipients as $recipient) {
-			if (self::send($recipient, $subject, trim(preg_replace("/\n{3,}/", "\n\n", $body)))) {
+			if (self::send($recipient, $subject, trim(preg_replace("/\n{3,}/", "\n\n", $body)), array(), $button)) {
 				$sent++;
 			}
 		}
@@ -2184,7 +2221,7 @@ class ConfigboxAgentAccessMail extends ConfigboxCommerce2PartnerMail {
 
 			return self::sendToAll(array((string) $request->email),
 				strtr(KText::_('AGENT_MAIL_REQUEST_RECEIVED_SUBJECT', 'Your request to use an AI agent at {shop_name}'), $values),
-				strtr(KText::_('AGENT_MAIL_REQUEST_RECEIVED_BODY', "Hello {name},\n\nwe have received your request to use an AI agent in our shop.\n\nWe will look at it and write to you as soon as it is decided. Until then there is nothing you need to do.\n\nYou can see your request here: {page_url}\n\nBest regards\n{shop_name}"), $values));
+				ConfigboxMailHelper::fillPlaceholders(KText::_('AGENT_MAIL_REQUEST_RECEIVED_BODY', "Hello {name},\n\nwe have received your request to use an AI agent in our shop.\n\nWe will look at it and write to you as soon as it is decided. Until then there is nothing you need to do.\n\nYou can see your request here: {page_url}\n\nBest regards\n{shop_name}"), $values));
 		});
 	}
 
@@ -2213,7 +2250,7 @@ class ConfigboxAgentAccessMail extends ConfigboxCommerce2PartnerMail {
 				$body = KText::_('AGENT_MAIL_REQUEST_DECLINED_BODY', "Hello {name},\n\nwe have looked at your request to use an AI agent in our shop and cannot approve it.\n\n{message}\n\nYour customer account is not affected by this.\n\nBest regards\n{shop_name}");
 			}
 
-			return self::sendToAll(array((string) $request->email), strtr($subject, $values), strtr($body, $values));
+			return self::sendToAll(array((string) $request->email), strtr($subject, $values), ConfigboxMailHelper::fillPlaceholders($body, $values));
 		});
 	}
 
@@ -2232,7 +2269,8 @@ class ConfigboxAgentAccessMail extends ConfigboxCommerce2PartnerMail {
 			'{email}'     => ($person && !empty($person['email'])) ? (string) $person['email'] : '',
 			'{shop_name}' => self::shopName(),
 			'{quote}'     => (string) $quote->quote_number,
-			'{total}'     => number_format((float) $quote->total_net, 2, '.', '').' '.$quote->currency,
+			// As the quote shows it: in its currency, the store's number format ("€ 7,560.00")
+			'{total}'     => cbdocprice((float) $quote->total_net, $quote),
 			'{agent}'     => ConfigboxAgentAccess::getAgentLabel($quote),
 			'{quote_url}' => self::getStorefrontUrl('index.php?option=com_configbox&controller=commerce2quotes&task=showQuote&quote_id='.(int) $quote->id),
 			'{message}'   => isset($quote->store_approval_note) ? trim((string) $quote->store_approval_note) : '',
@@ -2254,7 +2292,8 @@ class ConfigboxAgentAccessMail extends ConfigboxCommerce2PartnerMail {
 					.(($url !== '') ? KText::_('AGENT_MAIL_STORE_ORDER_DECIDE', 'Approve or decline it here:')."\n".$url : KText::_('AGENT_MAIL_STORE_ORDER_DECIDE_NO_LINK', 'Approve or decline it in the back office under Orders, Agent orders waiting for approval.'))
 					."\n\n".ConfigboxApprovalRecipients::getMailFooter($recipient);
 
-				return self::sendToAll(array($recipient->email), strtr(KText::_('AGENT_MAIL_STORE_ORDER_SUBJECT', 'An AI agent order waits for your approval: {quote}'), $values), $body) > 0;
+				return self::sendToAll(array($recipient->email), strtr(KText::_('AGENT_MAIL_STORE_ORDER_SUBJECT', 'An AI agent order waits for your approval: {quote}'), $values), $body,
+					($url !== '') ? array($url, KText::_('MAIL_BUTTON_DECIDE', 'Approve or decline'), ConfigboxMailHelper::getBackOfficeLinkText()) : array()) > 0;
 			});
 		});
 	}
@@ -2271,7 +2310,8 @@ class ConfigboxAgentAccessMail extends ConfigboxCommerce2PartnerMail {
 
 			return self::sendToAll(array($values['{email}']),
 				strtr(KText::_('AGENT_MAIL_ORDER_WAITS_SUBJECT', 'Your order {quote} waits for our approval'), $values),
-				strtr(KText::_('AGENT_MAIL_ORDER_WAITS_BODY', "Hello {name},\n\nyour AI agent {agent} placed an order with us: quote {quote} over {total} net.\n\nWe look at every order an AI agent places before we accept it. It is not ordered yet - we will write to you as soon as it is decided.\n\nYou can see it here: {quote_url}\n\nBest regards\n{shop_name}"), $values));
+				ConfigboxMailHelper::fillPlaceholders(KText::_('AGENT_MAIL_ORDER_WAITS_BODY', "Hello {name},\n\nyour AI agent {agent} placed an order with us: quote {quote} over {total} net.\n\nWe look at every order an AI agent places before we accept it. It is not ordered yet - we will write to you as soon as it is decided.\n\nYou can see it here: {quote_url}\n\nBest regards\n{shop_name}"), $values),
+				array($values['{quote_url}'], KText::_('MAIL_BUTTON_VIEW_QUOTE', 'View the quote')));
 		});
 	}
 
@@ -2285,17 +2325,30 @@ class ConfigboxAgentAccessMail extends ConfigboxCommerce2PartnerMail {
 				return 0;
 			}
 
-			if ($approved) {
+			if ($approved && !$orderId) {
+				// Approved for somebody who pays first: the order follows the payment in the quote's checkout
+				$values['{checkout_url}'] = self::getStorefrontUrl(Commerce2QuoteService::checkoutLink((int) $quote->id));
+				$subject = KText::_('AGENT_MAIL_ORDER_APPROVED_CHECKOUT_SUBJECT', 'Your order {quote} is approved - please check it out');
+				$button = array($values['{checkout_url}'], KText::_('MAIL_BUTTON_CHECKOUT', 'Check out'));
+				$body = KText::_('AGENT_MAIL_ORDER_APPROVED_CHECKOUT_BODY', "Hello {name},\n\nwe have approved the order your AI agent {agent} placed: quote {quote} over {total} net. It is ordered once it is paid. Check out now, or let your agent do it: {checkout_url}\n\n{message}\n\nBest regards\n{shop_name}");
+			}
+			elseif ($approved && ConfigboxCommerce2OrderMail::takeOver((int) $orderId, (int) $partyId, 'agent', $values['{message}'])) {
+				// The order's own e-mail says it was accepted, with the store's message - not two mails
+				return 0;
+			}
+			elseif ($approved) {
 				$values['{order_url}'] = self::getStorefrontUrl('index.php?option=com_configbox&controller=commerce2order&task=showOrder&order_id='.(int) $orderId);
 				$subject = KText::_('AGENT_MAIL_ORDER_APPROVED_SUBJECT', 'Your order {quote} is accepted');
+				$button = array($values['{order_url}'], KText::_('MAIL_BUTTON_VIEW_ORDER', 'View your order'));
 				$body = KText::_('AGENT_MAIL_ORDER_APPROVED_BODY', "Hello {name},\n\nwe have accepted the order your AI agent {agent} placed: quote {quote} over {total} net. It is an order now.\n\n{message}\n\nYou find it here: {order_url}\n\nBest regards\n{shop_name}");
 			}
 			else {
 				$subject = KText::_('AGENT_MAIL_ORDER_DECLINED_SUBJECT', 'About the order {quote} your AI agent placed');
+				$button = array($values['{quote_url}'], KText::_('MAIL_BUTTON_VIEW_QUOTE', 'View the quote'));
 				$body = KText::_('AGENT_MAIL_ORDER_DECLINED_BODY', "Hello {name},\n\nwe have looked at the order your AI agent {agent} placed - quote {quote} over {total} net - and do not accept it. Nothing was ordered.\n\n{message}\n\nThe quote is still in your account: {quote_url}\n\nBest regards\n{shop_name}");
 			}
 
-			return self::sendToAll(array($values['{email}']), strtr($subject, $values), strtr($body, $values));
+			return self::sendToAll(array($values['{email}']), strtr($subject, $values), ConfigboxMailHelper::fillPlaceholders($body, $values), $button);
 		});
 	}
 

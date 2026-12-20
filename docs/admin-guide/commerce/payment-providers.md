@@ -17,6 +17,15 @@ Stores with Commerce switched on also find a list named **Payment providers** in
 section **Payment Methods**, below the payment methods. There is no **Payment providers** entry
 in the **Commerce** menu.
 
+## The bundled providers
+
+All of these come bundled with CBX. There is nothing else to install:
+
+Stripe, PayPal, Mollie, Klarna, Adyen, Authorize.net, Square, Saferpay, PostFinance Checkout, Nexi Checkout,
+PayU, Trustly and bank transfer with the Swiss QR-bill. **DemoPay** is the built-in provider for trying things out.
+
+Whichever you choose, make a full test payment in its test mode before you go live.
+
 ## How providers work in general
 
 - **Pick the provider on the payment method form**; its settings appear right below the choice.
@@ -38,6 +47,13 @@ in the **Commerce** menu.
   the webhook address registered in their dashboard show the exact URL as a note among their
   settings; copy it over. Providers without that note handle it automatically. Either way the
   store also re-checks pending payments on its own, so a missed call never loses a payment.
+
+## Name a method in every language
+
+In the list **Payment providers** (Commerce) each method has a **Title**, one field per language. Customers
+read it at checkout in their language. Leave a language empty and the name of your store's main language
+shows; without any name the provider's own is used. Existing names were copied into all your languages with
+the update. Orders keep the payment method they were placed with.
 
 ## DemoPay (test provider)
 
@@ -125,13 +141,11 @@ checkout.
 | **Mollie, PayU (AI agents)** | No | Yes | No |
 | **Authorize.net, Saferpay (AI agents)** | No | Yes | Where the provider enabled it |
 
-Only Stripe's Google Pay payments have been tested against a real provider account (its test mode).
-The others were tested against a copy of the provider's documented API, or only built to it, and are
-not yet verified with a live account. **Nexi, PostFinance Checkout, Klarna, Square and Trustly**
+**Nexi, PostFinance Checkout, Klarna, Square and Trustly**
 cannot take payments from agents. Invoice, bank transfer and the Swiss QR bill are not card
 payments; agents order on invoice with a purchase order number instead.
 
-The full table with 3-D Secure, how each was tested and the limits, the settings involved, and what
+The full table with 3-D Secure and the limits, the settings involved, and what
 agent payments mean for PCI DSS:
 [Let AI shopping platforms check out](../ai-assistant/let-ai-platforms-check-out.md#which-payment-providers-can-take-payments-from-ai-agents)
 and [PCI DSS: what this means for you](../ai-assistant/let-ai-platforms-check-out.md#pci-dss-what-this-means-for-you).

@@ -172,6 +172,8 @@ class ConfigboxStorefrontCommerceHelper {
 			'postal_code'    => array('type' => 'string', 'description' => 'Postal or ZIP code.'),
 			'city'           => array('type' => 'string', 'description' => 'City or town.'),
 			'country_code'   => array('type' => 'string', 'minLength' => 2, 'maxLength' => 2, 'description' => 'ISO 3166-1 alpha-2, e.g. AT, DE, US.'),
+			'phone'          => array('type' => 'string', 'description' => 'Phone number for this address, with its country code, e.g. "+43 1 5550116". Carriers want one, and some shops take no order without it.'),
+			'email'          => array('type' => 'string', 'description' => 'Contact e-mail for this address, when it differs from the customer\'s.'),
 			'tax_id'         => array('type' => 'string', 'description' => 'VAT or tax id for this address, when it differs from the company\'s.'),
 			'label'          => array('type' => 'string', 'description' => 'A short name to tell this address from others, e.g. "HQ". Derived from the address when left out.'),
 		);
@@ -179,8 +181,8 @@ class ConfigboxStorefrontCommerceHelper {
 		// Said in the tools' own descriptions, so an agent knows before it orders: with the store's
 		// hold on, ordering means "submitted, subject to the store's approval".
 		$storeHold = ConfigboxAgentAccess::holdsAgentOrders()
-			? ' IN THIS STORE AN ORDER YOU PLACE IS SUBJECT TO THE STORE\'S APPROVAL: the call submits it (`submitted: true, awaitingStoreApproval: true`), the store\'s staff look at it, and it becomes the binding order when they approve - with nothing more needed from you or the customer. That is a normal outcome, not an error: tell the customer it was submitted and waits for the store. So "buy this once the store approves" is exactly what this call does.'
-			: ' Where a store approves agent orders itself (cbx_shop_get_account: orders.storeApproval is "hold"), the call submits the order for that approval instead (`awaitingStoreApproval: true`) and it becomes the order when the store approves.';
+			? ' IN THIS STORE AN ORDER YOU PLACE IS SUBJECT TO THE STORE\'S APPROVAL: the call submits it (`submitted: true, awaitingStoreApproval: true`), the store\'s staff look at it, and it becomes the binding order when they approve - with nothing more needed from you or the customer where the customer orders on account; a customer who pays first gets the approved quote\'s checkout link (`checkoutUrl` on cbx_shop_get_quote) and pays there, or you accept it again with a `payment_method_id`. That is a normal outcome, not an error: tell the customer it was submitted and waits for the store. So "buy this once the store approves" is exactly what this call does.'
+			: ' Where a store approves agent orders itself (cbx_shop_get_account: orders.storeApproval is "hold"), the call submits the order for that approval instead (`awaitingStoreApproval: true`) and it becomes the order when the store approves - or, for a customer who pays first, goes to its checkout (`checkoutUrl`).';
 
 		$tools = array(
 
@@ -391,7 +393,7 @@ class ConfigboxStorefrontCommerceHelper {
 			),
 
 			'cbx_shop_accept_quote' => array(
-				'summary'     => 'ACCEPT a quote: it becomes an ORDER at the quote\'s prices. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy, not because the quote looks right. Refused while prices are not released, after the validity date (the end of that day in the store\'s time zone; an expired quote cannot be accepted - copy it with cbx_shop_revise_quote and request a new quote, its prices are worked out again), and for a company the store has not enabled to order.'.$storeHold.' On a shop that places these orders itself (Magento), the answer also carries shopOrderNumber, the shop\'s own order number, and payment.state arranged_by_shop - nothing to pay now. Needs the storefront:order permission.',
+				'summary'     => 'ACCEPT a quote at the quote\'s prices. A customer who orders on account (a sales partner, a company the store lets order without paying first), or a payment_method_id that does not pay online, gets the ORDER now. Anybody else pays before the order exists: the answer is ordered=false with checkoutUrl (the quote\'s checkout, where the customer chooses addresses and pays) or, with a payment_method_id that pays online, payment.paymentUrl; the quote stays open until the payment went through, and cbx_shop_get_quote shows orderId then. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy, not because the quote looks right. Refused while prices are not released, after the validity date (the end of that day in the store\'s time zone; an expired quote cannot be accepted - copy it with cbx_shop_revise_quote and request a new quote, its prices are worked out again), and for a company the store has not enabled to order.'.$storeHold.' On a shop that places these orders itself (Magento), the answer also carries shopOrderNumber, the shop\'s own order number, and payment.state arranged_by_shop - nothing to pay now. Needs the storefront:order permission.',
 				'scope'       => $order,
 				'annotations' => $creates,
 				'schema'      => array(
@@ -400,7 +402,7 @@ class ConfigboxStorefrontCommerceHelper {
 						'quote_id'           => array('type' => 'integer', 'minimum' => 1, 'description' => 'The quote to accept. Its prices must be released and it must still be valid.'),
 						'customer_reference' => $referenceArg,
 						'cost_center'         => $costCenterArg,
-						'payment_method_id'  => array('type' => 'integer', 'minimum' => 1, 'description' => 'How the order is paid, from cbx_shop_get_account. Leave out and the order is placed unpaid: the store arranges payment with the customer.'),
+						'payment_method_id'  => array('type' => 'integer', 'minimum' => 1, 'description' => 'How the order is paid, from cbx_shop_get_account. For a customer on account: leave out and the order is placed unpaid, the store arranges payment. For a customer who pays first: a method that pays online starts the payment (payment.paymentUrl); leave out and the answer is the quote\'s checkoutUrl.'),
 						'idempotency_key'    => $idempotencyArg,
 					),
 					'required'   => array('quote_id'),
@@ -436,14 +438,14 @@ class ConfigboxStorefrontCommerceHelper {
 			),
 
 			'cbx_shop_decide_approval' => array(
-				'summary'     => 'APPROVE or DECLINE an order that waits for an approval (cbx_shop_list_approvals). Approving PLACES THE ORDER - a binding purchase - so do it only when the person told you to approve this one. Refused unless the customer is an approver of the same company and the order is within what they, and this connection, may order. Declining orders nothing; the quote stays.',
+				'summary'     => 'APPROVE or DECLINE an order that waits for an approval (cbx_shop_list_approvals). Approving PLACES THE ORDER - a binding purchase - so do it only when the person told you to approve this one. Where the colleague who asked pays before ordering (not on account), approving places nothing yet: the answer has `ordered: false` and `checkoutUrl`, where they pay and the order is placed. Refused unless the customer is an approver of the same company and the order is within what they, and this connection, may order. Declining orders nothing; the quote stays.',
 				'scope'       => $order,
 				'annotations' => $creates,
 				'schema'      => array(
 					'type'       => 'object',
 					'properties' => array(
 						'quote_id' => array('type' => 'integer', 'minimum' => 1, 'description' => 'The quote of the waiting order, from cbx_shop_list_approvals.'),
-						'decision' => array('type' => 'string', 'enum' => array('approve', 'decline'), 'description' => '"approve" places the order (binding); "decline" orders nothing and leaves the quote as it is.'),
+						'decision' => array('type' => 'string', 'enum' => array('approve', 'decline'), 'description' => '"approve" places the order (binding) - or, for a colleague who pays first, lets them check it out and pay; "decline" orders nothing and leaves the quote as it is.'),
 						'note'     => array('type' => 'string', 'maxLength' => 500, 'description' => 'A note for the colleague who asked - why it was declined, say.'),
 						'idempotency_key' => $idempotencyArg,
 					),
@@ -586,7 +588,7 @@ class ConfigboxStorefrontCommerceHelper {
 					$ownerId = self::resolveCustomer($partyId, $args);
 					return array(
 						'partyId'   => $ownerId,
-						'addresses' => self::projectAddresses(($ownerId === $partyId) ? ConfigboxCommerce2Party::getActingPartyIds($partyId) : array($ownerId)),
+						'addresses' => ($ownerId === $partyId) ? self::projectUsableAddresses($partyId) : self::projectAddresses(array($ownerId)),
 					);
 
 				case 'cbx_shop_save_address':
@@ -735,7 +737,7 @@ class ConfigboxStorefrontCommerceHelper {
 		$out['orders']['storeApproval'] = ConfigboxAgentAccess::holdsAgentOrders() ? 'hold' : 'auto';
 
 		if (ConfigboxAgentAccess::holdsAgentOrders()) {
-			$out['orders']['storeApprovalNote'] = 'Orders you place in this store are subject to the store\'s approval. cbx_shop_place_order and cbx_shop_accept_quote submit the order (`submitted: true, awaitingStoreApproval: true`); the store\'s staff approve or decline it, and on approval it becomes the binding order by itself. Nothing is ordered before that. The customer is e-mailed at each step. cbx_shop_get_quote shows `storeApproval` (pending, approved with `orderId`, declined with the store\'s `note`); cbx_shop_get_order shows it on the order.';
+			$out['orders']['storeApprovalNote'] = 'Orders you place in this store are subject to the store\'s approval. cbx_shop_place_order and cbx_shop_accept_quote submit the order (`submitted: true, awaitingStoreApproval: true`); the store\'s staff approve or decline it, and on approval it becomes the binding order by itself where the customer orders on account. A customer who pays first (not on account) is not ordered by the approval: the quote is approved and gets `checkoutUrl` - the customer pays there, or you call cbx_shop_accept_quote again (with a `payment_method_id`) and it is not held a second time. Nothing is ordered before that. The customer is e-mailed at each step. cbx_shop_get_quote shows `storeApproval` (pending, approved - with `orderId`, or with `checkoutUrl` where the customer pays first - declined with the store\'s `note`); cbx_shop_get_order shows it on the order.';
 		}
 
 		if ($mandate['company'] !== null) {
@@ -859,7 +861,7 @@ class ConfigboxStorefrontCommerceHelper {
 				'reason'                => 'store_approval',
 				'message'               => isset($e->excess['text']) ? (string) $e->excess['text'] : '',
 				'quote'                 => $quote,
-				'next'                  => 'SUBMITTED - this is not an error. This store approves every order an assistant places, so the order now waits for the store\'s staff. When they approve, it becomes the binding order by itself; when they decline, nothing is ordered. Nothing is ordered before that. The store and the customer were e-mailed. Tell the customer it was submitted and waits for the store\'s approval; do not submit it again. cbx_shop_get_quote shows `storeApproval.status` - "pending", then "approved" with `orderId`, or "declined" with the store\'s `note`.',
+				'next'                  => 'SUBMITTED - this is not an error. This store approves every order an assistant places, so the order now waits for the store\'s staff. When they approve, it becomes the binding order by itself where the customer orders on account; where the customer pays first, the approved quote gets `checkoutUrl` - the customer pays there, or call cbx_shop_accept_quote again with a `payment_method_id` (it is not held a second time). When they decline, nothing is ordered. Nothing is ordered before that. The store and the customer were e-mailed. Tell the customer it was submitted and waits for the store\'s approval; do not submit it again. cbx_shop_get_quote shows `storeApproval.status` - "pending", then "approved" (with `orderId`, or `checkoutUrl` where the customer pays first), or "declined" with the store\'s `note`.',
 			);
 		}
 
@@ -925,19 +927,42 @@ class ConfigboxStorefrontCommerceHelper {
 			throw new KenedoValidationException('decision is "approve" or "decline".');
 		}
 
+		$notFound = 'There is no quote with ID '.$quoteId.' for this customer. See cbx_shop_list_approvals.';
+
+		// Only a quote this customer can see is answered at all - not even "already decided" for another's.
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `id` FROM `#__cbx_quote` WHERE `id` = ".$quoteId." AND ".Commerce2QuoteService::visibilityCondition((int) $partyId, '', 'quote'));
+		if (!$db->loadResult()) {
+			throw new Exception($notFound);
+		}
+
+		// Through the approvals model like the customer area's approvals page: its lock and its pending
+		// check, then Mandate::decide() with this customer's mandate and the connection's.
 		try {
-			$orderId = ConfigboxCommerce2Mandate::decide($quoteId, $partyId, ($decision === 'approve'), isset($args['note']) ? (string) $args['note'] : '', true);
+			$result = ConfigboxApprovals::decideAsAuthorisedCaller(ConfigboxApprovals::TYPE_COMPANY_ORDER, $quoteId, ($decision === 'approve'), isset($args['note']) ? (string) $args['note'] : '', array('party_id' => (int) $partyId, 'via_connection' => true));
+			$orderId = (int) $result['orderId'];
 		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
 			// Approved on the customer's side; now the store looks at it.
 			return array('approved' => true) + self::awaitingApproval($quoteId, $e);
 		}
 		catch (KenedoNotFoundException $e) {
-			throw new Exception('There is no quote with ID '.$quoteId.' for this customer. See cbx_shop_list_approvals.');
+			throw new Exception($notFound);
 		}
 
 		if ($decision === 'decline') {
 			return array('approved' => false, 'ordered' => false, 'quote' => self::projectQuoteForBuyer($quoteId));
+		}
+
+		// The one who asked pays first: approved, no order yet - it is checked out and paid like any quote
+		if (!$orderId) {
+			return array(
+				'approved'    => true,
+				'ordered'     => false,
+				'quote'       => self::projectQuoteForBuyer($quoteId),
+				'checkoutUrl' => self::absoluteUrl(Commerce2QuoteService::checkoutLink($quoteId)),
+				'next'        => 'APPROVED, NOT ORDERED YET. The person who asked for it pays before the order exists: they check the quote out at `checkoutUrl` (or cbx_shop_accept_quote with a payment method). The approval counts there; nothing needs approving again.',
+			);
 		}
 
 		$order = self::projectOrder($orderId);
@@ -1136,27 +1161,44 @@ class ConfigboxStorefrontCommerceHelper {
 			JOIN `#__cbx_party` AS p ON p.`id` = a.`party_id`
 			WHERE a.`party_id` IN (".implode(',', $partyIds).")
 			ORDER BY a.`party_id`, a.`label`, a.`id`");
-		$rows = $db->loadObjectList();
 
-		$out = array();
+		return array_map(function($row) { return static::projectAddress($row); }, $db->loadObjectList() ?: array());
+	}
 
-		foreach ($rows ? $rows : array() as $row) {
-			$out[] = array(
-				'addressId'         => (int) $row->id,
-				'label'             => (string) $row->label,
-				'recipientName'     => (string) $row->recipient_name,
-				'organization'      => (string) $row->organization,
-				'line1'             => (string) $row->line1,
-				'line2'             => (string) $row->line2,
-				'postalCode'        => (string) $row->postal_code,
-				'city'              => (string) $row->city,
-				'countryCode'       => (string) $row->country_code,
-				'isDefaultBilling'  => ((int) $row->default_billing_address_id === (int) $row->id),
-				'isDefaultShipping' => ((int) $row->default_shipping_address_id === (int) $row->id),
-			);
-		}
+	/**
+	 * The addresses a person may order or ask for a quote with, as projectAddresses() answers them, each with
+	 * isCompanyAddress: their own first, then their company's (which they use but do not change).
+	 *
+	 * @param int $partyId
+	 * @return array[]
+	 */
+	public static function projectUsableAddresses($partyId) {
 
-		return $out;
+		return array_map(function($address) {
+			return static::projectAddress($address) + array('isCompanyAddress' => (bool) $address->is_company_address);
+		}, KenedoModel::getModel('ConfigboxModelAddress')->getUsableAddresses($partyId));
+	}
+
+	/**
+	 * @param object $row a cbx_address row with its owner's default_billing_address_id and default_shipping_address_id
+	 * @return array
+	 */
+	protected static function projectAddress($row) {
+
+		return array(
+			'addressId'         => (int) $row->id,
+			'label'             => (string) $row->label,
+			'recipientName'     => (string) $row->recipient_name,
+			'organization'      => (string) $row->organization,
+			'line1'             => (string) $row->line1,
+			'line2'             => (string) $row->line2,
+			'postalCode'        => (string) $row->postal_code,
+			'city'              => (string) $row->city,
+			'countryCode'       => (string) $row->country_code,
+			'phone'             => (string) $row->phone,
+			'isDefaultBilling'  => ((int) $row->default_billing_address_id === (int) $row->id),
+			'isDefaultShipping' => ((int) $row->default_shipping_address_id === (int) $row->id),
+		);
 	}
 
 	/**
@@ -1167,8 +1209,10 @@ class ConfigboxStorefrontCommerceHelper {
 	 *
 	 * @param int   $partyId
 	 * @param array $fields    recipient_name, organization, line1, line2, postal_code, city, country_code,
-	 *                         subdivision_code (the state or province, ISO 3166-2), tax_id, label - and
-	 *                         county_id (a county of the store's list; 0 or '' takes it off again)
+	 *                         subdivision_code (the state or province, ISO 3166-2), phone, email, tax_id, label - and
+	 *                         county_id (a county of the store's list; 0 or '' takes it off again) - and
+	 *                         store_fields (name => value, the store's own fields as
+	 *                         ConfigboxAddressStoreFields::getFromRequest() answers; one left out stays as it is)
 	 * @param int   $addressId 0 to add
 	 * @return int the address id
 	 * @throws KenedoValidationException
@@ -1205,9 +1249,17 @@ class ConfigboxStorefrontCommerceHelper {
 
 		}
 
-		foreach (array('label', 'recipient_name', 'organization', 'line1', 'line2', 'postal_code', 'city', 'country_code', 'subdivision_code', 'tax_id') as $key) {
+		foreach (array('label', 'recipient_name', 'organization', 'line1', 'line2', 'postal_code', 'city', 'country_code', 'subdivision_code', 'phone', 'email', 'tax_id') as $key) {
 			if (array_key_exists($key, $fields)) {
 				$data->$key = trim((string) $fields[$key]);
+			}
+		}
+
+		if (!empty($fields['store_fields']) && is_array($fields['store_fields'])) {
+			foreach (array_keys($model->getStoreProperties()) as $key) {
+				if (array_key_exists($key, $fields['store_fields'])) {
+					$data->$key = $fields['store_fields'][$key];
+				}
 			}
 		}
 
@@ -1463,7 +1515,8 @@ class ConfigboxStorefrontCommerceHelper {
 	 *
 	 * The fields post address_postal_code, address_city, address_country_id, address_state_id,
 	 * address_county_id and address_city_id; resolveAddressPlace() turns the ids into what the
-	 * address keeps. Markup: views/commerce2partner/tmpl/address_place.php.
+	 * address keeps. Markup: the part address_place.php of the view commerce2partner - a store's own copy in
+	 * data/customization/templates/commerce2partner/ is used instead (KenedoView::findPartPath()).
 	 *
 	 * Postal code, state and county show and are marked as needed as Customer fields' "Account"
 	 * column says (getAccountFieldModes()); city and country are always there.
@@ -1477,7 +1530,7 @@ class ConfigboxStorefrontCommerceHelper {
 	public static function renderAddressPlaceFields(array $place, $postalCode, $city, array $modes) {
 		$modes += array('postal_code' => 'optional', 'city' => 'optional', 'country_code' => 'optional', 'state' => 'optional', 'county' => 'optional');
 		ob_start();
-		include KenedoPlatform::p()->getComponentDir('com_configbox').'/views/commerce2partner/tmpl/address_place.php';
+		include KenedoView::findPartPath('com_configbox', 'commerce2partner', 'address_place');
 		return ob_get_clean();
 	}
 
@@ -1486,7 +1539,8 @@ class ConfigboxStorefrontCommerceHelper {
 	 * a number waiting next to a tab's name. Fits any width - the tabs that do not fit go into a "More"
 	 * menu, and on a phone one button names the current tab and opens the list of all
 	 * (configbox/storefrontarea::initTabsEach); without script the row scrolls sideways.
-	 * Markup: views/commerce2partner/tmpl/tabs.php.
+	 * Markup: the part tabs.php of the view commerce2partner - a store's own copy in
+	 * data/customization/templates/commerce2partner/ is used instead (KenedoView::findPartPath()).
 	 *
 	 * @param string[] $tabs   key => label, in order
 	 * @param string[] $urls   key => URL (already routed)
@@ -1500,8 +1554,167 @@ class ConfigboxStorefrontCommerceHelper {
 		$instance++;
 		$id = 'c2p-tabs-'.$instance;
 		ob_start();
-		include KenedoPlatform::p()->getComponentDir('com_configbox').'/views/commerce2partner/tmpl/tabs.php';
+		include KenedoView::findPartPath('com_configbox', 'commerce2partner', 'tabs');
 		return ob_get_clean();
+	}
+
+	/**
+	 * What a quote's status is called on the storefront (its page, the lists of both areas) - in the
+	 * words of who buys. The back office keeps its own names (ConfigboxCommerceEnums::quoteStatus()).
+	 * Only the store declines a quote (Commerce2QuoteService::decline()); a colleague who declines an
+	 * order's approval leaves the quote open.
+	 *
+	 * @return string[] status => name; `draft` and `sent` as if they could be accepted (see getQuoteState())
+	 */
+	public static function getQuoteStatusNames() {
+
+		$names = ConfigboxCommerceEnums::quoteStatus();
+
+		$names['draft'] = KText::_('COMMERCE2_QUOTE_STATE_READY', 'Ready to accept');
+		$names['sent'] = $names['draft'];
+		$names['converted'] = KText::_('COMMERCE2_QUOTE_STATE_ORDERED', 'Ordered');
+		$names['declined'] = KText::_('COMMERCE2_QUOTE_STATE_DECLINED', 'Declined by us');
+
+		return $names;
+	}
+
+	/**
+	 * Where a quote stands for the person looking at it: the name of its status and how its badge looks.
+	 * A quote that is neither ordered nor over is "Ready to accept" only where this person can accept it
+	 * now; otherwise it is "Open" - it waits for an approval, it is above what this person may order
+	 * alone, the company gets quotes only, or it is a sales partner's own draft, which still takes items.
+	 *
+	 * @param object $quote   A quote's row
+	 * @param int    $partyId The person looking at it
+	 * @return array{label: string, badge: string} badge: the cb-badge's extra class (storefront.css) -
+	 *               filled for one that can be accepted, quiet for one that is over, '' outlined
+	 */
+	public static function getQuoteState($quote, $partyId) {
+
+		$status = (string) $quote->status;
+		$names = self::getQuoteStatusNames();
+		$label = isset($names[$status]) ? $names[$status] : $status;
+
+		if (!in_array($status, array('draft', 'sent'), true)) {
+			return array('label' => $label, 'badge' => in_array($status, array('declined', 'expired', 'converted'), true) ? 'cb-badge-quiet' : '');
+		}
+
+		$partner = ($status === 'draft' && !empty($quote->sales_partner_id)) ? ConfigboxCommerce2Partner::getApprovedPartnerForParty($partyId) : null;
+		$isOwnDraft = ($partner && (int) $partner->id === (int) $quote->sales_partner_id);
+
+		$isReady = !$isOwnDraft
+			&& !self::waitsForApproval($quote)
+			&& Commerce2QuoteService::getAcceptBlocker($quote) === ''
+			&& ConfigboxCommerce2Partner::mayPlaceOrders($partyId)
+			&& ConfigboxCommerce2Mandate::getExcess($partyId, (float) $quote->total_net) === null;
+
+		return $isReady
+			? array('label' => $label, 'badge' => 'cb-badge-strong')
+			: array('label' => KText::_('COMMERCE2_QUOTE_STATE_OPEN', 'Open'), 'badge' => '');
+	}
+
+	/**
+	 * The statuses a list of quotes can be narrowed to. One entry stands for every quote that is neither
+	 * ordered nor over: whether one of them reads "Ready to accept" or "Open" depends on who looks at it
+	 * (getQuoteState()), and "Open" is true for all of them.
+	 *
+	 * @return string[] status => name, `draft` for `draft` and `sent` (see getQuoteStatusSql())
+	 */
+	public static function getQuoteStatusFilter() {
+
+		$names = self::getQuoteStatusNames();
+		$names['draft'] = KText::_('COMMERCE2_QUOTE_STATE_OPEN', 'Open');
+		unset($names['sent']);
+
+		return $names;
+	}
+
+	/**
+	 * @param string $status The status a list is narrowed to (a key of getQuoteStatusFilter(), or `sent`)
+	 * @param string $alias  The quote table's alias, with its dot
+	 * @return string '' or ' AND …'
+	 */
+	public static function getQuoteStatusSql($status, $alias) {
+
+		if (in_array($status, array('draft', 'sent'), true)) {
+			return " AND ".$alias."`status` IN ('draft', 'sent')";
+		}
+
+		return isset(self::getQuoteStatusFilter()[$status]) ? " AND ".$alias."`status` = '".KenedoPlatform::getDb()->getEscaped($status)."'" : '';
+	}
+
+	/**
+	 * The badge of an order's status: filled while the store works on it, quiet once it is over.
+	 *
+	 * @param string $status
+	 * @return string The badge's extra class (storefront.css), '' for the outlined one
+	 */
+	public static function getOrderBadgeClass($status) {
+
+		if (in_array($status, array('confirmed', 'shipped'), true)) {
+			return 'cb-badge-strong';
+		}
+
+		return in_array($status, array('completed', 'cancelled'), true) ? 'cb-badge-quiet' : '';
+	}
+
+	/**
+	 * The checkout a quote in a list offers: "Accept and check out", or "Continue to checkout" once its checkout was
+	 * started, with the days left to order it - only for a quote this person may accept now (not ordered, prices
+	 * released, not expired, no approval pending, the person may order; where the host runs checkout, none).
+	 *
+	 * @param object $quote   A quote's row
+	 * @param int    $partyId The reader
+	 * @return array|null {url, label, daysLeft} or null
+	 */
+	public static function getQuoteCheckout($quote, $partyId) {
+
+		if (ConfigboxCommerce2Settings::hostOwnsCheckout() || !empty($quote->converted_order_id)) {
+			return null;
+		}
+		if (isset($quote->approval_status) && (string) $quote->approval_status === ConfigboxCommerce2Mandate::APPROVAL_PENDING) {
+			return null;
+		}
+		if (Commerce2QuoteService::getAcceptBlocker($quote) !== '' || !ConfigboxCommerce2Partner::mayPlaceOrders((int) $partyId)) {
+			return null;
+		}
+
+		return array(
+			'url'      => KLink::getRoute(Commerce2QuoteService::checkoutLink((int) $quote->id), false),
+			'label'    => Commerce2QuoteService::checkoutStarted((int) $quote->id)
+				? KText::_('COMMERCE2_QUOTE_CONTINUE_CHECKOUT', 'Continue to checkout')
+				: KText::_('COMMERCE2_QUOTE_ACCEPT_CHECK_OUT', 'Accept and check out'),
+			'daysLeft' => Commerce2QuoteService::daysLeftText($quote),
+		);
+	}
+
+	/**
+	 * Until when a quote in a list can be accepted - said only where that counts: a quote that is
+	 * ordered, declined, sent back or not priced yet has no date to keep in mind.
+	 *
+	 * @param object $quote A quote's row
+	 * @return string The date, '—' without one
+	 */
+	public static function getValidUntilText($quote) {
+
+		$date = in_array($quote->status, array('draft', 'sent', 'expired'), true) ? Commerce2QuoteService::validUntilDate($quote) : '';
+
+		return ($date !== '') ? KenedoTimeHelper::getFormattedOnly($date, 'date') : '—';
+	}
+
+	/**
+	 * Whether somebody accepted the quote and its order waits for an approval - of the buyer's company,
+	 * or of the store (an AI agent's order). Its status is still the open quote's, so whoever shows the
+	 * status says this beside it.
+	 *
+	 * @param object $quote A quote's row
+	 * @return bool
+	 */
+	public static function waitsForApproval($quote) {
+
+		return $quote->status !== 'converted'
+			&& ($quote->approval_status === ConfigboxCommerce2Mandate::APPROVAL_PENDING
+				|| $quote->store_approval_status === ConfigboxAgentAccess::STORE_PENDING);
 	}
 
 	/**
@@ -1594,7 +1807,7 @@ class ConfigboxStorefrontCommerceHelper {
 			$issues[] = array(
 				'field'   => $field,
 				'label'   => isset($labels[$field]) ? $labels[$field] : $field,
-				'message' => KText::_('COMMERCE2_FIELD_ISSUE_REQUIRED', 'Please fill in this field.'),
+				'message' => KText::_('COMMERCE2_FIELD_ISSUE_REQUIRED', 'Fill in this field.'),
 			);
 		}
 
@@ -1691,12 +1904,51 @@ class ConfigboxStorefrontCommerceHelper {
 	// ================================================================================================
 
 	/**
+	 * What requestQuote() would refuse whatever else the call says: a customer who may not ask for quotes, a
+	 * customer or an address that is not theirs. Only reads, so it can run before the agent is asked for
+	 * feedback (ConfigboxStorefrontMcpHelper). requestQuote() checks all of it again.
+	 *
+	 * @param int   $cbUserId
+	 * @param array $args The quote request's arguments
+	 * @throws KenedoValidationException with the same words as the request itself
+	 */
+	public static function checkQuoteRequest($cbUserId, array $args) {
+
+		$partyId = (int) ConfigboxCommerce2Party::getPartyIdForCbUser((int) $cbUserId);
+
+		// No account: run() says so
+		if ($partyId === 0) {
+			return;
+		}
+
+		$quoteBlocker = ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker((int) $cbUserId);
+
+		if ($quoteBlocker !== '') {
+			throw new KenedoValidationException($quoteBlocker);
+		}
+
+		$customerId = self::resolveCustomer($partyId, $args);
+
+		foreach (array('billing_address_id', 'shipping_address_id') as $argName) {
+			if (!empty($args[$argName])) {
+				Commerce2QuoteService::usableAddressId((int) $args[$argName], $partyId, $customerId);
+			}
+		}
+	}
+
+	/**
 	 * @param int   $partyId
 	 * @param int   $cbUserId
 	 * @param array $args
 	 * @return array
 	 */
 	protected static function requestQuote($partyId, $cbUserId, array $args) {
+
+		// The customer group's "Enable Quotation Request" holds for an assistant as in the shop.
+		$quoteBlocker = ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker((int) $cbUserId);
+		if ($quoteBlocker !== '') {
+			throw new KenedoValidationException($quoteBlocker);
+		}
 
 		$customerId = self::resolveCustomer($partyId, $args);
 
@@ -1718,8 +1970,8 @@ class ConfigboxStorefrontCommerceHelper {
 			'cartId'            => $cartId,
 			'authorPartyId'     => $partyId,
 			'customerPartyId'   => $customerId,
-			'billingAddressId'  => self::addressOrDefault($args, 'billing_address_id', $customerId, 'default_billing_address_id'),
-			'shippingAddressId' => self::addressOrDefault($args, 'shipping_address_id', $customerId, 'default_shipping_address_id'),
+			'billingAddressId'  => self::addressOrDefault($args, 'billing_address_id', $customerId, $partyId),
+			'shippingAddressId' => self::addressOrDefault($args, 'shipping_address_id', $customerId, $partyId),
 			'customerReference' => isset($args['customer_reference']) ? $args['customer_reference'] : null,
 			'buyerNote'         => isset($args['note']) ? $args['note'] : null,
 			'costCenter'        => isset($args['cost_center']) ? $args['cost_center'] : null,
@@ -1804,12 +2056,12 @@ class ConfigboxStorefrontCommerceHelper {
 	 * An address id the caller named, or the party's default when it named none.
 	 *
 	 * @param array  $args
-	 * @param string $argName
-	 * @param int    $ownerPartyId
-	 * @param string $defaultColumn
+	 * @param string $argName       billing_address_id | shipping_address_id
+	 * @param int    $ownerPartyId  the customer
+	 * @param int    $authorPartyId who makes the document
 	 * @return int|null
 	 */
-	protected static function addressOrDefault(array $args, $argName, $ownerPartyId, $defaultColumn) {
+	protected static function addressOrDefault(array $args, $argName, $ownerPartyId, $authorPartyId) {
 
 		if (!empty($args[$argName])) {
 			return (int) $args[$argName];
@@ -1817,8 +2069,8 @@ class ConfigboxStorefrontCommerceHelper {
 
 		// The same choice the tax shown before checkout is worked out for - with the first saved address
 		// where no default is set (the default one was removed), so the quote has the address its tax is for.
-		list($billingId, $shippingId) = Commerce2FreezeService::defaultAddressIds((int) $ownerPartyId);
-		$id = ($defaultColumn === 'default_billing_address_id') ? $billingId : $shippingId;
+		list($billingId, $shippingId) = Commerce2FreezeService::defaultAddressIds((int) $ownerPartyId, (int) $authorPartyId);
+		$id = ($argName === 'billing_address_id') ? $billingId : $shippingId;
 
 		return $id ? $id : null;
 	}
@@ -2078,6 +2330,11 @@ class ConfigboxStorefrontCommerceHelper {
 		if (self::getHostFacts()['ownsCheckout']) {
 			$quote['shippingNote'] = 'Shipping is not included: the shop adds its shipping charge to these totals when the quote is ordered.';
 		}
+		// Approved (by the company or the store) for a customer who pays first, or paid for once and not finished:
+		// where it is ordered - the customer pays there, or cbx_shop_accept_quote with a payment method
+		elseif (empty($quote['orderId']) && Commerce2QuoteService::checkoutStarted((int) $quoteId)) {
+			$quote['checkoutUrl'] = self::absoluteUrl(Commerce2QuoteService::checkoutLink((int) $quoteId));
+		}
 
 		return $quote;
 	}
@@ -2103,6 +2360,21 @@ class ConfigboxStorefrontCommerceHelper {
 				$costCenter = (isset($args['cost_center']) && trim((string) $args['cost_center']) !== '') ? (string) $args['cost_center'] : null;
 				Commerce2QuoteService::setBuyerDetails($quoteId, $partyId, $reference, $costCenter);
 			}
+
+			// The same rules as the shop's checkout of a quote: somebody who orders on account, or names a method that
+			// does not pay online, gets the order now. Anybody else pays first - the order exists once the payment went
+			// through: with a method that pays online the payment starts now (paymentUrl), without one the customer
+			// completes the quote's checkout themselves (checkoutUrl). The quote stays open until then.
+			// An agent platform's checkout (ACP, UCP - withCheckoutCart()) stays order-first: it pays the order it
+			// gets with the platform's credential, or hands the customer over itself.
+			$payFirst = !self::$checkoutCart && !ConfigboxCommerce2Settings::hostOwnsCheckout() && $quote && empty($quote->converted_order_id)
+				&& !ConfigboxBuyingOptions::ordersOnAccount($partyId, null)
+				&& (!$providerRow || ConfigboxCommerce2Provisional::paysOnline($providerRow));
+
+			if ($payFirst) {
+				return self::acceptPayingFirst($quoteId, $partyId, $providerRow);
+			}
+
 			$orderId = Commerce2QuoteService::accept($quoteId, $partyId);
 		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
@@ -2163,6 +2435,76 @@ class ConfigboxStorefrontCommerceHelper {
 		$order['payment'] = self::startPayment($orderId, $providerRow);
 
 		return $order;
+	}
+
+	/**
+	 * cbx_shop_accept_quote for a customer who pays before the order exists (acceptQuote()). The quote's checks run
+	 * as for any acceptance - above the customer's order limit, or where the store looks at what an assistant orders,
+	 * it waits for that approval as before. Then:
+	 *  - a method that pays online was named: a copy of the quote waits for its payment
+	 *    (Commerce2QuoteService::acceptForPayment()) and `payment.paymentUrl` is where the customer pays;
+	 *  - none was named: `checkoutUrl`, the quote's checkout, where the customer chooses addresses and pays.
+	 * Nothing is ordered yet either way (`ordered: false`); cbx_shop_get_quote shows `orderId` once it is.
+	 *
+	 * @param int         $quoteId
+	 * @param int         $partyId
+	 * @param object|null $providerRow A method that pays online, or null
+	 * @return array
+	 * @throws ConfigboxCommerce2ApprovalRequired|KenedoValidationException|KenedoNotFoundException
+	 */
+	protected static function acceptPayingFirst($quoteId, $partyId, $providerRow) {
+
+		$checkoutUrl = self::absoluteUrl(Commerce2QuoteService::checkoutLink($quoteId));
+
+		if (!$providerRow) {
+			$decided = Commerce2QuoteService::prepareCheckout($quoteId, $partyId);
+			if ($decided) {
+				$order = self::projectOrder((int) $decided);
+				$order['fromQuoteId'] = (int) $quoteId;
+				$order['payment'] = self::startPayment((int) $decided, null);
+				return $order;
+			}
+			return array(
+				'ordered'         => false,
+				'awaitingPayment' => true,
+				'quote'           => self::projectQuoteForBuyer($quoteId),
+				'checkoutUrl'     => $checkoutUrl,
+				'next'            => 'NOTHING IS ORDERED YET. This customer pays before the order exists. Give the customer `checkoutUrl`: they choose the addresses and pay there themselves, and the order is placed once the payment went through. The quote stays open (at its prices, until its validity date) until then; cbx_shop_get_quote shows `orderId` once it is ordered.',
+			);
+		}
+
+		$orderId = (int) Commerce2QuoteService::acceptForPayment($quoteId, $partyId);
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `awaiting_payment` FROM `#__cbx_order` WHERE `id` = ".$orderId);
+
+		// An approver's own acceptance decided it: that made the order
+		if ((int) $db->loadResult() !== 1) {
+			$order = self::projectOrder($orderId);
+			$order['fromQuoteId'] = (int) $quoteId;
+			$order['payment'] = self::startPayment($orderId, $providerRow);
+			return $order;
+		}
+
+		$payment = self::startPayment($orderId, $providerRow);
+		if (isset($payment['state']) && $payment['state'] === 'failed') {
+			$payment['next'] = 'The payment could not be started; nothing is ordered. Give the customer `checkoutUrl` to try again there.';
+		}
+		elseif (empty($payment['paymentUrl'])) {
+			// A payment settled out of sight (the provider confirms it to the store): the payment page waits for it
+			$payment['state'] = 'awaiting_customer';
+			$payment['paymentUrl'] = self::absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=bridge&order_id='.$orderId);
+			$payment['next'] = 'Give the customer paymentUrl: the payment page shows how the payment stands and leads to the order once it went through.';
+		}
+
+		return array(
+			'ordered'         => false,
+			'awaitingPayment' => true,
+			'quote'           => self::projectQuoteForBuyer($quoteId),
+			'checkoutUrl'     => $checkoutUrl,
+			'payment'         => $payment,
+			'next'            => 'NOTHING IS ORDERED YET. This customer pays before the order exists: give them `payment.paymentUrl`. The order is placed once the payment went through; if they cancel, nothing is ordered and the quote stays open (`checkoutUrl` continues it). cbx_shop_get_quote shows `orderId` once it is ordered.',
+		);
 	}
 
 	/**
@@ -2264,6 +2606,13 @@ class ConfigboxStorefrontCommerceHelper {
 			throw new KenedoValidationException('This store names its prices on request for this customer, so there is no price to order at yet. Use cbx_shop_request_quote; once the store has released the prices the quote can be accepted.');
 		}
 
+		// The rest of what the shop's checkout asks (ConfigboxCommerce2DirectOrder::getBlocker()): the customer
+		// group may check out. Whether a product in the cart hides its prices is asked once the cart is known.
+		$orderBlocker = ConfigboxCommerce2DirectOrder::getBlocker(null, (int) $partyId, (int) $cbUserId);
+		if ($orderBlocker !== '') {
+			throw new KenedoValidationException($orderBlocker.' Use cbx_shop_request_quote.');
+		}
+
 		Commerce2QuoteService::assertMayActFor($partyId, $customerId);
 
 		$orderBlocker = ConfigboxCommerce2Partner::getOrderBlocker($partyId);
@@ -2278,16 +2627,20 @@ class ConfigboxStorefrontCommerceHelper {
 			self::resolveCartId($cbUserId, $args);
 		}
 
-		$billingId = Commerce2QuoteService::usableAddressId(self::addressOrDefault($args, 'billing_address_id', $customerId, 'default_billing_address_id'), $partyId, $customerId);
+		$billingId = Commerce2QuoteService::usableAddressId(self::addressOrDefault($args, 'billing_address_id', $customerId, $partyId), $partyId, $customerId);
 
 		if (!$billingId) {
 			throw new KenedoValidationException('An order needs a billing address. Pass billing_address_id (cbx_shop_list_addresses), or add one with cbx_shop_save_address.');
 		}
 
-		$shippingId = Commerce2QuoteService::usableAddressId(self::addressOrDefault($args, 'shipping_address_id', $customerId, 'default_shipping_address_id'), $partyId, $customerId);
+		$shippingId = Commerce2QuoteService::usableAddressId(self::addressOrDefault($args, 'shipping_address_id', $customerId, $partyId), $partyId, $customerId);
 
 		$providerRow = self::resolvePaymentMethod($args);
 		$cartId = self::resolveCartId($cbUserId, $args);
+
+		if (ConfigboxCommerce2DirectOrder::positionsHidePrices($cartId)) {
+			throw new KenedoValidationException(ConfigboxCommerce2DirectOrder::getPricesOnRequestSentence().' Use cbx_shop_request_quote.');
+		}
 
 		// Somebody with a ceiling - their company's, or this connection's - orders through a quote: the
 		// cart is frozen first, and accepting it either places the order or parks it for an approver.
@@ -2385,8 +2738,6 @@ class ConfigboxStorefrontCommerceHelper {
 	 */
 	protected static function startPayment($orderId, $providerRow) {
 
-		$orderUrl = self::documentUrl('order', $orderId);
-
 		if (!$providerRow) {
 			return array(
 				'state' => 'unpaid',
@@ -2401,7 +2752,8 @@ class ConfigboxStorefrontCommerceHelper {
 		$result = Commerce2PaymentService::startPayment($providerRow, $order, array(
 			'returnUrl'  => self::paymentReturnUrl($orderId),
 			'webhookUrl' => self::paymentWebhookUrl(),
-			'cancelUrl'  => $orderUrl,
+			// The payment's cancel task: the ledger records the cancel, the customer lands on the order
+			'cancelUrl'  => self::absoluteUrl(ConfigboxCommerce2Provisional::cancelLink($order)),
 		));
 
 		$out = array('method' => (string) $providerRow->title);
@@ -2574,8 +2926,8 @@ class ConfigboxStorefrontCommerceHelper {
 			'customer'          => Commerce2QuoteService::projectParty((int) $order->customer_party_id),
 			'isForACustomer'    => ((int) $order->author_party_id !== (int) $order->customer_party_id || !empty($order->customer_undisclosed)),
 			'customerUndisclosed' => !empty($order->customer_undisclosed),
-			'billingAddress'    => Commerce2QuoteService::decode($order->billing_address_snapshot),
-			'shippingAddress'   => Commerce2QuoteService::decode($order->shipping_address_snapshot),
+			'billingAddress'    => ConfigboxAddressStoreFields::getPublicSnapshot($order->billing_address_snapshot),
+			'shippingAddress'   => ConfigboxAddressStoreFields::getPublicSnapshot($order->shipping_address_snapshot),
 			'fromQuoteId'       => !empty($order->origin_quote_id) ? (int) $order->origin_quote_id : null,
 			'lines'             => Commerce2QuoteService::projectLines('#__cbx_order_line', 'order_id', '#__cbx_order_line_config', (int) $order->id, true),
 			'totals'            => array(
@@ -2815,6 +3167,45 @@ class ConfigboxStorefrontCommerceHelper {
 	/** @return string The shared webhook endpoint of the Commerce 2 payment providers */
 	public static function paymentWebhookUrl() {
 		return self::absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=webhook&output_mode=view_only');
+	}
+
+	/**
+	 * How many rows a list shows: $pageSize, or what "Show more" asked for (show=50 ...). An address of the
+	 * Newer/Older paging that came before (page=3) shows as many as that page reached.
+	 *
+	 * @param int $pageSize
+	 * @return int
+	 */
+	public static function getShowCount($pageSize = 25) {
+		$show = KRequest::getInt('show', 0);
+		$page = KRequest::getInt('page', 0);
+		if ($show <= 0 && $page > 1) {
+			$show = $page * $pageSize;
+		}
+		return min(1000, max($pageSize, $show));
+	}
+
+	/**
+	 * What tmpl/list_paging.php reads (in both areas): how many there are, how many are shown, where "Show more"
+	 * leads. The keys of the Newer/Older paging before it stay filled for a template of a store's own.
+	 *
+	 * @param int    $total
+	 * @param int    $shown
+	 * @param string $urlMore '' where all are shown
+	 * @return array
+	 */
+	public static function makePaging($total, $shown, $urlMore) {
+		return array(
+			'total'       => (int) $total,
+			'shown'       => (int) $shown,
+			'urlMore'     => (string) $urlMore,
+			'page'        => 1,
+			'pages'       => 1,
+			'from'        => $shown ? 1 : 0,
+			'to'          => (int) $shown,
+			'urlPrevious' => '',
+			'urlNext'     => (string) $urlMore,
+		);
 	}
 
 	public static function absoluteUrl($url) {

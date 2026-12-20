@@ -103,10 +103,9 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 		// The chat advisor floats above the page, independent of the chosen page template. It
 		// renders HERE - the full-page path - and deliberately not in the view's display(), which
 		// also produces the fragment getPageHtml/switchPage inject into a page that already has
-		// the panel. Only when configured (data/store/private/settings/chatadvisor.json).
-		if (ConfigboxChatAdvisorHelper::isConfigured()) {
-			KenedoView::getView('ConfigboxViewChatadvisor')->setSurface('configurator')->renderView();
-		}
+		// the panel. Only when configured (data/store/private/settings/chatadvisor.json) - see
+		// ConfigboxChatAdvisorHelper::getPanelHtml(), which a platform without these controllers calls too.
+		echo ConfigboxChatAdvisorHelper::getPanelHtml('configurator');
 	}
 
 	function getPageHtml() {
@@ -210,6 +209,35 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 	}
 
 	/**
+	 * Which finish buttons apply to the person signed in now - asked by the configurator page after a sign-in
+	 * on it (configbox/commerce2quotedialog). Changes nothing; what a button leads to checks again.
+	 *
+	 * @request int cartPositionId The configuration on the page (its product's price switches count)
+	 * @response 200 for the buttons a host draws itself: mayOrder, mayQuote, needsLogin, blockedMessage
+	 *               (ConfigboxBuyingOptions::forProduct()); for ConfigBox's own: quote, cart (bool), message (where no quote can be asked for: what they can do instead)
+	 */
+	function getFinishOptions() {
+
+		$positionId = KRequest::getInt('cartPositionId');
+		$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
+		$position = ($positionId && $positionModel->userOwnsPosition($positionId)) ? $positionModel->getPosition($positionId) : null;
+		$productId = $position ? (int) $position->prod_id : 0;
+
+		$options = ConfigboxBuyingOptions::forConfigurator($productId);
+		$product = ConfigboxBuyingOptions::forProduct($productId);
+
+		ConfigboxApiResponse::ok(array(
+			'quote'   => (bool) $options['quote'],
+			'cart'    => (bool) $options['cart'],
+			'message' => $options['quote'] ? '' : ConfigboxBuyingOptions::getNoQuoteSentence($productId),
+			'mayOrder'       => (bool) $product->mayOrder,
+			'mayQuote'       => (bool) $product->mayQuote,
+			'needsLogin'     => (bool) $product->needsLogin,
+			'blockedMessage' => (string) $product->blockedMessage,
+		))->send();
+	}
+
+	/**
 	 * Takes in cartPositionId from request data and adds product to the cart.
 	 * Responds with object in JSON (success: true|false, redirectUrl to cart).
 	 * @throws Exception
@@ -283,7 +311,9 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 	 *
 	 * SECURITY. The task validates that the current user owns cartPositionId, and the model then
 	 * validates that the calculation belongs to that position's product — so a customer cannot read
-	 * an arbitrary calculation, nor evaluate one against a position that is not theirs.
+	 * an arbitrary calculation, nor evaluate one against a position that is not theirs. Where the
+	 * customer may not see the product's question prices, a calculation that gives one away is
+	 * refused with 403 PRICE_HIDDEN (ConfigboxCalculationPrices); all others answer as ever.
 	 *
 	 * @throws Exception
 	 */
@@ -312,6 +342,14 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 			$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
 			if ($positionModel->userOwnsPosition($positionId) == false) {
 				ConfigboxApiResponse::notFound('CART_POSITION_NOT_FOUND', KText::_('Cart position does not exist or does not belong to your user account.'))->send();
+				return;
+			}
+
+			// A price the page hides is not told here either, whichever calculation makes it up. Only for a
+			// calculation of this product; the model refuses any other.
+			$position = $positionModel->getPosition($positionId);
+			if ($position && ConfigboxCalculationPrices::mayShowResult($calculationId, (int) $position->prod_id) == false) {
+				ConfigboxApiResponse::forbidden('PRICE_HIDDEN', KText::_('CALCULATION_RESULT_IS_PRICE', 'This calculation is part of a price, and prices are not shown here.'))->send();
 				return;
 			}
 

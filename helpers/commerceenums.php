@@ -116,6 +116,26 @@ class ConfigboxCommerceEnums {
 		);
 	}
 
+	/**
+	 * cbx groups.quote_pricing_mode - how the quotes of a customer group get their prices: as the store
+	 * setting says, calculated at once, or named by the store. A sales partner's own pricing_mode comes first
+	 * (Commerce2QuoteService::pickPricingMode()).
+	 *
+	 * @return string[]
+	 */
+	public static function groupQuotePricingMode() {
+
+		$modes = array(
+			'auto'       => KText::_('GROUP_QUOTE_PRICING_AUTO', 'Automatic'),
+			'on_request' => KText::_('GROUP_QUOTE_PRICING_ON_REQUEST', 'On request'),
+		);
+		$store = Commerce2QuoteService::getStorePricingMode();
+
+		return array(
+			'inherit' => sprintf(KText::_('GROUP_QUOTE_PRICING_STORE', 'Use the store\'s setting (%s)'), $modes[$store]),
+		) + $modes;
+	}
+
 	// --- Address / tax ------------------------------------------------------------------------------
 
 	/** cbx_address.tax_id_type / cbx_party.tax_id_type — Stripe-style tax id types (extend as markets grow). */
@@ -156,6 +176,25 @@ class ConfigboxCommerceEnums {
 		);
 	}
 
+	/**
+	 * The badge colour of each quote status: amber = somebody at the store acts, blue = under way,
+	 * green = it went through, red = it ended without an order, grey = not out yet.
+	 *
+	 * @return string[] status => kind (KenedoViewHelper::getBadgeHtml())
+	 */
+	public static function quoteStatusBadges() {
+		return array(
+			'requested' => 'warning',
+			'draft'     => 'secondary',
+			'sent'      => 'primary',
+			'accepted'  => 'success',
+			'declined'  => 'danger',
+			'returned'  => 'warning',
+			'expired'   => 'danger',
+			'converted' => 'success',
+		);
+	}
+
 	/** cbx_order.status — the order/fulfilment lifecycle (payment is the separate `paid` flag). */
 	public static function orderStatus() {
 		return array(
@@ -164,6 +203,17 @@ class ConfigboxCommerceEnums {
 			'shipped'   => KText::_('COMMERCE2_ORDER_STATUS_SHIPPED'),
 			'completed' => KText::_('COMMERCE2_ORDER_STATUS_COMPLETED'),
 			'cancelled' => KText::_('COMMERCE2_ORDER_STATUS_CANCELLED'),
+		);
+	}
+
+	/** @return string[] status => kind, as quoteStatusBadges() */
+	public static function orderStatusBadges() {
+		return array(
+			'pending'   => 'warning',
+			'confirmed' => 'primary',
+			'shipped'   => 'primary',
+			'completed' => 'success',
+			'cancelled' => 'danger',
 		);
 	}
 

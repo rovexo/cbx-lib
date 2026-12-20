@@ -14,7 +14,12 @@ defined('CB_VALID_ENTRY') or die();
 
 		<?php if (!$this->menuInHostMenu) { ?>
 		<div class="cb-admin-menu-col col-sm-6 col-md-4 col-lg-3">
-			<div class="configbox-mainmenu">
+			<?php if ($this->menuInHostSidebar && $this->hostSidebarPlatform == 'wordpress') { ?>
+				<?php // Phones: the menu is folded behind this row, so that the page's content comes first (configbox/disclosure
+				      // opens and closes it; the script below closes it to begin with; wider screens do not show the row) ?>
+				<button type="button" class="cb-disclosure cb-admin-menu-toggle" aria-expanded="false" aria-controls="cb-admin-menu"><?php echo KText::_('ADMIN_MENU_PHONE_TOGGLE', 'CBX menu');?></button>
+			<?php } ?>
+			<div class="configbox-mainmenu" id="cb-admin-menu">
 				<?php KenedoView::getView('ConfigboxViewAdminmainmenu')->display();?>
 			</div>
 			<?php if ($this->menuInHostSidebar && $this->hostSidebarPlatform == 'wordpress') { ?>
@@ -24,6 +29,8 @@ defined('CB_VALID_ENTRY') or die();
 					// when the user collapses it (body.folded), and by itself up to 960px wide (auto-fold;
 					// below 783px it becomes an overlay). No menu fits there, so in those states the menu
 					// goes back into its column, and comes out again when the sidebar is wide again.
+					// On a phone (wp-admin's own limit, 782px) the column is a row above the page: the menu is closed
+					// there until somebody opens it, and closes again once a screen was chosen in it.
 					// Runs inline, before the content is painted: #adminmenu comes earlier in the page.
 					// Styles: css/hosts/wordpress-admin-sidebar.css.
 					(() => {
@@ -35,6 +42,12 @@ defined('CB_VALID_ENTRY') or die();
 							return;
 						}
 						const narrow = window.matchMedia('(max-width: 960px)');
+						const phone = window.matchMedia('(max-width: 782px)');
+						const toggle = column.querySelector('.cb-admin-menu-toggle');
+						const fold = (closed) => {
+							menu.hidden = closed;
+							toggle.setAttribute('aria-expanded', closed ? 'false' : 'true');
+						};
 						let placedInSidebar = null;
 						const place = () => {
 							const body = document.body.classList;
@@ -50,7 +63,14 @@ defined('CB_VALID_ENTRY') or die();
 							(inSidebar ? entry : column).appendChild(menu);
 						};
 						place();
+						fold(phone.matches);
 						narrow.addEventListener('change', place);
+						phone.addEventListener('change', () => fold(phone.matches));
+						menu.addEventListener('click', (event) => {
+							if (phone.matches && event.target.closest('a.ajax-target-link')) {
+								fold(true);
+							}
+						});
 						new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 					})();
 				</script>

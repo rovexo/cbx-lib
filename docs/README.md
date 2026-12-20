@@ -77,6 +77,7 @@ If you add a doc or a divergence, follow the same two rules.
 | `functional/com_configbox_calculation_authoring.md` | how admins build calculations (formula/code/matrix) |
 | `functional/com_configbox_rule_authoring.md` | how admins build conditional show/hide rules |
 | `functional/com_configbox_user_stories.md` | end-user (frontend) capabilities as user stories |
+| `functional/com_configbox_storefront_screens.md` | every storefront screen and its variants: what settings, customer group and visitor change |
 | `functional/com_configbox_evaluation.md` | the technical facts for evaluators: what CBX is, system requirements and ionCube, integration surfaces, commerce scope, operating, licensing |
 
 ### Technical — how the code works
@@ -117,7 +118,10 @@ documents and payments, accounts and storefront areas, engines, operations and t
 `customization/com_configbox_customization_overview.md` is the map and decision guide; the
 other docs each cover one extension point (views/templates, model fields, custom properties,
 controllers/models, rule conditions, observers, the back-office menu, payment connectors,
-assets/AMD, language overrides, custom CLI commands, system overrides). See `customization/README.md` for that track's
+assets/AMD, language overrides, custom CLI commands, system overrides).
+`customization/storefront/README.md` leads into designing a custom storefront: one page per screen
+and the user story flows. `customization/com_configbox_storefront_design.md` holds the storefront's
+design rules (tokens, component classes, re-branding) for people and AI design tools. See `customization/README.md` for that track's
 own index.
 
 ### CB4 migration — fixing customizations after the breaking changes
@@ -139,7 +143,7 @@ lookup; the per-domain playbooks carry worked conversions and decision procedure
   `platform/wordpress/com_configbox_wordpress_platform_guide.md` — for installation, what ships,
   storefront wiring, ACL and the CLI.
 - **Understand what CBX does:** `functional/com_configbox_configuration.md` →
-  `configurator_building` → `commerce_setup` → `operations` → `user_stories`.
+  `configurator_building` → `commerce_setup` → `operations` → `user_stories` → `storefront_screens`.
 - **Understand the code:** `technical/com_configbox_kenedo_mvc.md` → `kenedo_controller` →
   `kenedo_model` → `kenedo_view` → `configurator_questions` → the two engines → `migrations`.
 - **Extend a site:** `customization/com_configbox_customization_overview.md`, then the doc for
@@ -161,7 +165,7 @@ Magento 2 `cb-lib/`.
 | Question types (stock) and the fields rules/formulas read | `classes/question_types/`, `classes/ConfigboxQuestion.php`, `classes/ConfigboxQuestionField.php` |
 | Rule condition types (non-question sources; the question condition is generic) | `classes/rule_condition_types/` |
 | Calculation term types (non-question sources; the question term is generic) | `classes/calc_term_types/` |
-| Encoded engine bundles | `helpers/encoded/{13,14,15}/` (rules, calculation, configurator, addon, shapediver) |
+| Encoded engine bundles | `helpers/encoded/{13,14,15}/` (rules, calculation, configurator, addon) |
 | Migrations | `helpers/update.php`, `helpers/updates/`, `data/customization/updates/` |
 | Customization layer | `data/customization/` (Joomla; WordPress: `wp-content/plugins/configbox-customization/`, Magento 2: the `Rovexo_CbxCustomizations` module's `view/customizations/` — see `customization/com_configbox_customization_overview.md` §1.1) |
 | Frontend JS (AMD, no build step) | `assets/javascript/` |

@@ -53,8 +53,19 @@ that is no longer offered is set back to its default, so check each line before 
 ## For sales partners
 
 The same buttons are on your quotes in the partner area. Your quote page also shows whether it is a
-**Sales partner quote**, its dates and the shop's message, and offers two PDFs: **Quote for my
-company** and **Quote for my customer**.
+**Sales partner quote**, its dates and the shop's message, and offers two PDFs: **PDF for me** (the
+quote between you and the shop) and **PDF for customer** (your offer to your customer). While the quote
+is open, **Edit** next to the customer changes the customer's details or gives the quote to another of
+your customers - see below.
+
+**Changing the customer of a quote.** In the dialog behind **Edit**, choose who the quote is for: one of
+your customers, **A new customer**, or - where the shop allows it - **Without naming a customer**. A
+change to the name, e-mail, phone or VAT ID applies to that customer everywhere, not only to this
+quote. Another customer gives the quote their address. Where that customer is taxed differently -
+another country, or a VAT ID that makes the delivery VAT-free - the VAT and the totals of the quote are
+recalculated for them; the net prices, your own prices included, stay as they are, and the page says
+so after saving. While an approval of the quote is still pending, such a change waits until it is
+decided. Once the quote is accepted, declined or expired, its customer stays as it is.
 
 ## When a quote expires
 

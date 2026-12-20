@@ -10,7 +10,16 @@ defined('CB_VALID_ENTRY') or die();
 		<p class="commerce2-no-addresses"><?php echo KText::_('COMMERCE2_STORE_NO_ADDRESSES');?></p>
 	<?php } else { ?>
 		<ul class="commerce2-address-list">
-			<?php foreach ($this->addresses as $a) { ?>
+			<?php
+			$inCompanyGroup = false;
+			foreach ($this->addresses as $a) {
+				if ($a->is_company_address && !$inCompanyGroup) {
+					$inCompanyGroup = true;
+					?>
+					</ul>
+					<h2 class="commerce2-company-addresses-title"><?php echo KText::_('COMMERCE2_CUSTOMER_COMPANY_ADDRESSES_TITLE', 'Your company\'s addresses');?></h2>
+					<ul class="commerce2-address-list commerce2-company-address-list">
+				<?php } ?>
 				<li class="commerce2-address-item">
 					<strong><?php echo hsc($a->label ? $a->label : $a->recipient_name);?></strong><br />
 					<?php echo hsc($a->recipient_name);?><br />

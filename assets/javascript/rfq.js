@@ -1,73 +1,32 @@
+/* global define: false */
+
 /**
  * @module configbox/rfq
+ *
+ * The quotation request (views/rfq): the address, a comment, and Get Quote.
  */
-define(['cbj', 'configbox/customerform', 'configbox/server'], function(cbj, customerForm, server) {
+define(['cbj', 'configbox/customerformpage'], function(cbj, customerFormPage) {
 
-    "use strict";
+	"use strict";
 
-    /**
-     * @exports configbox/rfq
-     */
-    var module = {
+	/**
+	 * @exports configbox/rfq
+	 */
+	const module = {
 
-        initRfqPage: function() {
+		initRfqPage: function() {
+			cbj(document).on('click', '.view-rfq .trigger-request-quotation', module.onQuoteRequested);
+		},
 
-            cbj(document).on('click', '.view-rfq .trigger-request-quotation', module.onQuoteRequested);
+		onQuoteRequested: function() {
+			const view = this.closest('.view-rfq');
+			customerFormPage.submit(this, view, 'rfq', 'processQuotationRequest', {
+				comment: view.querySelector('#comment')?.value ?? '',
+			});
+		}
 
-        },
+	};
 
-        onQuoteRequested: function() {
-
-            var button = cbj(this);
-
-            // Deal with multiple clicks
-            if (button.hasClass('processing')) {
-                return;
-            }
-
-            // Add the spinner to the button
-            button.addClass('processing');
-
-            // Get the form data
-            var requestData = customerForm.getCustomerFormData();
-
-            requestData.cartId = button.closest('.view-rfq').data('cart-id');
-            requestData.comment = button.closest('.view-rfq').find('#comment').val();
-
-            server.makeRequest('rfq', 'processQuotationRequest', requestData)
-
-                .always(function() {
-                    button.removeClass('processing');
-                })
-
-                .done(function(response) {
-
-                    if (response.success === false) {
-
-                        if (typeof(response.validationIssues) != 'undefined' && response.validationIssues.length) {
-                            customerForm.displayValidationIssues(response.validationIssues);
-                            return;
-                        }
-                        else {
-                            window.alert(response.errors.join("\n"));
-                            return;
-                        }
-
-                    }
-
-                    // Remove any validation issues
-                    customerForm.removeValidationIssues();
-
-                    if (response.redirectUrl) {
-                        window.location.href = response.redirectUrl;
-                    }
-
-                });
-
-        }
-
-    };
-
-    return module;
+	return module;
 
 });

@@ -25,7 +25,9 @@ Alongside orders you manage **customer records** and moderate **reviews**.
 2. **[Issue invoices](issue-invoices.md)** — when invoices are made, numbering, payment term,
    and what the invoice PDF says.
 3. **[Set up the order emails](set-up-order-emails.md)** — the status-triggered templates and
-   their placeholders.
+   their placeholders (stores without Commerce).
+   **[Order e-mails with Commerce](send-commerce-order-emails.md)** — what a Commerce store sends about each order,
+   switching the e-mails, your own texts, and Send again.
 4. **[Manage customers](manage-customers.md)** — addresses, VAT numbers, group membership,
    guest accounts.
 5. **[Moderate reviews](moderate-reviews.md)** — the approval queue for product reviews.

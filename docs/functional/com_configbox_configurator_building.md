@@ -73,11 +73,10 @@ The root entity of a configurable product. Organized into sections:
   not buyable; returns "gone").
 
 ### Visualization
-- **Visualization type** — how the configured product is previewed: none, **composite image** (2D
-  layered images), or **ShapeDiver** (3D). Affects which visualization the configurator shows and
+- **Visualization type** — how the configured product is previewed: none or **composite image** (2D
+  layered images). Affects which visualization the configurator shows and
   which per-answer visualization fields are relevant.
 - **Base image** — the bottom layer for 2D composite visualization.
-- **ShapeDiver Model** — the 3D model binding (when ShapeDiver is chosen).
 
 ### Base price (regular) and Base price (recurring)
 Two parallel pricing sections — one for one-off **regular** pricing, one for **recurring**
@@ -105,6 +104,10 @@ Two parallel pricing sections — one for one-off **regular** pricing, one for *
 
 ### Display in product lists
 - **Show buy button** / **Show product details button** — which CTAs appear on the product-list tile.
+- **Offer to buy it as shown, without configuring** — for a product with a configurator whose buy button is
+  on: whether Buy stands beside Configure when the preset answers already make a complete configuration
+  (default yes). Off, the customer always goes through the configurator, and the list need not check the
+  preset answers. A "from" price of a product without a base price is still worked out from them.
 - **Enable Reviews** — whether reviews/ratings show for this product (can use defaults or an external
   source).
 - **External Review ID** — an identifier when reviews come from an external system.
@@ -201,10 +204,6 @@ alone. This is where the question's answers live.
   deselect/replace).
 - **Behavior on changes** — how changes are handled (silent vs. confirm).
 
-### Visualization
-- **Controls a ShapeDiver parameter?** + **ShapeDiver parameter** — bind this question to a 3D model
-  parameter. Affects the 3D preview.
-
 ### Calculations
 - **Price Calculation** (`calcmodel`) — a calculation that contributes this question's price.
 - **Price Multiplicator** — a factor applied to the question's price result.
@@ -279,7 +278,6 @@ visualization layer and its ordering. Edited inline from the question's **Answer
 ### Visualization
 - **Visualization Image** — the layer image shown when this answer is selected (2D composite).
 - **Visualization Stacking Order** — the z-order of that layer, deciding which images sit on top.
-- **ShapeDiver choice value** — the value passed to the 3D model when this answer is chosen.
 
 ### Custom answer fields
 - **Answer custom fields** — free-form answer attributes (labels from global Configuration).
@@ -329,8 +327,7 @@ A **collection of products** the storefront can display.
    static Option prices); set base prices on the product.
 6. **Add logic** — attach Rules to questions/answers for conditional show/hide and configure
    activation/inconsistency behavior.
-7. **Wire visualization** — set base image + per-answer layer images & stacking (2D), or bind
-   questions/answers to ShapeDiver parameters (3D).
+7. **Wire visualization** — set base image + per-answer layer images & stacking (2D).
 8. **Merchandise** — add Detail Panes, place the product into product lists, enable reviews.
 
 The same workflow as a pipeline:
@@ -357,9 +354,9 @@ flowchart TD
   presentation config.
 - **Custom fields are fixed slots** (product 6, question 4+2, assignment 4, option 6). They're the
   flexible-attributes mechanism; a refactor likely replaces them with typed custom attributes.
-- **Visualization is two parallel systems** (2D image-layer stacking vs. ShapeDiver 3D) selected per
-  product; the per-answer fields differ accordingly. Worth modeling as pluggable visualization
-  strategies.
+- **Visualization is one system** (2D image-layer stacking) switched on per product; the 3D
+  ShapeDiver alternative was removed in 3.8.372. A new kind would be worth modeling as a pluggable
+  visualization strategy.
 - **The question type drives which fields are relevant** (`appliesWhen`). Functionally each question
   type is a small sub-form; a refactor could make question types first-class plugins (they already are,
   technically — see the rule/calc extension pattern).

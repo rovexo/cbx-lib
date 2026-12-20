@@ -45,8 +45,8 @@ class ConfigboxUpdateHelper {
 
 	/**
 	 * True when there is update work to do: a fresh install, or unprocessed core/customization update
-	 * scripts. Cheap (a few sysvar reads and directory scans, no locking) - this is the every-request
-	 * fast path. The DB lock below is only ever taken when this returns true, so the lock costs nothing
+	 * scripts. Cheap (a few sysvar reads and the remembered script lists, no locking) - this is the
+	 * every-request fast path. The DB lock below is only ever taken when this returns true, so the lock costs nothing
 	 * on the countless requests where the install is simply up to date.
 	 */
 	protected static function updatesArePending() {
@@ -381,9 +381,8 @@ class ConfigboxUpdateHelper {
 		$pendingCustom = self::getUnprocessedUpdateScripts($customDir, 'latest_customization_update_version');
 
 		// Newest shipped core script - what 'installed_version' should equal once everything has run.
-		$coreFiles = KenedoFileHelper::getFiles($regularDir, '.php$', false, true);
-		usort($coreFiles, 'version_compare');
-		$latestAvailable = $coreFiles ? basename(end($coreFiles), '.php') : null;
+		$coreVersions = self::getUpdateScriptVersions($regularDir);
+		$latestAvailable = $coreVersions ? end($coreVersions) : null;
 
 		return array(
 			'installed_version'					=> ConfigboxSystemVars::getVar('latest_update_version'),
@@ -483,20 +482,75 @@ class ConfigboxUpdateHelper {
 			$lastestInstalledVersion = '0.0.0';
 		}
 
-		// Get all update files and sort by version
-		$updateFiles = KenedoFileHelper::getFiles($pathUpdateFilesDir, '.php$', false, true);
-		usort($updateFiles, 'version_compare');
-
-		// Collect the files that haven't run yet
+		// Collect the files that haven't run yet, oldest first
 		$filesToProcess = [];
-		foreach ($updateFiles as $updateFile) {
-			$version = basename($updateFile,'.php');
+		foreach (self::getUpdateScriptVersions($pathUpdateFilesDir) as $version) {
 			if (version_compare($version, $lastestInstalledVersion,'gt') === true) {
-				$filesToProcess[] = $updateFile;
+				$filesToProcess[] = $pathUpdateFilesDir.'/'.$version.'.php';
 			}
 		}
 
 		return $filesToProcess;
+
+	}
+
+	/**
+	 * The versions of the update scripts in a folder, oldest first. Every request asks for them, so the list is
+	 * remembered in the cache together with the folder's stamp and read again as soon as that differs.
+	 *
+	 * Only the LIST is remembered, never whether something is pending: that is compared with the installed
+	 * version each time. A cache that is cold, purged or cannot be used costs a scan and nothing else.
+	 *
+	 * @param string $dir
+	 * @return string[] e.g. ['3.8.1', '3.8.2']
+	 */
+	protected static function getUpdateScriptVersions($dir) {
+
+		clearstatcache(true, $dir);
+
+		if (!is_dir($dir)) {
+			return array();
+		}
+
+		// Adding, removing or renaming a file changes the folder's times. The change time (ctime) and the inode
+		// are in the stamp because an upload may set the modification time back to the archive's and a
+		// deployment may swap the whole folder; the version, because Windows has neither of the two. Taken before
+		// the scan: what arrives meanwhile makes it differ.
+		$stat = stat($dir);
+		$stamp = $stat['mtime'].'.'.$stat['ctime'].'.'.$stat['ino'].'.'.KenedoPlatform::p()->getApplicationVersion();
+
+		$key = 'updateScripts_'.md5($dir);
+
+		try {
+			$remembered = ConfigboxCacheHelper::getFromCache($key);
+			if (is_array($remembered) && isset($remembered['stamp'], $remembered['versions']) && $remembered['stamp'] === $stamp) {
+				return $remembered['versions'];
+			}
+		}
+		catch (Throwable $e) {
+			// Unreadable: scan.
+		}
+
+		$versions = array_map(function($file) { return basename($file, '.php'); }, KenedoFileHelper::getFiles($dir, '.php$'));
+		usort($versions, 'version_compare');
+
+		// Folder times have whole seconds: a script that arrives in the very second of this scan leaves the stamp as
+		// it is. So a folder that has only just changed is not remembered yet (the margin allows for a file server
+		// whose clock differs).
+		$settled = (time() - max($stat['mtime'], $stat['ctime'])) > 10;
+		$cacheDir = KenedoPlatform::p()->getDirCache();
+
+		if ($settled && is_writable(is_dir($cacheDir.'/configbox') ? $cacheDir.'/configbox' : $cacheDir)) {
+			try {
+				$remember = array('stamp' => $stamp, 'versions' => $versions);
+				ConfigboxCacheHelper::writeToCache($key, $remember);
+			}
+			catch (Throwable $e) {
+				// The next request scans again; writeToCache() has logged why.
+			}
+		}
+
+		return $versions;
 
 	}
 
@@ -757,6 +811,31 @@ class ConfigboxUpdateHelper {
 		else {
 			return true;
 		}
+
+	}
+
+	/**
+	 * Whether the place tax rates tell an empty field (NULL) from an entered 0 - the case once migration
+	 * 3.8.330 has converted the rows. It sets the column's default to NULL as its last step, so a run that
+	 * broke off in between still answers false here.
+	 *
+	 * @return bool
+	 */
+	static function taxRatesTellEmptyFromZero() {
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("
+		SELECT `IS_NULLABLE`, `COLUMN_DEFAULT`
+		FROM `INFORMATION_SCHEMA`.`COLUMNS`
+		WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = '#__configbox_tax_class_rates' AND `COLUMN_NAME` = 'tax_rate'");
+		$column = $db->loadAssoc();
+
+		if (!$column || $column['IS_NULLABLE'] !== 'YES') {
+			return false;
+		}
+
+		// MariaDB spells the missing default as the text NULL
+		return ($column['COLUMN_DEFAULT'] === null || strtoupper($column['COLUMN_DEFAULT']) === 'NULL');
 
 	}
 

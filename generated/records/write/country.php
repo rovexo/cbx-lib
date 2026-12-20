@@ -36,7 +36,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property bool|string $in_eu_vat_area              In EU VAT area — Whether the country is inside the EU VAT area. Drives reverse-charge determination, which is why it does not simply follow EU membership - some territories differ.
  * @property int|string  $ordering                    Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.
  * @property bool|string $published                   Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
- * @property string      $tax_class_rates
+ * @property string      $tax_class_rates             Tax rates — This country's own rate per tax class, in percent - 0 means no tax is charged there, an empty value that the place has no rate of its own (sent as `tax_rate_tcr_<taxClassId>`, with a tax code as `tax_code_tcr_<taxClassId>`). It replaces the class's default rate for addresses in this country unless their state, county or city has a rate of its own: the most specific place wins, rates are never added.
  * @property string      $timezone                    Time zone — IANA time zone name for customers whose address is in this country (unless their state has one, or they chose their own). Empty: the country's only zone, if it has exactly one.
  * @property bool|string $vat_free                    VAT free — Whether sales to this country are exempt from VAT.
  * @property array       $zones                       Zones — The zones this country belongs to, as `zone` ids. Array of referenced ids.

@@ -238,7 +238,7 @@ class ConfigboxViewAdminchatrecommendations extends KenedoView {
 		$this->waitingCount = count($active);
 
 		$settings = ConfigboxChatAdvisorHelper::getSettings();
-		$this->canCompose = !empty($settings['apiKey']);
+		$this->canCompose = ConfigboxAiGateway::isUsable($settings['analysisModel']);
 
 		if ($this->isJournalUser) {
 
@@ -593,6 +593,9 @@ class ConfigboxViewAdminchatrecommendations extends KenedoView {
 	 * unrelated lines. The curated, deduplicated version of the same signal is the
 	 * Recommendations backlog - this ledger is the raw, always-current feed under it.
 	 *
+	 * The query is ConfigboxModelChatConversations::getDemandLedger(), which the MCP tool
+	 * cbx_get_insights reads too; this only takes the window from the request.
+	 *
 	 * @return array{days: int, total: int, conversationCount: int, categories: array}
 	 */
 	protected function getDemand() {
@@ -603,111 +606,7 @@ class ConfigboxViewAdminchatrecommendations extends KenedoView {
 			$days = 30;
 		}
 
-		$db = KenedoPlatform::getDb();
-
-		// Events carry no timestamp of their own - the turn they belong to does. The product
-		// title lives in the strings table (type 1 = product title); LEFT JOIN on the current
-		// language so deleted products degrade to a blank title, not a lost row.
-		$window = ($days > 0) ? " AND t.`created_at` >= DATE_SUB(NOW(), INTERVAL ".(int) $days." DAY)" : "";
-
-		// What an AI agent reported is demand too: a report of a problem, a bug or a missing feature
-		// stands next to a visitor's wish, in the agent's own words. Praise is not demand.
-		$db->setQuery("
-		SELECT e.`event_type`, e.`payload`, e.`category`, e.`detail`, e.`outcome`, e.`conversation_id`, t.`created_at`,
-			c.`reference`, c.`product_id`, s.`text` AS product_title
-		FROM `#__configbox_chat_events` AS e
-		INNER JOIN `#__configbox_chat_turns` AS t ON t.`id` = e.`turn_id`
-		INNER JOIN `#__configbox_chat_conversations` AS c ON c.`id` = e.`conversation_id`
-		LEFT JOIN `#__configbox_strings` AS s
-			ON s.`type` = 1 AND s.`key` = c.`product_id` AND s.`language_tag` = '".$db->getEscaped(KText::getLanguageTag())."'
-		WHERE ((e.`event_type` = 'wish' AND e.`outcome` IS NOT NULL AND e.`outcome` != '')
-				OR (e.`event_type` = 'agent_report' AND e.`category` <> 'praise'))
-			AND ".ConfigboxAgentJournalHelper::getPersonaCondition($this->source, 'c.').$window."
-		ORDER BY t.`created_at` DESC, e.`id` DESC");
-
-		$events = (array) $db->loadObjectList();
-
-		// An agent's report in the ledger's terms: filed under the category its kind matches, titled
-		// with what the agent was trying to do, quoted with what happened.
-		$reportCategories = array('missing_feature' => 'feature-request', 'bug' => 'bug-report', 'problem' => 'ux-friction');
-
-		foreach ($events as $event) {
-
-			if ($event->event_type !== 'agent_report') {
-				continue;
-			}
-
-			$report = json_decode((string) $event->payload, true);
-			$report = is_array($report) ? $report : array();
-
-			$event->category = isset($reportCategories[(string) $event->category]) ? $reportCategories[(string) $event->category] : 'other';
-			$event->detail = isset($report['trying_to']) ? (string) $report['trying_to'] : (string) $event->detail;
-			$event->outcome = isset($report['what_happened']) ? (string) $report['what_happened'] : '';
-		}
-
-		$categories = array();
-		$conversationIds = array();
-
-		foreach ($events as $event) {
-
-			$category = ($event->category !== null && $event->category !== '') ? $event->category : 'other';
-			$groupKey = mb_strtolower(trim((string) $event->detail));
-
-			if (!isset($categories[$category])) {
-				$categories[$category] = array('key' => $category, 'total' => 0, 'groups' => array());
-			}
-
-			if (!isset($categories[$category]['groups'][$groupKey])) {
-				$categories[$category]['groups'][$groupKey] = array(
-					'title'         => (string) $event->detail,
-					'count'         => 0,
-					'quotes'        => array(),
-					'products'      => array(),
-					'conversations' => array(),
-					'lastSeen'      => (string) $event->created_at,
-				);
-			}
-
-			$group =& $categories[$category]['groups'][$groupKey];
-
-			$group['count']++;
-			$categories[$category]['total']++;
-			$conversationIds[(int) $event->conversation_id] = true;
-
-			// The list is DESC, so the first three quotes seen are the three most recent.
-			if (count($group['quotes']) < 3) {
-				$group['quotes'][] = array(
-					'text'      => (string) $event->outcome,
-					'reference' => (string) $event->reference,
-				);
-			}
-
-			$productTitle = ($event->product_title !== null && $event->product_title !== '') ? $event->product_title : '#'.(int) $event->product_id;
-			$group['products'][$productTitle] = true;
-			$group['conversations'][(string) $event->reference] = true;
-
-			unset($group);
-
-		}
-
-		// Categories by volume, groups by how often the gap was hit.
-		uasort($categories, function($a, $b) {
-			return $b['total'] - $a['total'];
-		});
-
-		foreach ($categories as &$category) {
-			uasort($category['groups'], function($a, $b) {
-				return $b['count'] - $a['count'];
-			});
-		}
-		unset($category);
-
-		return array(
-			'days'              => $days,
-			'total'             => count($events),
-			'conversationCount' => count($conversationIds),
-			'categories'        => $categories,
-		);
+		return KenedoModel::getModel('ConfigboxModelChatConversations')->getDemandLedger($days, $this->source);
 
 	}
 

@@ -4,8 +4,8 @@ A focused checklist of the **concrete** admin changes staff need to be walked th
 what moved, what a word now means, and what behaves differently. Use it as a training script. Companion:
 the higher-level [whats-new-for-operators.md](whats-new-for-operators.md).
 
-Only two things actually change in day-to-day use: **how you edit answers**, and **dark mode**. Everything
-else is unchanged.
+The biggest change in day-to-day use is **how you edit answers**. The other sections list what else looks or
+behaves differently.
 
 ---
 
@@ -82,11 +82,12 @@ carts as before.
   value is entered), add the question's **"not answered"** chip with OR. Numbers compare as numbers now
   (2.5 is above 2.10), dates by day.
 
-## 5. Nothing else to relearn
+## 5. What stays the same
 
 Building products, pages and questions; calculations; rules; taking and managing orders; customers;
-currencies, tax, shipping and payment setup; reviews; notifications; the dashboard — **all identical** to
-before. Existing products, carts and orders are unaffected.
+currencies, tax, shipping and payment setup; reviews; notifications — they work as before. **Payment
+Methods**, **Shipping** and **Countries and regions** have moved from the menu into **Settings**. The new
+**Commerce** features (companies, quotes, sales partners) stay off until you switch them on. Existing products, carts and orders are unaffected.
 
 ## Training checklist
 

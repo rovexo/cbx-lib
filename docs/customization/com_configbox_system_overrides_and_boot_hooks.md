@@ -13,8 +13,8 @@ there is never loaded). It is also where the **boot-time hook functions** other 
 (`cbGetCustomRequirePaths`, `getPostDbConnectQueries`, …).
 
 Read `com_configbox_customization_overview.md` first. All paths are relative to the component root
-`docroot/components/com_configbox/`. Source references are point-in-time (component **3.4.1**) — verify
-against the code.
+`docroot/components/com_configbox/`. File and line references can move between versions:
+check them against the code of your installation.
 
 ---
 
@@ -67,12 +67,19 @@ foreach (sorted($folder/*.php) as $file) require_once($file);          // (displ
 > are loaded well after boot, so this works — but **verify** your target isn't loaded during early boot,
 > and test.
 
-Two ways to define the winning class (§3): a **wholesale replacement** (declare the class from scratch,
-reproducing core methods) or — when you can locate the core file — a **subclass**: `require` the core
-file, `class_alias()` it to a side name, then declare the original name extending the alias. The subclass
-form keeps `parent::` available and is much thinner; it works well for component classes
-(controllers/models/views) whose file path you know. Use wholesale replacement for framework/helper classes
-with no convenient core file to require.
+The loaders of controllers, models and views (`KenedoController::getController()`,
+`KenedoModel::getModel()`, `KenedoView::getView()`) don't use the autoloader, they require the class file
+themselves. They leave it out when the class is there already, so the same trick works for them.
+
+> ⚠️ **Needs Joomla package 4.0.1, WordPress 4.0.2, Magento 4.0.3 or later.** In older versions the loaders of controllers, models and views
+> require the core file without looking whether the class exists, so an override of one of them stops
+> the whole site with *Cannot redeclare class*. Helpers and framework classes are not affected.
+
+Your file **declares the whole class** (§3): a copy of core's, with your change in it. A class cannot
+extend the core class of the same name: PHP has room for one class per name, and loading the core file
+takes that name. `class_alias()` does not help. It gives the class a second name and leaves the first one
+taken, so declaring it again is fatal. (Earlier versions of this page recommended that pattern. It never
+worked.)
 
 ### 2.1 Load order & the `_` prefix
 
@@ -86,34 +93,38 @@ files can define things the overrides rely on.
 ## 3. Overriding a class via `system_overrides/`
 
 Drop a file under `data/customization/system_overrides/` that **declares the class with the same name** as
-the core one. You have two patterns — prefer the subclass form whenever you can require the core file.
+the core one. It replaces the core class completely.
 
-### 3.1 Subclass core (recommended for controllers/models/views)
+### 3.1 Controllers, models and views
 
-When the core class lives in a file you can `require` by path, keep all core behavior and override only what
-you need: require the core file, alias its class to a side name, then declare the original name extending
-the alias. Because your class is defined first, the autoloader never loads core under that name again.
+1. Copy the core file (`controllers/<name>.php`, `models/<name>.php` or `views/<view>/view.html.php`) to
+   `system_overrides/<Class>.php`.
+2. Keep the class name and what it extends. Change only the methods you need, and mark your changes with a
+   comment.
+3. Replace `__DIR__` where the copy uses it: it now points to `system_overrides/`.
+4. After every component update, compare your copy with the new core file and take over its changes.
 
 ```php
-// data/customization/system_overrides/ConfigboxControllerCart.php
+// data/customization/system_overrides/ConfigboxControllerCart.php - a copy of controllers/cart.php
 <?php
 defined('CB_VALID_ENTRY') or die();
 
-require_once KenedoPlatform::p()->getComponentDir('com_configbox').'/controllers/cart.php';
-class_alias('ConfigboxControllerCart', 'ConfigboxControllerCartCore');   // keep a handle on core
+class ConfigboxControllerCart extends KenedoController {
 
-class ConfigboxControllerCart extends ConfigboxControllerCartCore {
-    function add() {
-        // pre-step …
-        parent::add();          // ← core behavior still available
-        // post-step …
+    // ... every other method as in core ...
+
+    function addProductToCart() {
+        // CUSTOM: your change
+        // ... the rest of the method as in core ...
     }
 }
 ```
 
-This is the thinnest, lowest-drift way to change a core **controller, model, or view** — you track only the
-method signatures you touch, not the whole class. Swap the `require` path for `models/<name>.php` or
-`views/<view>/view.html.php` as needed.
+A view you replace this way keeps using the core templates and their overrides in `templates/<view>/`: the
+view's path still is the core folder.
+
+A copy is a lot of code to look after for one changed method. Use it only when a template, a property, an
+observer or one of the hooks below cannot do it (§1).
 
 ### 3.2 Wholesale replacement (framework/helper classes)
 
@@ -227,9 +238,9 @@ data/store/private/settings/
 
 1. **Exhaust targeted mechanisms first** (§1). Only override a class if nothing smaller fits.
 2. **Confirm the target isn't loaded during early boot** (the redeclare limit, §2) — test on a real page.
-3. **Define the class** in `system_overrides/<Class>.php` with the same name as core — **subclass** it
-   (require+alias+extend) for a controller/model/view (§3.1), or **replace it wholesale** for a
-   framework/helper class (§3.2). Use a leading `_` if another override must load after a shared base.
+3. **Define the class** in `system_overrides/<Class>.php`: a copy of the core class with the same name and
+   your changes (§3). For a controller, model or view check the version first (§2). Use a leading `_` if
+   another override must load after a shared base.
 4. **For hooks/boot code**, define plain functions (`cbGetCustomRequirePaths`, `getPostDbConnectQueries`,
    …) — these are safe and don't hit the redeclare limit (§4–§5).
 5. **For per-install boot tweaks**, use `data/store/private/settings/` instead of shipping a system override
@@ -247,8 +258,8 @@ data/store/private/settings/
 - **Escape hatch, not default.** Prefer controllers/templates/property-injection/observers/language-overrides;
   override a class only when no per-type seam exists (§1).
 - **Same class name wins by loading first** — but only if the class **isn't already loaded** when overrides
-  run; otherwise it's a fatal redeclare (§2). For component classes you can `require`+alias+subclass to keep
-  `parent::` (§3.1); for framework/helper classes you replace wholesale (§3.2).
+  run; otherwise it's a fatal redeclare (§2). The override is a whole class, never a subclass of core's:
+  don't `require` the core file in it, and don't try `class_alias()` (§2).
 - **You inherit maintenance.** A replaced class won't get core updates; re-diff after every upgrade. Keep
   overrides minimal.
 - **`_`-prefixed files load first**, settings dir before `system_overrides/` (§2.1, §6).

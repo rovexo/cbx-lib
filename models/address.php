@@ -164,7 +164,7 @@ class ConfigboxModelAddress extends KenedoModel {
 		$propDefs['phone'] = array(
 			'name' => 'phone', 'nullable' => false,
 			'label' => KText::_('Phone'),
-			'type' => 'string',
+			'type' => 'phone', 'countryField' => 'country_code', 'countryFinder' => array('ConfigboxModelAddress', 'findPhoneCountry'),
 			'required' => 0,
 			'positionForm' => 60000,
 			'apiTitle'=>'Phone',
@@ -223,6 +223,38 @@ class ConfigboxModelAddress extends KenedoModel {
 	}
 
 	/**
+	 * The fields a store has added to the address (model_property_customization/address.php), without the stock ones
+	 * it only changed.
+	 *
+	 * @return KenedoProperty[] Keys are the fields' names
+	 */
+	public function getStoreProperties() {
+
+		$names = array_diff_key($this->getCustomPropertyDefinitions(), $this->getPropertyDefinitions());
+
+		return array_filter($names ? array_intersect_key($this->getProperties(), $names) : array(), function($property) {
+			return $property->getStorageKind() !== 'layout';
+		});
+	}
+
+	/**
+	 * Those of the store's own fields that an address form of the storefront has. The definition says so with the key
+	 * addressForms: a list of forms (checkout: a new address in the Commerce checkout; customer_area: the customer
+	 * area's address form; partner_area: the address of a sales partner's customer), true for all three. Without the
+	 * key, or with false, the field is the staff's: in the back office's address form only.
+	 *
+	 * @param string $form checkout | customer_area | partner_area
+	 * @return KenedoProperty[] Keys are the fields' names, ordered by positionForm
+	 */
+	public function getStorePropertiesForForm($form) {
+
+		return array_filter($this->getStoreProperties(), function($property) use ($form) {
+			$forms = $property->getPropertyDefinition('addressForms');
+			return ($forms === true || in_array($form, (array) $forms, true));
+		});
+	}
+
+	/**
 	 * @param object $data
 	 * @return bool
 	 */
@@ -263,10 +295,8 @@ class ConfigboxModelAddress extends KenedoModel {
 	}
 
 	/**
-	 * Authorization guard: whether an address id belongs to a given party. The storefront calls this before
-	 * passing a request-supplied address id to Commerce2FreezeService (which snapshots addresses by id with
-	 * no party scoping of its own — see commerce2freeze.php addressSnapshot()). Prevents snapshotting another
-	 * party's address onto a frozen document.
+	 * Authorization guard: whether an address id belongs to a given party - who may change or remove it.
+	 * Whether a person may order or ask for a quote with it is mayUseAddress().
 	 *
 	 * @param int $addressId
 	 * @param int $partyId
@@ -284,6 +314,97 @@ class ConfigboxModelAddress extends KenedoModel {
 		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_address` WHERE `id` = ".$addressId." AND `party_id` = ".$partyId);
 
 		return ((int) $db->loadResult()) > 0;
+	}
+
+	/**
+	 * The addresses a person may order or ask for a quote with: their own first, then their company's. The
+	 * one list behind the address choices of the cart exit and the checkout, the default addresses
+	 * (Commerce2FreezeService::defaultAddressIds()), the customer area's company addresses and
+	 * cbx_shop_list_addresses - and behind the server's check of a chosen address (mayUseAddress()).
+	 *
+	 * Using is not changing: a company's address is changed in the company's account, never by this way
+	 * (addressBelongsToParty() is the rule for that).
+	 *
+	 * The event `onConfigboxGetUsableAddresses` (&$addresses, $partyId) lets a store add or withhold some.
+	 *
+	 * @param int $partyId the person
+	 * @return object[] address rows, each with is_company_address (0/1) and its owner's
+	 *                  default_billing_address_id and default_shipping_address_id
+	 */
+	function getUsableAddresses($partyId) {
+
+		$partyId = (int) $partyId;
+		if ($partyId === 0) {
+			return array();
+		}
+
+		$addresses = array();
+		$db = KenedoPlatform::getDb();
+
+		foreach (array_merge(array($partyId), $this->getCompanyIdsToUseAddressesOf($partyId)) as $ownerId) {
+			$db->setPreparedQuery("SELECT a.*, p.`default_billing_address_id`, p.`default_shipping_address_id`
+				FROM `#__cbx_address` AS a
+				JOIN `#__cbx_party` AS p ON p.`id` = a.`party_id`
+				WHERE a.`party_id` = :owner
+				ORDER BY a.`label`, a.`id`", array('owner' => $ownerId));
+			foreach ($db->loadObjectList() ?: array() as $address) {
+				$address->is_company_address = ($ownerId === $partyId) ? 0 : 1;
+				$addresses[] = $address;
+			}
+		}
+
+		KenedoObserver::triggerEvent('onConfigboxGetUsableAddresses', array(&$addresses, $partyId));
+
+		return array_values($addresses);
+	}
+
+	/**
+	 * Whether a person may order or ask for a quote with an address: one of getUsableAddresses(). The check
+	 * of an address id that came with a request.
+	 *
+	 * @param int $addressId
+	 * @param int $partyId the person
+	 * @return bool
+	 */
+	function mayUseAddress($addressId, $partyId) {
+
+		foreach ($addressId ? $this->getUsableAddresses($partyId) : array() as $address) {
+			if ((int) $address->id === (int) $addressId) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The companies whose addresses a person may use: those the person works at, as a member who is not
+	 * suspended, of a company the store approved.
+	 *
+	 * @param int $partyId
+	 * @return int[] party ids, the main company first
+	 */
+	protected function getCompanyIdsToUseAddressesOf($partyId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT r.`to_party_id`
+			FROM `#__cbx_party_relationship` AS r
+			JOIN `#__cbx_company` AS c ON c.`party_id` = r.`to_party_id` AND c.`status` = 'approved'
+			WHERE r.`from_party_id` = :party AND r.`relation` = 'works_at' AND r.`suspended_at` IS NULL
+			AND (r.`valid_to` IS NULL OR r.`valid_to` > UTC_TIMESTAMP())
+			ORDER BY r.`is_primary` DESC, r.`id`", array('party' => (int) $partyId));
+
+		return array_values(array_unique(array_map('intval', $db->loadResultList() ?: array())));
+	}
+
+	/**
+	 * The country of a phone number where its own address says none (property type `phone`, `countryFinder`).
+	 *
+	 * @param object $record
+	 * @return string ISO code, '' when none is known
+	 */
+	public static function findPhoneCountry($record) {
+		return empty($record->party_id) ? '' : ConfigboxPhoneHelper::getPartyCountryCode($record->party_id);
 	}
 
 }

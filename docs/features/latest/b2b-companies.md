@@ -56,7 +56,6 @@ not available as such — Magento owns customers, cart and orders.
 - [A direct customer's company record in the back office](../../admin-guide/commerce/img/company-record-direct.jpeg) — dark version too
 - [The companies list](../../admin-guide/commerce/img/companies-list.jpeg) — dark version too
 - [Inviting a person into a company](../../admin-guide/commerce/img/invitations-form.jpeg) — dark version too
-- Visual wanted: an order waiting for approval, seen by the approver on the storefront.
 
 ---
 
@@ -121,7 +120,8 @@ administrator. From then on:
 
 - **An order above a limit is not refused — it waits.** It is kept as a quote awaiting approval, the
   approvers are told by e-mail, and the buyer sees that it waits and why.
-- **An approver decides on the quote page**: approve (the quote becomes the order) or decline, with a
+- **An approver decides on the quote page**: approve (the quote becomes the order; where the buyer pays
+  first, they get a link to check it out and pay - no order before the payment) or decline, with a
   note for the colleague. Nobody approves their own request, and an approver's own limit applies to
   what they approve.
 - **Three ceilings, the lowest wins**: the person's per-order limit, their monthly limit, and — where

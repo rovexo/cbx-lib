@@ -229,7 +229,18 @@ class KenedoPlatformStandalone implements InterfaceKenedoPlatform {
 	}
 	
 	public function addStylesheet($path, $type='text/css', $media = 'all') {
+
 		$GLOBALS['document']['stylesheets'][$path] = $media;
+
+		// The store's custom.css stays behind a stylesheet a later view added (KenedoPlatform::getUrlsWithCustomCssLast())
+		if (KenedoPlatform::isCustomCssUrl($path) == false) {
+			$sheets = $GLOBALS['document']['stylesheets'];
+			$ordered = KenedoPlatform::getUrlsWithCustomCssLast(array_combine(array_keys($sheets), array_keys($sheets)));
+			$GLOBALS['document']['stylesheets'] = array();
+			foreach ($ordered as $url) {
+				$GLOBALS['document']['stylesheets'][$url] = $sheets[$url];
+			}
+		}
 	}
 	
 	public function addStyleDeclaration($css) {
@@ -321,6 +332,26 @@ public function autoload($className, $classPath) {
 	public function setDocumentTitle($string) {
 		$GLOBALS['document']['title'] = $string;
 	}
+
+	/** No host, no trail of its own. */
+	public function addToHostBreadcrumb($title, $url = '') {
+		return false;
+	}
+
+	/** @inheritDoc */
+	public function hasProductListPage($listId) {
+		return true;
+	}
+	/** @inheritDoc */
+	public function isAddressWordTaken($word, $languageTag, $recordType, $recordId) {
+		return false;
+	}
+
+	/** @inheritDoc */
+	public function setCanonicalUrl($url) {
+		$GLOBALS['document']['canonical'] = $url;
+	}
+
 	//TODO: Use
 	public function setMetaTag($tag,$content) {
 		$GLOBALS['document']['metatags'][$tag] = $content;
@@ -423,6 +454,19 @@ public function autoload($className, $classPath) {
 	}
 	
 	//TODO: Implement
+	/**
+	 * No site search of its own.
+	 * @param int[] $productIds
+	 * @return null
+	 */
+	public function updateSearchIndex(array $productIds) {
+		return null;
+	}
+
+	public function setUserLanguage($userId, $languageTag) {
+		return null;
+	}
+
 	public function changeUserPassword($userId, $passwordClear) {
 		return true;
 	}
@@ -504,6 +548,14 @@ public function autoload($className, $classPath) {
 	 * @return bool
 	 */
 	public function hostOwnsCheckout() {
+		return false;
+	}
+
+	/**
+	 * @see InterfaceKenedoPlatform::hostOwnsProductPages()
+	 * @return bool
+	 */
+	public function hostOwnsProductPages() {
 		return false;
 	}
 
@@ -856,6 +908,10 @@ public function autoload($className, $classPath) {
 
 	public function storefrontMenuItemExists(array $page, $languageTag) {
 		return false;
+	}
+
+	public function setStorefrontMenuItemsVisible(array $page, $visible) {
+		return 0;
 	}
 
 	public function createStorefrontMenuItem(array $page, $languageTag, $title) {

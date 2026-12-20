@@ -30,8 +30,8 @@ The line now says **Own price** (or **Own price, below the list price**) and who
 **Back to the list price** next to the field puts the calculated price back; save again.
 
 **Below the list price is allowed for you - and said.** Save or release a price below the list price and
-the answer reads "Saved - note that these prices are below the list price: *product*: 75.00 instead of
-100.00 EUR - 25.00 less per piece, 25.00 less on the line". The quote shows a yellow box **Below the list
+the answer reads "Saved - note that these prices are below the list price: *product*: € 75.00 instead of
+€ 100.00 - € 25.00 less per piece, € 25.00 less on the line". The quote shows a yellow box **Below the list
 price** with those lines for as long as they are below it. The save happens either way.
 
 The customer sees the new price as soon as you save it - on an open quote, at once; on a quote that waits

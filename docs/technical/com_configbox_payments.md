@@ -198,22 +198,22 @@ replace-on-type.
 
 ## 9. Provider roster
 
-| Key | Region rationale | Form factors | Settlement | Status |
-|---|---|---|---|---|
-| `demopay` | the fake — dev, demos, E2E; simulates success/decline/async/challenge, signed webhooks | F1, F2, F5/F6; F7-style signed rail | return + webhook + manual | shipped; F1 + webhooks fully E2E-tested, F2 coverage open |
-| `stripe` | US + Canada + Europe in one; hosted Checkout AND on-site Payment Element | F1, F2 (F3 via Element config) | return-verify + webhook + poll | shipped; F1 live-verified 2026-08-10 against real api.stripe.com |
-| `swissqrbill` | Switzerland: THE bank-transfer standard (Swiss QR-bill); ISO-11649 `RF` creditor reference generated per order | F6 | manual (camt.053 import: future) | shipped + E2E-tested incl. the QR image (SPC payload through vendored chillerlan/php-qrcode 5.0.5 — MIT + Apache-2.0 portions — Swiss cross composed in; camt.053 import still future) |
-| `trustly` | Scandinavia's common bank-transfer rail (SE origin, pan-Nordic/EU open banking) | F7 | signed notification + signed ack | wired to their documented API; **unverified — needs merchant credentials** |
-| `mollie` | EU breadth in one integration: iDEAL, Bancontact, EPS, SEPA, cards (F1+F4+F5 through one API) | F1, F4, F5 | return-verify (fetch-back — their webhook carries no signature BY DESIGN; authenticity is the API fetch) + webhook + poll | shipped 2026-08-10; opt-in E2E awaits a test key |
-| `paypal` | ubiquity, US + EU | F1 (F3 buttons later) | capture-on-return (the capture IS verification + money movement) + poll; webhook deliberately v2 (needs their per-delivery verification API) | shipped 2026-08-10; opt-in E2E awaits sandbox credentials |
-| `authorizenet` | US + Canada traditional/B2B merchants; Accept Hosted (their SAQ A path) | F1 via the POST bridge (token by form POST) | webhook (HMAC-SHA512 over raw body, X-ANET-Signature; resolves via invoiceNumber = order id) + poll (incl. an unsettled-list scan while no transaction id exists) | wired 2026-08-15; unverified — self-serve sandbox pending |
-| `klarna` | pay now / pay later, DACH + Nordics + US; hosted payment page wrapping a Payments session | F1 (which Klarna products show is Klarna-side) | capture-on-return (authorization token → Klarna order, our amount asserted) + poll via Order Management; webhook v2 | wired 2026-08-15; unverified — playground credentials pending |
-| `postfinance` | Switzerland's house solution (PostFinance Card, TWINT, e-finance, cards) on the wallee-built checkout.postfinance.ch | F1 | return-verify + poll (transaction read; COMPLETED/FULFILL = paid) + webhook by FETCH-BACK (the Mollie model — payload names the id, facts come from the API) | wired 2026-08-15; unverified — test space pending |
-| `adyen` | Europe's volume leader; Hosted Checkout via the Sessions API (no Drop-in) | F1 | return-verify (session result endpoint) + webhook (HMAC-SHA256 per NotificationRequestItem, resolves via merchantReference = order id); no independent poll | wired 2026-08-15; unverified — test account pending |
-| `saferpay` | Worldline's gateway: FR/DE/CH/Benelux incumbent | F1 | assert-and-capture on return AND on poll (PaymentPage/Assert then Transaction/Capture — the token is the truth, not the query string) | wired 2026-08-15; unverified — test.saferpay.com sandbox pending |
-| `nexi` | Nexi/Nets group: Italy + the Nordics through one hosted checkout | F1 | return-verify + poll (payment fetch; charged amount = paid, auto-charge on) + optional webhook keyed by a shop-chosen Authorization secret | wired 2026-08-15; unverified — portal test keys pending |
-| `payu` | Poland's #1 and the CEE workhorse (BLIK, bank transfers) | F1 | webhook (OpenPayU-Signature, MD5/SHA-256 over body+second key) + poll; amounts are minor units natively | wired 2026-08-15; unverified — self-serve sandbox pending |
-| `square` | USA's small-merchant giant; Payment Links (Checkout API) | F1 | return-verify + poll (order fetch: tender present and nothing due = paid) + webhook (HMAC-SHA256 over notification-URL+body) | wired 2026-08-15; unverified — sandbox tokens pending |
+| Key | Region rationale | Form factors | Settlement |
+|---|---|---|---|
+| `demopay` | the fake — dev, demos, E2E; simulates success/decline/async/challenge, signed webhooks | F1, F2, F5/F6; F7-style signed rail | return + webhook + manual |
+| `stripe` | US + Canada + Europe in one; hosted Checkout AND on-site Payment Element | F1, F2 (F3 via Element config) | return-verify + webhook + poll |
+| `swissqrbill` | Switzerland: THE bank-transfer standard (Swiss QR-bill); ISO-11649 `RF` creditor reference generated per order | F6 | manual (camt.053 import: future) |
+| `trustly` | Scandinavia's common bank-transfer rail (SE origin, pan-Nordic/EU open banking) | F7 | signed notification + signed ack |
+| `mollie` | EU breadth in one integration: iDEAL, Bancontact, EPS, SEPA, cards (F1+F4+F5 through one API) | F1, F4, F5 | return-verify (fetch-back — their webhook carries no signature BY DESIGN; authenticity is the API fetch) + webhook + poll |
+| `paypal` | ubiquity, US + EU | F1 (F3 buttons later) | capture-on-return (the capture IS verification + money movement) + poll; webhook deliberately v2 (needs their per-delivery verification API) |
+| `authorizenet` | US + Canada traditional/B2B merchants; Accept Hosted (their SAQ A path) | F1 via the POST bridge (token by form POST) | webhook (HMAC-SHA512 over raw body, X-ANET-Signature; resolves via invoiceNumber = order id) + poll (incl. an unsettled-list scan while no transaction id exists) |
+| `klarna` | pay now / pay later, DACH + Nordics + US; hosted payment page wrapping a Payments session | F1 (which Klarna products show is Klarna-side) | capture-on-return (authorization token → Klarna order, our amount asserted) + poll via Order Management; webhook v2 |
+| `postfinance` | Switzerland's house solution (PostFinance Card, TWINT, e-finance, cards) on the wallee-built checkout.postfinance.ch | F1 | return-verify + poll (transaction read; COMPLETED/FULFILL = paid) + webhook by FETCH-BACK (the Mollie model — payload names the id, facts come from the API) |
+| `adyen` | Europe's volume leader; Hosted Checkout via the Sessions API (no Drop-in) | F1 | return-verify (session result endpoint) + webhook (HMAC-SHA256 per NotificationRequestItem, resolves via merchantReference = order id); no independent poll |
+| `saferpay` | Worldline's gateway: FR/DE/CH/Benelux incumbent | F1 | assert-and-capture on return AND on poll (PaymentPage/Assert then Transaction/Capture — the token is the truth, not the query string) |
+| `nexi` | Nexi/Nets group: Italy + the Nordics through one hosted checkout | F1 | return-verify + poll (payment fetch; charged amount = paid, auto-charge on) + optional webhook keyed by a shop-chosen Authorization secret |
+| `payu` | Poland's #1 and the CEE workhorse (BLIK, bank transfers) | F1 | webhook (OpenPayU-Signature, MD5/SHA-256 over body+second key) + poll; amounts are minor units natively |
+| `square` | USA's small-merchant giant; Payment Links (Checkout API) | F1 | return-verify + poll (order fetch: tender present and nothing due = paid) + webhook (HMAC-SHA256 over notification-URL+body) |
 
 Never in scope: anything that would put a PAN through CBX (SAQ D). On-site card entry is always the
 PSP's own JS rendering into our page (SAQ A stays true by construction, not by review).
@@ -275,7 +275,7 @@ define(['cbj'], function(cbj) {
          * Render the PSP's payment UI into `container`.
          * @param {HTMLElement} container   the result page's onsite slot
          * @param {Object} clientConfig     EXACTLY what the Step carried — publishable data only
-         * @param {Object} hooks            { onSettled(providerRef), onFailed(message), returnUrl }
+         * @param {Object} hooks            { onSettled(providerRef), onFailed(message), returnUrl, texts }
          */
         mount: function(container, clientConfig, hooks) { /* provider-specific */ }
     };
@@ -293,6 +293,15 @@ Non-negotiables:
 - **Confirmation resolves server-side.** Whatever the SDK reports, the module's job ends at
   navigating to `hooks.returnUrl` (the nonce-gated return); `verifyReturn` establishes the money
   state. `onSettled` is presentation-only — it must never be the thing that marks anything paid.
+- **`hooks.texts` are the shop's words**, in the customer's language: `pay` (with the amount), `paying`,
+  `number`, `numberInvalid`, `expiry`, `expiryHint`, `expiryInvalid`, `expiryPast`, `cvc`, `cvcInvalid`,
+  `notStarted`. A module prints no text of its own. `onFailed()` without a message says `notStarted`.
+- **The form looks like the shop.** Fields of ours are `.cb-float` in a `.cb-card-field`
+  (`payment.css`), checked by `configbox/cardfields`. Fields a PSP draws in its frames take the look from the
+  PSP's own options; `configbox/payments/stripeelements` does that for Stripe (`labels: 'floating'`).
+  Where a PSP offers no floating labels, the label stands above the field - never an overlay on its
+  frame.
+- **The pay button opens last.** Disabled until the handler is bound and the PSP's fields are ready.
 - **Wallets ride the same mount.** A provider offering Apple/Google Pay lists them in
   `clientConfig.wallets`; the module renders the buttons. No separate wallet flow exists.
 

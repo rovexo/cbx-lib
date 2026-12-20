@@ -54,7 +54,7 @@ body.admin.com_configbox,
 	/* Text */
 	--cb-text:              #212529;   /* primary text (matches --bs-body-color) */
 	--cb-text-strong:       #111111;   /* labels / emphasised text */
-	--cb-text-muted:        #6c757d;   /* secondary/help text */
+	--cb-text-muted:        #5c636a;   /* secondary/help text - 5.5:1 on the page ground, 6.1:1 on white */
 	--cb-text-faint:        #999999;   /* placeholders, disabled, faint icons */
 	--cb-text-inverse:      #ffffff;   /* text on strong/coloured fills */
 
@@ -66,7 +66,7 @@ body.admin.com_configbox,
 	/* Tom Select's single-select caret. It is a background-image SVG with the stroke colour baked
 	   into the data URI, so it cannot read a colour token - the whole image is the token instead.
 	   Stroke mirrors --cb-text-muted; keep the two in step. */
-	--cb-select-caret:      url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236c757d' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+	--cb-select-caret:      url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%235c636a' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
 
 	/* Brand (ConfigBox blue) */
 	--cb-brand:             #025a8d;
@@ -76,6 +76,7 @@ body.admin.com_configbox,
 	--cb-link:              var(--bs-link-color, #025a8d);
 	--cb-link-hover:        var(--bs-link-hover-color, #014a74);
 	--cb-accent:            #1861ff;   /* action blue (matrix links etc.) */
+	--cb-code-color:        #ab296a;   /* inline code: Bootstrap's pink at 4.1:1 on white, this one 6.3:1 */
 
 	/* Semantic states */
 	--cb-success:           #5cb85c;
@@ -94,10 +95,17 @@ body.admin.com_configbox,
 	--bs-warning:               #eea83f;
 	--bs-warning-rgb:           238, 168, 63;
 	--cb-danger:            #d9534f;
+	--cb-danger-text:       #b02a37;   /* danger as text or outline (6.5:1 on white); --cb-danger is the accent */
 	--cb-danger-bg:         #f7e4e3;
 	--cb-required:          #ce4844;   /* required-field indicator */
 	--cb-info:              #428bca;
 	--cb-info-bg:           #e7f1f8;
+
+	/* Solid badges (.badge.text-bg-*), one set for both schemes: white text reaches 6:1 and more, where
+	   Bootstrap's own fills stop at 4.5:1. Primary, info and warning keep Bootstrap's. */
+	--cb-badge-success-rgb:   20, 108, 67;
+	--cb-badge-danger-rgb:    176, 42, 55;
+	--cb-badge-secondary-rgb: 92, 99, 106;
 
 	/* Form fields */
 	--cb-input-bg:          #ffffff;
@@ -110,11 +118,29 @@ body.admin.com_configbox,
 	   form, light by design, renders exactly that whatever the OS or the site template says. */
 	--cb-customerform-required-mark:        #666666;   /* the star on a required field's label */
 
+	/* Space, type sizes and shape that the shared stylesheets (customerform.css, and storefront.css rules
+	   that reach a back-office screen) are written with. Without them here a gap is 0 and a radio's
+	   border (var(--cb-line-width)) is invalid - an unchecked radio was invisible. Same values as the
+	   storefront's tokens; one set for both schemes. */
+	--cb-gap-2xs:           calc(0.25 * var(--cbx-rem, 1rem));
+	--cb-gap-xs:            calc(0.5 * var(--cbx-rem, 1rem));
+	--cb-gap-sm:            calc(0.625 * var(--cbx-rem, 1rem));
+	--cb-gap-md:            calc(0.875 * var(--cbx-rem, 1rem));
+	--cb-gap-lg:            var(--cbx-rem, 1rem);
+	--cb-gap-xl:            calc(1.5 * var(--cbx-rem, 1rem));
+	--cb-text-sm:           calc(0.875 * var(--cbx-rem, 1rem));
+	--cb-text-md:           calc(0.9375 * var(--cbx-rem, 1rem));
+	--cb-title-sm:          calc(1.1875 * var(--cbx-rem, 1rem));
+	--cb-target:            44px;
+	--cb-line-width:        1px;
+	--cb-focus-ring:        3px solid var(--bs-focus-ring-color, rgba(13, 110, 253, .25));
+
 	/* Primary button (the CB .btn-primary override in general.css; shared with the frontend) */
 	--cb-primary:           #337ab7;
 	--cb-primary-border:    #245580;
 	--cb-primary-hover:     #265a88;
 	--cb-primary-hover-border: #204d74;
+	--cb-primary-contrast:  #ffffff;   /* the label on it */
 
 	/* Buttons (secondary/default) */
 	--cb-btn-bg:            #ffffff;
@@ -132,8 +158,8 @@ body.admin.com_configbox,
 	/* Node/token fills used by the visual editors; tuned to stay legible on either scheme. */
 	--cb-node-blue:         #4da6ff;
 	--cb-node-blue-soft:    #b3d9ff;
-	--cb-node-condition:      #3f6fc4;   /* rule conditions: a cornflower blue, the chip's edge and its selected fill */
-	--cb-node-condition-soft: #dbe6fb;   /* the chip's fill */
+	--cb-node-condition:      #2e73e0;   /* rule conditions: a clear azure, darkened a touch for AA (white on it 4.52:1) - the chip's edge and its selected fill */
+	--cb-node-condition-soft: #e4eefd;   /* the chip's fill */
 	--cb-node-yellow:       #fcd34d;   /* amber: brackets and functions (was a lemon #fdfe4c) */
 	--cb-node-yellow-soft:  #fef3c7;
 	--cb-node-yellow-edge:  #eab308;
@@ -205,6 +231,7 @@ body.admin.com_configbox,
 	--cb-link:              var(--bs-link-color, #6ea8fe);
 	--cb-link-hover:        var(--bs-link-hover-color, #8bb9fe);
 	--cb-accent:            #6ea8fe;
+	--cb-code-color:        #e685b5;
 
 	/* Semantic states — deepen the tinted backgrounds, keep the accent hues */
 	--cb-success:           #75b798;
@@ -222,6 +249,7 @@ body.admin.com_configbox,
 	--bs-warning:               #eea83f;
 	--bs-warning-rgb:           238, 168, 63;
 	--cb-danger:            #ea868f;
+	--cb-danger-text:       #ea868f;
 	--cb-danger-bg:         #341b1c;
 	--cb-required:          #ea868f;
 	--cb-info:              #6edff6;
@@ -241,6 +269,7 @@ body.admin.com_configbox,
 	--cb-primary-border:    #3d8bfd;
 	--cb-primary-hover:     #5a9cfd;
 	--cb-primary-hover-border: #5a9cfd;
+	--cb-primary-contrast:  #1a1d20;   /* 5.2:1 on this lighter blue, where white stops at 3.3:1 */
 
 	/* Buttons (secondary/default) */
 	--cb-btn-bg:            #2b3035;
@@ -257,8 +286,8 @@ body.admin.com_configbox,
 	/* Editor palette — slightly darkened fills so bright tokens don't glare on dark canvas */
 	--cb-node-blue:         #3d86d6;
 	--cb-node-blue-soft:    #24425f;
-	--cb-node-condition:      #7aa2f0;
-	--cb-node-condition-soft: #263a5e;
+	--cb-node-condition:      #79acff;
+	--cb-node-condition-soft: #1b345c;
 	--cb-node-yellow:       #e3b341;
 	--cb-node-yellow-soft:  #3d3112;
 	--cb-node-yellow-edge:  #b8901f;
@@ -324,6 +353,7 @@ body.admin.com_configbox,
 		--cb-link:              var(--bs-link-color, #6ea8fe);
 		--cb-link-hover:        var(--bs-link-hover-color, #8bb9fe);
 		--cb-accent:            #6ea8fe;
+		--cb-code-color:        #e685b5;
 
 		--cb-success:           #75b798;
 		--cb-success-bg:        #1c3329;
@@ -337,6 +367,7 @@ body.admin.com_configbox,
 		--bs-warning:               #eea83f;
 		--bs-warning-rgb:           238, 168, 63;
 		--cb-danger:            #ea868f;
+		--cb-danger-text:       #ea868f;
 		--cb-danger-bg:         #341b1c;
 		--cb-required:          #ea868f;
 		--cb-info:              #6edff6;
@@ -353,6 +384,7 @@ body.admin.com_configbox,
 		--cb-primary-border:    #3d8bfd;
 		--cb-primary-hover:     #5a9cfd;
 		--cb-primary-hover-border: #5a9cfd;
+		--cb-primary-contrast:  #1a1d20;
 
 		--cb-btn-bg:            #2b3035;
 		--cb-btn-text:          #dee2e6;
@@ -366,8 +398,8 @@ body.admin.com_configbox,
 
 		--cb-node-blue:         #3d86d6;
 		--cb-node-blue-soft:    #24425f;
-		--cb-node-condition:      #7aa2f0;
-		--cb-node-condition-soft: #263a5e;
+		--cb-node-condition:      #79acff;
+		--cb-node-condition-soft: #1b345c;
 		--cb-node-yellow:       #e3b341;
 		--cb-node-yellow-soft:  #3d3112;
 		--cb-node-yellow-edge:  #b8901f;

@@ -12,6 +12,8 @@ class ConfigboxControllerAdminconfig extends KenedoController {
 	protected function getTaskGuards() {
 		return array(
 			'renewWordpressPages' => KenedoController::GUARD_FORM,
+			// Changes nothing, but sends a key to a provider: never on a request from another site.
+			'checkAiKey' => KenedoController::GUARD_FORM,
 		);
 	}
 
@@ -71,5 +73,26 @@ class ConfigboxControllerAdminconfig extends KenedoController {
 			->send();
 
 	}
-	
+
+	/**
+	 * The Check key button of an AI provider's key: tries the key with the provider and says whether
+	 * it is accepted. The key typed into the form (not saved yet) when there is one, the stored key
+	 * otherwise. The key itself never comes back.
+	 *
+	 * Request: provider (a ConfigboxAiModels provider id), key (optional).
+	 * Answer: {ok: bool, message: string}
+	 */
+	function checkAiKey() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		$providerId = (string) KRequest::getKeyword('provider', '');
+		$typed = trim((string) KRequest::getVar('key', '', 'METHOD', 'raw'));
+
+		$key = ($typed !== '') ? $typed : ConfigboxAiGateway::getKey($providerId);
+
+		ConfigboxApiResponse::ok(ConfigboxAiGateway::checkKey($providerId, $key))->send();
+
+	}
+
 }

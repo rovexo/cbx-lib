@@ -81,7 +81,7 @@ waiting for an approval.
 
 **A new tool needs an entry.** `getUnmappedTools()` holds the map against
 `ConfigboxMcpHelper::getToolScopes()`; the suite fails when it returns anything
-(`tests/specs/api/agent-activity-log.spec.ts`, AI-AGLOG-01). A site's own tools
+(`tests/e2e-shared/specs/api/agent-log-map.spec.ts`, AI-AGLOG-01). A site's own tools
 (`ConfigboxCustomToolsHelper`) are exempt: they are recorded as a change, or as level 3 when they
 declare themselves read-only, with their own title as the sentence.
 
@@ -95,7 +95,7 @@ declare themselves read-only, with their own title as the sentence.
 | `token_id`, `client_id`, `connection_key`, `connection_name` | The token used, the OAuth client, the **connection** as `ConfigboxApiTokenHelper::getConnectionKey()` names it (client x customer, or a hand-minted token by itself), and its display name at the time |
 | `agent_id` | NULL. Reserved for the agent registry that comes later. |
 | `agent_protocol`, `agent_identity`, `agent_verified` | Migration 3.8.161: the protocol an entry came through (ACP / UCP) and the agent a request signature proved or merely claimed ("signed by …" / "signature not confirmed"); see [Agent commerce protocols](com_configbox_agent_commerce_protocols.md#agent-signatures) |
-| `surface` | `storefront`, `admin` (back-office tools, also from the command line), `account` (the customer's own act) |
+| `surface` | `storefront`, `admin` (back-office tools from an MCP client or the command line), `assistant` (the back-office assistant panel), `account` (the customer's own act) |
 | `tool`, `kind`, `level` | The tool's name and what the map says about it |
 | `outcome` | `ok`, `refused`, `error`, `parked` (waits for an approval) |
 | `summary` | The sentence, in the store's default language. The screens render it again in the reader's language from the detail. |
@@ -126,9 +126,13 @@ answer without money - and so does the log, which that customer can read.
 - A thrown `Exception` is a **refusal** (the store said no, in words meant for the agent); a
   non-Exception `Throwable`, a `KenedoSystemException` and a database exception are an **error**.
 - A result with `awaitingApproval` is **parked**.
-- **Not recorded**: the anonymous catalogue tier (one shared user, nobody to show it to); the
-  back-office authoring assistant's panel (it calls the tools directly, not over MCP, and has its
-  own conversation record); PunchOut sessions (a person in a browser).
+- **Not recorded**: the anonymous catalogue tier (one shared user, nobody to show it to); PunchOut
+  sessions (a person in a browser).
+- The **back-office assistant panel** is recorded on the surface `assistant`, as the connection
+  `assistant:user:<platform user id>` named after the panel ("AI Backend Assistant"), with the
+  administrator's name as `user_name` (`describeAssistant()`; the panel's tool call in
+  `ConfigboxAdminAssistantHelper` wraps `executeTool()` in `beforeCall()` / `recordCall()`). Its
+  conversations stay in the panel's own record.
 - Back-office tools called from the command line (`configbox:mcp:serve`, stdio) are recorded with
   the connection "Command line on the server" and no user.
 - A customer turning a connection off is recorded as `connection_revoked`

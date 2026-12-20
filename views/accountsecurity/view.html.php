@@ -16,6 +16,14 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewAccountsecurity extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
+	/** Inside an area's tab the area's title stays. */
+	function getDocumentTitleText() {
+		return $this->embedded ? '' : (string) $this->getPageTitle();
+	}
+
 	public $component = 'com_configbox';
 	public $controllerName = 'accountsecurity';
 
@@ -61,6 +69,9 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 	/** @var string The policy for this account (optional | recommended | required) */
 	public $policy = '';
 
+	/** @var string Where the password form goes: the script's task, which answers a plain post with a page */
+	public $urlChangePassword = '';
+
 	/** @var string The page of its own's "Back to my account" */
 	public $urlAccount = '';
 
@@ -77,6 +88,7 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/accountsecurity.css';
 		return $urls;
@@ -129,6 +141,7 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 		$this->urlContinue = $return;
 
 		$this->urlAccount = KLink::getRoute('index.php?option=com_configbox&view=user', false);
+		$this->urlChangePassword = KLink::getRoute('index.php?option=com_configbox&controller=accountsecurity&task=changePassword&output_mode=view_only', false);
 		$this->formToken = ConfigboxFormTokenHelper::getToken();
 
 		$this->addViewCssClasses();

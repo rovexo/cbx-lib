@@ -75,6 +75,35 @@ class ConfigboxModelQuote extends KenedoModel {
 		return $wheres;
 	}
 
+	/**
+	 * The list's Prices cell of a quote priced by hand: "Requested <day>", then "Released <day> by
+	 * <name>" - empty for a quote that was calculated.
+	 *
+	 * @param object $record
+	 * @return string HTML
+	 */
+	public static function getPricesListValue($record) {
+
+		$lines = array();
+		// A day stays in one piece where the line has to wrap.
+		$day = function($time) {
+			return '<span class="text-nowrap">'.hsc(KenedoTimeHelper::getFormatted($time, 'date')).'</span>';
+		};
+
+		if (!empty($record->requested_at)) {
+			$lines[] = sprintf(hsc(KText::_('QUOTE_LIST_PRICES_REQUESTED', 'Requested %s')), $day($record->requested_at));
+		}
+
+		if (!empty($record->released_at)) {
+			$name = ConfigboxQuotePricing::getUserName($record->released_by_user_id);
+			$lines[] = ($name !== '')
+				? sprintf(hsc(KText::_('QUOTE_LIST_PRICES_RELEASED_BY', 'Released %s by %s')), $day($record->released_at), hsc($name))
+				: sprintf(hsc(KText::_('QUOTE_LIST_PRICES_RELEASED', 'Released %s')), $day($record->released_at));
+		}
+
+		return implode('<br>', $lines);
+	}
+
 	function getPropertyDefinitions() {
 
 		$propDefs = array();
@@ -108,6 +137,7 @@ class ConfigboxModelQuote extends KenedoModel {
 			'label' => KText::_('Status'),
 			'type' => 'dropdown',
 			'choices' => ConfigboxCommerceEnums::quoteStatus(),
+			'badges' => ConfigboxCommerceEnums::quoteStatusBadges(),
 			'default' => 'draft',
 			'addDropdownFilter' => true,
 			'canSortBy' => true,
@@ -129,13 +159,16 @@ class ConfigboxModelQuote extends KenedoModel {
 			'label' => KText::_('COMMERCE2_QUOTE_LABEL_PRICING_MODE', 'Pricing'),
 			'tooltip' => KText::_('COMMERCE2_QUOTE_TOOLTIP_PRICING_MODE', 'How this quote got its prices. Automatic pricing: calculated when it was raised, the customer sees them at once. Manual pricing: somebody at the store sets them - until then the customer sees no prices and the quote has the status Price requested.'),
 			'type' => 'dropdown', 'choices' => ConfigboxCommerceEnums::quotePricingMode(), 'default' => 'auto',
-			'addDropdownFilter' => true, 'positionList' => 55, 'positionForm' => 41100,
+			'addDropdownFilter' => true, 'positionList' => 55, 'listHideBelow' => 'md', 'positionForm' => 41100,
 			'apiTitle'=>'Pricing mode',
 			'apiDescription'=>'How the quote gets its prices. `auto` (automatic pricing): calculated when it was raised. `on_request` (manual pricing): the buyer sees no prices until the store sets and releases them, which moves `status` from `requested` (Price requested) to `sent` (Awaiting acceptance).',
 		);
 		$propDefs['requested_at'] = array(
 			'name' => 'requested_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 41150,
+			// The list's Prices column: when they were asked for and released, and by whom.
 			'canSortBy' => true, 'positionList' => 56,
+			'labelList' => KText::_('QUOTE_LIST_PRICES', 'Prices'),
+			'listValue' => array('ConfigboxModelQuote', 'getPricesListValue'),
 			'label' => KText::_('COMMERCE2_QUOTE_LABEL_REQUESTED_AT', 'Prices requested'),
 			'tooltip' => KText::_('COMMERCE2_QUOTE_TOOLTIP_REQUESTED_AT', 'When the buyer asked for prices - the last time, after an amendment. Empty for a quote priced automatically.'),
 			'apiTitle'=>'Prices requested at',
@@ -143,7 +176,6 @@ class ConfigboxModelQuote extends KenedoModel {
 		);
 		$propDefs['released_at'] = array(
 			'name' => 'released_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 41200,
-			'canSortBy' => true, 'positionList' => 57,
 			'label' => KText::_('COMMERCE2_QUOTE_LABEL_RELEASED_AT', 'Prices released'),
 			'tooltip' => KText::_('COMMERCE2_QUOTE_TOOLTIP_RELEASED_AT', 'When the store released the prices of a quote that was priced on request. Set by the release, never by hand.'),
 			'apiTitle'=>'Prices released at',
@@ -151,7 +183,6 @@ class ConfigboxModelQuote extends KenedoModel {
 		);
 		$propDefs['released_by_user_id'] = array(
 			'name' => 'released_by_user_id', 'dataType' => 'int unsigned', 'type' => 'backofficeuser', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 41300,
-			'positionList' => 58,
 			'label' => KText::_('COMMERCE2_QUOTE_LABEL_RELEASED_BY', 'Prices released by'),
 			'tooltip' => KText::_('COMMERCE2_QUOTE_TOOLTIP_RELEASED_BY', 'Who released the prices - in the back office, on the website\'s pricing page or the approvals page.'),
 			'apiTitle'=>'Prices released by',
@@ -399,7 +430,8 @@ class ConfigboxModelQuote extends KenedoModel {
 
 		$propDefs['created_at'] = array(
 			'name' => 'created_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true,
-			'canSortBy' => true, 'positionList' => 90, 'positionForm' => 900000,
+			'canSortBy' => true, 'positionList' => 90, 'listHideBelow' => 'md', 'positionForm' => 900000,
+			'listValue' => array('ConfigboxCommerceHelper', 'getCreatedListValue'),
 			'label' => KText::_('COMMERCE2_LABEL_CREATED_AT', 'Created'),
 			'tooltip' => KText::_('COMMERCE2_TOOLTIP_CREATED_AT', 'When this record was first written. Set once, on insert, and maintained automatically - never send it.'),
 		);

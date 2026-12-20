@@ -33,7 +33,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property int     $id               ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property string  $last_name        Last name — The manager's last name. [varchar(255) NOT NULL; form-required]
  * @property ?string $notes            Notes — Internal notes about the manager. Never shown to partners. [varchar(255) NULL]
- * @property ?string $phone            Phone — The manager's phone number. [varchar(255) NULL]
+ * @property ?string $phone            Phone — The manager's phone number. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. [varchar(255) NULL]
  * @property ?int    $platform_user_id Back-office user — ID of the host's back-office user who is this manager (Joomla user, WordPress user, Magento admin user - not a storefront customer). While set, that user sees only this manager's sales partners in the back office, unless they hold the host's highest privilege. Empty for a contact who does not sign in. A user can be linked to one manager. [int unsigned NULL]
  * @property string  $published        Active — Whether the manager can be chosen for a sales partner. [tinyint(1) NOT NULL; logical: boolean]
  * @property ?string $updated_at       Updated at — When the record was last changed (UTC). [datetime NULL]

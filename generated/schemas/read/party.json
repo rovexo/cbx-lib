@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/party.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/party.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one party record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -27,7 +27,7 @@
             "x-configbox-references": {
                 "entity": "address",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/address.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/address.json"
             }
         },
         "default_shipping_address_id": {
@@ -42,7 +42,7 @@
             "x-configbox-references": {
                 "entity": "address",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/address.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/address.json"
             }
         },
         "display_name": {
@@ -137,18 +137,18 @@
             "x-configbox-references": {
                 "entity": "party",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
         "phone": {
-            "description": "Phone — Primary contact number for the party.",
+            "description": "Phone — Primary contact number for the party. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": [
                 "string",
                 "null"
             ],
             "x-configbox-datatype": "varchar(255) NULL",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "platform_user_id": {
             "description": "Host user account — Id of the matching user in the host system (the Joomla or WordPress user). Empty for a party that has no login.",

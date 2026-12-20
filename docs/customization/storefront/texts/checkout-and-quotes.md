@@ -1,0 +1,206 @@
+---
+description: "The default texts of the CBX storefront screen 'Checkout & quotes, and the Commerce checkout': every text key with its English wording and its longest shipped translation, for designs and language overrides."
+---
+
+# Default texts: Checkout & quotes, and the Commerce checkout
+
+192 of the texts CBX ships, for the screen [Checkout & quotes, and the Commerce checkout](../checkout-and-quotes.md).
+Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
+for a value. To change a text, put its key into the store's
+[language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
+text", the English wording itself is the key, in capitals. [About these pages](README.md).
+
+| Key | English | Longest |
+|---|---|---|
+| `CART_NO_TOTAL` | `There is no total, because not every price is shown here.` | `Es gibt keine Gesamtsumme, weil hier nicht jeder Preis angezeigt wird.` (German) |
+| `CART_NO_TOTAL_QUOTE` | `There is no total, because not every price is shown here. You receive it with your quote.` | `Es gibt keine Gesamtsumme, weil hier nicht jeder Preis angezeigt wird. Sie erhalten sie mit Ihrem Angebot.` (German) |
+| `COMMERCE2_ADDRESS_INCOMPLETE` | `The address is incomplete.` | `Die Adresse ist unvollständig.` (German) |
+| `COMMERCE2_ADDRESS_ISSUE_CITY` | `Please enter the city.` | `Vă rugăm să introduceți localitatea.` (Romanian) |
+| `COMMERCE2_ADDRESS_ISSUE_COUNTRY` | `Please choose the country.` | `Kérjük, válassza ki az országot.` (Hungarian) |
+| `COMMERCE2_ADDRESS_ISSUE_LINE1` | `Please enter the street and number.` | `Vă rugăm să introduceți strada și numărul.` (Romanian) |
+| `COMMERCE2_ADDRESS_LABEL_CITY` | `City` | `Postitoimipaikka` (Finnish) |
+| `COMMERCE2_ADDRESS_LABEL_COUNTRY` | `Country code` | `Código de país` (Spanish) |
+| `COMMERCE2_ADDRESS_LABEL_LABEL` | `Label (e.g. Home, Office)` | `Navn på adressen (f.eks. Hjemme, Kontor)` (Norwegian) |
+| `COMMERCE2_ADDRESS_LABEL_LINE1` | `Address line 1` | `Straße und Hausnummer` (German) |
+| `COMMERCE2_ADDRESS_LABEL_LINE2` | `Address line 2` | `Línea de dirección 2` (Spanish) |
+| `COMMERCE2_ADDRESS_LABEL_ORG` | `Organization` | `Organizzazione` (Italian) |
+| `COMMERCE2_ADDRESS_LABEL_POSTAL` | `Postal code` | `Почтовый индекс` (Russian) |
+| `COMMERCE2_ADDRESS_LABEL_RECIPIENT` | `Recipient name` | `Imię i nazwisko odbiorcy` (Polish) |
+| `COMMERCE2_ADDRESS_LABEL_STATE` | `State or province` | `Bundesland oder Provinz` (German) |
+| `COMMERCE2_ADDRESS_LABEL_SUBDIVISION` | `State / province code` | `Code für Bundesland / Provinz` (German) |
+| `COMMERCE2_APPROVAL_ALREADY_WAITING` | `This order is already waiting for an approval.` | `Diese Bestellung wartet bereits auf eine Freigabe.` (German) |
+| `COMMERCE2_CHECKOUT_ADD_NEW_ADDRESS` | `Add a new address` | `Ajouter une nouvelle adresse` (French (Canada)) |
+| `COMMERCE2_CHECKOUT_ADDRESS_MISSING` | `Please add this to the address you chose:` | `Kérjük, egészítse ki a kiválasztott címet:` (Hungarian) |
+| `COMMERCE2_CHECKOUT_BILLING_REQUIRED` | `Please choose or add a billing address.` | `Bitte wählen Sie eine Rechnungsadresse oder fügen Sie eine hinzu.` (German) |
+| `COMMERCE2_CHECKOUT_CART_EMPTY` | `Your cart is empty — there's nothing to check out.` | `Coșul dumneavoastră este gol — nu există nimic de comandat.` (Romanian) |
+| `COMMERCE2_CHECKOUT_CONTACT_EMAIL` | `Contact email` | `Correo electrónico de contacto` (Spanish) |
+| `COMMERCE2_CHECKOUT_CONTACT_EMAIL_HINT` | `The order e-mails go to this address, and your account keeps it.` | `E-mailurile despre comandă sunt trimise la această adresă, iar contul dumneavoastră o păstrează.` (Romanian) |
+| `COMMERCE2_CHECKOUT_ITEM` | `item` | `artículo` (Spanish) |
+| `COMMERCE2_CHECKOUT_ITEMS` | `items` | `artículos` (Spanish) |
+| `COMMERCE2_CHECKOUT_NEW_ADDRESS_INCOMPLETE` | `Please enter the new address in full: street and number, postal code, city and country.` | `Bitte geben Sie die neue Adresse vollständig ein: Straße und Hausnummer, Postleitzahl, Ort und Land.` (German) |
+| `COMMERCE2_CHECKOUT_NO_PAYMENT_METHODS` | `No payment methods are available right now. Please contact us to complete your order.` | `Momentálne nie je k dispozícii žiadny spôsob platby. Kontaktujte nás, prosím, aby sme Vašu objednávku dokončili.` (Slovak) |
+| `COMMERCE2_CHECKOUT_ON_ACCOUNT` | `On account - you receive an invoice.` | `Auf Rechnung - Sie erhalten eine Rechnung.` (German) |
+| `COMMERCE2_CHECKOUT_ON_ACCOUNT_SHORT` | `On account` | `Auf Rechnung` (German) |
+| `COMMERCE2_CHECKOUT_ORDER_MAILS` | `Order e-mails` | `E-mailuri despre comandă` (Romanian) |
+| `COMMERCE2_CHECKOUT_ORDER_MAILS_TO_YOU` | `The order e-mails go to you at %s.` | `Tilaussähköpostit lähetetään sinulle osoitteeseen %s.` (Finnish) |
+| `COMMERCE2_CHECKOUT_ORDER_MAILS_TO_YOU_NOT_CUSTOMER` | `The order e-mails go to you at %s, not to %s.` | `Tilaussähköpostit lähetetään sinulle osoitteeseen %s, ei asiakkaalle %s.` (Finnish) |
+| `COMMERCE2_CHECKOUT_ORDER_MAILS_YOUR_CUSTOMER` | `your customer` | `clientul dumneavoastră` (Romanian) |
+| `COMMERCE2_CHECKOUT_PAY_AMOUNT` | `Pay %s` | `Zahlungspflichtig bestellen · %s` (German) |
+| `COMMERCE2_CHECKOUT_PAYING` | `Opening the payment…` | `Die Zahlung wird geöffnet…` (German) |
+| `COMMERCE2_CHECKOUT_PAYMENT_REQUIRED` | `Please choose a payment method.` | `Vă rugăm să alegeți o metodă de plată.` (Romanian) |
+| `COMMERCE2_CHECKOUT_PLACE_ORDER` | `Place order` | `Zahlungspflichtig bestellen` (German) |
+| `COMMERCE2_CHECKOUT_PLACING` | `Placing your order…` | `Comanda dumneavoastră se plasează…` (Romanian) |
+| `COMMERCE2_CHECKOUT_REVIEW_ADDRESS_NONE` | `Enter in step %d` | `Introdúzcala en el paso %d` (Spanish) |
+| `COMMERCE2_CHECKOUT_REVIEW_BILL_TO` | `Bill to` | `Facturare către` (Romanian) |
+| `COMMERCE2_CHECKOUT_REVIEW_PAYMENT` | `Payment` | `Pagamento` (Italian) |
+| `COMMERCE2_CHECKOUT_REVIEW_PAYMENT_NONE` | `Choose in step %d` | `Válassza ki a(z) %d. lépésben` (Hungarian) |
+| `COMMERCE2_CHECKOUT_REVIEW_SHIP_TO` | `Ship to` | `Teslimat adresi` (Turkish) |
+| `COMMERCE2_CHECKOUT_SAME_AS_SHIPPING` | `Billing address same as shipping` | `Adresse de facturation identique à l'adresse de livraison` (French (Canada)) |
+| `COMMERCE2_CHECKOUT_SECURE_BADGE` | `Secure checkout` | `Finalizare securizată a comenzii` (Romanian) |
+| `COMMERCE2_CHECKOUT_SELECT_COUNTRY` | `Select a country…` | `Sélectionnez un pays…` (French (Canada)) |
+| `COMMERCE2_CHECKOUT_STEP_BILLING` | `Billing address` | `Indirizzo di fatturazione` (Italian) |
+| `COMMERCE2_CHECKOUT_STEP_PAYMENT` | `Payment` | `Pagamento` (Italian) |
+| `COMMERCE2_CHECKOUT_STEP_REVIEW` | `Review & place order` | `Kontrol et ve siparişi tamamla` (Turkish) |
+| `COMMERCE2_CHECKOUT_STEP_SHIPPING` | `Shipping address` | `Indirizzo di spedizione` (Italian) |
+| `COMMERCE2_CHECKOUT_SUMMARY` | `Order summary` | `Récapitulatif de la commande` (French (Canada)) |
+| `COMMERCE2_CHECKOUT_SUMMARY_TOGGLE` | `Show order summary` | `Afficher le récapitulatif de la commande` (French (Canada)) |
+| `COMMERCE2_CHECKOUT_TITLE` | `Checkout` | `Validation de la commande` (French (Canada)) |
+| `COMMERCE2_CHECKOUT_TRUST_NOCHARGE` | `You won't be charged now — this order is billed by invoice.` | `Es wird jetzt nichts abgebucht — diese Bestellung wird per Rechnung abgerechnet.` (German) |
+| `COMMERCE2_CHECKOUT_TRUST_ONLINE` | `Your order is placed once the payment has gone through.` | `Il tuo ordine viene effettuato non appena il pagamento è andato a buon fine.` (Italian) |
+| `COMMERCE2_CHECKOUT_TRUST_PAYMENT` | `You pay with the method you chose once you place the order.` | `Sie bezahlen mit der gewählten Zahlungsart, sobald Sie die Bestellung abschicken.` (German) |
+| `COMMERCE2_CHECKOUT_TRUST_SECURE` | `Your details are handled securely.` | `Państwa dane są przetwarzane w bezpieczny sposób.` (Polish) |
+| `COMMERCE2_CHECKOUT_USE_SAVED_ADDRESS` | `Use a saved address` | `Utiliser une adresse enregistrée` (French (Canada)) |
+| `COMMERCE2_CUSTOMER_COMPANY_ADDRESSES_TITLE` | `Your company's addresses` | `Adresele companiei dumneavoastră` (Romanian) |
+| `COMMERCE2_DIRECT_ORDER_NOT_FOR_GROUP` | `Your account cannot order straight from the cart. Request a quote instead – once you accept it, it becomes your order.` | `Uw account kan niet direct vanuit de winkelwagen bestellen. Vraag in plaats daarvan een offerte aan – zodra u deze accepteert, wordt het uw bestelling.` (Dutch) |
+| `COMMERCE2_EXIT_ADDRESS_ADDED` | `Address saved. %s is chosen for the invoice and the delivery.` | `Dirección guardada. %s está seleccionada para la factura y la entrega.` (Spanish) |
+| `COMMERCE2_EXIT_CHANGE_CUSTOMER` | `Change` | `Módosítás` (Hungarian) |
+| `COMMERCE2_EXIT_CHECKOUT_HINT` | `You choose the addresses and the payment in the next step.` | `Gli indirizzi e il pagamento si scelgono nel passaggio successivo.` (Italian) |
+| `COMMERCE2_EXIT_CUSTOMER_APPLYING` | `Choosing the customer…` | `Ügyfél kiválasztása folyamatban…` (Hungarian) |
+| `COMMERCE2_EXIT_FOR_CUSTOMER` | `A customer` | `Pro zákazníka` (Czech) |
+| `COMMERCE2_EXIT_FOR_CUSTOMER_HINT` | `A quote or order in your customer's name` | `O ofertă sau o comandă în numele clientului dumneavoastră` (Romanian) |
+| `COMMERCE2_EXIT_FOR_YOURSELF` | `Yourself` | `Dumneavoastră` (Romanian) |
+| `COMMERCE2_EXIT_FOR_YOURSELF_HINT` | `For your own company` | `Для вашей собственной компании` (Russian) |
+| `COMMERCE2_EXIT_ORDER_BUSY` | `Creating the order…` | `Bestelling wordt aangemaakt…` (Dutch) |
+| `COMMERCE2_EXIT_QUOTE_BUSY` | `Creating the quote…` | `Création de la soumission…` (French (Canada)) |
+| `COMMERCE2_EXIT_QUOTE_HINT` | `A quote is non-binding. You accept it when you are ready.` | `Коммерческое предложение ни к чему не обязывает. Вы примете его, когда будете готовы.` (Russian) |
+| `COMMERCE2_EXIT_QUOTE_WITHOUT_ADDRESS` | `You can request the quote without one.` | `Коммерческое предложение можно запросить и без адреса.` (Russian) |
+| `COMMERCE2_EXIT_WHO_FOR` | `Who is this for?` | `Hvem er dette for?` (Norwegian) |
+| `COMMERCE2_EXIT_YOUR_CART` | `Your cart` | `Coșul dumneavoastră` (Romanian) |
+| `COMMERCE2_FIELD_CITY_MISSING` | `Enter the city.` | `Prosimy podać miejscowość.` (Polish) |
+| `COMMERCE2_FIELD_COUNTRY_MISSING` | `Choose the country.` | `Válassza ki az országot.` (Hungarian) |
+| `COMMERCE2_FIELD_EMAIL_INVALID` | `Enter a valid e-mail address, like name@example.com.` | `Введите действительный адрес электронной почты, например name@example.com.` (Russian) |
+| `COMMERCE2_FIELD_EMAIL_MISSING` | `Enter your e-mail address.` | `Introduzca su dirección de correo electrónico.` (Spanish) |
+| `COMMERCE2_FIELD_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
+| `COMMERCE2_FIELD_LINE1_MISSING` | `Enter the street and house number.` | `Saisissez la rue et le numéro civique.` (French (Canada)) |
+| `COMMERCE2_FIELD_POSTAL_MISSING` | `Enter the postal code.` | `Geben Sie die Postleitzahl ein.` (German) |
+| `COMMERCE2_HOST_OWNS_CHECKOUT_QUOTE_ONLY` | `On this store an order is placed through the store's own cart: raise a quote here, and accept it to put it into the cart.` | `In deze webshop wordt een bestelling geplaatst via de eigen winkelwagen van de webshop: maak hier een offerte aan en accepteer die om hem in de winkelwagen te leggen.` (Dutch) |
+| `COMMERCE2_MANDATE_OVER_COMPANY` | `It is above what %s lets the buyer order per order (%s net).` | `Meghaladja azt az összeget, amelyet a következő cég rendelésenként engedélyez a vásárlónak: %s (%s nettó).` (Hungarian) |
+| `COMMERCE2_MANDATE_OVER_CONNECTION` | `It is above what the assistant may order by itself (%s net).` | `Bu tutar, asistanın kendi başına sipariş verebileceği limitin üzerinde (KDV hariç %s).` (Turkish) |
+| `COMMERCE2_MANDATE_OVER_CONNECTION_MONTH` | `With it the assistant would be above what it may order by itself per month (%s net, %s ordered so far).` | `Tämän myötä avustaja ylittäisi summan, jonka se saa tilata itsenäisesti kuukaudessa (raja %s veroton, tähän mennessä tilattu %s).` (Finnish) |
+| `COMMERCE2_MANDATE_OVER_MONTH` | `With it the buyer would be above what %s lets them order per month (%s net, %s ordered so far).` | `Avec ce montant, l’acheteur dépasserait ce que %s l’autorise à commander par mois (%s avant taxes, %s commandés jusqu’à présent).` (French (Canada)) |
+| `COMMERCE2_PARTNER_CUSTOMER_NAME` | `Customer` | `Zákazník` (Czech) |
+| `COMMERCE2_PARTNER_CUSTOMER_NAME_NEEDED` | `A customer needs a name.` | `Un client trebuie să aibă un nume.` (Romanian) |
+| `COMMERCE2_PARTNER_EMAIL_INVALID` | `That e-mail address is not valid.` | `Esa dirección de correo electrónico no es válida.` (Spanish) |
+| `COMMERCE2_PARTNER_MAY_NOT_ORDER` | `Your company can raise quotes, but the store has not enabled it to place orders. Ask the store to turn the quote into an order.` | `Ihre Firma kann Angebote erstellen, wurde vom Shop aber nicht für das Aufgeben von Bestellungen freigeschaltet. Bitten Sie den Shop, das Angebot in eine Bestellung umzuwandeln.` (German) |
+| `COMMERCE2_PARTNER_OPTIONAL` | `optional` | `необязательно` (Russian) |
+| `COMMERCE2_PAYMENT_BACK_TO_CHECKOUT` | `Back to checkout` | `Retour à la validation de la commande` (French (Canada)) |
+| `COMMERCE2_PAYMENT_BANK_CHECK_TEXT` | `Your bank wants to be sure it is you. Follow the steps below.` | `Su banco quiere asegurarse de que es usted. Siga los pasos que se indican a continuación.` (Spanish) |
+| `COMMERCE2_PAYMENT_BANK_CHECK_TITLE` | `Confirm with your bank` | `Confirmation auprès de votre banque` (French (Canada)) |
+| `COMMERCE2_PAYMENT_BRIDGE_CANCEL` | `Back to your order` | `Terug naar uw bestelling` (Dutch) |
+| `COMMERCE2_PAYMENT_BRIDGE_TITLE` | `Complete your payment` | `Finaliser votre paiement` (French (Canada)) |
+| `COMMERCE2_PAYMENT_CANCELLED_TITLE` | `You cancelled the payment.` | `Sie haben die Zahlung abgebrochen.` (German) |
+| `COMMERCE2_PAYMENT_CARD_CVC` | `Security code` | `Código de seguridad` (Spanish) |
+| `COMMERCE2_PAYMENT_CARD_CVC_INVALID` | `Enter the 3 or 4 digits of the security code.` | `Introduceți cele 3 sau 4 cifre ale codului de securitate.` (Romanian) |
+| `COMMERCE2_PAYMENT_CARD_DIRECT` | `Your card details go straight to the payment provider.` | `Les données de votre carte sont transmises directement au prestataire de paiement.` (French (Canada)) |
+| `COMMERCE2_PAYMENT_CARD_EXPIRY` | `Expiry date` | `Son kullanma tarihi` (Turkish) |
+| `COMMERCE2_PAYMENT_CARD_EXPIRY_HINT` | `MM/YY` | `MM/RR` (Czech) |
+| `COMMERCE2_PAYMENT_CARD_EXPIRY_INVALID` | `Enter month and year, for example 08/29.` | `Bitte geben Sie Monat und Jahr ein, zum Beispiel 08/29.` (German) |
+| `COMMERCE2_PAYMENT_CARD_EXPIRY_PAST` | `This date has passed.` | `Dieses Datum liegt in der Vergangenheit.` (German) |
+| `COMMERCE2_PAYMENT_CARD_FORM_TITLE` | `Card details` | `Datos de la tarjeta` (Spanish) |
+| `COMMERCE2_PAYMENT_CARD_NUMBER` | `Card number` | `Numero della carta` (Italian) |
+| `COMMERCE2_PAYMENT_CARD_NUMBER_INVALID` | `Enter all digits of the card number.` | `Bitte geben Sie alle Ziffern der Kartennummer ein.` (German) |
+| `COMMERCE2_PAYMENT_CARD_PAY_AMOUNT` | `Pay %s` | `Zaplatit %s` (Czech) |
+| `COMMERCE2_PAYMENT_CARD_PROCESSING` | `Checking your card…` | `Verifica della carta in corso…` (Italian) |
+| `COMMERCE2_PAYMENT_CARD_TESTHINT` | `Test card 4242 4242 4242 4242 succeeds; a number ending 0002 is declined.` | `A 4242 4242 4242 4242 tesztkártyával sikeres a fizetés; a 0002-re végződő számot a rendszer elutasítja.` (Hungarian) |
+| `COMMERCE2_PAYMENT_DECLINED_TEXT` | `No money was taken. Check the details or use another card.` | `Es wurde kein Geld abgebucht. Prüfen Sie die Angaben oder verwenden Sie eine andere Karte.` (German) |
+| `COMMERCE2_PAYMENT_DECLINED_TITLE` | `The card was declined.` | `La tarjeta ha sido rechazada.` (Spanish) |
+| `COMMERCE2_PAYMENT_FAILED_TITLE` | `The payment did not go through.` | `Il pagamento non è andato a buon fine.` (Italian) |
+| `COMMERCE2_PAYMENT_NOT_STARTED_TEXT` | `No money was taken. Try again later or contact us.` | `No se ha cobrado ningún importe. Inténtelo más tarde o póngase en contacto con nosotros.` (Spanish) |
+| `COMMERCE2_PAYMENT_NOT_STARTED_TITLE` | `The payment could not be started.` | `Non è stato possibile avviare il pagamento.` (Italian) |
+| `COMMERCE2_PAYMENT_PROVIDER_UNAVAILABLE` | `That payment method is currently unavailable.` | `Denne betalingsmåten er ikke tilgjengelig for øyeblikket.` (Norwegian) |
+| `COMMERCE2_PAYMENT_START_FAILED` | `We couldn't start the payment. Please try again or choose another method.` | `Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es erneut oder wählen Sie eine andere Zahlungsart.` (German) |
+| `COMMERCE2_PAYMENT_STRIPE_LINE_NAME` | `Order %s` | `Objednávka %s` (Czech) |
+| `COMMERCE2_PAYMENT_TIMEOUT` | `This takes longer than usual. You may close this page. Your order shows the payment as soon as it has arrived.` | `Das dauert länger als üblich. Sie können diese Seite schließen. Ihre Bestellung zeigt die Zahlung, sobald sie eingegangen ist.` (German) |
+| `COMMERCE2_PAYMENT_UNKNOWN_TEXT` | `Please do not pay again. We keep asking the payment provider, and this page tells you as soon as we know.` | `Veuillez ne pas payer une deuxième fois. Nous continuons d'interroger le prestataire de paiement, et cette page affichera le résultat dès que nous le connaîtrons.` (French (Canada)) |
+| `COMMERCE2_PAYMENT_UNKNOWN_TITLE` | `We do not know yet whether the payment went through` | `Non sappiamo ancora se il pagamento è andato a buon fine` (Italian) |
+| `COMMERCE2_PAYMENT_WAITING_TEXT` | `This can take a minute. You may close this page or go back to your order, the payment goes on.` | `Das kann eine Minute dauern. Sie können diese Seite schließen oder zur Bestellung zurückgehen, die Zahlung läuft weiter.` (German) |
+| `COMMERCE2_PAYMENT_WAITING_TITLE` | `We are waiting for the payment to be confirmed` | `Estamos aguardando a confirmação do pagamento` (Portuguese (Brazil)) |
+| `COMMERCE2_PAYMENT_YOUR_ORDER` | `Your order` | `Az Ön megrendelése` (Hungarian) |
+| `COMMERCE2_QUOTE_CHECKOUT_BACK` | `Back to the quote` | `Tillbaka till offerten` (Swedish) |
+| `COMMERCE2_QUOTE_CHECKOUT_NOTE` | `Quote %s, at the quoted prices` | `Presupuesto %s, a los precios presupuestados` (Spanish) |
+| `COMMERCE2_QUOTE_CHECKOUT_TAX_FOR_ADDRESS` | `Tax for the chosen address` | `Impuesto para la dirección elegida` (Spanish) |
+| `COMMERCE2_QUOTE_CHECKOUT_TAXED_DIFFERENTLY` | `This address is taxed differently from the quote, so its prices would change. Choose another address, or copy the quote into a new quote.` | `Diese Adresse wird anders besteuert als das Angebot, die Preise würden sich ändern. Wählen Sie eine andere Adresse oder kopieren Sie das Angebot in ein neues Angebot.` (German) |
+| `COMMERCE2_QUOTE_REQUEST_NOT_FOR_GROUP` | `Your account cannot request quotes online. Please contact us.` | `Ваша учетная запись не может запрашивать коммерческие предложения онлайн. Свяжитесь с нами.` (Russian) |
+| `COMMERCE2_STORE_ACCEPT_FAILED` | `The quote could not be accepted. Please try again.` | `Das Angebot konnte nicht angenommen werden. Bitte versuchen Sie es erneut.` (German) |
+| `COMMERCE2_STORE_ADD_ADDRESS` | `Add an address` | `Aggiungi un indirizzo` (Italian) |
+| `COMMERCE2_STORE_ADD_CUSTOMER` | `Add a customer` | `Adicionar um cliente` (Portuguese) |
+| `COMMERCE2_STORE_ADDRESS_SAVE_FAILED` | `The address could not be saved.` | `Die Adresse konnte nicht gespeichert werden.` (German) |
+| `COMMERCE2_STORE_ADDRESS_SAVED` | `Address saved.` | `Adresa a fost salvată.` (Romanian) |
+| `COMMERCE2_STORE_ADDRESSES_TITLE` | `Your addresses` | `Adresele dumneavoastră` (Romanian) |
+| `COMMERCE2_STORE_BACK` | `Back` | `Takaisin` (Finnish) |
+| `COMMERCE2_STORE_BACK_TO_CART` | `Back to cart` | `Tilbake til handlekurven` (Norwegian) |
+| `COMMERCE2_STORE_BILLING_ADDRESS` | `Billing address` | `Indirizzo di fatturazione` (Italian) |
+| `COMMERCE2_STORE_CART_EMPTY` | `Your cart is empty.` | `Coșul dumneavoastră este gol.` (Romanian) |
+| `COMMERCE2_STORE_CART_NOT_YOURS` | `This cart does not belong to your account.` | `Эта корзина не принадлежит Вашей учетной записи.` (Russian) |
+| `COMMERCE2_STORE_CUSTOMER_ADD_FAILED` | `The customer could not be added.` | `Non è stato possibile aggiungere il cliente.` (Italian) |
+| `COMMERCE2_STORE_CUSTOMER_ADDED` | `Customer added and selected.` | `Clientul a fost adăugat și selectat.` (Romanian) |
+| `COMMERCE2_STORE_CUSTOMER_ANONYMOUS` | `Withhold this customer's details` | `Ne pas communiquer les coordonnées de ce client` (French (Canada)) |
+| `COMMERCE2_STORE_CUSTOMER_BOUND` | `Customer selected.` | `Cliente seleccionado.` (Spanish) |
+| `COMMERCE2_STORE_CUSTOMER_EMAIL` | `Customer email` | `Correo electrónico del cliente` (Spanish) |
+| `COMMERCE2_STORE_CUSTOMER_NAME` | `Customer name` | `Nombre del cliente` (Spanish) |
+| `COMMERCE2_STORE_CUSTOMER_NAME_REQUIRED` | `Enter the customer's name.` | `Vă rugăm să introduceți numele clientului.` (Romanian) |
+| `COMMERCE2_STORE_CUSTOMER_NOT_YOURS` | `That customer is not assigned to you.` | `Ten klient nie jest przypisany do Państwa.` (Polish) |
+| `COMMERCE2_STORE_DISCOUNT` | `Discount` | `Kedvezmény` (Hungarian) |
+| `COMMERCE2_STORE_EXIT_AGENT_ORDER` | `Create order for customer` | `Vytvořit objednávku pro zákazníka` (Czech) |
+| `COMMERCE2_STORE_EXIT_AGENT_QUOTE` | `Create quote for customer` | `Vytvoriť cenovú ponuku pre zákazníka` (Slovak) |
+| `COMMERCE2_STORE_EXIT_CHECKOUT` | `Check out now` | `Finalizează comanda acum` (Romanian) |
+| `COMMERCE2_STORE_EXIT_SELF_QUOTE` | `Request a quote` | `Demander une soumission` (French (Canada)) |
+| `COMMERCE2_STORE_EXIT_TITLE` | `Checkout & quotes` | `Objednávka a cenové ponuky` (Slovak) |
+| `COMMERCE2_STORE_FOR_A_CUSTOMER` | `For a customer` | `Für einen Kunden` (German) |
+| `COMMERCE2_STORE_FOR_YOURSELF` | `For yourself` | `Pentru dumneavoastră` (Romanian) |
+| `COMMERCE2_STORE_FREEZE_FAILED` | `Something went wrong creating your document. Please try again.` | `Beim Erstellen Ihres Dokuments ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.` (German) |
+| `COMMERCE2_STORE_MANAGE_ADDRESSES` | `Manage addresses` | `Gestionar direcciones` (Spanish) |
+| `COMMERCE2_STORE_NO_ADDRESSES` | `You have no saved addresses yet.` | `Sinulla ei ole vielä tallennettuja osoitteita.` (Finnish) |
+| `COMMERCE2_STORE_NO_CUSTOMERS` | `You have no customers yet. Add one below.` | `Nie mają Państwo jeszcze klientów. Można dodać klienta poniżej.` (Polish) |
+| `COMMERCE2_STORE_NOT_AN_AGENT` | `Only sales agents can create documents for other customers.` | `Tylko przedstawiciele handlowi mogą tworzyć dokumenty dla innych klientów.` (Polish) |
+| `COMMERCE2_STORE_NOT_LOGGED_IN` | `Please log in to continue.` | `Vă rugăm să vă autentificați pentru a continua.` (Romanian) |
+| `COMMERCE2_STORE_NOTE_OPTIONAL` | `Note (optional)` | `Примечание (необязательно)` (Russian) |
+| `COMMERCE2_STORE_ORDER_CREATED` | `Your order has been placed.` | `Comanda dumneavoastră a fost plasată.` (Romanian) |
+| `COMMERCE2_STORE_ORDER_NOT_YOURS` | `That order could not be found.` | `Não foi possível encontrar essa encomenda.` (Portuguese) |
+| `COMMERCE2_STORE_PICK_CUSTOMER` | `Choose a customer` | `Ügyfél kiválasztása` (Hungarian) |
+| `COMMERCE2_STORE_PICK_CUSTOMER_FIRST` | `Choose a customer above before creating a quote or order.` | `Wählen Sie oben einen Kunden aus, bevor Sie ein Angebot oder eine Bestellung erstellen.` (German) |
+| `COMMERCE2_STORE_QUOTE_CREATED` | `Your quote has been created.` | `Oferta dumneavoastră a fost creată.` (Romanian) |
+| `COMMERCE2_STORE_QUOTE_FOR_CUSTOMER` | `For customer` | `Para el cliente` (Spanish) |
+| `COMMERCE2_STORE_QUOTE_NOT_YOURS` | `That quote is not available to you.` | `Dieses Angebot steht Ihnen nicht zur Verfügung.` (German) |
+| `COMMERCE2_STORE_SAVE_ADDRESS` | `Save address` | `Enregistrer l'adresse` (French (Canada)) |
+| `COMMERCE2_STORE_SHIPPING_ADDRESS` | `Shipping address` | `Indirizzo di spedizione` (Italian) |
+| `COMMERCE2_STORE_SIGN_IN_TO_CHECK_OUT` | `Please sign in to check out or request a quote.` | `Bitte melden Sie sich an, um zu bestellen oder ein Angebot anzufordern.` (German) |
+| `COMMERCE2_STORE_SUBTOTAL` | `Subtotal` | `Промежуточный итог` (Russian) |
+| `COMMERCE2_STORE_TOTAL_GROSS` | `Total` | `Végösszeg` (Hungarian) |
+| `COMMERCE2_STORE_TOTAL_NET` | `Net total` | `Toplam (KDV hariç)` (Turkish) |
+| `COMMERCE2_STORE_TOTAL_TAX` | `Tax total` | `Total de impuestos` (Spanish) |
+| `COMMERCE2_STORE_USE_CUSTOMER` | `Use this customer` | `Použít tohoto zákazníka` (Czech) |
+| `COMMERCE2_STORE_YOUR_REFERENCE_OPTIONAL` | `Your reference (optional)` | `Referința dumneavoastră (opțional)` (Romanian) |
+| `CUSTOMER_SELECT_MORE` | `There are more customers. Type a name to find them.` | `Es gibt weitere Kunden. Tippen Sie einen Namen ein, um sie zu finden.` (German) |
+| `CUSTOMER_SELECT_NO_MATCH` | `No customer found` | `No se ha encontrado ningún cliente` (Spanish) |
+| `CUSTOMER_SELECT_SEARCH` | `Name, company or email` | `Nombre, empresa o correo electrónico` (Spanish) |
+| `PAYMENTS_RESULT_NO_MONEY` | `No money was taken.` | `Non è stato addebitato alcun importo.` (Italian) |
+| `PAYMENTS_RESULT_NOT_COMPLETED_TITLE` | `Your payment was not completed` | `Plata dumneavoastră nu a fost finalizată` (Romanian) |
+| `PRICES_ON_REQUEST_NOTE` | `Prices on request – you receive them with your quote.` | `Цены по запросу — Вы получите их вместе с коммерческим предложением.` (Russian) |
+| `PRICES_ON_REQUEST_ORDER_REFUSED` | `Your prices come with a quote, so this cart cannot be ordered directly. Request a quote – once the store has released its prices, you can accept it.` | `Ihre Preise erhalten Sie mit einem Angebot, deshalb kann dieser Warenkorb nicht direkt bestellt werden. Fordern Sie ein Angebot an – sobald der Shop die Preise freigegeben hat, können Sie es annehmen.` (German) |
+| `SELECTIONS_MAIL_MORE` | `and %s more selections` | `и еще выбранных параметров: %s` (Russian) |
+| `SELECTIONS_MAIL_ONE_MORE` | `and 1 more selection` | `и еще 1 выбранный параметр` (Russian) |
+| `XHRFORM_FAILED` | `That did not work. Please try again.` | `Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.` (German) |
+| the English text | `Continue Shopping` | `Continuă cumpărăturile` (Romanian) |
+| the English text | `Country` | `Krajina` (Slovak) |
+| the English text | `Select a state` | `Seleccione una provincia` (Spanish) |

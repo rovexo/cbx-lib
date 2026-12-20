@@ -18,8 +18,8 @@ defined('CB_VALID_ENTRY') or die();
  * WHAT IS NOT HERE, AND WHY
  * -------------------------
  * The four cart LINK tasks (`addProductToCart`, `removeCartPosition`, `editCartPosition`,
- * `copyCartPosition`) are `<a href>`s in the storefront templates. They mutate and then REDIRECT to
- * a page, which is not an API contract and cannot be documented as one. The tasks below do the same
+ * `copyCartPosition`) belong to the storefront's pages: forms with the page's form token (Change is a
+ * link) that mutate and lead to a page, which is not an API contract and cannot be documented as one. The tasks below do the same
  * mutations through the same model methods and answer with data. Likewise `makeSelection`, whose
  * payload is a set of instructions for the configurator's own DOM: `setSelection` runs the same
  * engine and reports the OUTCOME.
@@ -267,7 +267,7 @@ class ConfigboxRuntimeApiCatalog {
 				),
 				'returns' => 'cartPositionId, quantity, cart{}, position{}',
 				'response' => 'RuntimeQuantityChanged',
-				'errors' => self::errors(array(400 => '`INVALID_QUANTITY` for a quantity outside 1 to the column\'s maximum (with a `validationIssues` entry on quantity)', 409 => 'Conflict: `CART_NOT_EDITABLE` once the order is placed; `QUANTITY_NOT_CART_EDITABLE` when a question of the configuration drives the quantity - change that question instead.', 422 => 'Refused: `INVALID_QUANTITY` when the product\'s own quantity rules refuse the value.'), true, 'QUANTITY_UPDATE_FAILED', false),
+				'errors' => self::errors(array(400 => '`INVALID_QUANTITY` that is no whole number from 1 to the line\'s maximum - the product\'s own limit, else 99,999 (with a `validationIssues` entry on quantity)', 409 => 'Conflict: `CART_NOT_EDITABLE` once the order is placed; `QUANTITY_NOT_CART_EDITABLE` when a question of the configuration drives the quantity - change that question instead.', 422 => 'Refused: `INVALID_QUANTITY` when the product\'s own quantity rules refuse the value.'), true, 'QUANTITY_UPDATE_FAILED', false),
 			),
 			array(
 				'controller' => 'cart', 'task' => 'removePosition',

@@ -5,16 +5,16 @@ class ConfigboxControllerCart extends KenedoController {
 
 	/**
 	 * Request guards that differ from what the task names say (KenedoController::getRequestGuard()).
-	 * Putting a product into the cart and opening a cart line in the configurator are links on shop
-	 * pages and in customized templates: GUARD_LINK (refused from another site only). The runtime
-	 * API's cart tasks are GUARD_API (ConfigboxRuntimeApiCatalog). Removing or copying a line by its
-	 * link task, saving the cart and going to the checkout need the token (the cart's script sends it).
+	 * Opening a cart line in the configurator is a link in the cart and in customized templates:
+	 * GUARD_LINK (refused from another site only). The runtime API's cart tasks are GUARD_API
+	 * (ConfigboxRuntimeApiCatalog). Putting a product into the cart ("Buy"), removing or copying a line by
+	 * its page task (all POST forms), saving the cart and going to the checkout need the token -
+	 * GUARD_FORM by their names.
 	 *
 	 * @return string[]
 	 */
 	protected function getTaskGuards() {
 		return array(
-			'addProductToCart'        => KenedoController::GUARD_LINK,
 			'editCartPosition'        => KenedoController::GUARD_LINK,
 			'finishConfiguration'     => KenedoController::GUARD_API,
 			'setCartPositionQuantity' => KenedoController::GUARD_API,
@@ -23,13 +23,6 @@ class ConfigboxControllerCart extends KenedoController {
 			'editPosition'            => KenedoController::GUARD_API,
 		);
 	}
-
-	/**
-	 * The largest quantity a cart line can carry: the capacity of `#__configbox_cart_positions`.`quantity`
-	 * (INT UNSIGNED), not a commercial limit. It exists so an oversized value is refused with a sentence
-	 * rather than reaching MySQL and returning its own out-of-range error to the caller.
-	 */
-	const MAX_CART_QUANTITY = 4294967295;
 
 	/**
 	 * @return ConfigboxModelCart
@@ -63,7 +56,8 @@ class ConfigboxControllerCart extends KenedoController {
 	 * Outputs the cart view
 	 */
 	function display() {
-		$this->getDefaultView()->display();
+		$view = $this->getDefaultView();
+		$view->display();
 
 		// The advisor follows the visitor to the cart. Adding to the cart FINISHES a configuration,
 		// and leaving the panel behind on the configurator invited exactly the wrong thing: carrying
@@ -76,20 +70,9 @@ class ConfigboxControllerCart extends KenedoController {
 		// The cart is the one surface that has to SUPPLY the panel's binding: there is no
 		// configurator view here for it to read a cart position and product from. No binding means
 		// an empty cart, and a chat window that cannot answer is worse than none - so it renders
-		// nothing rather than a panel that refuses every message.
-		if (ConfigboxChatAdvisorHelper::isConfigured()) {
-
-			$binding = ConfigboxChatAdvisorHelper::getPanelBinding();
-
-			if ($binding['cartPositionId']) {
-				KenedoView::getView('ConfigboxViewChatadvisor')
-					->setSurface('cart')
-					->setCartPositionId($binding['cartPositionId'])
-					->setProductId($binding['productId'])
-					->setCartLines($binding['lines'])
-					->renderView();
-			}
-		}
+		// nothing rather than a panel that refuses every message. The view decides
+		// (ConfigboxViewCart::$showAdvisor).
+		echo ConfigboxChatAdvisorHelper::getPanelHtml('cart', $view);
 	}
 
 	/**
@@ -206,7 +189,7 @@ class ConfigboxControllerCart extends KenedoController {
 
 			$response = ConfigboxJsonResponse::makeOne();
 			$response->setSuccess(false);
-			$response->setErrors(array(KText::_('You cannot checkout this cart anymore.')));
+			$response->setErrors(array(ConfigboxBuyingOptions::getNoCheckoutSentence($cartDetails)));
 			echo $response->toJson();
 			return;
 
@@ -261,10 +244,10 @@ class ConfigboxControllerCart extends KenedoController {
 
 	function removeCartPosition() {
 
-		// The redirect-flow twin of removePosition(), kept for links in customization templates and
-		// for JS-off browsers. Stock templates' links are intercepted by configbox/cart::initLinkTasks,
-		// which calls removePosition instead - reaching THIS means neither happened.
-		KLog::logLegacyCall('removeCartPosition was requested as a page (redirect flow). Use the removePosition endpoint and navigate client-side, like the stock cart JS does.');
+		// The page flow of removePosition(): the cart's Remove button is a POST form with the form token
+		// (views/cart/tmpl/positions.php), sent as it is where JavaScript is off; with it, configbox/cart
+		// calls removePosition once the moment for Undo has passed. A GET (an old link) is refused by the
+		// request guard (the name says it changes something: GUARD_FORM).
 
 		// Get the position id from request
 		$positionId = KRequest::getInt('cart_position_id');
@@ -386,20 +369,18 @@ class ConfigboxControllerCart extends KenedoController {
 			return;
 		}
 
-		$quantity = KRequest::getInt('quantity', 0);
+		// A whole number from 1 to the line's maximum (ConfigboxCartQuantity: the product's own limit, else
+		// 99,999) - the same range the cart page's stepper enforces. The raw value is checked, not an int cast
+		// of it: "2.5" or "3abc" must be refused, not stored as 2 or 3.
+		$maximum = ConfigboxCartQuantity::getMaximum($position);
+		$quantity = ConfigboxCartQuantity::parse(KRequest::getString('quantity', ''), $maximum);
 
-		// The upper bound is what the `quantity` column can hold, NOT a business rule - a store that
-		// sells fifty thousand of something must still be able to. Without it the oversized value
-		// reached MySQL and came back as "Out of range value for column 'quantity' at row 1": a raw
-		// database error, naming an internal column, handed to whoever called the API. Callers that
-		// are not people - an assistant working the cart over MCP - get nothing actionable from that,
-		// and a store that wants a real ceiling sets it as a business rule elsewhere.
-		if ($quantity < 1 || $quantity > self::MAX_CART_QUANTITY) {
+		if ($quantity === null) {
 
-			// Both the envelope message and the field issue say what the bound IS. A caller that is
+			// Both the envelope message and the field issue say what the range IS. A caller that is
 			// handed only "Invalid quantity" has to guess which end it broke, and guessing is what a
-			// non-human caller will do badly.
-			$message = KText::sprintf('Quantity must be a whole number between 1 and %s.', self::MAX_CART_QUANTITY);
+			// non-human caller (an assistant working the cart over MCP) will do badly.
+			$message = ConfigboxCartQuantity::getRangeMessage($maximum);
 
 			ConfigboxApiResponse::badRequest('INVALID_QUANTITY', $message)
 				->addIssue('quantity', 'INVALID_QUANTITY', $message)
@@ -503,9 +484,7 @@ class ConfigboxControllerCart extends KenedoController {
 
 	function copyCartPosition() {
 
-		// The redirect-flow twin of copyPosition(), kept for links in customization templates and
-		// for JS-off browsers - see removeCartPosition().
-		KLog::logLegacyCall('copyCartPosition was requested as a page (redirect flow). Use the copyPosition endpoint and navigate to its configuratorUrl client-side, like the stock cart JS does.');
+		// The page flow of copyPosition() - the cart's Copy button without JavaScript, see removeCartPosition().
 
 		$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
 		$positionId = KRequest::getInt('cart_position_id');
@@ -541,14 +520,19 @@ class ConfigboxControllerCart extends KenedoController {
 	 *   `redirectUrl` is the configurator page to continue at. The feedback message still queues on
 	 *   the session, so the page the client navigates to shows it exactly as the redirect used to.
 	 *
-	 * The storefront's Buy links are intercepted by `configbox/cart::initLinkTasks`, which navigates
-	 * to `redirectUrl` - navigation is the client's job now, same principle as loginUser.
+	 * The storefront's Buy buttons are POST forms with the form token (GUARD_FORM: a plain link is
+	 * refused). They, and links a customization still has, are intercepted by
+	 * `configbox/cart::initLinkTasks`, which navigates to `redirectUrl` - navigation is the client's
+	 * job now, same principle as loginUser. A Buy form sent without JavaScript is redirected there
+	 * instead of shown the JSON (ConfigboxApiResponse::sendOrRedirect()).
 	 *
 	 * Request:  POST controller=cart&task=addProductToCart&prod_id=<int>
 	 * Response: 201 {cartPositionId, complete, redirectUrl, cart?|missingSelections?}
 	 *           400 MISSING_PARAMETER
 	 */
 	function addProductToCart() {
+
+		$cameFrom = isset($_SERVER['HTTP_REFERER']) ? (string) $_SERVER['HTTP_REFERER'] : '';
 
 		if (ConfigboxUserHelper::getUserId() == 0) {
 			$userId = ConfigboxUserHelper::createNewUser();
@@ -557,7 +541,7 @@ class ConfigboxControllerCart extends KenedoController {
 
 		$productId = KRequest::getInt('prod_id',0);
 		if (!$productId) {
-			ConfigboxApiResponse::badRequest('MISSING_PARAMETER', 'prod_id is required.')->send();
+			ConfigboxApiResponse::badRequest('MISSING_PARAMETER', 'prod_id is required.')->sendOrRedirect('', $cameFrom);
 			return;
 		}
 
@@ -591,13 +575,14 @@ class ConfigboxControllerCart extends KenedoController {
 			KenedoPlatform::p()->sendSystemMessage($text);
 
 			$firstMissing = $missingSelections[0];
+			$redirectUrl = KLink::getRoute('index.php?option=com_configbox&view=configuratorpage&prod_id='.(int) $firstMissing['productId'].'&page_id='.(int) $firstMissing['pageId'], false);
 
 			ConfigboxApiResponse::created(array(
 				'cartPositionId'    => (int) $positionId,
 				'complete'          => false,
 				'missingSelections' => array_values($missingSelections),
-				'redirectUrl'       => KLink::getRoute('index.php?option=com_configbox&view=configuratorpage&prod_id='.(int) $firstMissing['productId'].'&page_id='.(int) $firstMissing['pageId'], false),
-			))->send();
+				'redirectUrl'       => $redirectUrl,
+			))->sendOrRedirect($redirectUrl, $cameFrom);
 
 			return;
 		}
@@ -606,12 +591,14 @@ class ConfigboxControllerCart extends KenedoController {
 		$cartDetails = $cartModel->getCartDetails($cartId);
 		KenedoObserver::triggerEvent('onConfigBoxAddToCart',array(&$cartDetails));
 
+		$redirectUrl = KLink::getRoute($cartDetails->redirectURL, false);
+
 		ConfigboxApiResponse::created(array(
 			'cartPositionId' => (int) $positionId,
 			'complete'       => true,
-			'redirectUrl'    => KLink::getRoute($cartDetails->redirectURL, false),
+			'redirectUrl'    => $redirectUrl,
 			'cart'           => ConfigboxConfiguratorApiHelper::projectCart($cartDetails),
-		))->send();
+		))->sendOrRedirect($redirectUrl, $cameFrom);
 
 	}
 
@@ -654,7 +641,10 @@ class ConfigboxControllerCart extends KenedoController {
 		$view->mayReleaseAbandonedCheckout = false;
 
 		$view->prepareTemplateVars();
-		$view->renderView('summary');
+
+		// part=lines: the cart page after a quantity change - the lines' prices too, not only the summary
+		// (cart.js swaps the parts marked data-cart-swap and the summary's figures)
+		$view->renderView(KRequest::getKeyword('part', '') === 'lines' ? 'refresh' : 'summary');
 
 	}
 

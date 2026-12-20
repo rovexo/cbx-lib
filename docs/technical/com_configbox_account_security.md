@@ -220,8 +220,7 @@ Wired since 2026-12-13 (cbx-magento). What the CBX Magento module adds:
      page, whatever the "Sign-in page" setting. The sentence shows there, and the card asks for password
      and code.
    - **AJAX login:** the popup shows the sentence.
-   - **REST / GraphQL customer tokens: refused.** Decided 2026-12-13 on cbx-joomla's recommendation (the
-     safe default), for Martin to confirm. A token would be a way past the second step; such a customer's
+   - **REST / GraphQL customer tokens: refused.** The safe default. A token would be a way past the second step; such a customer's
      integration uses a ConfigBox API key. Magento's token service replaces the sentence with its own
      "The account sign-in was incorrect ..." (401) - it reveals nothing about the account.
 2. **Persistent cart / "Remember me"** (`Magento_Persistent`) restores a customer without a password,

@@ -431,7 +431,31 @@ class ConfigboxPunchoutOrderHelper {
 			'city'             => mb_substr(trim((string) $postal->City), 0, 128),
 			'country_code'     => $country,
 			'subdivision_code' => ($state !== '' && $country !== '' && preg_match('/^[A-Z0-9]{1,3}$/i', $state)) ? $country.'-'.strtoupper($state) : '',
+			'phone'            => self::phoneNumber($address),
 		);
+	}
+
+	/**
+	 * @param SimpleXMLElement $address A cXML Address
+	 * @return string Its phone number in one text, '' without one; saveAddressForParty() formats it
+	 */
+	protected static function phoneNumber($address) {
+
+		if (!isset($address->Phone->TelephoneNumber)) {
+			return '';
+		}
+
+		$parts = $address->Phone->TelephoneNumber;
+		$number = trim(trim((string) $parts->AreaOrCityCode).' '.trim((string) $parts->Number));
+
+		if ($number === '') {
+			return '';
+		}
+
+		$code = preg_replace('/\D/', '', (string) $parts->CountryCode);
+		$extension = trim((string) $parts->Extension);
+
+		return mb_substr(($code !== '' ? '+'.$code.' ' : '').$number.($extension !== '' ? ' ext. '.$extension : ''), 0, 64);
 	}
 
 	// ================================================================================================

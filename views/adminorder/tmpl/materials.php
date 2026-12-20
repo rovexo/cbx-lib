@@ -4,17 +4,18 @@ defined('CB_VALID_ENTRY') or die();
  * The Materials section of an order: the list frozen at order time, per position, correctable by
  * a production planner; the purchasing list and the cut list over the whole order; CSV downloads.
  *
- * Commerce › Orders includes it too (views/salesorder), READ-ONLY: the corrections, downloads, the
- * production sheet and the ERP hand-over work on classic orders' tables, so a Commerce order shows its
- * frozen lines, roll-ups and purchasing list without them.
+ * Commerce › Orders shows it too (ConfigboxViewSalesOrder::getMaterialsHtml()), READ-ONLY: the corrections,
+ * downloads, the production sheet and the ERP hand-over work on classic orders' tables, so a Commerce order
+ * shows its frozen lines, roll-ups and purchasing list without them. A store's own version,
+ * templates/adminorder/materials.php in the customization folder, serves both.
  *
- * @var $this ConfigboxViewAdminorder|ConfigboxViewSalesOrder
+ * @var $this ConfigboxViewAdminorder
  */
 
 $m = $this->materials;
-$fmt = 'ConfigboxBomHelper::formatNumber';
-$readOnly = !empty($this->materialsReadOnly);
-$orderId = $readOnly ? (int) $this->record->id : (int) $this->orderRecord->id;
+$fmt = 'ConfigboxBomHelper::formatNumberForReader';
+$readOnly = $this->materialsReadOnly;
+$orderId = $this->materialsOrderId;
 $csv = function ($view) use ($orderId) {
 	return KLink::getRoute('index.php?option=com_configbox&controller=adminorders&task=materialsCsv&order_id='.$orderId.'&view='.$view, false);
 };
@@ -22,8 +23,9 @@ $task = function ($task) {
 	return KLink::getRoute('index.php?option=com_configbox&controller=adminorders&task='.$task, false);
 };
 ?>
-<fieldset class="cb-order-materials">
-	<legend><?php echo KText::_('Materials');?></legend>
+<section class="card mb-3 cb-doc-card cb-order-materials">
+<div class="card-body">
+	<h2 class="cb-doc-heading"><?php echo KText::_('Materials');?></h2>
 
 	<?php if (!$m['hasLines']) { ?>
 
@@ -243,4 +245,5 @@ $task = function ($task) {
 
 	<?php } ?>
 
-</fieldset>
+</div>
+</section>

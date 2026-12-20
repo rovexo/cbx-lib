@@ -52,9 +52,12 @@ class ConfigboxWordpressHelper {
 	}
 
 	/**
-	 * Replaces the hidden posts of a record: one per language.
+	 * Brings the hidden posts of a record up to date: one per language.
 	 *
-	 * language_tag goes in with the post (meta_input), not after it: WordPress makes post_name unique
+	 * A post that is there is updated, not made again, so that it keeps its ID: menu entries, SEO plugins and
+	 * the like refer to it. Posts in languages the website no longer has, and surplus ones, are deleted.
+	 *
+	 * language_tag goes in with the post (meta_input), on updates too: WordPress makes post_name unique
 	 * over all languages (desk, desk-2), and a language plugin whose addresses differ by more than the
 	 * post name (/en/desk, /de/desk) can only let the second one keep its name - on the filter
 	 * wp_insert_post_data - if it knows the post's language by then.
@@ -66,28 +69,92 @@ class ConfigboxWordpressHelper {
 	 */
 	protected static function replacePosts($postType, $metaKey, $metaValue, $getPost) {
 
-		$db = KenedoPlatform::getDb();
+		$languageTags = self::getPostLanguageTags();
+		$existing = array();
 
-		$query = "
-		SELECT `post_id`
-		FROM `#__postmeta`
-		WHERE
-		      `meta_key` = '".$db->getEscaped($metaKey)."'
-		      AND
-		      `meta_value` = '".$db->getEscaped($metaValue)."'";
-		$postIds = self::loadPostIds($query);
-
-		foreach ($postIds as $id) {
-			wp_delete_post($id, true);
+		foreach (self::getPostIdsOfRecord($postType, $metaKey, $metaValue) as $id) {
+			$languageTag = (string) get_post_meta($id, 'language_tag', true);
+			if (in_array($languageTag, $languageTags, true) && empty($existing[$languageTag])) {
+				$existing[$languageTag] = $id;
+			}
+			else {
+				wp_delete_post($id, true);
+			}
 		}
 
-		foreach (self::getPostLanguageTags() as $languageTag) {
+		foreach ($languageTags as $languageTag) {
 			$post = call_user_func($getPost, $languageTag);
 			$post['post_type'] = $postType;
 			$post['meta_input'] = array($metaKey => $metaValue, 'language_tag' => $languageTag);
-			wp_insert_post($post, true);
+			if (!empty($existing[$languageTag])) {
+				$post['ID'] = $existing[$languageTag];
+				wp_update_post($post, true);
+			}
+			else {
+				wp_insert_post($post, true);
+			}
 		}
 
+	}
+
+	/**
+	 * The hidden posts of a record in all languages, the oldest first.
+	 *
+	 * @param string $postType
+	 * @param string $metaKey
+	 * @param string|int $metaValue
+	 * @return int[]
+	 */
+	protected static function getPostIdsOfRecord($postType, $metaKey, $metaValue) {
+		$db = KenedoPlatform::getDb();
+		return self::loadPostIds("
+		SELECT DISTINCT `posts`.`ID`
+		FROM `#__posts` AS `posts`
+		INNER JOIN `#__postmeta` AS `meta` ON `meta`.`post_id` = `posts`.`ID`
+		WHERE
+		      `posts`.`post_type` = '".$db->getEscaped($postType)."'
+		      AND
+		      `meta`.`meta_key` = '".$db->getEscaped($metaKey)."'
+		      AND
+		      `meta`.`meta_value` = '".$db->getEscaped($metaValue)."'
+		ORDER BY `posts`.`ID`");
+	}
+
+	/**
+	 * Where an address word leads that a product or list had before it was renamed: the models keep old words in
+	 * #__configbox_oldlabels, for as long as the setting "Old Alias Lifetime" says.
+	 *
+	 * @param string $word As it stands in the address
+	 * @param string $languageTag
+	 * @return string The address of today, '' when the word is not known or the record is not public
+	 */
+	static function getUrlForOldWord($word, $languageTag) {
+
+		if ($word === '') {
+			return '';
+		}
+
+		$kinds = array(
+			17 => array('cb_product', 'cb_product_id', 'index.php?option=com_configbox&view=product&prod_id='),
+			19 => array('cb_product_list', 'cb_list_id', 'index.php?option=com_configbox&view=productlist&list_id='),
+		);
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("
+		SELECT `type`, `key`
+		FROM `#__configbox_oldlabels`
+		WHERE `label` = '".$db->getEscaped($word)."' AND `language_tag` = '".$db->getEscaped($languageTag)."' AND `type` IN (".implode(',', array_keys($kinds)).")
+		ORDER BY `created` DESC, `type`");
+
+		foreach ((array) $db->loadObjectList() as $old) {
+			list($postType, $recordKey, $link) = $kinds[(int) $old->type];
+			$postId = self::getPostId($postType, $recordKey, (int) $old->key, $languageTag);
+			if ($postId && get_post_status($postId) === 'publish') {
+				return (string) KenedoPlatform::p()->getRoute($link.(int) $old->key.'&lang='.$languageTag, false);
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -147,7 +214,7 @@ class ConfigboxWordpressHelper {
 			return array(
 				'post_title' => $title,
 				'post_status' => ($record->published == '1') ? 'publish' : 'draft',
-				'post_name' => strtolower(str_replace(' ', '-', $title)),
+				'post_name' => self::getText($record, 'label', $languageTag) ?: strtolower(str_replace(' ', '-', $title)),
 				'post_content' => sprintf('[configbox view="productlist" id="%d"]', $record->id),
 			);
 		});

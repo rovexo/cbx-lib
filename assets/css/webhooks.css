@@ -28,6 +28,13 @@
 	margin-left: calc(0.25 * var(--cbx-rem, 1rem));
 }
 
+/* An event's data shape in the webhook reference (new tab): small, after the key. */
+.cb-webhook-event-docs {
+	font-size: 0.8em;
+	margin-left: calc(0.5 * var(--cbx-rem, 1rem));
+	white-space: nowrap;
+}
+
 .cb-webhook-actions {
 	display: flex;
 	gap: calc(0.5 * var(--cbx-rem, 1rem));

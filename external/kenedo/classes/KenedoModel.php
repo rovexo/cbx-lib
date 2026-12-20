@@ -482,8 +482,10 @@ class KenedoModel {
 				throw new Exception($publicMessage);
 			}
 
-			// Load the model file
-			require_once($path);
+			// Load the model file, unless the class is there (a store's system_overrides/ may have defined the class at boot: loading core's as well would be fatal)
+			if (class_exists($className, false) == false) {
+				require_once($path);
+			}
 
 			// MERGELECACY - The model's class name may still use CbcheckoutModel, offer temporary backwards compatibility and log
 			if (class_exists($className) == false) {
@@ -703,6 +705,29 @@ class KenedoModel {
 		}
 
 		return $data;
+	}
+
+	/** @var string[] What the person who saves has to know although the record was stored */
+	protected $storeNotices = array();
+
+	/**
+	 * Leaves a sentence for the person who saves the record: it was stored, but not all of it as entered.
+	 * The back office shows it after saving (`meta.notices` of the store task's answer). An API client sees
+	 * the same in the record it gets back.
+	 *
+	 * @param string $text Plain text, in the person's language
+	 */
+	public function addStoreNotice($text) {
+		$this->storeNotices[] = (string) $text;
+	}
+
+	/**
+	 * @return string[] The sentences since the last call
+	 */
+	public function takeStoreNotices() {
+		$notices = $this->storeNotices;
+		$this->storeNotices = array();
+		return $notices;
 	}
 
 	/**
@@ -1856,6 +1881,24 @@ class KenedoModel {
 		}
 
 		return $this->memoGetProperties;
+	}
+
+	/**
+	 * The definitions getProperties() is built from: core's (getPropertyDefinitions()) and the store's own
+	 * (model_property_customization, getCustomPropertyDefinitions()), the store's winning where both name the
+	 * same property, sorted like the form. Read this wherever code works with definition arrays and a store's
+	 * own field belongs in it (CLI, MCP, the back-office map, property types) - getPropertyDefinitions() alone
+	 * leaves the store's fields out.
+	 *
+	 * @return array[] Keyed by property name
+	 */
+	function getEffectivePropertyDefinitions() {
+
+		$propDefs = array_merge($this->getPropertyDefinitions(), $this->getCustomPropertyDefinitions());
+		uasort($propDefs, array('KenedoModel', 'sortProperties'));
+
+		return $propDefs;
+
 	}
 
 	/**
@@ -3027,7 +3070,7 @@ class KenedoModel {
 			foreach ($items as $modelName=>$propertyInfos) {
 				foreach ($propertyInfos as $propertyInfo) {
 					$model = KenedoModel::getModel($modelName);
-					$propertyDefinitions = $model->getPropertyDefinitions();
+					$propertyDefinitions = $model->getEffectivePropertyDefinitions();
 
 					$titleField = $propertyDefinitions[$propertyInfo['titleField']];
 					// A usage whose own record has no title of its own (an answer is named by its

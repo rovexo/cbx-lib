@@ -60,7 +60,6 @@ defined('CB_VALID_ENTRY') or die();
  * @property bool|string     $published                             Enable this answer? — You can disable this answer temporarily.
  * @property int|string|null $question_id                           Question — The question this answer belongs to. An answer cannot be moved between questions - create it under the target question instead.
  * @property string|array    $rules                                 Visibility rule — Condition deciding whether this answer applies. Empty means it always applies. A question can apply while one of its answers does not, which is the case that most often needs explaining - `GET /configuratorpage/explainQuestion` reports both. Authoring form (nested array) or the stored token stream.
- * @property string          $shapediver_choice_value               Shapediver choice value — If the question is used for controlling a ShapeDiver parameter, enter the choice value for this answer.
  * @property string          $sku                                   SKU — Stock keeping unit for the component this answer represents. Carried onto order lines, so it is what an ERP or fulfilment integration matches on.
  * @property string|null     $title_de_DE                           de-DE text of `title`; NULL when the request did not carry it
  * @property string|null     $title_en_US                           en-US text of `title`; NULL when the request did not carry it

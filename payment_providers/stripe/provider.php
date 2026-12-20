@@ -47,6 +47,10 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		return true;
 	}
 
+	public function isTestMode($settings) {
+		return strpos(trim((string) $settings->get('publishable_key', '')), 'pk_test_') === 0;
+	}
+
 	public function getClientAssets($settings) {
 		// The embedded Payment Element needs Stripe.js + the publishable key; the hosted redirect needs neither.
 		return array(
@@ -112,7 +116,10 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			return Commerce2PaymentResult::failed(KText::_('COMMERCE2_PAYMENT_START_FAILED'));
 		}
 
-		return Commerce2PaymentResult::redirect($response['url'], 'pending');
+		// The session's id stays with the attempt, so its state can be asked for later (getPaymentStatus())
+		$result = Commerce2PaymentResult::redirect($response['url'], 'pending');
+		$result->clientPayload = array('sessionId' => isset($response['id']) ? (string) $response['id'] : '');
+		return $result;
 	}
 
 	/**
@@ -180,6 +187,63 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 	}
 
 	/**
+	 * How the order's latest attempt stands at Stripe: the Checkout Session or the PaymentIntent it started,
+	 * retrieved. For the status poll, and for the housekeeping that finds a payment whose webhook never came
+	 * (ConfigboxCommerce2Provisional::reconcile()). An expired session or a cancelled intent is cancelled; an
+	 * attempt the ledger has settled or closed already answers from the ledger.
+	 */
+	public function getPaymentStatus(Commerce2PaymentContext $ctx) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `status`, `raw_response` FROM `#__cbx_payment` WHERE `order_id` = :order ORDER BY `id` DESC LIMIT 1", array('order' => (int) $ctx->orderId));
+		$row = $db->loadObject();
+		$secret = trim((string) $ctx->settings->get('secret_key', ''));
+
+		if (!$row || !in_array($row->status, array('initiated', 'pending'), true) || $secret === '') {
+			return parent::getPaymentStatus($ctx);
+		}
+
+		$raw = json_decode((string) $row->raw_response, true);
+		$raw = is_array($raw) ? $raw : array();
+		$payload = isset($raw['clientPayload']) && is_array($raw['clientPayload']) ? $raw['clientPayload'] : array();
+		// The session or intent itself, or a webhook event that carries it
+		$rawId = (string) ($raw['data']['object']['id'] ?? ($raw['id'] ?? ''));
+		$sessionId = (string) ($payload['sessionId'] ?? (strpos($rawId, 'cs_') === 0 ? $rawId : ''));
+		$intentId = (string) ($payload['intentId'] ?? (strpos($rawId, 'pi_') === 0 ? $rawId : ''));
+
+		if ($sessionId !== '') {
+			$session = self::apiGet('/checkout/sessions/'.rawurlencode(preg_replace('/[^a-zA-Z0-9_]/', '', $sessionId)), $secret);
+			if ($session === false) {
+				return Commerce2PaymentOutcome::pending($sessionId, 'could not retrieve session');
+			}
+			if (($session['payment_status'] ?? '') === 'paid') {
+				$txn = !empty($session['payment_intent']) ? $session['payment_intent'] : $sessionId;
+				return Commerce2PaymentOutcome::paid($txn, self::fromMinorUnits($session['amount_total'] ?? 0, $session['currency'] ?? ''), strtoupper((string) ($session['currency'] ?? '')), $session);
+			}
+			if (($session['status'] ?? '') === 'expired') {
+				return Commerce2PaymentOutcome::cancelled('session expired');
+			}
+			return Commerce2PaymentOutcome::pending($sessionId, 'session '.($session['status'] ?? ''));
+		}
+
+		if ($intentId !== '') {
+			$intent = self::apiGet('/payment_intents/'.rawurlencode(preg_replace('/[^a-zA-Z0-9_]/', '', $intentId)), $secret);
+			if ($intent === false) {
+				return Commerce2PaymentOutcome::pending($intentId, 'could not retrieve intent');
+			}
+			if (($intent['status'] ?? '') === 'succeeded') {
+				return Commerce2PaymentOutcome::paid($intentId, self::fromMinorUnits($intent['amount_received'] ?? 0, $intent['currency'] ?? ''), strtoupper((string) ($intent['currency'] ?? '')), $intent);
+			}
+			if (($intent['status'] ?? '') === 'canceled') {
+				return Commerce2PaymentOutcome::cancelled('intent canceled');
+			}
+			return Commerce2PaymentOutcome::pending($intentId, 'intent '.($intent['status'] ?? ''));
+		}
+
+		return parent::getPaymentStatus($ctx);
+	}
+
+	/**
 	 * Normalize a Stripe return/webhook into an outcome.
 	 *  - webhook: verify the Stripe-Signature over the raw body (HMAC-SHA256), then read the event. Only
 	 *    checkout.session.completed / payment_intent.succeeded with paid status settle the order.
@@ -243,6 +307,33 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		return $o;
 	}
 
+	/**
+	 * A PaymentIntent the visitor came back with that will not be paid as it stands: requires_payment_method
+	 * after an attempt (its last_payment_error says why, or Stripe sent redirect_status=failed) is failed,
+	 * canceled is cancelled. null otherwise - an intent nobody tried to pay yet stays open.
+	 *
+	 * @param string $intentId
+	 * @param array  $intent         The retrieved PaymentIntent
+	 * @param string $redirectStatus What Stripe put on the return URL (succeeded, processing, failed), '' for none
+	 * @return Commerce2PaymentOutcome|null
+	 */
+	protected static function getReturnFailure($intentId, $intent, $redirectStatus = '') {
+		$status = (string) ($intent['status'] ?? '');
+		if ($status === 'requires_payment_method' && (!empty($intent['last_payment_error']) || $redirectStatus === 'failed')) {
+			$reason = (string) ($intent['last_payment_error']['message'] ?? '');
+			$outcome = Commerce2PaymentOutcome::failed('payment '.$status.($reason !== '' ? ': '.$reason : ''), $intent);
+			$outcome->transactionId = $intentId;
+			return $outcome;
+		}
+		if ($status === 'canceled') {
+			$outcome = Commerce2PaymentOutcome::cancelled('intent canceled');
+			$outcome->transactionId = $intentId;
+			$outcome->raw = $intent;
+			return $outcome;
+		}
+		return null;
+	}
+
 	protected static function handleReturn(Commerce2PaymentCallback $req, $secret) {
 
 		// Back from 3-D Secure of an agent's delegated payment: the PaymentIntent, retrieved (never the
@@ -259,6 +350,15 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			}
 			if (($intent['status'] ?? '') === 'succeeded') {
 				return Commerce2PaymentOutcome::paid($intentId, self::fromMinorUnits($intent['amount_received'] ?? 0, $intent['currency'] ?? ''), strtoupper((string) ($intent['currency'] ?? '')), $intent);
+			}
+			// Failed or cancelled on Stripe's page (a redirect method such as EPS comes back with
+			// redirect_status=failed): the intent wants a new payment method, or is cancelled. Settled as
+			// mapIntent() does, so the visitor is led back to the checkout and can pay again. Named by the
+			// intent's id, so a later webhook for the same intent finds this attempt (and a late success
+			// still pays the order - applyOutcome() only stops at a paid attempt).
+			$failure = self::getReturnFailure($intentId, $intent, (string) $req->param('redirect_status', ''));
+			if ($failure) {
+				return $failure;
 			}
 			return Commerce2PaymentOutcome::pending($intentId, 'intent '.($intent['status'] ?? ''), $intent);
 		}
@@ -370,7 +470,7 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			return Commerce2PaymentOutcome::declined('Stripe cannot charge this kind of credential.', 'unsupported_credential');
 		}
 
-		$response = self::delegatedCall('POST', '/payment_intents', $params, $secret, $version, 'cbx-pay-'.$ctx->paymentId);
+		$response = self::delegatedCall('POST', '/payment_intents', $params, $secret, $version, Commerce2PaymentService::getRequestKey($ctx->paymentId));
 
 		return self::intentOutcome($response, $ctx);
 	}
@@ -416,7 +516,7 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 
 	public function refundDelegatedPayment($payment, $settings) {
 		$response = self::delegatedCall('POST', '/refunds', array('payment_intent' => (string) $payment->transaction_id, 'metadata[payment_id]' => (string) $payment->id),
-			trim((string) $settings->get('secret_key', '')), '2023-10-16', 'cbx-refund-'.$payment->id);
+			trim((string) $settings->get('secret_key', '')), '2023-10-16', Commerce2PaymentService::getRequestKey($payment->id, 'refund'));
 		$body = is_array($response['body']) ? $response['body'] : array();
 		if ($response['status'] >= 200 && $response['status'] < 300 && in_array($body['status'] ?? '', array('succeeded', 'pending'), true)) {
 			return Commerce2PaymentOutcome::refunded((string) $payment->transaction_id, array('refund' => $body['id'] ?? '', 'status' => $body['status']));
@@ -426,7 +526,7 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 
 	public function cancelDelegatedPayment($payment, $settings) {
 		$response = self::delegatedCall('POST', '/payment_intents/'.rawurlencode((string) $payment->transaction_id).'/cancel', array(),
-			trim((string) $settings->get('secret_key', '')), '2023-10-16', 'cbx-cancel-'.$payment->id);
+			trim((string) $settings->get('secret_key', '')), '2023-10-16', Commerce2PaymentService::getRequestKey($payment->id, 'cancel'));
 		$body = is_array($response['body']) ? $response['body'] : array();
 		if (($body['status'] ?? '') === 'canceled') {
 			return Commerce2PaymentOutcome::cancelled('canceled at Stripe');
@@ -507,40 +607,30 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		return self::apiRequest('GET', $path, null, $secret);
 	}
 
+	/**
+	 * A call to the Stripe API. Through Commerce2DelegatedHttp, as the delegated charges are: the same HTTPS,
+	 * and the suite's stand-in for Stripe when a spec armed it for api.stripe.com (testautomation
+	 * agentPaymentMock) - so the return, the status poll and the webhook's retrieval can be tested without
+	 * Stripe. An install that never armed the mock sends every request to Stripe.
+	 *
+	 * @return array|false The decoded answer, false on a transport error or an HTTP error
+	 */
 	protected static function apiRequest($method, $path, $params, $secret) {
 
-		if (function_exists('curl_init') == false) {
-			KLog::log('Stripe: curl is not available.', 'error');
-			return false;
-		}
-
-		$ch = curl_init();
-		curl_setopt($ch, CURLOPT_URL, self::API_BASE.$path);
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-		curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+		$response = Commerce2DelegatedHttp::request($method, self::API_BASE.$path, array(
 			'Authorization: Bearer '.$secret,
 			'Content-Type: application/x-www-form-urlencoded',
 			'Stripe-Version: 2023-10-16',
-		));
-		if ($method === 'POST') {
-			curl_setopt($ch, CURLOPT_POST, true);
-			curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($params));
-		}
+		), ($method === 'POST') ? http_build_query((array) $params) : null);
 
-		$body = curl_exec($ch);
-		$status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-		$err = curl_error($ch);
-		curl_close($ch);
-
-		if ($body === false) {
-			KLog::log('Stripe API '.$method.' '.$path.' failed: '.$err, 'error');
+		if ($response['status'] === 0) {
+			KLog::log('Stripe API '.$method.' '.$path.' failed: '.$response['error'], 'error');
 			return false;
 		}
 
-		$decoded = json_decode($body, true);
-		if ($status >= 400) {
-			$msg = isset($decoded['error']['message']) ? $decoded['error']['message'] : ('HTTP '.$status);
+		$decoded = $response['body'];
+		if ($response['status'] >= 400) {
+			$msg = isset($decoded['error']['message']) ? $decoded['error']['message'] : ('HTTP '.$response['status']);
 			KLog::log('Stripe API '.$method.' '.$path.' error: '.$msg, 'error');
 			return false;
 		}

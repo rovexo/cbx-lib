@@ -164,7 +164,7 @@ class ConfigboxModelBomChanges extends KenedoModel {
 
 		$propDefs['summary'] = array(
 			'name'=>'summary', 'dataType' => 'varchar(500)',
-			'label'=>KText::_('Change'),
+			'label'=>KText::_('BOM_CHANGE_SUMMARY', 'Change'),
 			'type'=>'string',
 			'required'=>0,
 			'maxLength'=>500,

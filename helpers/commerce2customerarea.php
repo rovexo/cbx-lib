@@ -125,7 +125,64 @@ class ConfigboxCommerce2CustomerArea {
 		$link = 'index.php?option=com_configbox&view=commerce2customer'.(($tab !== '' && $tab !== 'overview') ? '&tab='.rawurlencode($tab) : '');
 
 		foreach ($params as $key => $value) {
+			// A link in a link: the router hands its ? and & on undecoded, so it travels as base64url
+			if ($key === 'return_to') {
+				$value = self::encodeReturnLink((string) $value);
+			}
 			$link .= '&'.rawurlencode($key).'='.rawurlencode((string) $value);
+		}
+
+		return $link;
+	}
+
+	/**
+	 * @param string $link A link before routing
+	 * @return string The same as a URL-safe word (base64url), as `return_to` carries it
+	 */
+	public static function encodeReturnLink($link) {
+		return rtrim(strtr(base64_encode((string) $link), '+/', '-_'), '=');
+	}
+
+	/**
+	 * Where "Add an address" and "Manage addresses" lead: the customer area's Addresses tab, with the form open, and
+	 * back to this page after saving (return_to; the new address is chosen then). A sales partner's people have no
+	 * address book in their area and keep the address page of the checkout (commerce2addresses).
+	 *
+	 * @param int $cartId
+	 * @return string The link before routing
+	 */
+	public static function getAddAddressLink($cartId) {
+
+		if (self::isCurrentUserInArea()) {
+			return self::getAreaLink('addresses', array(
+				'act'       => 'new',
+				'return_to' => ConfigboxStepAddresses::getExitLink($cartId),
+			));
+		}
+
+		return ConfigboxStepAddresses::getAddressesLink($cartId);
+	}
+
+	/**
+	 * Where the Addresses tab leads back to after an address was added: the request's `return_to`, a link of
+	 * this component before routing (index.php?option=com_configbox&...) - so it stays on this site. The cart
+	 * exit's "Add an address" sends its own link; the new address's id is added to it on the way back
+	 * (address_id). Anything else is ignored.
+	 *
+	 * @return string The link before routing, '' when there is none or it is not one of ours
+	 */
+	public static function getReturnLink() {
+
+		$link = trim(KRequest::getString('return_to', ''));
+
+		// Carried as base64url (getAreaLink()); a plain link of ours is taken as well
+		if ($link !== '' && strpos($link, 'index.php') !== 0) {
+			$decoded = base64_decode(strtr($link, '-_', '+/'), true);
+			$link = ($decoded === false) ? '' : trim($decoded);
+		}
+
+		if (preg_match('/^index\.php\?option=com_configbox(&[A-Za-z0-9_\-]+=[A-Za-z0-9_\-.%]*)*$/', $link) !== 1) {
+			return '';
 		}
 
 		return $link;
@@ -170,6 +227,11 @@ class ConfigboxCommerce2CustomerArea {
 	 */
 	public static function getProductListUrl() {
 
+		// The host has the product pages (Magento): there is no list to choose, the shop's start page it is.
+		if (KenedoPlatform::p()->hostOwnsProductPages()) {
+			return ConfigboxStorefrontCatalogHelper::getProductListUrl(0, false);
+		}
+
 		$listId = (int) CbSettings::getInstance()->get('continue_list_id');
 
 		if (!$listId) {
@@ -187,7 +249,7 @@ class ConfigboxCommerce2CustomerArea {
 			return '';
 		}
 
-		return (string) KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.$listId, false);
+		return ConfigboxStorefrontCatalogHelper::getProductListUrl($listId, false);
 	}
 
 	/**
@@ -325,8 +387,8 @@ class ConfigboxCommerce2CustomerArea {
 	 *   label        what one request is called (the badge on its card and on the dashboard)
 	 *   labelPlural  the filter's button
 	 *   badgeClass   the badge's Bootstrap class
-	 *   card         the template in views/companies/tmpl that shows one request; '' for the sales
-	 *                partner's card, which is the screen's own
+	 *   card         the template in views/companies/tmpl that shows one request (a part, so the
+	 *                customization folder can override it)
 	 *   open         whether requests of this kind are shown (the store takes them, or some still wait)
 	 *   managerSees  whether a regional sales manager sees them - only what belongs to their partners
 	 *   emptyText    what the screen says when it is narrowed to this kind and nobody waits
@@ -346,7 +408,7 @@ class ConfigboxCommerce2CustomerArea {
 				'label'       => KText::_('COMMERCE2_REQUEST_TYPE_PARTNER', 'Sales partner'),
 				'labelPlural' => KText::_('COMMERCE2_MENU_SALES_PARTNERS', 'Sales partners'),
 				'badgeClass'  => 'text-bg-info',
-				'card'        => '',
+				'card'        => 'partnerrequest',
 				'open'        => ConfigboxCommerce2Partner::isEnabled(),
 				'managerSees' => true,
 				'emptyText'   => KText::_('COMMERCE2_PARTNER_REQUESTS_EMPTY', 'Nobody is waiting for a sales partner account. New requests show up here.'),
@@ -660,7 +722,7 @@ class ConfigboxCommerce2CustomerArea {
 		$personPartyId = (int) $personPartyId;
 
 		if ($personPartyId === 0) {
-			throw new KenedoValidationException(KText::_('COMMERCE2_COMPANY_SIGN_IN_FIRST', 'Please sign in to set up or open your company account.'));
+			throw new KenedoValidationException(KText::_('COMMERCE2_COMPANY_SIGN_IN_FIRST', 'Sign in to set up or open your company account.'));
 		}
 
 		if (ConfigboxCommerce2Mandate::getMembership($personPartyId)) {
@@ -967,6 +1029,9 @@ class ConfigboxCommerce2CustomerArea {
 
 		if ((string) $password === '') {
 			$issues['account_password'] = KText::_('COMMERCE2_PARTNER_ISSUE_PASSWORD', 'Please choose a password.');
+		}
+		elseif (ConfigboxPasswordRules::getProblem($password, $account['account_email']) !== '') {
+			$issues['account_password'] = ConfigboxPasswordRules::getProblem($password, $account['account_email']);
 		}
 		elseif ((string) $password !== (string) $password2) {
 			$issues['account_password2'] = KText::_('COMMERCE2_PARTNER_ISSUE_PASSWORD_REPEAT', 'The two passwords are not the same.');

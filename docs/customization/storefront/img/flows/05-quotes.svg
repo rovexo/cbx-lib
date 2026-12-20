@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1390 640" width="1390" height="640" role="img" aria-label="Requesting a quote and turning it into an order">
+<title>Requesting a quote and turning it into an order</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#454c57"/></marker></defs>
+<rect width="1390" height="640" fill="#f3f4ef"/>
+<text x="28" y="46" font-family="'Space Grotesk', Inter, system-ui, sans-serif" font-weight="600" font-size="24" fill="#12161c">Requesting a quote and turning it into an order</text>
+<text x="28" y="72" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" fill="#454c57">Classic quotes while Commerce is off; Commerce quotes with automatic or manual pricing.</text>
+<text x="224" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">START</text>
+<text x="224" y="128" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#0e5a5e">US-6.1, 6.3</text>
+<text x="418" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">REQUEST</text>
+<text x="612" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">STORE</text>
+<text x="612" y="128" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#0e5a5e">US-6.2</text>
+<text x="806" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">QUOTE</text>
+<text x="1000" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">CUSTOMER</text>
+<text x="1000" y="128" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#0e5a5e">US-6.4</text>
+<text x="1194" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">END</text>
+<text x="28" y="166" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">Classic quote</text>
+<text x="28" y="186" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Commerce off, group has</text>
+<text x="28" y="202" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Enable Quotation Request.</text>
+<rect x="224" y="146" width="168" height="111" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Cart</text>
+<text x="236" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Request a quote</text>
+<rect x="418" y="146" width="168" height="111" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">rfq</text>
+<text x="430" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Customer form, a</text>
+<text x="430" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">comment, Back to cart;</text>
+<text x="430" y="219" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">may set up an account</text>
+<line x1="395" y1="201.5" x2="415" y2="201.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612.5" y="146.5" width="167" height="110" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="696.0" y="205.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="806" y="146" width="168" height="111" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">rfqthankyou</text>
+<text x="818" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Download, &quot;e-mailed&quot;, or</text>
+<text x="818" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">&quot;we will follow up&quot;, by</text>
+<text x="818" y="219" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">group</text>
+<rect x="1000" y="146" width="168" height="111" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="1012" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Order later</text>
+<text x="1012" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">From the account:</text>
+<text x="1012" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Checkout on a quotation</text>
+<text x="1012" y="219" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">that can still be</text>
+<text x="1012" y="234" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">ordered</text>
+<line x1="977" y1="201.5" x2="997" y2="201.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1194" y="146" width="168" height="111" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1206" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Classic order</text>
+<line x1="1171" y1="201.5" x2="1191" y2="201.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="291" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">Automatic pricing</text>
+<text x="28" y="311" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Commerce on. Pricing of new</text>
+<text x="28" y="327" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">quotes: Automatic.</text>
+<rect x="224" y="271" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="295" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Cart</text>
+<text x="236" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Checkout / request a</text>
+<text x="236" y="329" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">quote</text>
+<rect x="418" y="271" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="295" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Checkout &amp; quotes</text>
+<text x="430" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">For yourself: Request a</text>
+<text x="430" y="329" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">quote</text>
+<line x1="395" y1="311.5" x2="415" y2="311.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612.5" y="271.5" width="167" height="80" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="696.0" y="315.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="806" y="271" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="295" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">quote-priced</text>
+<text x="818" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Prices, valid until,</text>
+<text x="818" y="329" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Accept quote</text>
+<rect x="1000" y="271" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="1012" y="295" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Accept quote</text>
+<text x="1012" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Checkout where the group</text>
+<text x="1012" y="329" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">may</text>
+<line x1="977" y1="311.5" x2="997" y2="311.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1194" y="271" width="168" height="81" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1206" y="295" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Commerce order</text>
+<line x1="1171" y1="311.5" x2="1191" y2="311.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="386" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">Manual pricing</text>
+<text x="28" y="406" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Commerce on. Pricing of new</text>
+<text x="28" y="422" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">quotes: Manual.</text>
+<rect x="224" y="366" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="390" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Cart</text>
+<text x="236" y="409" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Request a quote</text>
+<rect x="418" y="366" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="390" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Checkout &amp; quotes</text>
+<text x="430" y="409" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Request a quote</text>
+<line x1="395" y1="414.0" x2="415" y2="414.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612" y="366" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="624" y="390" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">quotepricing</text>
+<text x="624" y="409" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">A pricer sets line</text>
+<text x="624" y="424" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">prices, then releases,</text>
+<text x="624" y="439" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">declines or returns</text>
+<line x1="589" y1="414.0" x2="609" y2="414.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="806" y="366" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="390" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">quote-price-requested,</text>
+<text x="818" y="407" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">then quote-priced</text>
+<line x1="783" y1="414.0" x2="803" y2="414.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1000" y="366" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="1012" y="390" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Accept quote</text>
+<line x1="977" y1="414.0" x2="997" y2="414.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1194" y="366" width="168" height="96" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1206" y="390" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Commerce order</text>
+<line x1="1171" y1="414.0" x2="1191" y2="414.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="496" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">No online ordering</text>
+<text x="28" y="516" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Group has Enable checkout</text>
+<text x="28" y="532" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">off.</text>
+<rect x="224" y="476" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="500" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Cart</text>
+<rect x="418" y="476" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="500" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Checkout &amp; quotes</text>
+<text x="430" y="519" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Request a quote only</text>
+<line x1="395" y1="524.0" x2="415" y2="524.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612" y="476" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="624" y="500" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">As the pricing says</text>
+<line x1="589" y1="524.0" x2="609" y2="524.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="806" y="476" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="500" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">quote-no-checkout</text>
+<text x="818" y="519" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">&quot;To order, please</text>
+<text x="818" y="534" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">contact us.&quot; instead of</text>
+<text x="818" y="549" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Accept</text>
+<line x1="783" y1="524.0" x2="803" y2="524.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1000.5" y="476.5" width="167" height="95" rx="14" fill="none" stroke="#d5d8cf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="1084.0" y="528.0" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">not in this variant</text>
+<rect x="1194" y="476" width="168" height="96" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1206" y="500" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Store follows up</text>
+<text x="28" y="604" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Other ends: past its validity a quote is &quot;expired&quot; and can only be copied; a returned quote can be amended; a declined one shows the store&#x27;s reason.</text>
+</svg>

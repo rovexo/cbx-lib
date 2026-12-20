@@ -83,6 +83,31 @@ class ConfigboxViewPaymentresult extends KenedoView {
 	/** @var int Which attempt this is — the count of ledger rows for the order */
 	public $attempt = 0;
 
+	/** @var string The payment's amount, formatted in its currency */
+	public $amountText = '';
+
+	/** @var bool The amount that arrived is not the order's: the payment failed, but money was taken */
+	public $amountIsWrong = false;
+
+	/** @var bool The provider itself said that the payment failed, so nothing was charged */
+	public $noMoneyTaken = false;
+
+	/** @var bool The store sends the customer an e-mail when an order is paid (Settings, Notifications) */
+	public $customerGetsPaidMail = false;
+
+	/** @var bool The card fields are the provider's own, so the card's data never passes through this page */
+	public $providerDrawsFields = false;
+
+	/** @var string[] Texts for the onsite client module (its hooks.texts) */
+	public $onsiteTexts = array();
+
+	/**
+	 * @var array The order's billing address as payment providers name it ({name, email, phone, address: {line1,
+	 *            line2, city, postal_code, state, country}}), for the onsite module's fields to start with (its
+	 *            hooks.billingDetails). @see getBillingDetails()
+	 */
+	public $billingDetails = array();
+
 	/** @var string The cart route — where the failed page sends the customer to resume the checkout */
 	public $backToCheckoutUrl = '';
 
@@ -91,6 +116,47 @@ class ConfigboxViewPaymentresult extends KenedoView {
 
 	/** @var string The status task's URL for the polling JS */
 	public $statusUrl = '';
+
+	/**
+	 * What the page says about the order's payment - its heading and the browser's title.
+	 *
+	 * @return string
+	 */
+	function getPageTitle() {
+
+		if (!$this->payment) {
+			return KText::_('PAYMENTS_RESULT_THANKS_TITLE', 'Thank you for your order');
+		}
+
+		$state = $this->payment->state;
+
+		if ($state === ConfigboxPaymentState::SETTLED) {
+			return KText::_('PAYMENTS_RESULT_PAID_TITLE', 'Thank you, your payment has arrived');
+		}
+		if ($state === ConfigboxPaymentState::PENDING && !empty($this->instructions)) {
+			return KText::_('PAYMENTS_RESULT_THANKS_TITLE', 'Thank you for your order');
+		}
+		if ($state === ConfigboxPaymentState::PENDING && !empty($this->clientConfig)) {
+			return KText::_('PAYMENTS_RESULT_ONSITE_TITLE');
+		}
+		if ($state === ConfigboxPaymentState::REFUNDED) {
+			return KText::_('PAYMENTS_RESULT_REFUNDED_TITLE', 'Your payment was refunded');
+		}
+		if ($this->amountIsWrong) {
+			return KText::_('PAYMENTS_RESULT_CHECK_TITLE', 'We need to check your payment');
+		}
+		if (in_array($state, array(ConfigboxPaymentState::FAILED, ConfigboxPaymentState::CANCELED, ConfigboxPaymentState::EXPIRED), true)) {
+			return KText::_('PAYMENTS_RESULT_NOT_COMPLETED_TITLE');
+		}
+		return KText::_('PAYMENTS_RESULT_PENDING_TITLE');
+	}
+
+	function getStyleSheetUrls() {
+		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/payment.css';
+		return $urls;
+	}
 
 	/**
 	 * The onsite mount is driven by configbox/paymentResult, which requires the provider's client
@@ -142,9 +208,10 @@ class ConfigboxViewPaymentresult extends KenedoView {
 		$shopData 		= ConfigboxStoreHelper::getStoreRecord($orderRecord->store_id);
 
 		$listId = CbSettings::getInstance()->get('continue_list_id');
-		if ($listId) {
+		// Where the host has the product pages (Magento) no list is chosen: the link goes to the shop's start page.
+		if ($listId || KenedoPlatform::p()->hostOwnsProductPages()) {
 			$this->showContinueButton = true;
-			$this->urlContinueShopping = KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.intval($listId));
+			$this->urlContinueShopping = ConfigboxStorefrontCatalogHelper::getProductListUrl($listId);
 		}
 		else {
 			$this->showContinueButton = false;
@@ -152,7 +219,7 @@ class ConfigboxViewPaymentresult extends KenedoView {
 		}
 
 		$this->linkToOrder = KLink::getRoute('index.php?option=com_configbox&view=userorder&order_id='.$orderRecord->id);
-		$this->linkToDefaultProductList = KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.CbSettings::getInstance()->get('continue_list_id'));
+		$this->linkToDefaultProductList = ConfigboxStorefrontCatalogHelper::getProductListUrl($listId);
 		$this->linkToCustomerProfile = KLink::getRoute('index.php?option=com_configbox&view=user');
 		$this->user = $orderRecord->orderAddress;
 		$this->orderRecord = $orderRecord;
@@ -200,6 +267,19 @@ class ConfigboxViewPaymentresult extends KenedoView {
 				array('id' => (int) $orderRecord->id));
 			$this->attempt = (int) $db->loadResult();
 
+			$this->amountText = cbdocprice(ConfigboxPaymentUrls::toMajor($this->payment->amount_minor, $this->payment->currency), $this->payment->currency);
+			$this->amountIsWrong = ($this->payment->state === ConfigboxPaymentState::FAILED
+				&& (int) $orderRecord->status === ConfigboxPaymentOrderBinding::STATUS_INCORRECT_AMOUNT);
+			$this->noMoneyTaken = ($this->amountIsWrong === false && $this->isFailureFromProvider());
+			$this->customerGetsPaidMail = $this->sendsPaidMail();
+
+			if ($this->clientConfig) {
+				// DemoPay stands in for a provider, with fields of our own
+				$this->providerDrawsFields = ($this->clientModuleId !== '' && $this->payment->provider !== 'demopay');
+				$this->onsiteTexts = $this->getOnsiteTexts();
+				$this->billingDetails = $this->getBillingDetails();
+			}
+
 			$this->backToCheckoutUrl = KLink::getRoute('index.php?option=com_configbox&view=cart', false);
 
 			// The Swiss QR image, from the persisted payload — presentation only, rendered fresh
@@ -222,6 +302,93 @@ class ConfigboxViewPaymentresult extends KenedoView {
 			$this->purchaseData = ConfigboxPaymentOrderBinding::claimPurchaseTrackingData($orderRecord->id);
 		}
 
+		KenedoPlatform::p()->setDocumentTitle($this->getPageTitle());
+
+	}
+
+	/**
+	 * "Failed" may also be staff's doing (the back office, an assistant), and "canceled" is what the customer's own
+	 * way back says: only the provider's report, or a payment that never began, tells that no money was taken.
+	 *
+	 * @return bool
+	 */
+	protected function isFailureFromProvider() {
+
+		if ($this->payment->state !== ConfigboxPaymentState::FAILED) {
+			return false;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery(
+			"SELECT `actor` FROM `#__configbox_payment_events`
+				WHERE `payment_id` = :id AND `type` = 'state' AND `new_state` = :state ORDER BY `id` DESC LIMIT 1",
+			array('id' => (int) $this->payment->id, 'state' => ConfigboxPaymentState::FAILED));
+		return in_array($db->loadResult(), array('checkout', 'return', 'webhook', 'poll'), true);
+
+	}
+
+	/**
+	 * @return bool If the store's notifications include one to the customer for a paid order
+	 * @see ObserverNotifications
+	 */
+	protected function sendsPaidMail() {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery(
+			"SELECT COUNT(*) FROM `#__configbox_notifications` WHERE `statuscode` = :status AND `send_customer` = 1",
+			array('status' => ConfigboxPaymentOrderBinding::STATUS_PAID));
+		return ((int) $db->loadResult() > 0);
+	}
+
+	/**
+	 * The order's billing address as payment providers name it. A store changes it with the observer event
+	 * onCbxPaymentBillingDetails(&$details, $order), or in the browser with the `cbx:stripe-options` event.
+	 *
+	 * @return array
+	 */
+	protected function getBillingDetails() {
+
+		$address = $this->orderRecord->orderAddress;
+		if (!$address) {
+			return array();
+		}
+
+		$name = trim((string) ($address->billing_first_name ?? '').' '.(string) ($address->billing_last_name ?? ''));
+
+		$details = array_filter(array(
+			'name'    => $name,
+			'email'   => (string) ($address->billing_email ?? ''),
+			'phone'   => (string) ($address->billing_phone ?? ''),
+			'address' => array_filter(array(
+				'line1'       => (string) ($address->billing_address_line_1 ?? ''),
+				'line2'       => (string) ($address->billing_address_line_2 ?? ''),
+				'city'        => (string) ($address->billing_city ?? ''),
+				'postal_code' => (string) ($address->billing_postal_code ?? ''),
+				'state'       => (string) ($address->billing_state_code ?? ''),
+				'country'     => strtoupper((string) ($address->billing_country_2_code ?? '')),
+			), 'strlen'),
+		));
+
+		// A store changes or empties what the provider's fields start with
+		KenedoObserver::triggerEvent('onCbxPaymentBillingDetails', array(&$details, $this->orderRecord));
+
+		return $details;
+	}
+
+	/** @return string[] */
+	protected function getOnsiteTexts() {
+		return array(
+			'pay'           => KText::sprintf('COMMERCE2_PAYMENT_CARD_PAY_AMOUNT', $this->amountText),
+			'paying'        => KText::_('COMMERCE2_PAYMENT_CARD_PROCESSING'),
+			'number'        => KText::_('COMMERCE2_PAYMENT_CARD_NUMBER'),
+			'numberInvalid' => KText::_('COMMERCE2_PAYMENT_CARD_NUMBER_INVALID'),
+			'expiry'        => KText::_('COMMERCE2_PAYMENT_CARD_EXPIRY'),
+			'expiryHint'    => KText::_('COMMERCE2_PAYMENT_CARD_EXPIRY_HINT', 'MM/YY'),
+			'expiryInvalid' => KText::_('COMMERCE2_PAYMENT_CARD_EXPIRY_INVALID', 'Enter month and year, for example 08/29.'),
+			'expiryPast'    => KText::_('COMMERCE2_PAYMENT_CARD_EXPIRY_PAST', 'This date has passed.'),
+			'cvc'           => KText::_('COMMERCE2_PAYMENT_CARD_CVC'),
+			'cvcInvalid'    => KText::_('COMMERCE2_PAYMENT_CARD_CVC_INVALID', 'Enter the 3 or 4 digits of the security code.'),
+			'notStarted'    => KText::_('COMMERCE2_PAYMENT_NOT_STARTED_TITLE', 'The payment could not be started.').' '.KText::_('COMMERCE2_PAYMENT_NOT_STARTED_TEXT', 'No money was taken. Try again later or contact us.'),
+		);
 	}
 	
 }

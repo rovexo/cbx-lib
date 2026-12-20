@@ -250,7 +250,6 @@ class Commerce2DelegatedHttp {
 		$raw = curl_exec($ch);
 		$status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 		$error = curl_error($ch);
-		curl_close($ch);
 
 		if ($raw === false) {
 			return array('status' => 0, 'body' => null, 'raw' => '', 'error' => $error);

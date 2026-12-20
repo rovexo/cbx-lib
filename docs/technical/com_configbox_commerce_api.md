@@ -150,7 +150,7 @@ the formula, the matrix with its cells or the code in the same authoring vocabul
 | Type | Path under `/cbx-api/v1/commerce/` | Area | Read | Writes (actions) |
 |---|---|---|---|---|
 | `quote` | `quotes` | orders | list (filters below), get | `POST {id}/release` (prices released, optionally changed) · `POST {id}/decline` (`message` required, `outcome` `declined` \| `returned` - a quote waiting for prices answered without prices, 3.8.190) · `POST {id}/internal-note` (`note`; '' removes it, 3.8.190) · `POST {id}/store-approval` (approve/decline an agent's order held for the store) · `PATCH` customerReference, costCenter, buyerNote |
-| `order` | `orders` | orders | list, get | `PATCH` status, paid (the order model's pipeline) |
+| `order` | `orders` | orders | list, get | `PATCH` status, paid (the order model's pipeline; `paid: true` goes on through `Commerce2PaymentService::markPaidByHand()`, see below) |
 | `payment` | `payments` | orders | list, get | — (the provider reports, nobody writes) |
 | `company` | `companies` | customers | list, get | `POST` create · `PATCH` · `POST {id}/status` (approved / suspended, with note) |
 | `member` | `members` | customers | list, get | `PATCH` role, orderLimitNet, orderLimitMonthNet |
@@ -184,6 +184,13 @@ layer exists to remove.
 
 **Scopes** are the existing areas: `orders:read|write` for quotes, orders, payments and classic
 orders; `customers:read|write` for the rest. `com_configbox_api_tokens_and_scopes.md` lists them.
+
+**Marking an order paid by hand has one door.** `Commerce2PaymentService::markPaidByHand()` is called by
+the order screen's *Mark paid*, and by the sales order model's `store()` whenever an unpaid order is
+stored with `paid` set - the order form's Paid box, `PATCH /v1/orders/{id}`, the entity API's
+`sales-order` and the back-office assistant all end there. It settles a manual ledger row, moves a
+pending order on to confirmed, sets the transaction id (`manual-<order id>`) and sends `order.paid`
+through `applyOutcome()`, exactly like a provider's report - the column is never written alone.
 
 ### Viewer filter (`ConfigboxApiRepresentation::filter($type, $data, ConfigboxApiViewer $viewer)`)
 
@@ -262,7 +269,7 @@ Signature, headers, retries and pausing are unchanged (`com_configbox_webhooks.m
 | | `quote.deal_updated` | expected close date, probability, reopened | the changed `deal.*` fields |
 | Orders | `order.created` | an order was made (quote accepted, approved, placed by an agent) | `context.quoteId` |
 | | `order.status_changed` | the order's status changed | `status` |
-| | `order.paid` | the order was marked paid (provider or by hand) | `paid` |
+| | `order.paid` | the order was marked paid (provider or by hand; by hand carries `context.markedByHand`) | `paid` (and `status` when a pending order became confirmed) |
 | Payments | `payment.status_changed` | a payment attempt changed status | `status` |
 | Companies | `company.created` | a company was made (approved request, back office, API) | — |
 | | `company.updated` | a company's details changed | the changed fields |

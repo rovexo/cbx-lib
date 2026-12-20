@@ -62,7 +62,10 @@ A JSON string holding that object is accepted too (some clients serialise nested
 - `cbx_shop_request_quote` — only for cart lines that have no feedback yet
   (`getPositionsOwingFeedback()`): lines the customer put in the cart in the shop themselves, or
   lines added while the setting was off. A cart whose lines all went through `add_to_cart` with
-  feedback needs none.
+  feedback needs none. Where the host owns the cart (Magento) there is no `add_to_cart` and a quote is
+  made of one configuration: there it is asked for that configuration. What feedback cannot cure is
+  refused before it is asked for: a customer who may not request quotes, a customer or an address that
+  is not theirs (`ConfigboxStorefrontCommerceHelper::checkQuoteRequest()`).
 - **Not** by the composed tools (`cbx_shop_reorder`, `cbx_shop_revise_quote`,
   `cbx_shop_configure_from_code`, `cbx_shop_apply_selections`) where they add to the cart on their
   own: they rebuild something that existed, there is no configuring to report on. They run

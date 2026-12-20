@@ -18,6 +18,12 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 	 */
 	public static $signInGuardInstalled = false;
 
+	/** @var string What setDocumentTitle() set for this request ('' for none) */
+	protected static $documentTitle = '';
+
+	/** @var bool Whether setDocumentTitle() put its document_title_parts filter in place */
+	protected static $documentTitleHooked = false;
+
 	/**
 	 * @var string[]
 	 * @see renderHeadScriptDeclarations, addScriptDeclaration
@@ -44,6 +50,9 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 	 * @var string[]
 	 */
 	protected $stylesheetUrls = array();
+
+	/** @var string[] The handle each stylesheet was enqueued with, by URL */
+	protected $stylesheetHandles = array();
 
 	/**
 	 * @var string[]
@@ -561,9 +570,32 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 
 	}
 
-	public function getLanguageTag() {
+	/**
+	 * The language the back office is shown in: in wp-admin that of the person's profile. Optional hook, asked
+	 * by KText for the texts. getLanguageTag() stays the website's language: the installer takes the store's
+	 * main language from it, and wpml.php which posts to keep.
+	 *
+	 * @return string de-DE, '' outside of wp-admin
+	 */
+	public function getBackOfficeLanguageTag() {
 
-		$locale = get_locale();
+		if (!$this->isAdminArea() || !function_exists('determine_locale') || !function_exists('wp_get_current_user')) {
+			return '';
+		}
+
+		return $this->getLanguageTagForLocale(determine_locale());
+
+	}
+
+	public function getLanguageTag() {
+		return $this->getLanguageTagForLocale(get_locale());
+	}
+
+	/**
+	 * @param string $locale WordPress's locale (de_DE)
+	 * @return string de-DE
+	 */
+	protected function getLanguageTagForLocale($locale) {
 
 		foreach ($this->getSiteLanguages() as $siteLanguage) {
 			if ($siteLanguage['locale'] === $locale) {
@@ -605,7 +637,24 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 		if (in_array($path, $this->stylesheetUrls) == false) {
 
 			$this->stylesheetUrls[] = $path;
-			wp_enqueue_style( uniqid(), $path, array(), null );
+			$handle = uniqid();
+			$this->stylesheetHandles[$path] = $handle;
+			wp_enqueue_style( $handle, $path, array(), null );
+
+			// The store's custom.css stays behind a stylesheet a later view added (KenedoPlatform::getUrlsWithCustomCssLast())
+			if (KenedoPlatform::isCustomCssUrl($path) == false) {
+				$ordered = array_values(KenedoPlatform::getUrlsWithCustomCssLast($this->stylesheetUrls));
+				if ($ordered !== $this->stylesheetUrls) {
+					$this->stylesheetUrls = $ordered;
+					foreach ($ordered as $url) {
+						if (KenedoPlatform::isCustomCssUrl($url) && isset($this->stylesheetHandles[$url])) {
+							// Out of the queue and in again: the queue prints in its order
+							wp_dequeue_style($this->stylesheetHandles[$url]);
+							wp_enqueue_style($this->stylesheetHandles[$url]);
+						}
+					}
+				}
+			}
 
 		}
 
@@ -805,18 +854,31 @@ public function autoload($className, $classPath) {
 	}
 
 	/**
-	 * CLI-safe by construction, unlike the Joomla platform's version (which needed a fix): under
-	 * WP-CLI, get_site_url() reads the DB-backed `siteurl` option and never derives anything from
-	 * the request or the script path, so CLI-rendered output (run-task, api-export) carries this
-	 * site's real URLs with no --live-site equivalent. Keep it that way — never glue script paths
-	 * or $_SERVER request data onto the host here.
+	 * CLI-safe, unlike the Joomla platform's version (which needed a fix): get_site_url() reads the
+	 * DB-backed `siteurl` option, so CLI-rendered output (run-task, api-export) carries this site's
+	 * real URLs with no --live-site equivalent. Keep it that way — never glue script paths or
+	 * $_SERVER request data onto the host here. Only the scheme needs care, see keepHttps().
 	 */
 	public function getUrlBase() {
-		return get_site_url();
+		return $this->keepHttps(get_site_url());
 	}
 
 	public function getUrlBaseAssets() {
-		return get_site_url();
+		return $this->getUrlBase();
+	}
+
+	/**
+	 * WordPress writes site_url() and plugins_url() with the scheme of the current request, so an https site gets
+	 * http addresses where there is no https request: cron, the console, a proxy that does not pass HTTPS on. Links
+	 * in e-mails were http then, and a way back on the site's own https address counted as another site's. Like
+	 * home_url(), this only ever raises the scheme to the one the site is set up with.
+	 *
+	 * @param string $url An address of this site
+	 * @return string
+	 */
+	protected function keepHttps($url) {
+		$isHttpsSite = (stripos((string) get_option('siteurl'), 'https://') === 0);
+		return $isHttpsSite ? (string) preg_replace('#^http://#i', 'https://', (string) $url) : (string) $url;
 	}
 
 	public function getDocumentBase() {
@@ -832,17 +894,153 @@ public function autoload($className, $classPath) {
 	}
 
 	public function getDocumentTitle() {
-		return wp_title(NULL, false);
+		return (self::$documentTitle !== '') ? self::$documentTitle : wp_get_document_title();
 	}
 
-	//TODO: Implement
+	/**
+	 * The page's title in the browser tab: WordPress's own title part, so the theme's separator and the
+	 * site name follow it ("Cargo Bike - Build your bike – Fjordholm").
+	 *
+	 * Block themes render the page before wp_head(), so a view that sets the title while it renders is in
+	 * time. A classic theme prints <title> in its header before the content: there a title set by a view
+	 * arrives too late and the post's own title stays. An SEO plugin that answers pre_get_document_title
+	 * takes over completely, as it does for every other page.
+	 *
+	 * @param string $string
+	 */
 	public function setDocumentTitle($string) {
 
+		self::$documentTitle = trim(wp_strip_all_tags((string) $string));
+
+		if (self::$documentTitleHooked == false) {
+			self::$documentTitleHooked = true;
+			add_filter('document_title_parts', function ($parts) {
+				if (self::$documentTitle !== '') {
+					$parts['title'] = self::$documentTitle;
+					// A view without an address of its own (the cart exit) is the front page to WordPress, which
+					// has its tagline there instead of its name
+					if (isset($parts['tagline'])) {
+						unset($parts['tagline']);
+						$parts['site'] = get_bloginfo('name', 'display');
+					}
+				}
+				return $parts;
+			}, 20);
+		}
 	}
 
-	//TODO: Implement
-	public function setMetaTag($tag,$content) {
+	/** WordPress has no breadcrumb trail of its own (themes and SEO plugins each keep theirs). */
+	public function addToHostBreadcrumb($title, $url = '') {
+		// WordPress has no breadcrumb of its own. A step of the checkout names itself only here
+		// (ConfigboxStepAddresses::describePage()): where its view set no title, the crumb is the page's title.
+		if (self::$documentTitle === '' && class_exists('ConfigboxStepAddresses') && in_array((string) KRequest::getKeyword('view', ''), ConfigboxStepAddresses::VIEWS, true)) {
+			$this->setDocumentTitle($title);
+		}
+		return false;
+	}
 
+	/** @inheritDoc */
+	public function hasProductListPage($listId) {
+		$postId = ConfigboxWordpressHelper::getPostIdForLink('cb_product_list', 'cb_list_id', (int) $listId, $this->getLanguageTag());
+		return $postId && get_post_status($postId) === 'publish';
+	}
+
+	/**
+	 * Taken is a word that a published page at the top (its address is /<word>/) or a post (with the address
+	 * /%postname%/, which is what makes a post's name an address) already has - in any language, as a page's
+	 * language belongs to whichever plugin translates the site - and a word that another record's hidden post
+	 * (cb_product, cb_product_list) has in this language. This record's own posts don't count.
+	 *
+	 * The filter configbox_address_word_taken (bool $taken, string $word, string $languageTag, string
+	 * $recordType, int $recordId) lets a site name more of its addresses.
+	 *
+	 * @inheritDoc
+	 */
+	public function isAddressWordTaken($word, $languageTag, $recordType, $recordId) {
+
+		$word = (string) $word;
+
+		if ($word === '') {
+			return false;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$wordSql = "'".$db->getEscaped($word)."'";
+
+		$postTypes = array("'page'");
+		if (strpos((string) get_option('permalink_structure'), '%postname%') !== false) {
+			$postTypes[] = "'post'";
+		}
+
+		$db->setQuery("
+			SELECT COUNT(*) FROM `#__posts`
+			WHERE `post_name` = ".$wordSql." AND `post_status` = 'publish' AND `post_parent` = 0
+			AND `post_type` IN (".implode(', ', $postTypes).")
+		");
+		$taken = ((int) $db->loadResult() > 0);
+
+		if (!$taken) {
+			$ownType = ($recordType === 'list') ? 'cb_product_list' : 'cb_product';
+			$ownKey = ($recordType === 'list') ? 'cb_list_id' : 'cb_product_id';
+
+			$db->setQuery("
+				SELECT COUNT(*) FROM `#__posts` AS `posts`
+				INNER JOIN `#__postmeta` AS `language` ON `language`.`post_id` = `posts`.`ID`
+					AND `language`.`meta_key` = 'language_tag' AND `language`.`meta_value` = '".$db->getEscaped((string) $languageTag)."'
+				LEFT JOIN `#__postmeta` AS `own` ON `own`.`post_id` = `posts`.`ID`
+					AND `own`.`meta_key` = '".$db->getEscaped($ownKey)."' AND `own`.`meta_value` = '".(int) $recordId."'
+				WHERE `posts`.`post_name` = ".$wordSql."
+				AND `posts`.`post_type` IN ('cb_product', 'cb_product_list')
+				AND NOT (`posts`.`post_type` = '".$ownType."' AND `own`.`post_id` IS NOT NULL)
+			");
+			$taken = ((int) $db->loadResult() > 0);
+		}
+
+		return (bool) apply_filters('configbox_address_word_taken', $taken, $word, (string) $languageTag, (string) $recordType, (int) $recordId);
+	}
+
+	/** @inheritDoc */
+	public function setCanonicalUrl($url) {
+		// WordPress prints the post's own (rel_canonical())
+	}
+
+	/**
+	 * A <meta name="..."> tag in the page's head. `robots` goes through WordPress's own robots tag
+	 * (the wp_robots filter, WP 5.7+), so the page never carries two; any other name is printed on wp_head.
+	 * As with the title, a view that calls this while it renders is in time with a block theme only.
+	 *
+	 * @param string $tag
+	 * @param string $content
+	 */
+	public function setMetaTag($tag, $content) {
+
+		$tag = strtolower(trim((string) $tag));
+		if ($tag === '') {
+			return;
+		}
+
+		if ($tag === 'robots') {
+			$directives = array_filter(array_map('trim', explode(',', strtolower((string) $content))));
+			add_filter('wp_robots', function ($robots) use ($directives) {
+				foreach ($directives as $directive) {
+					// "noindex" replaces WordPress's "index"; "nofollow" its "follow"
+					if (strpos($directive, 'no') === 0) {
+						unset($robots[substr($directive, 2)]);
+					}
+					$robots[$directive] = true;
+				}
+				return $robots;
+			});
+			return;
+		}
+
+		if (did_action('wp_head')) {
+			return;
+		}
+
+		add_action('wp_head', function () use ($tag, $content) {
+			echo '<meta name="'.esc_attr($tag).'" content="'.esc_attr((string) $content).'" />'."\n";
+		}, 1);
 	}
 
 	public function isLoggedIn() {
@@ -1056,8 +1254,47 @@ public function autoload($className, $classPath) {
 		return user_can((int) $platformUserId, 'manage_options');
 	}
 
+	/**
+	 * The plugin's search.php keeps each product's document on its hidden product posts, where WordPress's own
+	 * search finds it. The function's existence is the feature detection - a plugin without it has no site search.
+	 * @param int[] $productIds
+	 * @return bool|null
+	 */
+	public function updateSearchIndex(array $productIds) {
+
+		if (!function_exists('configbox_search_index_update')) {
+			return null;
+		}
+
+		configbox_search_index_update($productIds);
+		return true;
+
+	}
+
+	public function setUserLanguage($userId, $languageTag) {
+		$locale = str_replace('-', '_', (string) $languageTag);
+		if ((string) get_user_meta((int) $userId, 'locale', true) === $locale) {
+			return false;
+		}
+		update_user_meta((int) $userId, 'locale', $locale);
+		return true;
+	}
+
 	public function changeUserPassword($userId, $passwordClear) {
+
+		// WordPress's sign-in cookie holds a piece of the password's hash: a new password ends every sign-in of the
+		// account. The device that changes its own password gets a new cookie, as wp_update_user() does it.
+		$isOwnPassword = (is_user_logged_in() && get_current_user_id() === (int) $userId);
+		$cookie = $isOwnPassword ? wp_parse_auth_cookie('', 'logged_in') : false;
+
 		wp_set_password($passwordClear, $userId);
+
+		if ($cookie) {
+			$usualLife = apply_filters('auth_cookie_expiration', 2 * DAY_IN_SECONDS, (int) $userId, false);
+			$remember = ((int) $cookie['expiration'] - time() > $usualLife);
+			wp_set_auth_cookie((int) $userId, $remember, '', $cookie['token']);
+		}
+
 		return true;
 	}
 
@@ -1166,6 +1403,14 @@ public function autoload($className, $classPath) {
 	 * @return bool
 	 */
 	public function hostOwnsCheckout() {
+		return false;
+	}
+
+	/**
+	 * @see InterfaceKenedoPlatform::hostOwnsProductPages()
+	 * @return bool
+	 */
+	public function hostOwnsProductPages() {
 		return false;
 	}
 
@@ -1291,8 +1536,8 @@ public function autoload($className, $classPath) {
 		return array();
 	}
 
-	/** The store team's storefront pages: view => the word of its address (see getRoute()) */
-	const STOREFRONT_PAGE_PATHS = array('approvals' => 'approvals', 'quotepricing' => 'quote-pricing');
+	/** Storefront pages without a post of their own (the store team's, the dealer locator): view => the word of its address (see getRoute()) */
+	const STOREFRONT_PAGE_PATHS = array('approvals' => 'approvals', 'quotepricing' => 'quote-pricing', 'partnerlocator' => 'dealer-locator');
 
 	/** @var string[] view => path, as looked up in this request */
 	protected static $storefrontPagePaths = array();
@@ -1315,6 +1560,20 @@ public function autoload($className, $classPath) {
 		}
 
 		return self::$storefrontPagePaths[$view];
+	}
+
+	/**
+	 * Whether a published page of the site has this word as its address (<home>/checkout): then the steps that
+	 * stand on the word keep their plain links, and the plugin does not read the address as a step
+	 * (configbox_step_addresses_inject_params()). Writing and reading ask the same question here.
+	 *
+	 * @param string $word The checkout word of a language (ConfigboxStepAddresses::getWord('checkout'))
+	 * @return bool
+	 */
+	public static function isStepWordTakenByPage($word) {
+		$page = get_page_by_path((string) $word, OBJECT, 'page');
+		$taken = ($page instanceof WP_Post && $page->post_status === 'publish');
+		return (bool) apply_filters('configbox_step_word_taken', $taken, (string) $word);
 	}
 
 	public function getRoute($url, $encode = true, $secure = null) {
@@ -1392,15 +1651,56 @@ public function autoload($className, $classPath) {
 				}
 				break;
 
+			// The steps between the cart and the order (ConfigboxStepAddresses): <cart page>/checkout-or-quote,
+			// <cart page>/request-quote, <cart page>/save, <cart page>/quote-requested/9 hang off the cart page's own
+			// address; <home>/checkout, <home>/checkout/payment/9, <home>/checkout/addresses, <home>/checkout/quote/7
+			// stand on the checkout word, both in the link language's words. The plugin reads them back
+			// (configbox_step_addresses_inject_params(), whose existence says it can). A task link stays a
+			// query-string link, as do the payment provider's return, cancel and webhook addresses.
+			case 'commerce2exit':
+			case 'commerce2checkout':
+			case 'commerce2addresses':
+			case 'commerce2payment':
+			case 'rfq':
+			case 'rfqthankyou':
+			case 'saveorder':
+				if (empty($query['task']) && class_exists('ConfigboxStepAddresses') && function_exists('configbox_step_addresses_inject_params')) {
+					$rest = $query;
+					$rest['lang'] = $languageTag;
+					$segments = ConfigboxStepAddresses::getUrlSegments($rest);
+					// A page of the site's own at the checkout word (WooCommerce's /checkout, for one) keeps it: those steps keep their plain links
+					if ($segments && $segments[0] !== 'cart' && self::isStepWordTakenByPage($segments[0])) {
+						$segments = array();
+					}
+					if ($segments) {
+						if ($segments[0] === 'cart') {
+							array_shift($segments);
+							$cartPostId = ConfigboxWordpressHelper::getPostIdForLink('cb_internal', 'type', 'cart', $languageTag);
+							$base = $cartPostId ? rtrim((string) get_post_permalink($cartPostId), '/') : $this->getHomeUrlInLanguage($languageTag).'/cart';
+						}
+						else {
+							$base = $this->getHomeUrlInLanguage($languageTag);
+						}
+						unset($rest['option'], $rest['lang'], $rest['Itemid'], $rest['view'], $rest['page']);
+						$url = $base.'/'.implode('/', array_map('rawurlencode', $segments));
+						if (count($rest)) {
+							$url .= '?'.http_build_query($rest);
+						}
+						return $url;
+					}
+				}
+				break;
+
 			// The store team's pages: <home>/approvals and <home>/quote-pricing, a quote's prices at
-			// <home>/quote-pricing/12. On Joomla their menu items give them an address; here the adapter reads
+			// <home>/quote-pricing/12 - and the dealer locator, <home>/dealer-locator. On Joomla their menu items give them an address; here the adapter reads
 			// these back (configbox_storefront_pages_inject_params(), whose existence says it can). What else
 			// the link carries (kind, cb_back) stays in the query string.
 			case 'approvals':
 			case 'quotepricing':
+			case 'partnerlocator':
 				$path = self::getStorefrontPagePath($view);
 				if (empty($query['task']) && $path !== '' && function_exists('configbox_storefront_pages_inject_params')) {
-					$url = rtrim(get_home_url(), '/').'/'.$path;
+					$url = $this->getHomeUrlInLanguage($languageTag).'/'.$path;
 					$rest = $query;
 					unset($rest['option'], $rest['lang'], $rest['Itemid'], $rest['view'], $rest['page']);
 					if ($view === 'quotepricing' && isset($rest['layout']) && $rest['layout'] === 'quote' && !empty($rest['id'])) {
@@ -1636,7 +1936,7 @@ public function autoload($className, $classPath) {
 	 */
 	protected function getWpPluginsUrl() {
 		if (empty($this->memoGetPluginsUrl)) {
-			$this->memoGetPluginsUrl = plugins_url();
+			$this->memoGetPluginsUrl = $this->keepHttps(plugins_url());
 		}
 		return $this->memoGetPluginsUrl;
 	}
@@ -1759,6 +2059,39 @@ public function autoload($className, $classPath) {
 	 */
 	public function sampleDataIsDemoSite() {
 		return function_exists('wp_get_environment_type') && in_array(wp_get_environment_type(), array('local', 'development'), true);
+	}
+
+	/**
+	 * For the shared sample data (ConfigboxSampleDataHelper::renameFormerAddresses(); optional, found with
+	 * method_exists()): a demo person's account moves from a made-up address to their own. The login (and the
+	 * nice name made of it) goes along where it was the address - wp_update_user() cannot change a login.
+	 *
+	 * @param int    $platformUserId
+	 * @param string $oldEmail
+	 * @param string $newEmail
+	 * @return bool true when the account has the new address now
+	 */
+	public function sampleDataChangeUserEmail($platformUserId, $oldEmail, $newEmail) {
+
+		global $wpdb;
+
+		$user = get_user_by('id', (int) $platformUserId);
+
+		if (!$user || ($user->user_email !== $oldEmail && $user->user_email !== $newEmail)) {
+			return false;
+		}
+
+		$fields = array('user_email' => (string) $newEmail);
+
+		if ($user->user_login === $oldEmail) {
+			$fields['user_login'] = (string) $newEmail;
+			$fields['user_nicename'] = mb_substr(sanitize_title((string) $newEmail), 0, 50);
+		}
+
+		$wpdb->update($wpdb->users, $fields, array('ID' => (int) $platformUserId));
+		clean_user_cache((int) $platformUserId);
+
+		return true;
 	}
 
 	/**
@@ -2365,6 +2698,183 @@ public function autoload($className, $classPath) {
 		return $languages;
 	}
 
+	/** The class an entry ConfigBox made carries while its page is switched off (the adapter hides it). */
+	const SETUP_MENU_OFF_CLASS = 'cbx-menu-off';
+
+	/**
+	 * Hides (or shows again) the navigation entries ConfigBox made for the page: those carrying
+	 * SETUP_MENU_CLASS and leading to the page's address in one of the menu languages. WordPress's
+	 * navigation has no "unpublished", so the entry gets SETUP_MENU_OFF_CLASS and the cbx-wordpress
+	 * adapter leaves it out when it renders the menu (configbox_menu_audience_block/_items) - Joomla
+	 * unpublishes the item instead. Entries an admin made by hand carry no SETUP_MENU_CLASS and are
+	 * left alone. A hidden entry still counts as there for storefrontMenuItemExists(), so switching the
+	 * page on again shows it instead of adding a second one.
+	 */
+	public function setStorefrontMenuItemsVisible(array $page, $visible) {
+
+		if (empty($page['link'])) {
+			return 0;
+		}
+
+		$targets = array();
+		$navigations = array();
+
+		foreach ($this->getStorefrontMenuLanguages() as $languageTag) {
+			$targets = array_merge($targets, $this->getStorefrontMenuItemTargets($page, $languageTag));
+			$navigation = $this->getStorefrontNavigation($languageTag);
+			if ($navigation) {
+				$navigations[$navigation['type'].':'.$navigation['id']] = $navigation;
+			}
+		}
+
+		$changed = 0;
+
+		foreach ($navigations as $navigation) {
+			$changed += ($navigation['type'] === 'block')
+				? $this->setNavigationBlocksVisible($navigation['id'], $targets, $visible)
+				: $this->setNavMenuItemsVisible($navigation['id'], $targets, $visible);
+		}
+
+		return $changed;
+	}
+
+	/**
+	 * @param string $classes A class attribute
+	 * @param bool   $visible
+	 * @return string The classes with SETUP_MENU_OFF_CLASS taken off or put on
+	 */
+	protected static function withMenuOffClass($classes, $visible) {
+		$list = array_values(array_diff(preg_split('/\s+/', trim((string) $classes), -1, PREG_SPLIT_NO_EMPTY), array(self::SETUP_MENU_OFF_CLASS)));
+		if (!$visible) {
+			$list[] = self::SETUP_MENU_OFF_CLASS;
+		}
+		return implode(' ', $list);
+	}
+
+	/**
+	 * @param int      $navigationId A wp_navigation post
+	 * @param string[] $targets      normaliseMenuUrl() addresses of the page
+	 * @param bool     $visible
+	 * @return int Entries changed
+	 */
+	protected function setNavigationBlocksVisible($navigationId, array $targets, $visible) {
+
+		$post = get_post($navigationId);
+		if (!$post) {
+			return 0;
+		}
+
+		$changed = 0;
+
+		$walk = function (array $blocks) use (&$walk, &$changed, $targets, $visible) {
+			foreach ($blocks as $index => $block) {
+				$classes = isset($block['attrs']['className']) ? (string) $block['attrs']['className'] : '';
+				$isOurs = preg_match('/(?:^|\s)'.preg_quote(self::SETUP_MENU_CLASS, '/').'(?:\s|$)/', $classes);
+				if ($isOurs && !empty($block['attrs']['url']) && in_array($this->normaliseMenuUrl($block['attrs']['url']), $targets, true)) {
+					$new = self::withMenuOffClass($classes, $visible);
+					if ($new !== $classes) {
+						$blocks[$index]['attrs']['className'] = $new;
+						$changed++;
+					}
+				}
+				if (!empty($block['innerBlocks'])) {
+					$blocks[$index]['innerBlocks'] = $walk($block['innerBlocks']);
+				}
+			}
+			return $blocks;
+		};
+
+		$blocks = $walk(parse_blocks((string) $post->post_content));
+
+		if (!$changed) {
+			return 0;
+		}
+
+		// wp_update_post() unslashes what it is given: see createStorefrontMenuItem().
+		$updated = wp_update_post(wp_slash(array('ID' => $post->ID, 'post_content' => serialize_blocks($blocks))), true);
+
+		return is_wp_error($updated) ? 0 : $changed;
+	}
+
+	/**
+	 * @param int      $menuId  A classic nav menu
+	 * @param string[] $targets normaliseMenuUrl() addresses of the page
+	 * @param bool     $visible
+	 * @return int Items changed
+	 */
+	protected function setNavMenuItemsVisible($menuId, array $targets, $visible) {
+
+		$changed = 0;
+
+		foreach ((array) wp_get_nav_menu_items($menuId, array('post_status' => 'any')) as $item) {
+			$classes = array_values(array_filter((array) $item->classes));
+			if (!in_array(self::SETUP_MENU_CLASS, $classes, true) || !in_array($this->normaliseMenuUrl($item->url), $targets, true)) {
+				continue;
+			}
+			$new = preg_split('/\s+/', self::withMenuOffClass(implode(' ', $classes), $visible), -1, PREG_SPLIT_NO_EMPTY);
+			if ($new !== $classes) {
+				update_post_meta($item->ID, '_menu_item_classes', $new);
+				$changed++;
+			}
+		}
+
+		return $changed;
+	}
+
+	/**
+	 * The addresses an entry for the page may lead to, normaliseMenuUrl()'d: the page's own, and for a
+	 * page of STOREFRONT_PAGE_PATHS also the query-string one an entry made before the page had a
+	 * readable address carries (approvals, quotepricing, partnerlocator).
+	 *
+	 * @param array  $page
+	 * @param string $languageTag
+	 * @return string[]
+	 */
+	protected function getStorefrontMenuItemTargets(array $page, $languageTag) {
+
+		$url = $this->getStorefrontMenuItemUrl($page, $languageTag);
+		$targets = array($this->normaliseMenuUrl($url));
+
+		// With a language plugin that gives each language a home of its own (CBX Languages: /en, /de) one
+		// navigation serves every language, and its entries lead to language-neutral addresses
+		// (/partner-area), which the plugin turns into the shown language's. Such an entry counts too.
+		$neutral = $this->withoutLanguageHome($url, $languageTag);
+		if ($neutral !== $url) {
+			$targets[] = $this->normaliseMenuUrl($neutral);
+		}
+
+		parse_str((string) parse_url((string) $page['link'], PHP_URL_QUERY), $query);
+		if (isset($query['view']) && isset(self::STOREFRONT_PAGE_PATHS[$query['view']])) {
+			$targets[] = $this->normaliseMenuUrl(home_url('/').'?'.http_build_query($query));
+			$targets[] = $this->normaliseMenuUrl(home_url('/').'?'.http_build_query($query + array('lang' => $languageTag)));
+		}
+
+		return $targets;
+	}
+
+	/**
+	 * The address with the language's own home (configbox_home_url, e.g. https://example.com/de) replaced by
+	 * the site's plain home: the language-neutral address a shared navigation keeps. Unchanged where the
+	 * language has no home of its own.
+	 *
+	 * @param string $url
+	 * @param string $languageTag
+	 * @return string
+	 */
+	protected function withoutLanguageHome($url, $languageTag) {
+
+		$languageHome = $this->getHomeUrlInLanguage($languageTag);
+		$plainHome = rtrim((string) get_option('home'), '/');
+
+		if ($languageHome === $plainHome || strpos((string) $url, $languageHome) !== 0) {
+			return (string) $url;
+		}
+
+		$rest = substr((string) $url, strlen($languageHome));
+
+		return ($rest === '' || in_array($rest[0], array('/', '?', '#'), true)) ? $plainHome.$rest : (string) $url;
+	}
+
 	public function storefrontMenuItemExists(array $page, $languageTag) {
 
 		$navigation = $this->getStorefrontNavigation($languageTag);
@@ -2391,14 +2901,7 @@ public function autoload($className, $classPath) {
 			return false;
 		}
 
-		$targets = array($this->normaliseMenuUrl($this->getStorefrontMenuItemUrl($page, $languageTag)));
-
-		// An entry made before the page had a readable address (approvals, quotepricing) still leads there.
-		parse_str((string) parse_url((string) $page['link'], PHP_URL_QUERY), $query);
-		if (isset($query['view']) && isset(self::STOREFRONT_PAGE_PATHS[$query['view']])) {
-			$targets[] = $this->normaliseMenuUrl(home_url('/').'?'.http_build_query($query));
-			$targets[] = $this->normaliseMenuUrl(home_url('/').'?'.http_build_query($query + array('lang' => $languageTag)));
-		}
+		$targets = $this->getStorefrontMenuItemTargets($page, $languageTag);
 
 		foreach ($contents['urls'] as $url) {
 			if (in_array($this->normaliseMenuUrl($url), $targets, true)) {
@@ -2435,7 +2938,7 @@ public function autoload($className, $classPath) {
 			else {
 				$attributes = array(
 					'label' => (string) $title,
-					'url' => wp_make_link_relative($this->getStorefrontMenuItemUrl($page, $languageTag)),
+					'url' => wp_make_link_relative($this->withoutLanguageHome($this->getStorefrontMenuItemUrl($page, $languageTag), $languageTag)),
 					'kind' => 'custom',
 					'isTopLevelLink' => true,
 					'className' => $classes,
@@ -2463,7 +2966,7 @@ public function autoload($className, $classPath) {
 
 		// A classic menu has no "only for guests / signed in": Log out is wp-login.php's own address
 		// (WordPress asks before it signs out - a menu cannot carry the per-session nonce).
-		$url = ($page['hostPage'] === 'logout') ? site_url('wp-login.php?action=logout', 'login') : $this->getStorefrontMenuItemUrl($page, $languageTag);
+		$url = ($page['hostPage'] === 'logout') ? site_url('wp-login.php?action=logout', 'login') : $this->withoutLanguageHome($this->getStorefrontMenuItemUrl($page, $languageTag), $languageTag);
 
 		$itemId = wp_update_nav_menu_item($navigation['id'], 0, array(
 			'menu-item-title' => (string) $title,

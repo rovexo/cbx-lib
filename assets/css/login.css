@@ -1,13 +1,14 @@
 /**
  * ConfigBox's sign-in card - the sign-in page (view user, layout login) and the sign-in modal
- * (configbox/loginModal). Markup: views/user/tmpl/loginform.php.
+ * (configbox/loginModal). Markup: views/user/tmpl/loginform.php. At the end of the file: the registration and the
+ * page with the customer's addresses.
  * =================================================================================================
  *
  * Everything is scoped under .cb-login, so nothing leaks into the host template and the host's CSS
  * is needed for nothing. The colours are the --cb-* tokens: a host theme that defines them (the demo
  * store's does, on :root) gives the card its palette; anywhere else the fallbacks below apply. The
- * local --cbl-* names only resolve token-or-fallback once. Light only - the storefront has no dark
- * scheme.
+ * local --cbl-* names only resolve token-or-fallback once. Light and dark: storefront.css is loaded on every
+ * layout of the user view, so the tokens follow the store's colour scheme (.cb-scheme-light/dark/auto).
  */
 
 .cb-login {
@@ -17,6 +18,7 @@
 	--cbl-text-muted:    var(--cb-text-muted, #5b6472);
 	--cbl-border:        var(--cb-border, #e3e6ec);
 	--cbl-border-strong: var(--cb-border-strong, #cbd1db);
+	--cbl-field-border:  var(--cb-field-border, #868b83);
 	--cbl-primary:       var(--cb-primary, #3d5afe);
 	--cbl-primary-hover: var(--cb-primary-hover, #2f49e0);
 	--cbl-primary-soft:  var(--cb-primary-soft, #eef1ff);
@@ -24,7 +26,7 @@
 	--cbl-danger-soft:   var(--cb-danger-soft, #fdecec);
 	--cbl-focus:         var(--cb-shadow-focus, 0 0 0 3px rgba(61, 90, 254, 0.25));
 	--cbl-radius:        var(--cb-radius, 12px);
-	--cbl-radius-sm:     var(--cb-radius-sm, 8px);
+	--cbl-radius-sm:     var(--cb-radius-control, var(--cb-radius-sm, 8px));
 
 	color: var(--cbl-text);
 	line-height: 1.5;
@@ -61,6 +63,11 @@
 	margin: 0 0 calc(1.5 * var(--cbx-rem, 1rem));
 }
 
+/* A host theme may space the buttons of a dialog (Joomla's .modal .btn does): here they end where the fields do */
+.cb-login .btn {
+	margin-right: 0;
+}
+
 /* Fields */
 
 .cb-login .cb-login-field {
@@ -90,7 +97,7 @@
 	font-size: var(--cbx-rem, 1rem);
 	color: var(--cbl-text);
 	background: var(--cbl-surface);
-	border: 1px solid var(--cbl-border-strong);
+	border: 1px solid var(--cbl-field-border);
 	border-radius: var(--cbl-radius-sm);
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -133,7 +140,7 @@
 
 .cb-login .cb-login-reveal {
 	min-width: 46px;
-	border: 1px solid var(--cbl-border-strong);
+	border: 1px solid var(--cbl-field-border);
 	border-left: 0;
 	border-radius: 0 var(--cbl-radius-sm) var(--cbl-radius-sm) 0;
 	background: var(--cbl-surface-2);
@@ -199,6 +206,7 @@
 	margin: 0;
 	width: calc(1.1 * var(--cbx-rem, 1rem));
 	height: calc(1.1 * var(--cbx-rem, 1rem));
+	border-color: var(--cbl-field-border);
 }
 
 .cb-login .cb-login-remember .form-check-input:checked {
@@ -225,13 +233,13 @@
 	border-radius: var(--cbl-radius-sm);
 	background: var(--cbl-primary);
 	border: 1px solid var(--cbl-primary);
-	color: #fff;
+	color: var(--cb-text-inverse, #fff);
 }
 
 .cb-login .cb-login-submit:hover {
 	background: var(--cbl-primary-hover);
 	border-color: var(--cbl-primary-hover);
-	color: #fff;
+	color: var(--cb-text-inverse, #fff);
 }
 
 .cb-login .cb-login-submit:disabled {
@@ -512,4 +520,309 @@
 		transition: none;
 	}
 
+}
+
+/* =================================================================================================
+ * Registration (view user, layout register): the storefront's card and fields (storefront.css)
+ * ================================================================================================= */
+
+.cb-content .cb-register-card {
+	max-width: calc(34 * var(--cbx-rem, 1rem));
+	font-family: var(--cb-font-text);
+	margin: calc(2 * var(--cbx-rem, 1rem)) auto calc(3 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-register-card .componentheading {
+	margin: 0 0 var(--cb-gap-xl);
+	font: 600 var(--cb-title-lg)/1.2 var(--cb-font-display);
+	color: var(--cb-text);
+}
+
+.cb-content .cb-register-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .cb-register-row {
+	display: flex;
+	gap: var(--cb-gap-sm) var(--cb-gap-lg);
+}
+
+.cb-content .cb-register-row > .cb-form-field {
+	flex: 1 1 0;
+}
+
+.cb-content .cb-register-messages:empty {
+	display: none;
+}
+
+.cb-content .cb-register-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-sm);
+	margin-top: var(--cb-gap-sm);
+}
+
+@media (max-width: 575.98px) {
+	.cb-content .cb-register-row {
+		flex-direction: column;
+	}
+
+	.cb-content .cb-register-buttons {
+		flex-flow: column-reverse;
+		align-items: stretch;
+	}
+}
+
+/* =================================================================================================
+ * Billing and delivery information (layout editprofile): the customer form (customerform.css) in a card
+ * ================================================================================================= */
+
+/* Every layout of the user view takes the store's text colour, also where the host's ground shows around a card */
+.cb-content.view-user {
+	color: var(--cb-text);
+}
+
+.cb-content.view-user .cb-profile-card {
+	max-width: calc(52 * var(--cbx-rem, 1rem));
+}
+
+.cb-content.view-user .cb-profile-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-sm);
+	margin-top: var(--cb-gap-xl);
+}
+
+@media (max-width: 575.98px) {
+	.cb-content.view-user .cb-profile-buttons {
+		flex-direction: column;
+	}
+}
+
+/* =================================================================================================
+ * The account page (layout default) and its address form (layout editprofile): the same ground as the cart
+ * and the areas, so the store's colour scheme holds on any website. Parts: account_address, account_orders,
+ * account_links, account_connections.
+ * ================================================================================================= */
+
+.cb-content.view-user .cb-account-page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xl);
+	padding: var(--cb-gap-2xl);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-ground);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-md);
+	line-height: 1.5;
+}
+
+.cb-content.view-user .account-head {
+	margin: 0;
+}
+
+.cb-content.view-user .cb-account-title {
+	margin: 0;
+	color: var(--cb-text);
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-xl);
+	font-weight: 600;
+	line-height: 1.05;
+	letter-spacing: -.01em;
+	/* A long word of a language ("Rechnungsinformationen") breaks instead of widening a phone's page */
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+
+.cb-content.view-user .account-temporary-notice p {
+	margin: 0;
+}
+
+.cb-content.view-user .cb-account-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+	min-width: 0;
+}
+
+.cb-content.view-user .cb-account-section-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content.view-user .cb-account-intro {
+	margin: 0;
+	color: var(--cb-text-muted);
+}
+
+.cb-content.view-user .cb-account-addresses {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content.view-user .cb-account-address-title {
+	margin: 0 0 var(--cb-gap-xs);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-md);
+	font-weight: 600;
+}
+
+.cb-content.view-user .cb-account-address .cb-summary-table th {
+	width: 40%;
+}
+
+.cb-content.view-user .cb-account-address .cb-summary-table td {
+	overflow-wrap: anywhere;
+}
+
+/* The order history and the connected assistants: a table in a card, scrolling sideways on a phone */
+.cb-content.view-user .cb-account-table-card {
+	position: relative; /* the hidden column titles stay inside what scrolls */
+	padding: var(--cb-gap-xs) var(--cb-gap-xl);
+	overflow-x: auto;
+}
+
+.cb-content.view-user .cb-account-table {
+	width: 100%;
+	margin: 0;
+	border-collapse: collapse;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content.view-user .cb-account-table th,
+.cb-content.view-user .cb-account-table td {
+	padding: var(--cb-gap-sm) var(--cb-gap-md) var(--cb-gap-sm) 0;
+	border: 0;
+	border-bottom: 1px solid var(--cb-border);
+	background: none;
+	color: var(--cb-text);
+	text-align: left;
+	vertical-align: middle;
+}
+
+.cb-content.view-user .cb-account-table thead th {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.cb-content.view-user .cb-account-table tbody tr:last-child > * {
+	border-bottom: 0;
+}
+
+.cb-content.view-user .cb-account-table :is(.orders-total, .orders-date, .connection-since, .connection-last-used) {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.cb-content.view-user .cb-account-table .orders-actions,
+.cb-content.view-user .cb-account-table .connection-actions {
+	padding-right: 0;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.cb-content.view-user .cb-account-table .orders-actions > * + * {
+	margin-left: var(--cb-gap-md);
+}
+
+.cb-content.view-user .cb-account-table .form-remove-order,
+.cb-content.view-user .cb-account-table .form-revoke-token {
+	display: inline;
+	margin: 0;
+}
+
+.cb-content.view-user .connection-self-named {
+	display: block;
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+}
+
+.cb-content.view-user .connection-revoked td {
+	color: var(--cb-text-muted);
+}
+
+/* Account security, AI agents: one row each, the whole row a link */
+.cb-content.view-user .cb-account-links {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+	gap: var(--cb-gap-lg);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content.view-user .cb-account-links > li {
+	margin: 0;
+}
+
+.cb-content.view-user .cb-account-link {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-md);
+	height: 100%;
+	padding: var(--cb-gap-lg) var(--cb-gap-xl);
+	border: 1px solid transparent;
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	text-decoration: none;
+}
+
+.cb-content.view-user .cb-account-link:hover {
+	border-color: var(--cb-border);
+	color: var(--cb-text);
+}
+
+.cb-content.view-user .cb-account-link:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content.view-user .cb-account-link-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cb-content.view-user .cb-account-link-title {
+	font-weight: 600;
+}
+
+.cb-content.view-user .cb-account-link-note {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content.view-user .cb-account-link .cb-icon {
+	flex: none;
+	color: var(--cb-text-muted);
+}
+
+.cb-content.view-user .cb-account-link:hover .cb-icon {
+	color: var(--cb-primary);
+}
+
+@media (max-width: 575.98px) {
+	.cb-content.view-user .cb-account-page {
+		padding: var(--cb-gap-lg);
+	}
+
+	.cb-content.view-user .cb-account-table-card {
+		padding: var(--cb-gap-2xs) var(--cb-gap-lg);
+	}
 }

@@ -230,6 +230,11 @@ class ConfigboxAccountSecurity {
 					$factor['createdAt'] = (string) $uses[$hash]->created_at;
 				}
 			}
+			// A name the platform stored as a language key it could not translate (Joomla's passkey plugin
+			// labels an unnamed passkey PLG_SYSTEM_WEBAUTHN_LBL_DEFAULT_AUTHENTICATOR_LABEL on the site)
+			if (self::isUntranslatedKey($factor['title'])) {
+				$factor['title'] = ($factor['kind'] === 'passkey') ? self::getDefaultPasskeyName($factor['createdAt']) : self::getFactorKindLabel($factor['kind']);
+			}
 		}
 		unset($factor);
 
@@ -690,6 +695,29 @@ class ConfigboxAccountSecurity {
 	}
 
 	/**
+	 * The name of a passkey the customer did not name: "Passkey added on <date>" in the reader's language and date
+	 * format (ACCOUNT_SECURITY_PASSKEY_DEFAULT_NAME), the same on every platform.
+	 *
+	 * @param string $utc When it was added, 'Y-m-d H:i:s' UTC; 'NOW' for now; '' when unknown ("Passkey")
+	 * @return string
+	 */
+	public static function getDefaultPasskeyName($utc = 'NOW') {
+		if ((string) $utc === '') {
+			return self::getFactorKindLabel('passkey');
+		}
+		return sprintf(KText::_('ACCOUNT_SECURITY_PASSKEY_DEFAULT_NAME', 'Passkey added on %s'), KenedoTimeHelper::getFormatted($utc, 'date'));
+	}
+
+	/**
+	 * @param string $title A factor's name as the platform keeps it
+	 * @return bool Whether it is a language key of a platform's extension that was never translated
+	 *              (PLG_..., COM_..., MOD_..., LIB_..., TPL_..., JLIB_..., JGLOBAL_...), not a name
+	 */
+	public static function isUntranslatedKey($title) {
+		return (preg_match('/^(PLG|COM|MOD|LIB|TPL|JLIB|JGLOBAL)_[A-Z0-9_]+$/', trim((string) $title)) === 1);
+	}
+
+	/**
 	 * @param string $utc 'Y-m-d H:i:s' UTC or ''
 	 * @return string The date and time for people, '' for none
 	 */
@@ -703,6 +731,9 @@ class ConfigboxAccountSecurity {
  * The e-mails of account security.
  */
 class ConfigboxAccountSecurityMail extends ConfigboxCommerce2PartnerMail {
+
+	/** What onConfigboxCommerceBeforeMail calls these mails ($mail['type']) */
+	const MAIL_TYPE = 'account_security';
 
 	/**
 	 * @param string $link A storefront page's link before routing.
@@ -734,7 +765,7 @@ class ConfigboxAccountSecurityMail extends ConfigboxCommerce2PartnerMail {
 			$values = array('{name}' => ($name !== '') ? $name : (string) $user->billing_email, '{shop_name}' => $shopName);
 
 			$lines = array(
-				strtr(KText::_('ACCOUNT_SECURITY_MAIL_RESET_HELLO', 'Hello {name},'), $values),
+				ConfigboxMailHelper::fillPlaceholders(KText::_('ACCOUNT_SECURITY_MAIL_RESET_HELLO', 'Hello {name},'), $values),
 				'',
 				strtr(KText::_('ACCOUNT_SECURITY_MAIL_RESET_TEXT', 'the sign-in security of your account at {shop_name} was reset by our staff: your authenticator app, backup codes and passkeys were removed. From now on you sign in with your e-mail address and password only.'), $values),
 				'',

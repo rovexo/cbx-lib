@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/product-list.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/product-list.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one product-list record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -8,6 +8,11 @@
             "type": "string",
             "description": "One language of `description`. Present for every ACTIVE language; the plain `description` key holds whichever language the read asked for.",
             "x-configbox-derived-from": "description"
+        },
+        "^label_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `label`. Present for every ACTIVE language; the plain `label` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "label"
         },
         "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
             "type": "string",
@@ -25,6 +30,33 @@
             "x-configbox-storage": "derived",
             "x-configbox-translatable": true
         },
+        "featured_product_id": {
+            "description": "Featured product — The product shown large above the cards of the unfiltered list. Null for none. Shown only while the product is published and assigned to this list.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
+            }
+        },
+        "featured_product_id_display_value": {
+            "description": "Display name of the product record that `featured_product_id` points at. Read-only and joined; NULL when the reference is unset. Write `featured_product_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "featured_product_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
         "id": {
             "default": "0",
             "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
@@ -33,6 +65,20 @@
             "x-configbox-datatype": "int unsigned NOT NULL",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
+        },
+        "label": {
+            "description": "URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 19,
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
         },
         "layoutname": {
             "default": "default",
@@ -44,6 +90,13 @@
             "x-configbox-datatype": "varchar(100) NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "pseudojoin"
+        },
+        "ordering": {
+            "description": "Ordering — The list's place among the product lists. The category chips of a product list follow it where the store setting `product_list_chip_order` is `ordering`.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
         },
         "product_sorting": {
             "default": "0",
@@ -77,8 +130,12 @@
     },
     "required": [
         "description",
+        "featured_product_id",
+        "featured_product_id_display_value",
         "id",
+        "label",
         "layoutname",
+        "ordering",
         "product_sorting",
         "published",
         "title"

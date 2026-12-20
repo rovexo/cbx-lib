@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/notification.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/notification.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one notification record. `required` applies to creation; an update may send any subset.",
@@ -128,7 +128,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/notification.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/notification.json",
         "readOnly": [
             "id"
         ]

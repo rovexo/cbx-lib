@@ -48,7 +48,7 @@ class ConfigboxViewAjaxapi extends KenedoView {
 				break;
 
 			case 'getcityinput':
-				echo ConfigboxCountryHelper::getCityInputField( KRequest::getString('name'), KRequest::getString('selected_id'), KText::_('Select City'), KRequest::getInt('county_id'), KRequest::getString('city_name') );
+				echo ConfigboxCountryHelper::getCityInputField( KRequest::getString('name'), KRequest::getString('selected_id'), KText::_('Select city'), KRequest::getInt('county_id'), KRequest::getString('city_name') );
 				break;
 			
 		}

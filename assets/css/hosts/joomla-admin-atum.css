@@ -77,3 +77,12 @@
 	background-color:var(--bs-alert-bg);
 	border:var(--bs-alert-border);
 }
+
+/* The phone field's frame like Atum's own inputs: their border colour and height */
+.cb-content .cb-phone.cb-phone-admin:not(:hover, :focus-within, :has([aria-invalid="true"], .is-invalid)) {
+	border-color: var(--input-border-color);
+}
+
+.cb-content .cb-phone.cb-phone-admin {
+	min-height: 42px;
+}

@@ -14,11 +14,6 @@ class ConfigboxViewQuestion_Ralcolorpicker extends ConfigboxViewQuestion {
 	public $ralColorGroups;
 
 	/**
-	 * @var int[] Shows RAL color IDs which RAL colors has darker background
-	 */
-	public $ralColorsDark;
-
-	/**
 	 * @var int Current RAL color ID
 	 */
 	public $selectedColorId;
@@ -38,9 +33,6 @@ class ConfigboxViewQuestion_Ralcolorpicker extends ConfigboxViewQuestion {
 		$this->ralColors = $colorModel->getColors();
 		// get groups
 		$this->ralColorGroups = $colorModel->getGroups();
-		// get dark colors array
-		$this->ralColorsDark = $colorModel->dark_colors;
-
 		// set empty colors
 		$this->selectedColorId = '';
 		$this->selectedColorGroupId = 0;
@@ -59,6 +51,15 @@ class ConfigboxViewQuestion_Ralcolorpicker extends ConfigboxViewQuestion {
 			$this->selectedColorGroupId = $this->selectedColorId[0];
 		}
 
+	}
+
+	/**
+	 * @param string $code Bare RAL code, e.g. "5010"
+	 * @return string "RAL 5010 Gentian blue", in the customer's language
+	 * @see ConfigboxQuestionRalcolorpicker::getColorName() - the overview prints the same text
+	 */
+	function getColorName($code) {
+		return ConfigboxQuestionRalcolorpicker::getColorName($code);
 	}
 
 }

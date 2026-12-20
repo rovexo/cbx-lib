@@ -492,34 +492,215 @@ class ConfigboxStorefrontCatalogHelper {
 	}
 
 	/**
-	 * What the storefront writes where a product's price would stand and the product has none of its
-	 * own (base price 0): what its starting configuration costs ("from 12.00"), or "Price on request".
-	 * '' when this visitor may not see prices (ConfigboxConfiguratorApiHelper::canSeePricing()) - the card
-	 * then says nothing here; the templates write "Prices on request" instead where that is the reason.
+	 * What the storefront prints as a product's price - on the product list's cards and on the product
+	 * page - for THIS visitor. Both price gates apply (ConfigboxConfiguratorApiHelper::mayShowPrices():
+	 * the customer group and the product's own switch; the recurring price has its switch too): where
+	 * they are closed, nothing here carries a figure, `visible` is false and the page prints no price.
 	 *
-	 * @param object $product
-	 * @return string Plain text - escape it.
+	 * What stands where the price would be, in this order: the product's custom price text; its base
+	 * price (with the was price, struck through, where it has one); for a configurable product with a
+	 * base price of 0, what its starting configuration costs ("from € 352.00"); else "Price on request".
+	 *
+	 * @param object $product from ConfigboxCacheHelper::getProduct()
+	 * @return array{visible: bool, figure: string, format: string, text: string, was: string,
+	 *               amount: float|null, recurring: string, recurringWas: string, recurringLabel: string}
+	 *               figure: the formatted amount (cbprice() markup) or ''; format: '%s' or the "from %s"
+	 *               text, plain - the template escapes it and puts the figure in; text: a price text
+	 *               without a figure of its own (the custom text, "Price on request"), plain; amount:
+	 *               the figure as a number (what sorting by price reads), null where there is none;
+	 *               recurring / recurringWas: markup, '' where hidden or none.
 	 */
-	public static function getCardPriceText($product) {
+	public static function getPriceDisplay($product) {
 
-		try {
+		$display = array(
+			'visible' => false, 'figure' => '', 'format' => '%s', 'text' => '', 'was' => '', 'amount' => null,
+			'recurring' => '', 'recurringWas' => '', 'recurringLabel' => '',
+		);
 
-			if (ConfigboxConfiguratorApiHelper::canSeePricing() == false) {
-				return '';
+		$productId = (int) $product->id;
+
+		if (ConfigboxConfiguratorApiHelper::mayShowPrices($productId)) {
+
+			$display['visible'] = true;
+
+			if ($product->wasPrice != 0) {
+				$display['was'] = cbprice($product->wasPrice);
 			}
 
-			$from = !empty($product->isConfigurable) ? ConfigboxConfiguratorApiHelper::getFromPrice((int) $product->id) : null;
+			if ($product->custom_price_text) {
+				$display['text'] = (string) $product->custom_price_text;
+			}
+			elseif ($product->price != 0) {
+				$display['figure'] = cbprice($product->price);
+				$display['amount'] = (float) $product->price;
+			}
+			else {
 
-			if ($from !== null) {
-				return sprintf(KText::_('PRODUCT_PRICE_FROM', 'from %s'), trim(strip_tags(html_entity_decode((string) cbprice(ConfigboxPrices::showNetPrices() ? $from['net'] : $from['gross']), ENT_QUOTES | ENT_HTML5, 'UTF-8'))));
+				$from = !empty($product->isConfigurable) ? ConfigboxConfiguratorApiHelper::getFromPrice($productId) : null;
+
+				if ($from !== null) {
+					$display['amount'] = (float) (ConfigboxPrices::showNetPrices() ? $from['net'] : $from['gross']);
+					$display['figure'] = cbprice($display['amount']);
+					$display['format'] = KText::_('PRODUCT_PRICE_FROM', 'from %s');
+				}
+				else {
+					$display['text'] = KText::_('PRODUCT_PRICE_ON_REQUEST', 'Price on request');
+				}
+
 			}
 
-			return KText::_('PRODUCT_PRICE_ON_REQUEST', 'Price on request');
+		}
+
+		if (ConfigboxConfiguratorApiHelper::mayShowRecurringPrices($productId)) {
+
+			$display['recurringLabel'] = (string) $product->priceLabelRecurring;
+
+			if ($product->wasPriceRecurring != 0) {
+				$display['recurringWas'] = cbprice($product->wasPriceRecurring);
+			}
+
+			if ($product->custom_price_text_recurring) {
+				$display['recurring'] = hsc($product->custom_price_text_recurring);
+			}
+			elseif ($product->priceRecurring != 0) {
+				$display['recurring'] = cbprice($product->priceRecurring);
+			}
 
 		}
-		catch (Throwable $e) {
-			return '';
+
+		return $display;
+
+	}
+
+	/**
+	 * The price as the product list's cards and the product page print it (storefront.css, .cb-price):
+	 * the was price struck through, the figure ("from" before it where it is one) or the price text,
+	 * and the recurring price on a line of its own. '' when nothing is to be shown.
+	 *
+	 * @param array $display from getPriceDisplay()
+	 * @param string $note A word after the figure ("net"), plain text; only where there is a figure
+	 * @return string
+	 */
+	public static function getPriceHtml(array $display, $note = '') {
+
+		$parts = array();
+
+		if ($display['was'] !== '') {
+			$parts[] = '<s class="cb-price-was">'.$display['was'].'</s>';
 		}
+
+		if ($display['figure'] !== '') {
+			$figure = '<span class="cb-price-figure">'.$display['figure'].'</span>';
+			$parts[] = '<span class="cb-price-main">'.sprintf(hsc($display['format']), $figure).'</span>';
+			if ($note !== '') {
+				$parts[] = '<span class="cb-price-note">'.hsc($note).'</span>';
+			}
+		}
+		elseif ($display['text'] !== '') {
+			$parts[] = '<span class="cb-price-main cb-price-text">'.hsc($display['text']).'</span>';
+		}
+
+		if ($display['recurring'] !== '') {
+			$recurring = ($display['recurringWas'] !== '') ? '<s class="cb-price-was">'.$display['recurringWas'].'</s> ' : '';
+			$recurring .= '<span class="cb-price-figure">'.$display['recurring'].'</span>';
+			$recurring .= ($display['recurringLabel'] !== '') ? ' <span class="cb-price-note">'.hsc($display['recurringLabel']).'</span>' : '';
+			$parts[] = '<span class="cb-price-recurring">'.$recurring.'</span>';
+		}
+
+		return $parts ? implode(' ', $parts) : '';
+
+	}
+
+	/**
+	 * Whether the storefront offers to put a product into the cart straight from the product list or
+	 * the product page - "Buy" for a product without a configurator, "Buy as shown" beside
+	 * "Configure" for one with: the product's "Show buy button" is on and, for a configurable
+	 * product, its "Offer to buy it as shown" is on and the configuration a customer starts with is
+	 * complete (every required question has a preset answer). Otherwise "Buy" would only lead into
+	 * the configurator with a message. Somebody signed in who can neither order nor do anything else
+	 * with a cart is not offered it (ConfigboxBuyingOptions::offersBuying()). The starting configuration is computed only when both switches
+	 * are on - it is the expensive part.
+	 *
+	 * @param object $product from ConfigboxCacheHelper::getProduct()
+	 * @return bool
+	 */
+	public static function canBuyAsShown($product) {
+
+		if (self::offersBuy($product) == false || ConfigboxBuyingOptions::offersBuying((int) $product->id) == false) {
+			return false;
+		}
+
+		return empty($product->isConfigurable) || ConfigboxConfiguratorApiHelper::isCompleteAsShown((int) $product->id);
+
+	}
+
+	/**
+	 * What the product's own switches say about buying it without the configurator, leaving open whether
+	 * its preset answers are complete - asking costs nothing.
+	 *
+	 * @param object $product from ConfigboxCacheHelper::getProduct()
+	 * @return bool
+	 */
+	public static function offersBuy($product) {
+
+		if (empty($product->show_buy_button)) {
+			return false;
+		}
+
+		return empty($product->isConfigurable) || (string) ($product->show_buy_as_shown ?? '1') !== '0';
+
+	}
+
+	/**
+	 * The store's main product list: the one the "Products" entry of its menu shows. Its tabs are on the
+	 * pages of the lists that share products with it, and on Joomla their addresses hang off its menu item.
+	 *
+	 * Joomla: the list of the menu item KenedoRouterHelper::getMainListMenuItemId() finds. Elsewhere, and
+	 * on a Joomla site without any list in its menu: "Product List for continue shopping", else the list with the most products.
+	 *
+	 * @return int 0 for none
+	 */
+	public static function getMainListId() {
+
+		if (KenedoPlatform::getName() == 'joomla') {
+			$item = KenedoRouterHelper::getJoomlaMenuItemData(KenedoRouterHelper::getMainListMenuItemId());
+			if ($item && !empty($item->query['list_id'])) {
+				return (int) $item->query['list_id'];
+			}
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("
+			SELECT l.`id`
+			FROM `#__configbox_lists` AS l
+			LEFT JOIN `#__configbox_xref_list_product` AS x ON x.`list_id` = l.`id`
+			WHERE l.`published` = '1'
+			GROUP BY l.`id`
+			ORDER BY (l.`id` = :continueListId) DESC, COUNT(x.`product_id`) DESC, l.`id`
+			LIMIT 1", array('continueListId' => (int) CbSettings::getInstance()->get('continue_list_id')));
+
+		return (int) $db->loadResult();
+
+	}
+
+	/**
+	 * The product list a product's breadcrumb leads back to: the first of the product's published lists
+	 * that has a page on the storefront. A list without one (made for a filter chip only, or with no
+	 * menu item) would give the customer an address the website has no place for.
+	 *
+	 * @param int $productId
+	 * @return int 0 when none of its lists has a page
+	 */
+	public static function getBreadcrumbListId($productId) {
+
+		foreach (ConfigboxAssignmentsHelper::getProductListIds($productId) as $listId) {
+			if (KenedoPlatform::p()->hasProductListPage((int) $listId)) {
+				return (int) $listId;
+			}
+		}
+
+		return 0;
+
 	}
 
 	/**
@@ -893,15 +1074,56 @@ class ConfigboxStorefrontCatalogHelper {
 	// ================================================================================================
 
 	/**
+	 * Called by ConfigBox's product list and product page before they show anything.
+	 *
+	 * @throws Exception (404, the host's "page not found") where the host has the product pages
+	 * @see InterfaceKenedoPlatform::hostOwnsProductPages()
+	 */
+	public static function requireOwnProductPages() {
+		if (KenedoPlatform::p()->hostOwnsProductPages()) {
+			throw new Exception(KText::_('LOCATOR_NOT_FOUND', 'Page not found'), 404);
+		}
+	}
+
+	/**
 	 * @param object $product
-	 * @return string The product's page, absolute.
+	 * @return string The product's page, absolute. Where the host has the product pages (Magento) that is the
+	 *                host's, and for a product the host does not sell its configurator.
 	 */
 	public static function getProductUrl($product) {
-		// Where the host has the product pages (Magento), its page is the one to give: ConfigBox's own is none there.
-		$platform = KenedoPlatform::p();
-		$hostUrl = method_exists($platform, 'getHostProductUrl') ? (string) $platform->getHostProductUrl((int) $product->id) : '';
 
-		return ($hostUrl !== '') ? $hostUrl : self::absoluteUrl(KLink::getShareableRoute('index.php?option=com_configbox&view=product&prod_id='.(int) $product->id));
+		$platform = KenedoPlatform::p();
+
+		if ($platform->hostOwnsProductPages()) {
+			$hostUrl = method_exists($platform, 'getHostProductUrl') ? (string) $platform->getHostProductUrl((int) $product->id) : '';
+			if ($hostUrl !== '') {
+				return self::absoluteUrl($hostUrl);
+			}
+			// Not getConfiguratorPageUrl(): that is for the page being rendered and has the session's form key in it
+			return empty($product->isConfigurable)
+				? self::getProductListUrl(0, false)
+				: self::absoluteUrl(KLink::getShareableRoute('index.php?option=com_configbox&view=configuratorpage&prod_id='.(int) $product->id));
+		}
+
+		return self::absoluteUrl(KLink::getShareableRoute('index.php?option=com_configbox&view=product&prod_id='.(int) $product->id));
+	}
+
+	/**
+	 * @param int  $listId
+	 * @param bool $encode ready for an HTML attribute
+	 * @return string The list's page; where the host has the shop's lists (Magento) the shop's start page.
+	 */
+	public static function getProductListUrl($listId, $encode = true) {
+
+		$platform = KenedoPlatform::p();
+
+		if ($platform->hostOwnsProductPages()) {
+			$url = method_exists($platform, 'getHostShopUrl') ? (string) $platform->getHostShopUrl() : '';
+			$url = ($url !== '') ? $url : $platform->getUrlBase();
+			return $encode ? hsc($url) : $url;
+		}
+
+		return (string) KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.(int) $listId, $encode);
 	}
 
 	/**

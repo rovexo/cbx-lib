@@ -67,13 +67,11 @@ class ConfigboxDocsReferenceHelper {
 		// The pages describe the default store, whatever this one is set to.
 		$settings = CbSettings::getInstance();
 		$settingsData = new ReflectionProperty('CbSettings', 'data');
-		$settingsData->setAccessible(true);
 		$previousSettings = $settingsData->getValue($settings);
 
 		// Likewise Commerce: with it on, every quote, order and sales-partner tool exists.
 		ConfigboxCommerce2Settings::get('mode');
 		$commerceCache = new ReflectionProperty('ConfigboxCommerce2Settings', 'cache');
-		$commerceCache->setAccessible(true);
 		$previousCommerce = $commerceCache->getValue();
 
 		try {
@@ -144,7 +142,6 @@ class ConfigboxDocsReferenceHelper {
 	protected static function getStorefrontToolsNeeding($key) {
 
 		$commerceCache = new ReflectionProperty('ConfigboxCommerce2Settings', 'cache');
-		$commerceCache->setAccessible(true);
 		$current = $commerceCache->getValue();
 
 		$all = array_keys(ConfigboxStorefrontMcpHelper::getTools());
@@ -733,6 +730,12 @@ class ConfigboxDocsReferenceHelper {
 			'Building products' => array('cbx_describe_authoring', 'cbx_describe_customization', 'cbx_describe_rules', 'cbx_describe_calculations', 'cbx_get_calculation', 'cbx_set_calculation', 'cbx_search_products', 'cbx_verify_product', 'cbx_delete_product_deep'),
 			'Materials lists' => array('cbx_resolve_materials', 'cbx_check_materials'),
 			'Moving products between stores' => array('cbx_export_product', 'cbx_check_product_package', 'cbx_import_product_package', 'cbx_list_product_snapshots', 'cbx_restore_product_snapshot'),
+			'Finding the way and the documentation' => array('cbx_describe_backoffice', 'cbx_backoffice_link', 'cbx_search_docs', 'cbx_read_doc', 'cbx_list_docs'),
+			'Quotes, orders, companies' => array('cbx_describe_commerce', 'cbx_list_commerce_records', 'cbx_get_commerce_record', 'cbx_change_commerce_record'),
+			'Conversation insights' => array('cbx_get_insights', 'cbx_list_conversations', 'cbx_get_conversation', 'cbx_fold_in_conversations'),
+			'Recommendations workflow' => array('cbx_describe_recommendations', 'cbx_list_recommendations', 'cbx_get_recommendation', 'cbx_change_recommendation', 'cbx_find_people', 'cbx_outreach_email'),
+			'Store setup' => array('cbx_get_store_health', 'cbx_fix_store_issue', 'cbx_change_setup_step', 'cbx_get_customer_fields', 'cbx_set_customer_fields', 'cbx_list_customer_webhooks', 'cbx_change_customer_webhook', 'cbx_run_part_source'),
+			'Agent activity and payments' => array('cbx_list_agent_activity', 'cbx_list_payments', 'cbx_change_payment'),
 			'Running the store' => array('cbx_describe_install', 'cbx_clear_cache', 'cbx_apply_migrations', 'cbx_unblock_migrations', 'cbx_convert_charset', 'cbx_purge_orphaned_strings', 'cbx_set_system_var', 'cbx_set_order_status', 'cbx_poll_payments', 'cbx_analyze_conversations'),
 		);
 	}
@@ -919,6 +922,7 @@ class ConfigboxDocsReferenceHelper {
 			'Quotes, orders and approvals' => array('cbx_shop_request_quote', 'cbx_shop_set_quote_details', 'cbx_shop_revise_quote', 'cbx_shop_amend_quote', 'cbx_shop_list_quotes', 'cbx_shop_get_quote', 'cbx_shop_accept_quote', 'cbx_shop_place_order', 'cbx_shop_list_orders', 'cbx_shop_get_order', 'cbx_shop_list_approvals', 'cbx_shop_decide_approval'),
 			'The account' => array('cbx_shop_get_account', 'cbx_shop_get_company_details', 'cbx_shop_list_addresses', 'cbx_shop_save_address', 'cbx_shop_delete_address', 'cbx_shop_set_default_address', 'cbx_shop_request_company_account', 'cbx_shop_request_company_change', 'cbx_shop_apply_as_sales_partner'),
 			'A sales partner\'s customers' => array('cbx_shop_list_customers', 'cbx_shop_save_customer', 'cbx_shop_set_customer_prices'),
+			'Finding a dealer' => array('cbx_shop_find_dealers', 'cbx_shop_get_dealer', 'cbx_shop_contact_dealer'),
 			'Telling the store' => array('cbx_shop_report_problem'),
 		);
 	}

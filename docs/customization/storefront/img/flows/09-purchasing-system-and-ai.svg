@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1196 472" width="1196" height="472" role="img" aria-label="Purchasing systems and AI assistants">
+<title>Purchasing systems and AI assistants</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#454c57"/></marker></defs>
+<rect width="1196" height="472" fill="#f3f4ef"/>
+<text x="28" y="46" font-family="'Space Grotesk', Inter, system-ui, sans-serif" font-weight="600" font-size="24" fill="#12161c">Purchasing systems and AI assistants</text>
+<text x="28" y="72" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" fill="#454c57">Buying from somewhere else than the storefront page. US-6a.9 and 6a.10.</text>
+<text x="224" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">START</text>
+<text x="418" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">CONFIGURE</text>
+<text x="612" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">CART OR ORDER</text>
+<text x="806" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">CHECK</text>
+<text x="1000" y="110" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="#454c57">RESULT</text>
+<text x="28" y="166" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">PunchOut</text>
+<text x="28" y="186" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">A buyer comes from the</text>
+<text x="28" y="202" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">company&#x27;s purchasing</text>
+<text x="28" y="218" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">system.</text>
+<rect x="224" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Purchasing system</text>
+<text x="236" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Opens the store</text>
+<rect x="418" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Configurator</text>
+<text x="430" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Finish buttons as usual</text>
+<line x1="395" y1="194.0" x2="415" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="624" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">cart-exits-punchout</text>
+<text x="624" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Transfer cart to</text>
+<text x="624" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">purchasing system</text>
+<line x1="589" y1="194.0" x2="609" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="806" y="146" width="168" height="96" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Transfer</text>
+<text x="818" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Not with an empty cart</text>
+<text x="818" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">or an unfinished</text>
+<text x="818" y="219" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">configuration</text>
+<line x1="783" y1="194.0" x2="803" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1000" y="146" width="168" height="96" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1012" y="170" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Purchase order</text>
+<text x="1012" y="189" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">With Commerce on, kept</text>
+<text x="1012" y="204" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">as a quote to reopen and</text>
+<text x="1012" y="219" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">match</text>
+<line x1="977" y1="194.0" x2="997" y2="194.0" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="276" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">AI assistant, within the limit</text>
+<text x="28" y="296" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">The customer connected an</text>
+<text x="28" y="312" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">assistant (AI agents tab).</text>
+<rect x="224" y="256" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">AI agents tab</text>
+<text x="236" y="299" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Connect an assistant,</text>
+<text x="236" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">set its limit</text>
+<rect x="418" y="256" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Assistant configures</text>
+<text x="430" y="299" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Through the store&#x27;s</text>
+<text x="430" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">agent tools</text>
+<line x1="395" y1="296.5" x2="415" y2="296.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612" y="256" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="624" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Order</text>
+<text x="624" y="299" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Agent-only payment</text>
+<text x="624" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">providers</text>
+<line x1="589" y1="296.5" x2="609" y2="296.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="806" y="256" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Within its limit</text>
+<line x1="783" y1="296.5" x2="803" y2="296.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1000" y="256" width="168" height="81" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1012" y="280" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Commerce order</text>
+<text x="1012" y="299" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">Listed under Agent</text>
+<text x="1012" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">activity</text>
+<line x1="977" y1="296.5" x2="997" y2="296.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="371" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#12161c">AI assistant, needs the store</text>
+<text x="28" y="391" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">Above its limit, or the</text>
+<text x="28" y="407" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">store approves agent</text>
+<text x="28" y="423" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" fill="#454c57">orders.</text>
+<rect x="224" y="351" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="236" y="375" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">AI agents tab</text>
+<rect x="418" y="351" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="430" y="375" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Assistant configures</text>
+<line x1="395" y1="391.5" x2="415" y2="391.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="612" y="351" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="624" y="375" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">quote-agent-waiting</text>
+<text x="624" y="394" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">&quot;This order waits for</text>
+<text x="624" y="409" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">our approval&quot;</text>
+<line x1="589" y1="391.5" x2="609" y2="391.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="806" y="351" width="168" height="81" rx="14" fill="#ffffff" stroke="#d5d8cf" stroke-width="2"/>
+<text x="818" y="375" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#12161c">Store approves</text>
+<text x="818" y="394" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#454c57">Approvals</text>
+<line x1="783" y1="391.5" x2="803" y2="391.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1000" y="351" width="168" height="81" rx="14" fill="#0e5a5e" stroke="#0e5a5e" stroke-width="2"/>
+<text x="1012" y="375" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Commerce order</text>
+<text x="1012" y="394" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" fill="#ffffff">Or declined</text>
+<line x1="977" y1="391.5" x2="997" y2="391.5" stroke="#454c57" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>

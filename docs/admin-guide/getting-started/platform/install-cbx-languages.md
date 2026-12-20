@@ -6,10 +6,11 @@ description: Install the add-on CBX Languages from the CBX menu on WordPress, ad
 
 # Install CBX Languages and add a language
 
-> **Audience:** store admins on WordPress-hosted stores · **Scope:** installing CBX Languages and adding a language · **Last reviewed:** 2026-12-15
+> **Audience:** store admins on WordPress-hosted stores · **Scope:** installing CBX Languages and adding a language · **Last reviewed:** 2026-12-19
 
-**What this does** — Installs the add-on that lets your WordPress store run in several languages, then adds a
-language and shows it to visitors. What the add-on can and cannot do is explained in
+**What this does** — Installs CBX Languages, the free add-on that comes with CBX and covers the basics of
+running your WordPress store in several languages, then adds a language and shows it to visitors. It
+translates nothing automatically: you write the texts. What the add-on can and cannot do is explained in
 [Understand what several languages need on WordPress](languages-on-wordpress.md).
 
 ## Before you start
@@ -17,7 +18,7 @@ language and shows it to visitors. What the add-on can and cannot do is explaine
 - You need a WordPress administrator account: installing plugins needs that permission.
 - Switch on readable addresses (see [Switch on URL rewriting](../switch-on-url-rewriting.md)).
 - Make sure no other multilingual plugin is active (WPML, Polylang, TranslatePress, Weglot). If your site
-  uses WPML, you do not need CBX Languages: CBX works with WPML directly — see
+  uses [WPML](https://wpml.org), a plugin from another developer, you do not need CBX Languages: CBX works with WPML directly — see
   [Use WPML instead](languages-on-wordpress.md#use-wpml-instead).
 - In CBX, set up your languages under **Settings → Store basics → Languages**.
 
@@ -53,7 +54,8 @@ visitors get "page not found" under its address.
 - **The install button is greyed out.** A check above it is not ticked and says why: another multilingual plugin is active, your account
   may not install plugins, or the website does not allow installing plugins at all (some hosts switch that off).
   Ask whoever runs your website.
-- **"CBX Languages is paused because WPML is active."** Deactivate the other plugin, or deactivate CBX
-  Languages. Your translations are kept either way.
+- **"CBX Languages is paused because WPML is active."** The add-on steps aside by itself when it finds WPML or
+  another multilingual plugin. To use CBX Languages, deactivate the other plugin. To keep the other plugin,
+  you can deactivate CBX Languages. Your translations are kept either way.
 - **A product shows in the main language.** Its texts are missing in the visitor's language: fill them in
   in CBX.

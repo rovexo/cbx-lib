@@ -111,6 +111,41 @@ class KenedoPlatform {
 		}
 
 	}
-	
-	
+
+	/**
+	 * Whether a stylesheet URL is the store's custom.css (or its .min.css, with or without a query string).
+	 *
+	 * @param string $url
+	 * @return bool
+	 */
+	static function isCustomCssUrl($url) {
+		$base = self::p()->getUrlCustomizationAssets().'/css/custom.';
+		return strpos((string) $url, $base) === 0;
+	}
+
+	/**
+	 * THE STORE'S custom.css COMES LAST, ALSO WHEN A SECOND VIEW ADDS ITS STYLESHEETS LATER. Every view hands its
+	 * list to the platform with custom.css at its end (KenedoView::getOptimizedStylesheetUrls()), but the platform
+	 * takes each URL once: a view rendered after the first one (the chat advisor's corner, the login form, a
+	 * question type) put its stylesheet after custom.css, and core's rule won over the store's. The platforms call
+	 * this after adding a stylesheet and move custom.css to the end of their own list.
+	 *
+	 * @param string[] $urls In the order they were added, keyed as the platform keeps them
+	 * @return string[] The same entries with the same keys, custom.css at the end
+	 */
+	static function getUrlsWithCustomCssLast(array $urls) {
+		$custom = array();
+		$others = array();
+		foreach ($urls as $key => $url) {
+			if (self::isCustomCssUrl($url)) {
+				$custom[$key] = $url;
+			}
+			else {
+				$others[$key] = $url;
+			}
+		}
+		// Keys stay as they were (a list's numbers, or URLs as keys), only the order changes
+		return $others + $custom;
+	}
+
 }

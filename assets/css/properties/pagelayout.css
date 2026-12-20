@@ -1,0 +1,257 @@
+/* The page layout field (external/kenedo/properties/tmpl/pagelayout.php): the preset, then one card per
+   screen size with its picture, its blocks and the column widths. Theme tokens only (admin-theme.css),
+   so it reads in light and dark. Two classes deep: `.cb-content label` and friends come later. */
+
+.cb-page-layout .cb-page-layout-preset-row {
+	max-width: calc(36 * var(--cbx-rem, 1rem));
+	margin-bottom: calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-page-layout .cb-page-layout-sizes {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(calc(19 * var(--cbx-rem, 1rem)), 1fr));
+	gap: calc(1 * var(--cbx-rem, 1rem));
+	align-items: start;
+}
+
+.cb-page-layout .cb-page-layout-size {
+	container-type: inline-size;
+	background: var(--cb-surface);
+	border-color: var(--cb-border);
+	color: var(--cb-text);
+}
+
+.cb-page-layout .cb-page-layout-size-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 calc(0.5 * var(--cbx-rem, 1rem));
+	margin: 0 0 calc(0.75 * var(--cbx-rem, 1rem));
+	font-size: calc(1 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+}
+
+.cb-page-layout .cb-page-layout-size-range {
+	font-size: calc(0.8125 * var(--cbx-rem, 1rem));
+	font-weight: 400;
+	color: var(--cb-text-muted);
+}
+
+/* ---- The picture ---------------------------------------------------------------------------- */
+
+.cb-page-layout .cb-page-layout-preview {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	height: calc(8.5 * var(--cbx-rem, 1rem));
+	margin: 0 auto calc(0.875 * var(--cbx-rem, 1rem));
+	padding: 6px;
+	border: 1px solid var(--cb-border);
+	border-radius: 6px;
+	background: var(--cb-surface-2);
+}
+
+.cb-page-layout .cb-page-layout-preview-desktop {
+	width: 100%;
+}
+
+.cb-page-layout .cb-page-layout-preview-tablet {
+	width: 78%;
+}
+
+.cb-page-layout .cb-page-layout-preview-phone {
+	width: calc(5.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-page-layout .cb-page-layout-preview-row {
+	display: grid;
+	grid-template-columns: minmax(0, calc(var(--cb-page-layout-left, 7) / 12 * 100%)) minmax(0, 1fr);
+	gap: 4px;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.cb-page-layout .cb-page-layout-preview-column {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	min-height: 0;
+}
+
+.cb-page-layout .cb-page-layout-preview-single {
+	flex: 1 1 auto;
+}
+
+.cb-page-layout .cb-page-layout-preview-top {
+	flex: 0 0 auto;
+}
+
+.cb-page-layout .cb-page-layout-tile {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: calc(1.25 * var(--cbx-rem, 1rem));
+	padding: 0 4px;
+	overflow: hidden;
+	border: 1px solid;
+	border-radius: 4px;
+	font-size: calc(0.6875 * var(--cbx-rem, 1rem));
+	line-height: 1.1;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--cb-text);
+}
+
+/* The questions take what is left of their column; the picture is a picture-shaped block */
+.cb-page-layout .cb-page-layout-tile-configurator {
+	flex: 1 1 auto;
+	border-color: var(--cb-node-orange);
+	background: var(--cb-node-orange-soft);
+}
+
+.cb-page-layout .cb-page-layout-tile-visualization {
+	flex: 0 0 auto;
+	min-height: calc(2.75 * var(--cbx-rem, 1rem));
+	border-color: var(--cb-node-blue);
+	background: var(--cb-node-blue-soft);
+}
+
+.cb-page-layout .cb-page-layout-preview-top .cb-page-layout-tile-visualization {
+	min-height: calc(2 * var(--cbx-rem, 1rem));
+}
+
+.cb-page-layout .cb-page-layout-tile-overview {
+	flex: 0 0 auto;
+	min-height: calc(1.75 * var(--cbx-rem, 1rem));
+	border-color: var(--cb-node-green);
+	background: var(--cb-node-green-soft);
+}
+
+/* ---- The blocks ----------------------------------------------------------------------------- */
+
+.cb-page-layout .cb-page-layout-blocks {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-page-layout .cb-page-layout-block {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(calc(9 * var(--cbx-rem, 1rem)), calc(12 * var(--cbx-rem, 1rem))) auto;
+	grid-template-areas: "show place move";
+	align-items: center;
+	gap: calc(0.375 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	padding: calc(0.5 * var(--cbx-rem, 1rem)) 0;
+	border-top: 1px solid var(--cb-border-subtle);
+}
+
+.cb-page-layout .cb-page-layout-block:first-child {
+	border-top: 0;
+}
+
+.cb-page-layout .cb-page-layout-show {
+	grid-area: show;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-page-layout .cb-page-layout-show label {
+	display: inline;
+	margin: 0;
+	font-weight: 500;
+}
+
+.cb-page-layout .cb-page-layout-visible {
+	width: calc(1.0625 * var(--cbx-rem, 1rem));
+	height: calc(1.0625 * var(--cbx-rem, 1rem));
+	margin: 0;
+	accent-color: var(--cb-primary);
+}
+
+.cb-page-layout .cb-page-layout-always {
+	font-size: calc(0.8125 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted);
+}
+
+.cb-page-layout .cb-page-layout-place {
+	grid-area: place;
+}
+
+.cb-page-layout .cb-page-layout-move {
+	grid-area: move;
+}
+
+/* A phone has no places: the name and the arrows */
+.cb-page-layout .cb-page-layout-size[data-breakpoint="phone"] .cb-page-layout-block {
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas: "show move";
+}
+
+/* A narrow form: the place goes under the name */
+@container (max-width: 26rem) {
+	.cb-page-layout .cb-page-layout-size:not([data-breakpoint="phone"]) .cb-page-layout-block {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: "show move" "place move";
+	}
+}
+
+.cb-page-layout .cb-page-layout-move .btn {
+	min-width: calc(2.25 * var(--cbx-rem, 1rem));
+}
+
+/* A hidden block keeps its row - it can be switched back on - but reads as off */
+.cb-page-layout .cb-page-layout-block:has(.cb-page-layout-visible:not(:checked)) .cb-page-layout-place,
+.cb-page-layout .cb-page-layout-block:has(.cb-page-layout-visible:not(:checked)) label {
+	opacity: .6;
+}
+
+/* ---- Widths --------------------------------------------------------------------------------- */
+
+.cb-page-layout .cb-page-layout-widths {
+	margin-top: calc(0.75 * var(--cbx-rem, 1rem));
+	padding-top: calc(0.75 * var(--cbx-rem, 1rem));
+	border-top: 1px solid var(--cb-border-subtle);
+}
+
+.cb-page-layout .cb-page-layout-widths .form-label {
+	display: block;
+	margin-bottom: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-page-layout .cb-page-layout-widths-control {
+	display: flex;
+	align-items: center;
+	gap: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-page-layout .cb-page-layout-left {
+	flex: 1 1 auto;
+	accent-color: var(--cb-primary);
+}
+
+.cb-page-layout .cb-page-layout-widths-value {
+	flex: 0 0 auto;
+	font-size: calc(0.8125 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---- The tablet's gap hint ------------------------------------------------------------------ */
+
+/* Keeps its room while it does not apply, so nothing moves when it comes and goes */
+.cb-page-layout .cb-page-layout-gap {
+	margin: calc(0.75 * var(--cbx-rem, 1rem)) 0 0;
+	padding-left: calc(0.625 * var(--cbx-rem, 1rem));
+	border-left: 3px solid transparent;
+}
+
+.cb-page-layout .cb-page-layout-gap.is-shown {
+	border-left-color: var(--cb-node-orange);
+}
+
+.cb-page-layout .cb-page-layout-gap:not(.is-shown) span {
+	visibility: hidden;
+}

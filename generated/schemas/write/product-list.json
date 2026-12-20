@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/product-list.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/product-list.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one product-list record. `required` applies to creation; an update may send any subset.",
@@ -11,6 +11,16 @@
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
+        "featured_product_id": {
+            "description": "Featured product — The product shown large above the cards of the unfiltered list. Null for none. Shown only while the product is published and assigned to this list. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
+            }
+        },
         "id": {
             "default": 0,
             "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
@@ -18,12 +28,30 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
         },
+        "label": {
+            "description": "URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. Write one language per key, in the flat form `label_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-langtype": 19,
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
         "layoutname": {
             "default": "default",
             "description": "Template — If you created special templates for product overviews you can choose it here.",
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "pseudojoin"
+        },
+        "ordering": {
+            "description": "Ordering — The list's place among the product lists. The category chips of a product list follow it where the store setting `product_list_chip_order` is `ordering`.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
         },
         "product_sorting": {
             "default": 0,
@@ -57,6 +85,11 @@
             "description": "One language of `description`, in the flat form an admin form posts. Equivalent to a key inside `description`, and takes precedence over it.",
             "x-configbox-derived-from": "description"
         },
+        "^label_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `label`, in the flat form an admin form posts. Equivalent to a key inside `label`, and takes precedence over it.",
+            "x-configbox-derived-from": "label"
+        },
         "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
             "type": "string",
             "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",
@@ -72,10 +105,10 @@
         "entity": "product-list",
         "kind": "write",
         "notWritable": {
-            "product_assignments": "childentries — assembles no value at all - child rows are stored through their own entity"
+            "product_assignments": "childentries — is a list of records of their own; store them through their own entity"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/product-list.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/product-list.json",
         "readOnly": [
             "id"
         ]

@@ -599,6 +599,10 @@ class ConfigboxStorefrontMcpHelper {
 		// What an assistant tells the store: cbx_shop_report_problem.
 		$tools = array_merge($tools, ConfigboxAgentJournalHelper::getTools());
 
+		// The dealer locator: finding a sales partner near the person and reaching it (ConfigboxDealerTools).
+		// Unfiltered like the rest; withheld and refused while the locator is off.
+		$tools = array_merge($tools, ConfigboxDealerTools::getMcpTools());
+
 		foreach (ConfigboxCustomToolsHelper::getStorefrontTools() as $customName => $customTool) {
 
 			if (isset($tools[$customName])) {
@@ -685,6 +689,11 @@ class ConfigboxStorefrontMcpHelper {
 
 			// Quotes and orders exist on Commerce 2 only, and only where the assistant may use the cart.
 			if (!empty($tool['commerce']) && (!$commerceOffered || !self::mayUseCart())) {
+				continue;
+			}
+
+			// The dealer tools while the store runs its dealer locator; sending a message for a customer only.
+			if (!empty($tool['dealer']) && (!ConfigboxDealerTools::isAvailable() || ($name === 'cbx_shop_contact_dealer' && !self::$bound))) {
 				continue;
 			}
 
@@ -807,6 +816,10 @@ class ConfigboxStorefrontMcpHelper {
 				$owing = ConfigboxAgentJournalHelper::getPositionsOwingFeedback(self::$userId, $args);
 
 				if (count($owing)) {
+
+					// What no feedback can cure is said first, so the agent does not answer the questions for nothing
+					ConfigboxStorefrontCommerceHelper::checkQuoteRequest(self::$userId, $args);
+
 					$feedback = ConfigboxAgentJournalHelper::requireFeedback($name, $args,
 						'a cart with '.count($owing).' line'.(count($owing) === 1 ? '' : 's').' no assistant gave feedback for (if the customer put them in the cart themselves, say that in `problems`)');
 				}
@@ -838,6 +851,11 @@ class ConfigboxStorefrontMcpHelper {
 				self::$tokenId,
 				$agent ? (string) $agent['label'] : ''
 			);
+		}
+
+		// The dealer locator (ConfigboxDealerTools): reading is open to the public tier, a message needs a customer.
+		if (!empty($tool['dealer'])) {
+			return ConfigboxDealerTools::runMcp($name, $args, self::$bound ? (int) self::$userId : 0);
 		}
 
 		// What the assistant tells the store.

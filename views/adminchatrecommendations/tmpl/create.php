@@ -21,7 +21,7 @@ $scale = array(
 ?>
 <div class="modal fade cbr-modal" id="cbr-create" tabindex="-1" aria-labelledby="cbr-create-title" aria-hidden="true" data-cbr-create>
 	<div class="modal-dialog modal-lg modal-dialog-scrollable">
-		<form class="modal-content" data-cbr-create-form novalidate>
+		<form class="modal-content" method="post" data-cbr-create-form novalidate>
 			<div class="modal-header">
 				<h2 class="modal-title fs-5" id="cbr-create-title"><?php echo KText::_('RECOMMENDATIONS_CREATE', 'Add a recommendation');?></h2>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php echo hsc(KText::_('RECOMMENDATIONS_CLOSE', 'Close'));?>"></button>

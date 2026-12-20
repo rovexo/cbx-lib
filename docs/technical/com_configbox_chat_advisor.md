@@ -1,9 +1,9 @@
 # The configurator chat advisor
 
-> **Scope:** the Claude-backed chat assistants on the configurator, the cart and product list
+> **Scope:** the AI chat assistants on the configurator, the cart and product list
 > pages — concept, architecture, the tool surface, page driving, the knowledge model, the wishlist,
 > the journal and its analysis layers, and how it relates to the MCP server ·
-> **Last reviewed:** 2026-10-15
+> **Last reviewed:** 2026-12-17
 
 There are **two assistants sharing one configuration**, each on its own switch:
 
@@ -23,6 +23,9 @@ configurator, or adding a non-configurable product to the cart. See §13.
 
 Everything either of them does is journaled; everything they *couldn't* do is filed on a
 categorized wishlist for the teams that can fix it.
+
+The model can come from any supported provider: the advisor builds an Anthropic Messages request and
+the gateway translates it. See [AI providers](com_configbox_ai_providers.md).
 
 All paths below are relative to the component root.
 
@@ -52,7 +55,7 @@ visitor message
   └─ panel (assets/javascript/chatadvisor.js)
        └─ POST cbx-api chatadvisor::sendMessage            (visitor's own session)
             └─ ConfigboxChatAdvisorHelper::handleMessage
-                 └─ Anthropic Messages API  ⇄  tools      (server-side loop, ≤ 8 rounds)
+                 └─ ConfigboxAiGateway::send ⇄  tools      (server-side loop, ≤ 8 rounds)
                       get_configuration   ─┐
                       set_selection       ─┤
                       preview_selection   ─┤ ConfigboxCliHelper::runTask()
@@ -68,19 +71,23 @@ visitor message
 ## 2. Configuration
 
 Settings live in the store settings' **AI Configurator Assistant** group (`models/config.php`,
-`ai_*` fields): the two enable switches, API key, chat model, analysis model, persona, greeting,
+`ai_*` fields): the two enable switches, the corner of the button, chat model, analysis model, persona, greeting,
 house rules, the three permissions (may add to cart, may drive the page, may change the cart), rate
 limit, journal switches and retention.
 
+The API keys sit beside it in the **AI providers** group, one per provider; a model choice names its
+provider. Which providers and models there are, and how a request reaches them:
+[AI providers](com_configbox_ai_providers.md).
+
 **Two switches, one configuration.** `ai_advisor_enabled` turns on the configurator advisor (and
-with it the cart), `ai_catalog_advisor_enabled` the product finder on list pages. Everything else
+with it the cart), `ai_catalog_advisor_enabled` the product finder on list pages and product pages. Everything else
 is shared deliberately — two copies of the key, model, persona and house rules would be two things
 to keep in step for no benefit. The catalog switch defaults **off**, including on installs that
 already ran the advisor (migration `3.8.38`): the surface is visitor-facing and billed per
 conversation, so it is an explicit decision rather than something an update switches on.
 
 `ConfigboxChatAdvisorHelper::isConfigured($surface)` is the gate, and it is asked **per surface** —
-by the host view before rendering the panel, before loading its CSS and its init call, and by
+by the host page's controller before rendering the panel (which brings its own CSS and init call), and by
 `sendMessage()` before accepting a message. A `false` therefore *removes* the feature rather than
 hiding it. `onConfigboxChatAdvisorIsAvailable($surface)` receives the surface, so a site can open
 one assistant to customers while keeping the other to staff; an observer that declares no parameter
@@ -92,7 +99,7 @@ works as an override source for the fields it carries.
 Without a key (or with the feature off) there is no panel markup, no assets, and the endpoint
 refuses. The panel is **one view** — `views/chatadvisor/` — rendered by whichever page wants it
 (`ConfigboxControllerConfiguratorpage::display()`, `ConfigboxControllerCart::display()`,
-`ConfigboxControllerProductlist::display()`, and `ConfigboxControllerM2configurator` for Magento's
+`ConfigboxControllerProductlist::display()`, `ConfigboxControllerProduct::display()`, and `ConfigboxControllerM2configurator` for Magento's
 injected fragment). What differs between the surfaces is piped in through the view's setters:
 `setSurface()`, and on the cart the binding below. `setSurface()` defers to
 `ConfigboxChatAdvisorHelper::normalizeSurface()`, so the panel, the endpoint and the tool
@@ -101,7 +108,9 @@ falls back to the most restricted surface, never the other way round.
 
 It used to be a template inside each host view, and the two copies of the shell were byte-identical
 — kept in step by hand, and already drifting. Overriding it is now
-`data/customization/templates/chatadvisor/default.php`, once, instead of one file per host view.
+`data/customization/templates/chatadvisor/default.php`, once, instead of one file per host view. Its parts
+(`toggle.php`, `header.php`, `form.php`) can be overridden alone:
+[Customizing the advisor](../customization/storefront/configurator.md#customizing-the-advisor).
 
 ### The binding — what grounds a conversation
 
@@ -128,9 +137,29 @@ valid one is preferred over the page default so a conversation that travelled he
 **An empty cart renders no panel at all** — nothing to bind to, and a chat window that cannot answer
 is worse than none.
 
+### Where the panel comes from — `getPanelHtml()`
+
+The panel is not part of any page's view: the view's `display()` also renders the fragments a page
+injects into itself (`getPageHtml`, `switchPage`), which must not bring a second panel. It is added
+after the page's view by **`ConfigboxChatAdvisorHelper::getPanelHtml($kind, $view = null)`**, which
+returns the HTML ('' where the page gets none) and renders it **once per page**:
+
+| `$kind` | Panel | Needs |
+|---|---|---|
+| `productlist` | the product finder, by its own switch | - |
+| `product` | the product finder, told the product (page context) | `$view`: `ConfigboxViewProduct` after `display()`; a published product |
+| `configurator` (`configuratorpage`) | the configuring assistant | - |
+| `cart` | the advisor on the cart, bound by `getPanelBinding()` | `$view`: `ConfigboxViewCart` after `display()`; its `showAdvisor` |
+
+On Joomla the four storefront controllers (`productlist`, `product`, `configuratorpage`, `cart`) call it
+after `display()`. **A platform that renders the views without those controllers calls it the same
+way** - WordPress from its shortcodes, Magento from its blocks: render the view, then echo
+`getPanelHtml()` for that kind after it. The once-per-page guard makes a second call (two shortcodes on
+one page) harmless.
+
 ### The panel's geometry — what the visitor controls
 
-The default is a 360x480 window in the bottom corner, which is right for asking one question and
+The default is a 360x480 window in the store's corner, which is right for asking one question and
 wrong for everything else: on a wide screen it lands **on top of the very questions it is talking
 about**, and a long answer is read through a letterbox. Two buttons in the panel header fix that,
 and one media query fixes the phone.
@@ -138,7 +167,7 @@ and one media query fixes the phone.
 | Control | Class / property | What it does |
 |---|---|---|
 | Expand / Restore | `chatadvisor-tall` | The window becomes a full-height rail flush against its edge. |
-| Move | `chatadvisor-side-left` | Which edge that is — right by default, left on request. |
+| Move | `chatadvisor-side-left` | Which edge that is — the store's corner by default, the other one on request. |
 | Width handle | `--cbadv-width` | A grab strip down the window's inner edge; drag, or arrow keys, to any width. Double-click resets. |
 
 **The page makes room for the open panel (since 2026-12-14).** The panel is a fixed overlay, and the
@@ -155,10 +184,39 @@ conversation is kept, one tap brings it back, and the visitor sees what was poin
 `applyLayout()`, `setOpen()` and `initPanel()`; pinned by AI-ADVISOR-09 in `chat-advisor.spec.ts`.
 A host whose fixed header spans the full width keeps it under the panel — only the page's flow moves.
 
-**Which side a never-moved panel takes** (`chatadvisor.defaultSide()`): the right, except on the
-configurator of a window too narrow for the page to make room (a tablet, 576–1,111 px) — there the
-floating window stood over the questions column and covered Add to cart, so it opens on the left,
-over the product picture. A side the visitor chose (stored with the layout) always wins.
+**The corner** is the store's choice: setting **Corner of the product advisor** (`ai_advisor_corner`,
+migration 3.8.350; bottom right, bottom left, top right, top left), on the panel's wrapper as
+`data-chatadvisor-corner`. A window that was never moved follows it; a side the visitor chose always wins.
+From a top corner the window opens downwards.
+
+**One floating button, clear of what the page needs.** It is part of the panel, on every page that has one.
+`chatadvisor.js` places it and `chatadvisor.css` reads what it measured:
+
+| Property | On | What |
+|---|---|---|
+| `--cbadv-edge` | panel | the bars at the button's edge: the price bar, the cart's bar on a phone, a host's own; in a top corner the site's header |
+| `--cbadv-far-edge` | panel | top corner: the bars at the bottom, where the window has to end |
+| `--cbadv-dock` | panel | bottom corner: the middle of a bar that keeps room for the button at its end (padding of `.cb-pricebar-inner` at least the button's width: the configurator's price bar on a phone), counted from the window's bottom; the button stands there, in the bar (`getDockingBar`) |
+| `--cbadv-end-room` | `html` | padding for the element that ends the page (`.chatadvisor-page-end`, normally the footer), so the last line scrolls free of the button |
+| `--cbadv-start-room` | `html` | top corners: padding under the breadcrumbs (`.chatadvisor-page-start`); the button stands in it, so it covers neither the breadcrumbs nor the page's first line |
+| `--cbadv-actions-room` | `html` | how far "Configure" and "Buy" move aside where the button reaches over the cards or the product page |
+| `--cbadv-button-top` | `html` | for the "back to top" button, which stands above the advisor's |
+
+Where the round button reaches over the content it keeps clear of it by `--cbadv-clearance` (a token on the
+panel, `--cb-gap-sm`): in a **bottom corner** the page gets room at its end, so its last line scrolls free (of the host's "back to
+top" button too, which stands above ours in the bottom right), and
+the button stands above the price bar or the cart's bar (their height plus the gap; a bar that slides in moves
+it). In a **top corner** it starts under the site's header and the breadcrumbs, which make room below
+themselves for it. The breadcrumbs are found as `nav[aria-label*="breadcrumb"]`, `.breadcrumb` or
+`.breadcrumbs`; a template marks its own with `data-chatadvisor-header`. While the page scrolls the button can
+pass over content in the middle of the page - that is what the room at the end (or the top) is for. A pinned
+column taller than half the window (a configurator's sticky picture) does not count as header.
+
+The button shows its label where that fits beside the page's content, else it is round
+(`chatadvisor-labelled`). While the cart's checkout is open it is not shown.
+
+**A button of your own.** Any `<button class="chatadvisor-toggle" disabled>` in a template opens the panel (the
+script enables it), and while it is visible the floating one is not shown (`chatadvisor-page-has-button`).
 
 Both are toggles, so each button has to say what the **next** press will do, not what the last one
 did. Both of its labels are rendered onto the button server-side as `data-label-*` attributes and
@@ -168,15 +226,15 @@ to translate a string in JavaScript.
 Three things about it are less obvious than they look:
 
 - **The expanded window is `position: fixed`, and overrides `max-height`.** The default geometry
-  caps the window at `calc(100vh - 120px)`; an expand that only sets `height` inherits that cap and
-  stops 120px short of the height its own label promises — which reads as "the feature half-works"
+  caps the window at the room between the button and the far edge; an expand that only sets `height`
+  inherits that cap and stops short of the height its own label promises — which reads as "the feature half-works"
   rather than as a bug. Going fixed also means top and bottom are simply `0`, with no arithmetic
   to keep in step with the toggle's size.
 - **A full-height rail covers its own toggle.** That regression is already recorded in
   `chatadvisor.css` from the other direction, when the namespaced Bootstrap took the window's
   `position` and left it sitting on the button that opens it. The toggle is only ever needed to
-  OPEN the panel and an open rail carries its own close button, so it stands down while the rail
-  is up.
+  OPEN the panel and an open rail carries its own close button, so the floating one stands down while
+  the rail is up. A button of the page's own stays: the page makes room for the rail.
 - **The geometry is a preference and lives in its own `localStorage` key** (`cbChatAdvisorLayout`),
   never in the conversation's sessionStorage record. `restoreConversation()` removes that record
   wholesale when a transcript turns out to be about another product, and `setOpen()` only mirrors
@@ -219,9 +277,9 @@ pointer leaves the 10px strip, which it does on the first pixel of movement.
 **On a phone the panel is a bottom sheet.** Below 576px — Bootstrap's own `sm` edge, so the panel
 changes shape where the rest of the page already does — the floating window does not survive the
 trip: at 390px it becomes a 342px box parked mid-page over the site header, two thirds of it empty,
-with a full-width pill beside it covering the first question. The shape is wrong, not the numbers.
-So the window spans the width and rises from the bottom edge at 70% of the height, the toggle
-shrinks to a 52px circle, and the Move and width controls are hidden — neither has anything to mean
+with a full-width button beside it covering the first question. The shape is wrong, not the numbers.
+So the window spans the width and rises from the bottom edge at 70% of the height, the button
+is round, 48 px, with its name as the accessible name, and the Move and width controls are hidden — neither has anything to mean
 on a sheet that already spans the screen, and a 10px drag strip down the edge of a phone screen
 would be a trap for a thumb aiming at the message beside it. Expand still goes to full screen.
 
@@ -290,11 +348,16 @@ Two traps live in that media query:
   to the top of the page. The panel's `z-index` is therefore **10050**, clearing the 9999/10000
   band host themes conventionally use for sticky headers and back-to-top widgets, and deliberately
   NOT entering the 2147483647 band consent banners use — those have to stay on top of everything.
-  The phone toggle additionally sits 76px up rather than in the corner, so the host's own control
-  stays reachable instead of being buried under a 52px circle.
+  So that the host's own control stays reachable, it is moved above the advisor's button where the two
+  share the corner (`--cbadv-button-top`).
+- **A dialog of the page outranks the button.** At 10050 the button lay over every Bootstrap dialog's
+  bottom-right corner, on a phone partly over its main button (the save-cart dialog). While a dialog is
+  open (`body.modal-open`) the button is not shown (`body.modal-open .chatadvisor-panel .chatadvisor-toggle`
+  in `chatadvisor.css`, like the back-to-top link in `general.css`) and comes back when it closes; an open
+  chat window stays as it is. Pinned by CORNER-09.
 
-The E2E cover is in `tests/specs/frontend/chat-advisor.spec.ts` and is token-free — it never sends
-a message. Its phone test asserts that every control in the sheet **owns its own centre point**,
+The E2E cover is in `tests/specs/frontend/chat-advisor.spec.ts` and
+`chat-advisor-corner-focus-links.spec.ts`; both are token-free. Its phone test asserts that every control in the sheet **owns its own centre point**,
 which is host-agnostic and is what would have caught the `back to top` collision.
 
 ## 3. The knowledge model — catalog, prose, live state
@@ -358,6 +421,16 @@ Two hard-won details:
   chosen. The catalog block calls both the preset default, the product text says the light "comes
   with the motor", and the live block had only the bare "cannot be selected" — so the model had the
   word "default" twice and no reason once.
+- **A rule with an OR is told with its OR.** A rule of several conditions is written out whole, with
+  `AND`, `OR` and brackets, each condition with what is there now or "(met)" — *"IP66 … - needs
+  Material is Stainless steel 1.4301, brushed (now: Powder-coated steel, RAL 7035) OR Material is
+  Stainless steel 1.4404 (now: …) OR Door is Solid door, double-lip gasket and 4-point lock (now: …)"*
+  (`describeRule()`, from `explainQuestion`'s rules; a condition that cannot be put in words, such as a
+  calculation, falls back to the failing conditions). The ground rules add that one part of an OR is
+  enough and that no paid answer is added to meet a rule that is already met, and ask for plain replies
+  (no emoji, check marks or "Done!"). Reported 2026-12-18 while filming the control cabinet: asked for
+  stainless steel 1.4404 and IP66, the advisor also chose the double-lip door "for IP66 sealing" (+ € 420)
+  — the list of failing conditions, separated by semicolons, read as a recipe. Pinned by ADV-STATE-05.
 - **The state is the stored one, so the panel waits for the visitor's last click.** The server reads
   the configuration when the turn starts; `chatadvisor.send()` on the configurator goes through
   `configurator.queueRequest()`, which sends a typed value still waiting for its typing delay and
@@ -407,6 +480,9 @@ Defined in `getToolDefinitions($surface, $cartPositionId)`, executed by `execute
 | `edit_configuration` | Reopen the cart line item in the configurator | **Cart surface only**, needs the drive permission too; **requires a `reason`**. Goes through the `cart::editPosition` task — so ownership and the order's status are checked while the assistant can still say so — and navigates to the `configuratorUrl` it answers with, optionally landing on a named question's page with a scroll handed off through the stored conversation. (It used to drive the legacy `editCartPosition` redirect, which reopened the line as a side effect of the page it landed on, checked no status at all, and logged a legacy call on every use.) |
 | `suggest_replies` | 2–3 one-tap answers rendered as buttons | Labels are sent verbatim as the visitor's next message, so transcript, model context and journal all read as if typed. Last call wins. |
 | `add_wishlist_item` | File one categorized gap — see §7 | Telemetry, invisible to the visitor. |
+| `find_dealers` | The store's sales partners nearest to a place (country, postal code or city) | **Every surface**, while the store runs its dealer locator (`ConfigboxPartnerLocator::isEnabled()`). Answers address, phone, website, straight-line distance, whether each partner sits or sells in that country, `canContact`, and `pageUrl` — the locator page with that partner open. Country by ISO code or by name in any of the store's languages. Rate-limited like the locator page's own search (`locator_search`). See *Local sales partners* below. |
+| `get_dealer` | One partner's contact details | Same gate. Adds the countries it sells in, a route planner link and the logo. Never an e-mail address. |
+| `contact_dealer` | Send a partner a message in the visitor's name | Same gate, plus the store's *contact form* setting; **two-turn**, like `remove_cart_line`, and withheld without the journal. Sent through `ConfigboxPartnerLocator::sendMessage()` — the contact form's own path, to the partner's active employees — and rate-limited by `locator_contact`. |
 
 **The confirmation guard:** a question set to *behavior_on_changes = confirm* must be confirmed by
 the CUSTOMER. The `confirmed` flag in `set_selection`'s input is only forwarded when that exact
@@ -567,6 +643,29 @@ Three things are worth knowing from this side:
 The contract, the gates and a worked example:
 [custom assistant tools](../customization/com_configbox_custom_tools.md).
 
+### Local sales partners
+
+A visitor who would rather buy from somebody near them — see the product in person, have it fitted,
+talk to a local partner — is part of the advisor's job, not a request "unrelated to the product".
+While the store runs its dealer locator, every surface gets `find_dealers`, `get_dealer` and (with
+the contact form on) `contact_dealer` from `getDealerToolDefinitions()`, merged in through
+`getSharedToolDefinitions()`, and the rules get one line (`getDealerRule()`) placed **before**
+"decline anything unrelated" — without it a model told to decline the unrelated sent dealer
+questions away.
+
+The tools are `ConfigboxDealerTools`, the same code the storefront MCP server's
+`cbx_shop_find_dealers` / `cbx_shop_get_dealer` / `cbx_shop_contact_dealer` run, so the advisor and
+a customer's own agent see exactly what the locator page shows: listed partners only, their public
+details, never an employee's address. A message goes through the store, to the partner's
+non-suspended employees (or the company address), like the page's contact form.
+
+**`contact_dealer` asks first, through the tool.** Called without `confirmed` it sends nothing,
+records a `needs-confirmation` action and hands the model the question to put (the message, and
+the name and address it goes out with). The `confirmed` call in a LATER turn is honoured only when
+the previous turn asked about the same partner, the same address, name and message — the action's
+`selection` is a fingerprint of the four, so a yes to one text never sends another. A confirmation
+nobody asked for is dropped and journaled as `dropped_confirmation`, exactly as for a removal.
+
 ## 5. Driving the page
 
 Server side, `show_page` / `scroll_to_question` queue `uiCommands`; the turn's response carries
@@ -702,6 +801,140 @@ The ground rules encode the failure modes the journal actually caught:
   `endedAfterQuickReplies`). A buttons-only round whose text has not asked anything yet goes around
   once more.
 
+### What holds without the prompt — accuracy in the code (2026-12-18)
+
+Filming on the demo cabinet showed prompt sentences do not hold on their own: asked to set the cabinet
+up for a food plant, the model added the double-lip door (+ € 420) in 3 of 3 takes, once "required for
+IP66 with stainless steel"; replies opened with "Perfect!" / "Erledigt!" and ticked items with ✓; a German
+take gave 1.4301 the 6 weeks of 1.4404 and called 115 V impossible with the cooling unit. The context was
+right every time (checked: the German briefing carries "Strahlwasser", "in 4 Wochen wie Stahl", 400 V's
+"Nur beim Kühlgerät" and no rule on 115 V). So the code holds the line:
+
+- **A paid extra a met rule does not need is not selected** (`getUnneededForMetRules()`). `set_selection` of
+  a paid answer (price or calculation) that stands as `<question> is <answer>` in another answer's or
+  question's rule, while that rule holds without it, answers `{ok: false, selected: false, notNeeded:
+  [{rule, needs, metBy}], note}` and selects nothing. The model may repeat the call with
+  `wanted_for_itself: true` only when the visitor named the answer or its own description names their use.
+  Journaled as outcome `not-needed`, not counted as a refusal.
+- **The same whatever the order.** A turn plans its selections in one round; the door may come before the
+  stainless steel. After each accepted selection, this turn's earlier paid extras (chosen without the flag)
+  are checked again (`undoUnneededExtras()`); one a met rule no longer needs goes back to its previous answer,
+  and the result carries `undone` and `undoneNote`. When only this turn's own extras meet a rule, the one
+  asked later in the catalog goes (page order, then question order) - so door-then-stainless and
+  stainless-then-door both end with the stainless steel. A rule mixing AND and OR without brackets is read
+  both ways; only when both readings agree is an answer called not needed.
+- **A plan the tools overruled is not said.** The text a round writes before its calls announces what it
+  is about to select ("I'll also need the door with the double-lip gasket" - live, 2026-12-18). When that
+  round's results held a selection back or put one back, its text is left out of the reply (kept in the
+  journal as reasoning, `planDropped` on the round); the visitor reads only the account after the results.
+- **The size the visitor named holds a choice that is not the nearest** (`checkStatedSize()`). The turn keeps
+  what the visitor wrote in the conversation (`visitorTexts`, the finder's messages included). When every
+  answer of the question is a length ("1,000 mm") and the visitor named a size within its range ("etwa 1 m",
+  "ca. 100 cm", "about 1 metre", "1,2 m"; "55 m³/h" is no length), a choice that is not the nearest answer to
+  any size they named answers `{selected: false, sizeCheck: {visitorSaid, youChose, nearest, atOrAbove}}`,
+  journaled `not-the-size-named`. `size_checked: true` takes it when the visitor asked for that very answer.
+  A live German take had chosen 800 mm for "etwa 1 m".
+- **Every rule with all its alternatives, as one sentence** (`addRuleAlternatives()`, `ruleInWords()`). The
+  catalog block gives each question and answer with a rule its `availableWhen` - the whole rule as a
+  finished sentence in the page's language, no state: "IP66 gibt es nur mit Edelstahl 1.4301, gebürstet
+  oder Edelstahl 1.4404 (Material) oder mit Volltür, Doppellippendichtung und 4-Punkt-Verriegelung (Tür)."
+  Alternatives of one question stand together with the question named once; a rule of "is not" conditions
+  that must all hold reads "… gibt es nicht mit … oder mit …". `preview_selection` adds it to the answers
+  that come or go, the finder's `choiceNotes` carry it too. The prompt says to use the sentence as it
+  stands or say nothing about what an answer needs (a German take said IP66 works "nur mit Edelstahl 1.4404
+  oder mit einer besonderen Tür", leaving out 1.4301). Until 2026-12-18 it was the operator form "Material
+  ist … ODER Tür ist …", which a live German take read out to the visitor word for word.
+- **Every word of it is a KText key** a store can override in `overrides.ini`: `CHATADVISOR_RULE_ONLY_WITH`,
+  `_NOT_WITH`, `_ANSWER_OF`, `_WORD_OR`, `_OR_WITH`, `_AND_WITH`, `_OTHER_THAN`, `_BELOW`, `_UP_TO`, `_FROM`,
+  `_ABOVE` (see the customization page on language overrides). The catalog block stays byte-identical for
+  every configuration of a product in a language (ACC-08), so it still caches.
+- **A restriction said by halves is completed** (`completeRuleClaims()`; on the configurator against its
+  product, in the finder against the products the turn read or opened). A reply sentence that restricts an
+  answer or question ("only with", "requires", "no longer offered with", "nur mit", "erfordert", "nicht
+  mehr angeboten", "needs"/"braucht"/"erforderlich" unless negated just before, a choice "zwischen"/"between"
+  alternatives) and names some but not all alternatives of its rule is replaced by the rule's sentence.
+  "Required for IP66" counts with the subject after it (a live English finder reply called the double-lip
+  door "required for IP66"; it is one of three ways). Only plain-choice rules count (alternatives joined by
+  OR, each "question is answer"); the sentence must name the subject before the restricting words, or
+  start with a pronoun after a sentence that names it (a "between" choice: any sentence after one that names
+  it), and speak of the alternatives' questions. A subject or alternative is recognised by the words of its
+  title its siblings lack (`namingWords()`: codes like "IP66", "1.4301", "UL-508A", and word stems). A
+  reply that names two or more of a rule's alternatives but not all anywhere ("1.4404 erfüllt IP66, die
+  Doppellippentür ist nicht nötig") gets the rule's sentence as a paragraph of its own. Only a sentence that
+  states the rule is replaced: one naming a value of the ruled question ("Anschlussspannung: das Kühlgerät
+  braucht 230 V, 400 V oder 115 V"), or one where an alternative stands between the subject and the
+  restricting word ("Anschlussspannung: das Kühlgerät braucht eine eigene Zuleitung" - the alternative is what
+  needs something), stays as written. Live German what-if takes had their correct voltage sentence replaced.
+- **A claimed change is what the turn did** (`checkChangeClaims()`). A sentence that says something was
+  added, set or changed ("hinzugefügt", "eingestellt", "added", "set to") and names an answer the
+  configuration does not hold after the turn is replaced by what the question has now ("Tür bleibt Volltür,
+  eingeschäumte Dichtung.", `CHATADVISOR_CLAIM_STAYS`). Sentences with a negation, "instead" or "or" speak
+  of choices and are left alone. A live German take had said the double-lip door "wurde automatisch
+  hinzugefügt" while the configuration kept the foamed-in one.
+- **No asking after doing** (`dropAskedAndDone()`): a question offering to do something ("Soll ich …?",
+  "Shall I …?") that names an answer this turn selected goes ("Soll ich auf 1.000 mm wechseln?" after the
+  width was set).
+- **No invented grade** (`dropInventedCodes()`): a sentence naming a code of a kind the product's data uses
+  (a grade "1.4301", a class "IP66", "UL-508A") that neither the data nor the visitor wrote goes (a German
+  take named "Edelstahl 1.4304").
+- **A code keeps the store's meaning** (`correctCodeLabels()`): where answer titles read "<code> - <meaning>"
+  ("IP66 - staubdicht, starkes Strahlwasser"), a code followed by words of a sibling's meaning and none of
+  its own gets its own meaning in their place ("IP66 - Spritzwasserschutz" -> "IP66 - staubdicht, starkes
+  Strahlwasser"; splash water is IP54's). The reply's own words after a code ("IP66 - die richtige Wahl")
+  stay. The prompt says the same: a code is described only with its title's words.
+- **No amount worked out** (`dropUnfoundFigures()`): a sentence naming an amount of money that neither the
+  turn's tool results, the prompt's blocks, the conversation nor the configuration after the turn write (as a
+  price or a number), and that is no difference of two amounts of one tool result, goes. A German what-if take
+  gave the stainless share as "etwa 2.754 €", which did not add up.
+- **A list of answers is whole** (`completeChoiceLists()`): two or more answers of one question joined by "or"
+  in a sentence that says what is needed or possible for an answer of another question ("Für das Kühlgerät
+  braucht es 230 V oder 400 V") get the answers no rule restricts that the list left out, in place ("230 V,
+  400 V oder 115 V"). Answers with a rule of their own may rightly be missing; a sentence about a rule whose
+  alternatives are that question's answers is completeRuleClaims()'.
+- **Links the panel can show** (`sanitizeLinks()`): a Markdown link stays when it goes to http(s), a site
+  path or a back-office `index.php?`, or is a `tel:` link around a real number (written without spaces) or
+  a `mailto:` around an address; any other keeps only its label ("[Control cabinet Ström](tel:Control
+  cabinet Ström)" in a live finder reply). The panel's `linkButton()` renders tel: and mailto: links.
+- **No closing wishes** (`plainReply()`): besides cheers that open a paragraph, a sentence that is a wish
+  ("Viel Erfolg mit Ihrer Molkerei!", "Good luck with the plant!") goes, and one tacked onto a sentence
+  ("…, viel Erfolg!") leaves the full stop.
+- **Rules are catalog data** (`getProductRules()`): projected from the `rules` columns with
+  `ConfigboxConfiguratorApiHelper::projectRule()` and no configuration, so the finder has them too. Besides
+  "must"/"muss", a weak "for that"/"dafür" counts when a list joined by or follows; a sentence starting with
+  "Dafür"/"For that" refers to the subject of the sentence before; the alternatives' question names count
+  as speaking of them ("Das erfordert die richtige Tür dafür.").
+- **The finder sees each choice's own words and rule**: `configuratorAsks[].choiceNotes` = `{choice, says,
+  availableWhen}` (`says`: the answer's description - "versandbereit in 4 Wochen"), and a question's own
+  `availableWhen`. The finder's rules: take delivery times and restrictions from there, every alternative
+  or none.
+- **The finder reads each question's guide.** `get_product_details` gives every question its own
+  description as `guide` beside its choices, and the finder's rules say to recommend by it. A German
+  finder had chosen IP55 ("Strahlwasser") for a cabinet hosed down daily, though the protection class's
+  description says that needs IP66.
+- **No offer to open what was opened** (`dropOpenOffer()`). In a turn that called `open_configurator`, a
+  question offering to open it or take the visitor there ("Shall I open the configurator for you?", "Öffne
+  ich den Konfigurator für Sie?", "Soll ich … öffnen?") is removed, and the German verb-first statement
+  "Öffne ich den Konfigurator für Sie -" becomes "Ich öffne …".
+- **The store's words ride with the choice.** `set_selection`'s `verified.storeSays` holds the chosen
+  answer's and its question's descriptions, verbatim, in the page's language. `preview_selection` adds
+  `readThis` (`answersBecomeUnavailable` is the complete list of what the changes rule out; `price.after`
+  needs nothing added; the other answers of a question that appears are choices, not needs), `storeSays` per
+  change, and `comesWith` (the preset answer) on each question that appears.
+- **The reply is cleaned** (`plainReply()`): check marks (✓ ✔ ✅ ☑) go, and a cheer opening a paragraph or
+  list item ("Perfect!", "Done.", "Perfekt –", "Erledigt,", "Fertig:" and close kin) goes, the next letter becoming a
+  capital. "Gerne", "Sehr gut", "Got it" stay - they can be answers - and a reply that was nothing but a
+  cheer is kept as it was.
+- **Prompt rules beside them:** facts about an answer only from its own text, its question's text, the live
+  block or a tool result, never carried over from a similar answer; a restriction only when the live block,
+  `explain_question` or `preview_selection` says so; answers named by their catalog titles; on the finder,
+  "take me there" opens the configurator in the same turn, and a product's options are named only from
+  `get_product_details` (a German finder take offered "IP66 oder IP67"; the cabinet has no IP67). On a German page `getLanguageStyleNotes()` adds
+  examples of good and bad German (Sie-Form; "Möchten Sie …?", not "Sollen Sie … probieren?").
+  `getLanguageStyleNotes()` is a protected static helper called with `self::`, so a store cannot replace it
+  by subclassing; a store adds notes of its own through the advisor's house rules setting.
+
+Pinned by `tests/specs/frontend/chat-advisor-accuracy.spec.ts` (ACC-01 to ACC-10, AI mock, no paid calls).
+
 ## 7. The wishlist
 
 One telemetry tool (`add_wishlist_item`) replaces the earlier
@@ -774,10 +1007,26 @@ kinds together. Evidence carries where it came from (`chat_recommendation_eviden
 recommendation's `source` is `human`, `agent` or `both` — recomputed whenever evidence is attached.
 The journal and the Recommendations screen filter by it with the Humans / Agents / Both switch.
 
+**A review is tried a limited number of times (since 3.8.373).** Every review is a paid request, and a conversation whose
+review failed used to stay due: the hourly job sent it again without end. Now `ConfigboxChatReviewAttemptsHelper` keeps the
+failure on the conversation (`review_attempts`, `review_failed_at`, `review_error`, `review_error_detail`).
+
+- After 3 failed attempts the review is given up, with a pause of about 1 hour after the first and 6 hours after the
+  second. This holds for the scheduled job, the command and the MCP tool alike.
+- An outage is no attempt: no connection, HTTP 401, 402, 403, 404, 408, 409, 425, 429 or 5xx, an account without credit
+  (`ConfigboxAiProviderException::isOutage()`). The review waits for the first pause; after two outages in a row the run
+  stops and leaves the rest for the next one. A request that was sent and timed out counts, because it may be charged.
+- A failure from before the last turn no longer counts: a conversation that goes on starts again.
+- A person may always try: "Run the analysis now" takes the failed ones after all others, and the conversation's page has
+  **Try again**. Such an attempt is counted too, so a review that fails again stays given up.
+- The journal shows how many were given up, with a filter (`filter_review_given_up`), and the page says why.
+- The limits are open to a store: `onConfigboxGetChatReviewLimits`; `onConfigboxChatReviewFailed` tells of a failure.
+
 **The review's shape (since 3.8.51).** The model files the review through a tool,
 `record_review` (`getAnalysisToolDefinition()`; `tool_choice` is `auto` — the current models
 refuse a forced tool call — and the prompt asks for exactly this one call). Its input is
-validated by `normalizeStructuredLessons()` and stored in two columns of `chat_conversations`:
+validated by `normalizeStructuredLessons()` (a review or a list of findings that arrives as JSON text
+in `findings` is read first, `unwrapReviewInput()`) and stored in two columns of `chat_conversations`:
 
 - `lessons_structured` (MEDIUMTEXT, JSON, nullable) — the structure the screens read:
 
@@ -918,7 +1167,9 @@ software vendor. `ConfigboxChatVendorRelayHelper::relayPending()` runs after the
 the analysis sweep (and by hand via `configbox:chatadvisor:relay`, whose `--dry-run` prints the
 exact envelope without sending): every vendor recommendation that is new or changed since its
 last transmission (`relayed_at` watermark) is POSTed to the configured endpoint
-(`ai_vendor_relay_url`, default the CBX Insights Hub) as a **versioned envelope** —
+(`ai_vendor_relay_url`, default the CBX Insights Hub at `https://insights.cbx-configurator.com`;
+migration 3.8.361 moved stores still on the former default `https://insights.rovexo.com`, which keeps
+serving the API, and left custom values alone) as a **versioned envelope** —
 `schemaVersion`, install identity, and the recommendations with their evidence quotes. **Strictly opt-in** (`ai_vendor_relay`, default
 off): the payload quotes visitor conversations, and that never leaves an install without the
 operator's say-so. Fail-soft: a down endpoint costs a log line, and the next sweep re-offers
@@ -1033,7 +1284,8 @@ scheduled sweep itself, capped at 3 conversations. The modules go through `confi
 every other admin mutation.
 
 **A budget lesson that applies to both:** the Claude 5 family thinks by default, and
-`max_tokens` caps thinking PLUS visible text. The analysis call runs with generous headroom and
+`max_tokens` caps thinking PLUS visible text. The analysis call runs with generous headroom
+(16000, `ConfigboxChatReviewAttemptsHelper::getLimits()`; with 6000 most failed reviews had spent everything on reasoning) and
 marks a review INCOMPLETE if it still hits the cap; the chat call raises its budget and pins
 effort low when the configured model is a 5-family model. Truncated-at-1000-tokens reviews (33
 characters of visible text after a long hidden reasoning pass) were a real production failure.
@@ -1041,7 +1293,7 @@ characters of visible text after a long hidden reasoning pass) were a real produ
 ## 10. Security
 
 - **The API key never leaves the server** — it lives in the settings and is used in the
-  server-to-Anthropic call only.
+  server's call to the chosen provider only.
 - **The assistant can only do what the visitor could.** Every tool runs as the session's user
   against the visitor's own cart position; no impersonation, no admin surface, no catalog writes.
   The cart operations are the sharpest case and they hold to it exactly: the position id is
@@ -1050,6 +1302,10 @@ characters of visible text after a long hidden reasoning pass) were a real produ
   has moved on. A tool is not a second way in; it is the same door.
 - **Prompt injection is bounded by the same fact.** Visitor text goes into messages, never the
   system prompt; a hostile conversation can at worst call the visitor-scope tools above.
+- **A link in a reply is untrusted text.** Whether it belongs to this site - and so takes the
+  conversation along (§13.6b) - is decided by the browser's URL parser (the module's internal `isOwnSiteUrl()`: same
+  origin, http or https), never by comparing strings. Every other link opens with
+  `rel="noopener noreferrer"` and leaves no record.
 - The per-session **rate limit** caps API spend; it is a lid, not a security boundary.
 - The journal is **privilege-gated** (see §8) and **retention-pruned** (see §9).
 
@@ -1085,14 +1341,17 @@ They meet in three places:
    the store anywhere in the AI stack.
 
 What the advisor does NOT use the MCP server for: its own tools are in-process runtime calls in
-the visitor's session, not MCP calls — the MCP server is a separate stdio process with operator
-privileges and must never be reachable from a visitor request.
+the visitor's session, not MCP calls — the back-office MCP tools need an operator's grant (stdio, a
+back-office token, or the administrator at the assistant panel) and are never handed to a visitor.
 
 ## 12. Testing
 
 - `tests/specs/frontend/chat-advisor.spec.ts` — panel presence/toggle, token-free; skips when
   unconfigured. The real-conversation specs are opt-in behind `CB_CHAT_LIVE=1` because they spend
   tokens.
+- `tests/specs/frontend/chat-advisor-corner-focus-links.spec.ts` — the corner, what the button may not
+  cover, the cursor, and the conversation that comes along when a link from a reply is opened; the messages
+  are answered by the test.
 - `tests/specs/frontend/chat-advisor-cascade.spec.ts` — live conversations against the
   E2E-CASCADE product: rule refusals, driving the whole cascade with engine-verified prices, the
   confirmation guard, explain-without-changing.
@@ -1124,8 +1383,8 @@ different job with a different failure mode: the configurator advisor fails by g
 wrong, this one fails by recommending a product the store does not sell, or by giving good advice
 and leaving the visitor to find the product themselves.
 
-Enabled by `ai_catalog_advisor_enabled` (§2), mounted by `ConfigboxControllerProductlist::display()`,
-and on Beta-Calco-style stores by whatever controllers render the store's own listing pages.
+Enabled by `ai_catalog_advisor_enabled` (§2), mounted by `ConfigboxControllerProductlist::display()` and
+`ConfigboxControllerProduct::display()` (which tells it the product of the page, §13.6a), and on stores with listing pages of their own by whatever controllers render them.
 
 ### 13.1 The short set and the long set
 
@@ -1133,7 +1392,7 @@ This is the central design decision, and the reason the surface is affordable.
 
 | | What it is | Where it lives | Cost |
 |---|---|---|---|
-| **Short set** | One line per product: title, SKU, the lists it sits in, a ~420-char summary, the starting price, `configurable`, `configuratorUrl`, `addToCartUrl` | `getCatalogIndex()`, in the system prompt on **every** turn (cached block) | Paid every conversation |
+| **Short set** | One line per product: title, SKU, the lists it sits in, a ~420-char summary, the starting price, `configurable`, `configuratorUrl`, `buyable` | `getCatalogIndex()`, in the system prompt on **every** turn (cached block) | Paid every conversation |
 | **Long set** | The full description, what the configurator asks, and every pluggable source the store declared | `get_product_details` / `get_product_information`, on demand | Paid per product actually considered |
 
 A product finder has to know the range **before** the visitor has said anything, so something must
@@ -1160,8 +1419,8 @@ tail, so whatever leads survives.
 `getRoute()` of the configuratorpage query: on Joomla, WordPress and standalone those are the same
 URL, but on Magento the configurator lives on the host's product page, and that page — the one the
 store sells from — is what the visitor must be sent to when the assistant opens a product (see the
-Magento platform guide §6). `addToCartUrl` stays a cart task and is only offered for products that
-can be bought without configuring.
+Magento platform guide §6). `buyable` says the product
+can be put in the cart (its "Show buy button"); there is no address to buy at, because buying is a POST.
 
 ### 13.2 What the catalog is, and who may see it
 
@@ -1259,14 +1518,15 @@ with no way to reach them), and the rule that subordinates links to the handover
 when `ai_may_drive_page` is on** — on a store without the permission it pointed at a tool the model
 was not holding and talked it out of the one mechanism it did have.
 
-`open_configurator` and `add_product_to_cart` both come back as a `{command: 'openUrl', url}` UI
-command. `applyPageEffects()` checks for it **first and returns** — once the browser is leaving
+`open_configurator` comes back as a `{command: 'openUrl', url}` UI command, `add_product_to_cart` as
+`{command: 'buyProduct', productId}`. `applyPageEffects()` checks for them **first and returns** — once the browser is leaving
 there is nothing to re-render, and the configurator effects below it would try to switch a page on a
 page that has no configurator.
 
 `add_product_to_cart` reports the add as *queued, not done*: it runs as the visitor's own request in
-their own session when the panel follows the URL, which keeps the cart's guards and tracking on the
-normal path.
+their own session, sent by the panel with the form token (`chatadvisor.buyProduct()`), which keeps the
+cart's guards and tracking on the normal path. The panel stays busy until the cart opens; a refusal is said
+in the chat.
 
 **The conversation goes with the visitor.** Before the panel follows an `openUrl`, it marks the
 stored transcript as handed over (`stashHandover()`), and the configurator panel on the other side
@@ -1324,14 +1584,49 @@ still starts a fresh row: that *is* a different conversation.
 
 ### 13.6a Where the finder is — the page context
 
-Core mounts the finder on its product list page and its prompt says so. A host may put the panel
-elsewhere — a shopping cart, a home page, a product page that shows no configurator to this visitor —
+Core mounts the finder on its product list page and its prompt says so. The product page and the pages of
+the website that follow an own link (§13.6b) are elsewhere, and a host may put it anywhere — a shopping
+cart, a home page —
 and then "the list below" is the wrong frame for a visitor looking at their basket. The host view
 describes the page through **`ConfigboxViewChatadvisor::setPageContext()`** (one or two lines of
 plain text — what page it is, what is on it, where the checkout is); it is rendered as
 `data-chatadvisor-page-context`, the panel sends it with every message as `pageContext`, and
 `handleMessage()` puts it beside the visitor's words on the productlist surface (stripped of markup,
 bounded, journaled in `prompt_note` like the cart note). The other surfaces ignore it.
+
+### 13.6b Open after its own links
+
+A visitor who opens a link from a reply finds the panel open on the page it leads to, with the same
+conversation and the cursor in the input. Nothing about it is in the address.
+
+Links open in a new tab, and a new tab has no `sessionStorage` of the old one (the link has `noopener`; a
+middle click never copies it). So the click writes a record for the new tab to pick up:
+
+| Step | Where |
+|---|---|
+| Click, middle click or keyboard on a `.chatadvisor-link` of this site; opening the context menu on it counts too, for "Open in new tab" | `chatadvisor.writeLinkRecord()`: the address and the conversation go to `localStorage` under `cbChatAdvisorLinks` |
+| The next page loads | `chatadvisor.takeLinkRecord()` takes the record whose address is the page's own, or the page's from before a redirect, and removes it. It is adopted on every surface, also where `restoreConversation()` would otherwise drop a conversation about another configuration |
+| Nobody picks it up | it is void after 60 seconds |
+
+From there on the new tab has its own copy; both tabs go on under one `conversationRef`. The server copes:
+every turn is grounded in the page it comes from, the journal shows the turns in the order they came in, and
+a confirmation asked for in one tab no longer counts once the other tab had a turn in between (the assistant
+asks again).
+
+**Pages without a panel** - the website's own: `ConfigboxChatAdvisorHelper::getPageScript()` is a small inline
+script the host's loader prints on every page. It does nothing unless a record is waiting for this address,
+or this tab has a conversation with the panel open. Then it fetches the panel (`chatadvisor/getPagePanel`:
+style sheets, HTML, loader) and adds it to the page, as the product finder. Needs the product finder's switch.
+On Joomla the system plugin prints it.
+
+Arriving never sends a message: no page load costs a model call.
+
+### 13.6c The cursor
+
+After every reply, and after a page load or a page change of the configurator during a conversation with the
+panel open, `chatadvisor.focusInput()` puts the cursor in the input, without scrolling. Not when the panel is
+closed, on a phone (the keyboard would cover the sheet), while the visitor types in another field, or while a
+dialog is open. The reply is announced by the message log's `aria-live="polite"`.
 
 ### 13.7 What it costs, and what to watch
 

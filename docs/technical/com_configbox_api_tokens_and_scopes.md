@@ -6,7 +6,7 @@
 
 **TL;DR** — A caller of the REST API (`/cbx-api/v1/…`) or of MCP over HTTP (`/cbx-api/mcp`)
 presents a **bearer token**. A token carries **scopes**, each `<area>:<level>` — `catalog:write`,
-`orders:read`. Seven areas say *what* the token may touch; two levels say *how*. Write covers read
+`orders:read`. Twelve areas say *what* the token may touch (seven core ones in §3, the rest after it); two levels say *how*. Write covers read
 within an area; nothing carries across areas; every token can read store configuration; and
 permission to run PHP (`code:write`) is never part of any bundle. Tokens are minted in the admin
 (**ConfigBox → Automation → API Keys**) or on the CLI (`configbox:token:mint`), shown once, and revoked
@@ -71,9 +71,9 @@ A scope is `<area>:<level>`. The area is what a token touches; the level is how.
 | Area | Holds | Entities | Grantable |
 |---|---|---|---|
 | `catalog` | What the shop sells: products, pages, questions, answers, lists and assignments, detail panes, media gallery items, examples, rules, formula and matrix calculations. | `product`, `page`, `question`, `answer`, `product-list`, `product-list-assignment`, `calculation`, `calculation-code`, `calculation-matrix`, `product-detail-pane`, `product-media`, `example`, plus any customization model that does not say otherwise | read, write |
-| `store` | How the shop charges and delivers: settings, store identity, currencies, tax classes, shippers and shipping methods, payment methods and providers, connectors, notifications, salutations, geography. | `settings`, `store`, `currency`, `tax-class`, `shipper`, `shipping-method`, `payment-method`, `payment-provider`, `connector`, `notification`, `salutation`, `country`, `state`, `county`, `city`, `zone`, `webhook`, `webhook-delivery` | write only — **every token reads it** (§4, rule 3) |
+| `store` | How the shop charges and delivers: settings, store identity, currencies, tax classes, shippers and shipping methods, payment methods and providers, connectors, notifications, salutations, geography, customer groups. | `settings`, `store`, `currency`, `tax-class`, `shipper`, `shipping-method`, `payment-method`, `payment-provider`, `connector`, `notification`, `salutation`, `country`, `state`, `county`, `city`, `zone`, `webhook`, `webhook-delivery`, `customer-group` | write only — **every token reads it** (§4, rule 3) |
 | `customers` | People and the companies they belong to: customer records, addresses, reviews, parties and their relationships, companies (sales partners and companies that buy for themselves), a sales partner's products and territories, a product's rates per customer group, regional sales managers. | `customer`, `address`, `review`, `party`, `party-relationship`, `company`, `sales-partner-product`, `product-group-rate`, `sales-partner-territory`, `regional-sales-manager` | read, write |
-| `orders` | Money that moved: sales orders, quotes, their lines and tax rates, payments. Frozen checkout snapshots — readable, and changed only through operations. | `sales-order`, `order-line`, `order-line-config`, `order-tax-rate`, `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`, `payment` | read, write |
+| `orders` | Money that moved: sales orders, quotes, their lines and tax rates, payments. Frozen checkout snapshots — readable, and changed only through operations. | `sales-order`, `order-line`, `order-line-config`, `order-tax-rate`, `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`, `payment`, `deal-stage` | read, write |
 | `conversations` | What visitors said to the advisor: conversations, turns, events, recommendations, outreaches. | `chat-conversation`, `chat-turn`, `chat-event`, `chat-outreach`, `chat-recommendation`, `chat-recommendation-evidence`, `chat-recommendation-note` | read, write |
 | `code` | PHP the pricing engine evaluates: *code* calculations, and transfer packages that carry them. | — (a permission, not a record set) | write only — reading a code calculation is `catalog:read` |
 | `system` | The install itself: migrations, charset, system variables, orphaned strings. | — (operations, not records) | read, write |
@@ -82,10 +82,13 @@ Twelve scopes are grantable: `catalog:read`, `catalog:write`, `store:write`, `cu
 `customers:write`, `orders:read`, `orders:write`, `conversations:read`, `conversations:write`,
 `code:write`, `system:read`, `system:write`.
 
-More areas were added after these seven (`ConfigboxApiTokenHelper::getAreas()` lists all eleven):
+More areas were added after these seven (`ConfigboxApiTokenHelper::getAreas()` lists all twelve):
 
 - **`materials`** (`materials:read`, `materials:write`) - parts, part sources, kits, the materials
   lists of products and the frozen materials of orders. See `com_configbox_materials_lists.md`.
+- **`access`** (`access:read`, `access:write`) - API keys and PunchOut accounts: who and what may
+  connect to the store. Like `code:write`, never part of a preset - a key that may mint keys is
+  spelled out by hand.
 - **`storefront`** (`storefront:read`, `storefront:write`, `storefront:order`) - a token that shops
   *as one customer*: it drives the configurator, the cart and quotes with that customer's prices.
   `order` is a third level that exists only here: it commits the customer to a purchase (accepting
@@ -162,6 +165,7 @@ a second vocabulary to keep in sync.
 | `author` | `catalog:write` | Building and maintaining the catalog. |
 | `fulfilment` | `orders:write`, `customers:read` | Working orders, and seeing who they belong to. |
 | `insights` | `catalog:read`, `conversations:read` | Learning from the advisor: what visitors ask, against what the catalog offers. |
+| `production` | `materials:write`, `orders:read` | Feeding the parts catalogue from the ERP and reading the materials of orders. |
 | `operator` | `store:write`, `system:write` | Keeping the install healthy: migrations, charset, shipping and tax configuration. |
 | `everything` | every area but code, at write | A supervised session. Still cannot write PHP. |
 
@@ -177,11 +181,11 @@ gated per entity, and every entity enum a token is handed lists only what that t
 
 | Token | Over REST | Over MCP |
 |---|---|---|
-| `catalog:write` (`author`) | Full CRUD on the 13 catalog entities; `GET` on store entities; 403 on customers, orders, conversations | 16 tools; the write enums list the 9 writable catalog entities; refused reading a customer (`customers:read`) and writing a code body (`code:write`) |
-| `orders:write` + `customers:read` (`fulfilment`) | `GET` on orders, customers, store; 403 on products | 6 tools — describe/list/get, `cbx_set_order_status`, `cbx_poll_payments`, `cbx_clear_cache`; the generic writers are withheld because no order entity is writable |
+| `catalog:write` (`author`) | Full CRUD on the catalog entities; `GET` on store entities; 403 on customers, orders, conversations | The catalog and back-office tools; the write enums list the writable catalog entities (`mcp-http-transport.spec.ts` pins them); refused reading a customer (`customers:read`) and writing a code body (`code:write`) |
+| `orders:write` + `customers:read` (`fulfilment`) | `GET` on orders, customers, store; 403 on products | 19 tools — describe/list/get, `cbx_set_order_status`, `cbx_poll_payments`, `cbx_list_payments` / `cbx_change_payment` (the Payments screen's manual actions), `cbx_clear_cache`, the back-office map, docs and Commerce tools, customer fields and customers' webhooks (pinned in `mcp-http-transport.spec.ts`); the generic writers are withheld because no order entity is writable |
 | `catalog:read` + `conversations:read` (`insights`) | `GET` on catalog, conversations, store | The read tools with both areas in their enum; no writers |
 | `store:write` + `system:write` (`operator`) | CRUD on store entities; 403 on the catalog | `cbx_apply_migrations`, `cbx_convert_charset`, …; refused `cbx_get_entity product` |
-| `everything` + `code:write` | Everything | All 25 tools |
+| `everything` + `code:write` | Everything | Every back-office tool except the `access` ones (keys and PunchOut accounts need `access:*`) — the list is `reference/mcp/README.md` |
 | only the floor (e.g. `conversations:read`) | `GET /tax-class` 200; `GET /payment-method/1` 200 **without** `params` | Store entities readable; no credentials in any of them |
 
 **The discovery index is filtered too:** `GET /cbx-api/v1/` lists only the entities the presenting
@@ -245,7 +249,7 @@ be readable by any catalog token. Override `getApiArea()` on the model and retur
 | The CLI | `configbox:token:mint`, `token:list`, `token:revoke`, `token:scopes` — `com_configbox_cli_commands.md` |
 | The migration | `helpers/updates/3.8.17.php` |
 | Customer and partner keys, `/v1/my` | `helpers/customerapikeys.php` (`ConfigboxCustomerApiKeys`), `helpers/apimy.php` (`ConfigboxApiMyHelper`) - §13 |
-| The pinning tests | `tests/specs/api/mcp-http-transport.spec.ts`, `entity-api.spec.ts`, `cli/cli-commands.spec.ts` |
+| The pinning tests | `tests/e2e-shared/specs/api/mcp-http-transport.spec.ts` (shared by all platforms); cbx-joomla's `entity-api.spec.ts`, `cli/cli-commands.spec.ts` |
 | Customer keys (§13) | `tests/specs/api/customer-api-keys.spec.ts` (API-KEY-01..06), `tests/specs/frontend/customer-api-keys-area.spec.ts` (FE-APIKEY-01..02) |
 
 ## 12. Beyond the scope: order ceilings, machine clients, rate limits
@@ -284,6 +288,11 @@ window and answer `429` with `Retry-After`. Each is a system variable `rate_limi
 | `punchout_setup` | address - PunchOut entries (OCI and cXML) | 30 / 60 s |
 | `catalog_feed` | address - `llms.txt` and the server card | 30 / 60 s |
 | `customer_key` | key - every request with a customer or partner key (§13) | 120 / 60 s |
+
+The same table also counts what is not the API: `invitation` (an invitation's landing page, 30 / 600 s),
+`signin` (300 / 600 s) and `signin_second_step` (10 / 900 s, per account), and the dealer locator's
+`locator_search` (60 / 300 s) and `locator_contact` (5 / 3600 s), and `review` (product reviews written on the
+storefront, 5 / 3600 s). `ConfigboxRateLimitHelper::DEFAULTS` is the list.
 
 The address is `REMOTE_ADDR` and nothing else: a forwarded-for header is the caller's to write. A
 store behind a proxy that does not pass the client address through sees one caller and should raise

@@ -27,8 +27,8 @@ inputs), and choice questions offer **Answers**. You build all of it from the pr
    inputs on them, including all question types.
 4. **[Add answers to a question](add-answers.md)** — the choices customers pick from: prices,
    images, defaults, ordering, availability.
-5. **[Set up the visual preview](set-up-the-visual-preview.md)** — 2D composite layers or a 3D
-   ShapeDiver model that update with every choice.
+5. **[Set up the visual preview](set-up-the-visual-preview.md)** — 2D composite layers that update
+   with every choice.
 6. **[Manage product lists](manage-product-lists.md)** — the catalogs your storefront shows.
 7. **[Add product detail panes](product-detail-panes.md)** — the titled info blocks (specs, care,
    delivery) on a product's storefront detail page.

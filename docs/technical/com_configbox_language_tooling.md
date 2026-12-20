@@ -116,12 +116,13 @@ Not seen, by design:
 | Section | Means |
 |---|---|
 | **MISSING** | keys the code asks for that the language has in neither file, each with the first file asking for it |
+| **MISPLACED** | texts a storefront page asks for that only `backend.ini` holds. `backend.ini` loads in the back office alone, `frontend.ini` in both places, so the page shows English although the translation is there. Move the line to `frontend.ini`; never keep it in both files. Storefront pages are the views without `$usesAdminFrame = true` (and not `admin*`, and not one of the back office views in `ADMIN_ONLY` of `build/language-audit.py`: companies, quotes, sales orders, parties, addresses, sales partners and others) and the controllers of the same name - a text a page gets from a helper is **not** seen. |
 | **PROBLEM keys** | keys that still cannot be an ini key after the table of §2 is applied: one that starts or ends with a space, or one holding a character the table lacks. Empty unless such a character turns up. |
 | **UNUSED** | entries of the language no code asks for. Informational - run-time keys are not seen, so an entry here is not necessarily dead. Only the count is printed. |
 
 `--show N` sets how many of each are listed (default 40).
 
-**Exit code 1** when anything is missing or problematic, `0` otherwise - so a build can gate on it.
+**Exit code 1** when anything is missing, misplaced or problematic, `0` otherwise - so a build can gate on it.
 
 ### Translating a language
 

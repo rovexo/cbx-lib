@@ -116,9 +116,11 @@ class ConfigboxSampleDataHelper {
 			'logo'        => 'The store\'s logo alone (the store section includes it)',
 			'store'       => 'The demo store: logo and company details (Store information), each only where the store has none of its own',
 			'settings'    => 'Commerce switched on, sales territories on, the store-wide percentages',
+			'payments'    => 'The Commerce payment methods: card (sandbox) and invoice; Stripe in test mode where its test keys are in the environment',
 			'groups'      => 'Customer groups',
 			'materials'   => 'The parts, kits and part source the products\' materials lists point at',
 			'catalog'     => 'Product lists and products',
+			'reviews'     => 'Product reviews',
 			'managers'    => 'Regional sales managers',
 			'companies'   => 'Sales partners with territories and percentages, companies that buy for themselves',
 			'people'      => 'Employees with roles and limits, the partners\' customers, single customers, addresses',
@@ -218,9 +220,30 @@ class ConfigboxSampleDataHelper {
 	 *                       inventory), onLine (callable(string $level, string $text): progress)
 	 * @return array ok (bool), dryRun, layers, sections, lines[] (level, text), counts[layer][section]
 	 *               [created|updated|unchanged|removed|skipped], totals, inventory (with report),
-	 *               errors[]
+	 *               errors[], textsFilled ([site language tag][string type] => texts written where a
+	 *               record had none - see fillText()), textsUpdated (the same for texts the seeder wrote
+	 *               before and nobody changed since, replaced by the definition's new ones)
 	 */
 	public static function seed(array $options = array()) {
+
+		// The sample orders are no customer's: no order e-mails while they are made (ConfigboxCommerce2OrderMail)
+		$suspendedBefore = ConfigboxCommerce2OrderMail::$suspended;
+		ConfigboxCommerce2OrderMail::$suspended = true;
+
+		try {
+			return self::seedRun($options);
+		}
+		finally {
+			ConfigboxCommerce2OrderMail::$suspended = $suspendedBefore;
+		}
+	}
+
+	/**
+	 * @see seed()
+	 * @param array $options
+	 * @return array
+	 */
+	protected static function seedRun(array $options = array()) {
 
 		$layer = isset($options['layer']) ? (string) $options['layer'] : self::LAYER_DEMO;
 		$layers = ($layer === 'all') ? array_keys(self::getLayers()) : array($layer);
@@ -240,6 +263,7 @@ class ConfigboxSampleDataHelper {
 				'counts'      => array(),
 				'errors'      => array(self::UNAVAILABLE_MESSAGE),
 				'languages'   => array(),
+				'textsFilled' => array(),
 				'totals'      => self::getTotals(array()),
 			);
 		}
@@ -255,6 +279,11 @@ class ConfigboxSampleDataHelper {
 			'layer'   => '',
 			'section' => '',
 			'languages' => array(),
+			// Texts written where a record had none, [site tag][string type] => number (fillText()).
+			'textsFilled' => array(),
+			// Texts the seeder wrote before, replaced by the definition's new ones (fillText())
+			'textsUpdated' => array(),
+			'textsPlanned' => array(),
 			'managerChanged' => false,
 			'sections' => array(),
 			'now'     => KenedoTimeHelper::getFormattedOnly('now', 'datetime'),
@@ -313,6 +342,14 @@ class ConfigboxSampleDataHelper {
 					}
 				}
 
+				// People and buyers who had a made-up address (employee-1@) get their own (vera.nord@) before anything
+				// looks them up by it.
+				$addressed = array_values(array_intersect(array('people', 'requests', 'history', 'documents', 'activity', 'reviews', 'invitations'), $sections));
+				if ($addressed) {
+					self::$run['section'] = $addressed[0];
+					self::renameFormerAddresses($data);
+				}
+
 				if (self::$run['reset']) {
 					self::reset($data, $sections);
 				}
@@ -335,6 +372,8 @@ class ConfigboxSampleDataHelper {
 				}
 			}
 
+			self::describeFilledTexts();
+
 			if (!self::$run['dryRun']) {
 				self::flushCaches();
 			}
@@ -350,6 +389,8 @@ class ConfigboxSampleDataHelper {
 		$report['counts'] = self::$run['counts'];
 		$report['errors'] = self::$run['errors'];
 		$report['languages'] = self::$run['languages'];
+		$report['textsFilled'] = self::$run['textsFilled'];
+		$report['textsUpdated'] = self::$run['textsUpdated'];
 		$report['totals'] = self::getTotals(self::$run['counts']);
 
 		if (!empty($options['report'])) {
@@ -735,6 +776,128 @@ class ConfigboxSampleDataHelper {
 		return (int) $db->loadResult();
 	}
 
+	/**
+	 * The addresses the definition's people and buyers had before, and the ones they have now: `formerEmail` of
+	 * a company's people and customers, of the single customers and of the account requests; the history's
+	 * buyers were numbered by place (`formerBuyerEmail`, buyer-<n>@).
+	 *
+	 * @param array $data A layer of the definition
+	 * @return string[] former address => address
+	 */
+	protected static function getFormerAddresses(array $data) {
+
+		$pairs = array();
+
+		$add = function($entry) use (&$pairs) {
+			if (!empty($entry['formerEmail']) && !empty($entry['email']) && $entry['formerEmail'] !== $entry['email']) {
+				$pairs[(string) $entry['formerEmail']] = (string) $entry['email'];
+			}
+		};
+
+		foreach ($data['companies'] as $company) {
+			foreach ((array) ($company['people'] ?? array()) as $person) {
+				$add($person);
+			}
+			foreach ((array) ($company['customers'] ?? array()) as $customer) {
+				$add($customer);
+			}
+		}
+
+		foreach ((array) ($data['persons'] ?? array()) as $person) {
+			$add($person);
+		}
+
+		foreach ((array) ($data['requests'] ?? array()) as $request) {
+			$add($request);
+		}
+
+		if (!empty($data['history']['formerBuyerEmail'])) {
+			foreach ($data['history']['places'] as $index => $place) {
+				$buyer = self::historyBuyer($data['history'], $place[2]);
+				$add(array('email' => $buyer['email'], 'formerEmail' => sprintf($data['history']['formerBuyerEmail'], $index + 1)));
+			}
+		}
+
+		return $pairs;
+	}
+
+	/**
+	 * Moves the people and buyers an earlier version made with a made-up address (employee-1@demo-partners.example,
+	 * buyer-3@) to the one the definition gives them now (vera.nord@): everywhere the address is kept - their party,
+	 * addresses, shop account, invitations, the host account (through the platform's sampleDataChangeUserEmail()) and
+	 * the addresses frozen into their quotes and orders.
+	 *
+	 * BY ADDRESS, AND ONLY THAT: whatever carries the former address gets the new one; nothing else is touched, so
+	 * a second run changes nothing. Left alone, and said so: a person whose new address somebody already has, and a
+	 * person with a host account where the platform cannot change its address (no hook) - moving only ConfigBox's
+	 * records would let the next run make them a second account.
+	 *
+	 * @param array $data A layer of the definition
+	 */
+	protected static function renameFormerAddresses(array $data) {
+
+		$db = KenedoPlatform::getDb();
+		$dry = self::$run['dryRun'];
+		$platform = KenedoPlatform::p();
+
+		foreach (self::getFormerAddresses($data) as $former => $email) {
+
+			$partyId = self::findPartyId($former);
+			$platformUserId = self::findPlatformUserId($former);
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_users` WHERE `billing_email` = :e", array('e' => $former));
+			$shopAccounts = (int) $db->loadResult();
+
+			if (!$partyId && !$platformUserId && !$shopAccounts) {
+				continue;
+			}
+
+			$what = $former.' -> '.$email;
+
+			if (self::findPartyId($email) || self::findPlatformUserId($email)) {
+				self::count('skipped', $what.' - somebody has that address already');
+				continue;
+			}
+
+			if ($platformUserId && !method_exists($platform, 'sampleDataChangeUserEmail')) {
+				self::count('skipped', $what.' - this platform cannot change the address of a host account (no sampleDataChangeUserEmail())');
+				continue;
+			}
+
+			if ($dry) {
+				self::count('updated', $what);
+				continue;
+			}
+
+			if ($platformUserId && !$platform->sampleDataChangeUserEmail($platformUserId, $former, $email)) {
+				self::count('skipped', $what.' - the host did not change its account\'s address');
+				continue;
+			}
+
+			$params = array('email' => $email, 'former' => $former);
+
+			foreach (array('#__cbx_party' => 'email', '#__cbx_address' => 'email', '#__cbx_invitation' => 'email', '#__configbox_users' => 'billing_email') as $table => $column) {
+				$db->setPreparedQuery("UPDATE `".$table."` SET `".$column."` = :email WHERE `".$column."` = :former", $params);
+				$db->query();
+			}
+
+			$db->setPreparedQuery("UPDATE `#__configbox_users` SET `shipping_email` = :email WHERE `shipping_email` = :former", $params);
+			$db->query();
+
+			// The addresses frozen into documents: JSON with the address as one value
+			$params = array('email' => '"email":'.json_encode($email), 'former' => '"email":'.json_encode($former));
+			$params['like'] = '%'.str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $params['former']).'%';
+
+			foreach (array('#__cbx_quote', '#__cbx_order') as $table) {
+				foreach (array('billing_address_snapshot', 'shipping_address_snapshot') as $column) {
+					$db->setPreparedQuery("UPDATE `".$table."` SET `".$column."` = REPLACE(`".$column."`, :former, :email) WHERE `".$column."` LIKE :like", $params);
+					$db->query();
+				}
+			}
+
+			self::count('updated', $what);
+		}
+	}
+
 	/** @return int */
 	protected static function findGroupId($title) {
 		$db = KenedoPlatform::getDb();
@@ -819,6 +982,13 @@ class ConfigboxSampleDataHelper {
 				"DELETE FROM `#__configbox_agent_log` WHERE `connection_key` = :k", array('k' => self::activityKey()));
 		}
 
+		if (in_array('reviews', $sections, true)) {
+			foreach ($data['reviews'] as $review) {
+				$remove('reviews', 'review by '.$review['name'], "SELECT COUNT(*) FROM `#__configbox_reviews` WHERE `product_id` = :p AND `name` = :n",
+					"DELETE FROM `#__configbox_reviews` WHERE `product_id` = :p AND `name` = :n", array('p' => self::findProductId($review['product']), 'n' => $review['name']));
+			}
+		}
+
 		if (in_array('invitations', $sections, true)) {
 			$remove('invitations', 'invitations', "SELECT COUNT(*) FROM `#__cbx_invitation` WHERE `email` LIKE :d",
 				"DELETE FROM `#__cbx_invitation` WHERE `email` LIKE :d", array('d' => $domain));
@@ -847,9 +1017,8 @@ class ConfigboxSampleDataHelper {
 
 			// Everybody at the layer's domain but the history's buyers (they go with the history), the
 			// people waiting for an account (the requests section's) and a company's own party.
-			$buyers = !empty($data['history']) ? str_replace('%d', '%', $data['history']['buyerEmail']) : '';
-			$keep = array_merge(array(''), array_column($data['requests'], 'email'));
-			$params = array('d' => $domain, 'b' => $buyers);
+			$keep = array_merge(array(''), array_column($data['requests'], 'email'), !empty($data['history']) ? self::historyBuyerEmails($data['history']) : array());
+			$params = array('d' => $domain);
 			$marks = array();
 
 			foreach ($keep as $n => $email) {
@@ -857,7 +1026,7 @@ class ConfigboxSampleDataHelper {
 				$params['k'.$n] = $email;
 			}
 
-			$where = "`email` LIKE :d AND `email` NOT LIKE :b AND `email` NOT IN (".implode(', ', $marks).") AND `id` NOT IN (SELECT `party_id` FROM `#__cbx_company`)";
+			$where = "`email` LIKE :d AND `email` NOT IN (".implode(', ', $marks).") AND `id` NOT IN (SELECT `party_id` FROM `#__cbx_company`)";
 
 			$remove('people', 'people and customers', "SELECT COUNT(*) FROM `#__cbx_party` WHERE ".$where, "DELETE FROM `#__cbx_party` WHERE ".$where, $params);
 		}
@@ -900,6 +1069,8 @@ class ConfigboxSampleDataHelper {
 				if (!$dry) {
 					$db->setPreparedQuery("UPDATE `#__configbox_config` SET ".$db->getQuoted($key)." = :value WHERE `id` = 1", array('value' => (string) $value));
 					$db->query();
+					// Cached products carry what a setting decides for them (whether they show reviews)
+					self::$run['catalogChanged'] = true;
 				}
 
 				self::count('updated', 'setting '.$key.' = '.$value);
@@ -958,12 +1129,21 @@ class ConfigboxSampleDataHelper {
 		if (!$dry) {
 			ConfigboxCommerce2Settings::flushCache();
 		}
+
+		// The dealer locator switched on gets its menu items, as the settings form does when it is
+		// switched on there (ConfigboxCommerce2SettingsFields::store).
+		if (!$dry && isset($settings['always']['partner_locator_enabled'])) {
+			$made = ConfigboxPartnerLocator::syncMenuItems();
+			if ($made) {
+				self::count('created', 'menu items of the dealer locator ('.$made.')');
+			}
+		}
 	}
 
 	/**
 	 * The currencies the demo's documents are written in, made through the currency model where the
 	 * store has no currency of that code. A currency the store has - its rate, its symbol, whether it is
-	 * active - is left as the store keeps it.
+	 * active - is left as the store keeps it; only its name is given in a language it has none in.
 	 *
 	 * @param array[] $currencies code, symbol, rate, title (definition tag => text)
 	 */
@@ -974,9 +1154,23 @@ class ConfigboxSampleDataHelper {
 		foreach ($currencies as $currency) {
 
 			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_currencies` WHERE `code` = :code LIMIT 1", array('code' => $currency['code']));
+			$id = (int) $db->loadResult();
 
-			if ((int) $db->loadResult()) {
-				self::count('unchanged');
+			if ($id) {
+
+				// Its name in a language it has none in - nothing else of a currency the store has.
+				$filled = self::fillTexts('ConfigboxModelCurrencies', $id, self::texts('title', $currency['title']));
+
+				if ($filled) {
+					if (!self::$run['dryRun']) {
+						self::$run['catalogChanged'] = true;
+					}
+					self::count('updated', 'currency '.$currency['code'].' gets '.self::describeFilledLanguages($filled));
+				}
+				else {
+					self::count('unchanged');
+				}
+
 				continue;
 			}
 
@@ -1217,6 +1411,81 @@ class ConfigboxSampleDataHelper {
 	}
 
 	// ================================================================================================
+	// payments
+	// ================================================================================================
+
+	/**
+	 * The Commerce checkout offers only the methods of #__cbx_payment_provider: without a row it says that no
+	 * payment method is available. The demo gets a card that only pretends to charge (sandbox), the invoice, and
+	 * Stripe in test mode where CB_STRIPE_SECRET_KEY and CB_STRIPE_PUBLISHABLE_KEY (test keys) are in the
+	 * environment of the command. A provider the store has a row of already is left exactly as it is.
+	 * Not where the host shop runs the checkout (Magento).
+	 *
+	 * @param array $data The layer's definition
+	 */
+	protected static function seedPayments(array $data) {
+
+		if (self::$run['layer'] !== self::LAYER_DEMO) {
+			return;
+		}
+
+		if (self::hostOwnsCheckout()) {
+			self::line('note', 'The shop runs the checkout: no Commerce payment methods.');
+			return;
+		}
+
+		$wanted = array(
+			'sandbox' => array('settings' => array('input_mode' => 'tokenize'), 'testMode' => '1', 'ordering' => 10),
+			'invoice' => array('settings' => array(), 'testMode' => '0', 'ordering' => 20),
+		);
+
+		$secretKey = (string) getenv('CB_STRIPE_SECRET_KEY');
+		$publishableKey = (string) getenv('CB_STRIPE_PUBLISHABLE_KEY');
+		if (strpos($secretKey, 'sk_test_') === 0 && strpos($publishableKey, 'pk_test_') === 0) {
+			$wanted['stripe'] = array('settings' => array('secret_key' => $secretKey, 'publishable_key' => $publishableKey, 'input_mode' => 'embedded'), 'testMode' => '1', 'ordering' => 30);
+		}
+		else {
+			self::line('note', 'No Stripe test keys in the environment (CB_STRIPE_SECRET_KEY, CB_STRIPE_PUBLISHABLE_KEY): no Stripe method.');
+		}
+
+		$db = KenedoPlatform::getDb();
+		$model = KenedoModel::getModel('ConfigboxModelPaymentProvider');
+
+		foreach ($wanted as $key => $provider) {
+
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_payment_provider` WHERE `provider_key` = :key", array('key' => $key));
+			if ((int) $db->loadResult() > 0) {
+				self::count('unchanged');
+				continue;
+			}
+
+			if (!Commerce2PaymentProviderRegistry::getProvider($key)) {
+				self::count('skipped', 'payment method '.$key.': the provider is not installed');
+				continue;
+			}
+
+			if (!self::$run['dryRun']) {
+				$row = new stdClass();
+				foreach ($model->getProperties() as $name => $prop) {
+					if ($prop->getPropertyDefinition('storeExternally')) { continue; }
+					$row->$name = $prop->getPropertyDefinition('default');
+				}
+				$row->id = 0;
+				$row->provider_key = $key;
+				$row->title = null; // the provider's own title, in the language of the moment
+				$row->published = 1;
+				$row->test_mode = $provider['testMode'];
+				$row->ordering = $provider['ordering'];
+				$row->settings = json_encode((object) $provider['settings']);
+				$model->prepareForStorage($row);
+				$model->store($row);
+			}
+
+			self::count('created', 'payment method '.$key);
+		}
+	}
+
+	// ================================================================================================
 	// groups
 	// ================================================================================================
 
@@ -1273,8 +1542,24 @@ class ConfigboxSampleDataHelper {
 			$id = self::findListId($title);
 
 			if ($id) {
+
 				self::remember('list', $key, $id);
-				self::count('unchanged');
+
+				// Its title in a language it has none in.
+				$filled = self::fillTexts('ConfigboxModelLists', $id, self::texts('title', $list['title']));
+
+				if ($filled) {
+					if (!$dry) {
+						ConfigboxUrlSegmentHelper::fillMissingListSegments(array($id));
+						self::$run['catalogChanged'] = true;
+						self::announceTexts('ConfigboxModelLists', array($id));
+					}
+					self::count('updated', 'product list "'.$title.'" gets '.self::describeFilledLanguages($filled));
+				}
+				else {
+					self::count('unchanged');
+				}
+
 				continue;
 			}
 
@@ -1420,9 +1705,65 @@ class ConfigboxSampleDataHelper {
 			}
 		}
 
+		self::seedListChoices($data['lists'], $productIds);
+
 		if (!$dry && method_exists($platform, 'sampleDataAfterCatalog')) {
 			$listIds = isset(self::$run['ids'][self::$run['layer']]['list']) ? self::$run['ids'][self::$run['layer']]['list'] : array();
 			$platform->sampleDataAfterCatalog($productIds, $listIds, self::$run['layer']);
+		}
+	}
+
+	/**
+	 * What the product lists point at, once the products are there: each list's featured product and the
+	 * store's continue-shopping list. A choice the store made itself stays.
+	 *
+	 * @param array[] $lists The definition's lists
+	 * @param int[] $productIds SKU => id
+	 * @return void
+	 */
+	protected static function seedListChoices(array $lists, array $productIds) {
+
+		// Magento's lists, cart and checkout are its own
+		if (KenedoPlatform::getName() === 'magento2') {
+			return;
+		}
+
+		$choices = array();
+
+		foreach ($lists as $key => $list) {
+
+			$listId = self::id('list', $key);
+			$title = reset($list['title']);
+
+			if ($listId && !empty($list['featured']) && !empty($productIds[$list['featured']])) {
+				$choices[] = array('#__configbox_lists', 'featured_product_id', $listId, (int) $productIds[$list['featured']], 'product list "'.$title.'" features '.$list['featured']);
+			}
+
+			if ($listId && !empty($list['continueShopping'])) {
+				$choices[] = array('#__configbox_config', 'continue_list_id', 1, (int) $listId, 'continue shopping leads to "'.$title.'"');
+			}
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		foreach ($choices as $choice) {
+
+			list($table, $column, $id, $value, $what) = $choice;
+
+			$db->setQuery("SELECT `".$column."` FROM `".$table."` WHERE `id` = ".(int) $id);
+
+			if ($db->loadResult()) {
+				self::count('unchanged');
+				continue;
+			}
+
+			if (!self::$run['dryRun']) {
+				$db->setPreparedQuery("UPDATE `".$table."` SET `".$column."` = :value WHERE `id` = :id", array('value' => $value, 'id' => (int) $id));
+				$db->query();
+				self::$run['catalogChanged'] = true;
+			}
+
+			self::count('updated', $what);
 		}
 	}
 
@@ -1505,7 +1846,10 @@ class ConfigboxSampleDataHelper {
 	 *
 	 * What it fills: the tax class (the store's first one), and for a product from a package the
 	 * description in each language and the product image the package carries; for a product from a
-	 * builder, whatever the builder's `complete` phase fills (see runBuilder()).
+	 * builder, whatever the builder's `complete` phase fills (see runBuilder()). And for either, every
+	 * text of the product, its pages, questions and answers (detail panes too, from a package) in a
+	 * language of the definition the record has no text in - what a language switched on after the
+	 * catalogue was seeded is missing (fillPackageTexts(), fillBuilderTexts()).
 	 *
 	 * Why: a product is found by its SKU and otherwise left alone, so a package or builder that is
 	 * fixed later never reaches the sites that seeded the old one. Gaps are the safe part of that to
@@ -1562,6 +1906,7 @@ class ConfigboxSampleDataHelper {
 					self::writeProductText(self::STR_PRODUCT_DESCRIPTION, $productId, $target, $text);
 				}
 
+				self::tallyFilledText(self::STR_PRODUCT_DESCRIPTION, $productId, $target);
 				$done[] = 'the '.$target.' description';
 			}
 
@@ -1583,6 +1928,14 @@ class ConfigboxSampleDataHelper {
 
 					$done[] = 'the product image';
 				}
+			}
+		}
+
+		// Every other text the package has in a language the product has none in.
+		if (!empty($entry['package'])) {
+			$filled = self::fillPackageTexts((int) $productId, isset($package['tree']) ? (array) $package['tree'] : array());
+			if ($filled) {
+				$done[] = self::describeFilledLanguages($filled);
 			}
 		}
 
@@ -1634,6 +1987,12 @@ class ConfigboxSampleDataHelper {
 
 			foreach ((array) $filled as $what) {
 				$done[] = (string) $what;
+			}
+
+			// The builder's texts in a language the product has none in.
+			$filled = self::fillBuilderTexts((int) $productId, $entry);
+			if ($filled) {
+				$done[] = self::describeFilledLanguages($filled);
 			}
 		}
 
@@ -1796,6 +2155,684 @@ class ConfigboxSampleDataHelper {
 			ON DUPLICATE KEY UPDATE `text` = VALUES(`text`)",
 			array('type' => (int) $type, 'id' => (int) $productId, 'tag' => (string) $languageTag, 'text' => (string) $text));
 		$db->query();
+	}
+
+	// ================================================================================================
+	// Texts in a language switched on after the catalogue was seeded
+	// ================================================================================================
+	//
+	// A product is found by its SKU and otherwise left alone, so a language that is switched on after
+	// the catalogue was seeded never gets its texts: the store shows the fallback language there. The
+	// package or builder has those texts; these methods write each one where the record has NONE in that
+	// language (no row, or an empty one). A text the store wrote is never replaced, nothing is deleted,
+	// and a second run finds nothing to do.
+	//
+	// The records are matched by what identifies them, never by their titles: the product by its SKU,
+	// a question or an answer by its internal name, a page (which has none) by its position among the
+	// product's pages. The title in the definition's first language is only a check - a record matched
+	// by position whose title says it is another one is left out, with its subtree.
+
+	/**
+	 * @return string[] The site's tags of the definition's languages that are active in ConfigBox
+	 */
+	protected static function fillLanguages() {
+
+		if (!isset(self::$run['fillLanguages'])) {
+
+			$db = KenedoPlatform::getDb();
+			$db->setQuery("SELECT `tag` FROM `#__configbox_active_languages`");
+			$active = (array) $db->loadResultList();
+
+			// On a dry run resolveLanguages() only says it would add a language - it is not active yet,
+			// but a real run would make it so before anything is written.
+			self::$run['fillLanguages'] = array_values(array_unique(self::$run['dryRun'] ? array_values(self::$run['languages']) : array_intersect(array_values(self::$run['languages']), $active)));
+		}
+
+		return self::$run['fillLanguages'];
+	}
+
+	/**
+	 * @param string $modelClass
+	 * @return int[] The model's translatable properties on this platform: name => string type (langType)
+	 */
+	protected static function translatableProperties($modelClass) {
+
+		if (!isset(self::$run['translatable'][$modelClass])) {
+
+			$properties = array();
+
+			try {
+				$model = KenedoModel::getModel($modelClass);
+			}
+			catch (Throwable $e) {
+				$model = null;
+			}
+
+			if ($model) {
+				foreach ($model->getProperties() as $name => $property) {
+					$type = (int) $property->getPropertyDefinition('langType', 0);
+					if ($property->getType() === 'translatable' && $type) {
+						$properties[$name] = $type;
+					}
+				}
+			}
+
+			self::$run['translatable'][$modelClass] = $properties;
+		}
+
+		return self::$run['translatable'][$modelClass];
+	}
+
+	/**
+	 * Writes a record's texts in each language of the definition it has no text in.
+	 *
+	 * @param string $modelClass
+	 * @param int    $id
+	 * @param array  $fields    Keyed the way a model reads them (`title_de_DE`), in the site's tags
+	 * @param int    $productId The product the record belongs to (where a page's URL segment must be unique)
+	 * @return int[] site tag => texts written (or, on a dry run, that would be)
+	 */
+	protected static function fillTexts($modelClass, $id, array $fields, $productId = 0) {
+
+		$filled = array();
+
+		foreach (self::translatableProperties($modelClass) as $name => $type) {
+			foreach (self::fillLanguages() as $tag) {
+
+				$key = KenedoLanguageHelper::getTranslationKey($name, $tag);
+
+				if (!isset($fields[$key]) || !is_scalar($fields[$key])) {
+					continue;
+				}
+
+				if (self::fillText($type, (int) $id, $tag, (string) $fields[$key], self::uniqueAmong($modelClass, $name, $productId))) {
+					$filled[$tag] = (isset($filled[$tag]) ? $filled[$tag] : 0) + 1;
+				}
+			}
+		}
+
+		return $filled;
+	}
+
+	/**
+	 * Where a text must be unique: a URL segment (`label`) is - a product's among all products, a page's
+	 * among the pages of its product.
+	 *
+	 * @return int[]|string|null Keys of the records to compare with, 'all', or null when it need not be
+	 */
+	protected static function uniqueAmong($modelClass, $propertyName, $productId) {
+
+		if ($propertyName !== 'label') {
+			return null;
+		}
+
+		if ($modelClass === 'ConfigboxModelProducts') {
+			return 'all';
+		}
+
+		if ($modelClass === 'ConfigboxModelPages') {
+			$db = KenedoPlatform::getDb();
+			$db->setQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ".(int) $productId);
+			return array_map('intval', (array) $db->loadResultList());
+		}
+
+		return null;
+	}
+
+	/**
+	 * Writes one text where the record has none in that language: no row, or an empty one.
+	 *
+	 * @param int                  $type        String type (the property's langType)
+	 * @param int                  $key         The record's id
+	 * @param string               $tag         The site's language tag
+	 * @param string               $text
+	 * @param int[]|string|null    $uniqueAmong See uniqueAmong(): a URL segment another record has
+	 *                                          already in that language is left out
+	 * @return bool Whether it was (or, on a dry run, would be) written
+	 */
+	protected static function fillText($type, $key, $tag, $text, $uniqueAmong = null) {
+
+		if (trim($text) === '' || !$key || isset(self::$run['textsPlanned'][$type.':'.$key.':'.$tag])) {
+			return false;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag",
+			array('type' => (int) $type, 'id' => (int) $key, 'tag' => (string) $tag));
+		$current = $db->loadResult();
+		$replacing = false;
+
+		if ($current !== null && trim((string) $current) !== '') {
+			// A text the seeder wrote before and nobody changed since gets the definition's new one
+			if (!self::isSupersededText((string) $current, $text)) {
+				return false;
+			}
+			$replacing = true;
+		}
+
+		if ($uniqueAmong !== null) {
+
+			$among = '';
+
+			if (is_array($uniqueAmong)) {
+				if (!$uniqueAmong) {
+					$uniqueAmong = array(0);
+				}
+				$among = " AND `key` IN (".implode(',', array_map('intval', $uniqueAmong)).")";
+			}
+
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_strings` WHERE `type` = :type AND `language_tag` = :tag AND `text` = :text AND `key` <> :id".$among,
+				array('type' => (int) $type, 'tag' => (string) $tag, 'text' => $text, 'id' => (int) $key));
+
+			if ((int) $db->loadResult()) {
+				self::line('note', '  The '.$tag.' URL segment "'.$text.'" is taken by another record - left out for record '.(int) $key.' (string type '.(int) $type.').');
+				return false;
+			}
+		}
+
+		if ($replacing) {
+			if (!self::$run['dryRun']) {
+				// Only over the very text read above: one changed in the meantime stays.
+				$db->setPreparedQuery("UPDATE `#__configbox_strings` SET `text` = :text WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag AND `text` = :was",
+					array('type' => (int) $type, 'id' => (int) $key, 'tag' => (string) $tag, 'text' => $text, 'was' => (string) $current));
+				$db->query();
+			}
+			self::$run['textsPlanned'][(int) $type.':'.(int) $key.':'.$tag] = true;
+			if (!isset(self::$run['textsUpdated'][$tag][(int) $type])) {
+				self::$run['textsUpdated'][$tag][(int) $type] = 0;
+			}
+			self::$run['textsUpdated'][$tag][(int) $type]++;
+			return true;
+		}
+
+		if (!self::$run['dryRun']) {
+			// Only into an empty row: a text that appeared in the meantime stays.
+			$db->setPreparedQuery("INSERT INTO `#__configbox_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :id, :tag, :text)
+				ON DUPLICATE KEY UPDATE `text` = IF(TRIM(`text`) = '', VALUES(`text`), `text`)",
+				array('type' => (int) $type, 'id' => (int) $key, 'tag' => (string) $tag, 'text' => $text));
+			$db->query();
+		}
+
+		self::tallyFilledText($type, $key, $tag);
+
+		return true;
+	}
+
+	/**
+	 * Whether a record's text is one the seeder wrote before for the field whose text is now $text - see
+	 * sampledata/superseded-texts.php. Compared without regard to the kind of space.
+	 *
+	 * @param string $current What the record holds
+	 * @param string $text    What the definition writes today
+	 * @return bool
+	 */
+	protected static function isSupersededText($current, $text) {
+
+		$now = self::plainSpaces($text);
+		if (self::plainSpaces($current) === $now) {
+			return false;
+		}
+
+		foreach (self::supersededTexts() as $entry) {
+			if (self::plainSpaces($entry['now']) !== $now) {
+				continue;
+			}
+			foreach ((array) $entry['was'] as $was) {
+				if (self::plainSpaces($was) === self::plainSpaces($current)) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/** @return array[] sampledata/superseded-texts.php: [now, was[]] */
+	protected static function supersededTexts() {
+
+		static $entries = null;
+
+		if ($entries === null) {
+			$file = self::getDataDir().'/superseded-texts.php';
+			$entries = is_file($file) ? (array) require($file) : array();
+		}
+
+		return $entries;
+	}
+
+	/** Counts a text written where there was none, once per record, type and language. */
+	protected static function tallyFilledText($type, $key, $tag) {
+
+		self::$run['textsPlanned'][(int) $type.':'.(int) $key.':'.$tag] = true;
+
+		if (!isset(self::$run['textsFilled'][$tag][(int) $type])) {
+			self::$run['textsFilled'][$tag][(int) $type] = 0;
+		}
+
+		self::$run['textsFilled'][$tag][(int) $type]++;
+	}
+
+	/** @return int[] site tag => texts filled in so far */
+	protected static function filledSoFar() {
+
+		$totals = array();
+
+		foreach (self::$run['textsFilled'] as $tag => $types) {
+			$totals[$tag] = array_sum($types);
+		}
+
+		return $totals;
+	}
+
+	/** @return int[] site tag => texts filled in since $before (filledSoFar()) */
+	protected static function filledSince(array $before) {
+
+		$since = array();
+
+		foreach (self::filledSoFar() as $tag => $number) {
+			$number -= isset($before[$tag]) ? $before[$tag] : 0;
+			if ($number > 0) {
+				$since[$tag] = $number;
+			}
+		}
+
+		return $since;
+	}
+
+	/**
+	 * Whether a record is the one the package or builder means, going by its title in the definition's
+	 * first language: true where the record has no such title, or the same one.
+	 *
+	 * @param string $modelClass
+	 * @param int    $id
+	 * @param array  $fields
+	 * @return bool
+	 */
+	protected static function titleAgrees($modelClass, $id, array $fields) {
+
+		$properties = self::translatableProperties($modelClass);
+		$name = isset($properties['title']) ? 'title' : (isset($properties['heading']) ? 'heading' : '');
+
+		if ($name === '') {
+			return true;
+		}
+
+		$key = KenedoLanguageHelper::getTranslationKey($name, self::primaryLanguage());
+
+		if (!isset($fields[$key]) || trim((string) $fields[$key]) === '') {
+			return true;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag",
+			array('type' => $properties[$name], 'id' => (int) $id, 'tag' => self::primaryLanguage()));
+		$current = self::plainSpaces($db->loadResult());
+
+		return ($current === '' || $current === self::plainSpaces($fields[$key]));
+	}
+
+	/**
+	 * A title as it is compared: trimmed, its no-break spaces as plain ones. The definition writes "45 to 60
+	 * cm" with no-break spaces since 2026-12-17; a store seeded before has plain ones and is the same record.
+	 *
+	 * @param mixed $text
+	 * @return string
+	 */
+	protected static function plainSpaces($text) {
+		return trim(str_replace(array("\u{00A0}", "\u{202F}"), ' ', (string) $text));
+	}
+
+	/**
+	 * A package's texts, written into the product that came from it where it has none in a language.
+	 * The package tree is walked against the product's own (KenedoModel::getExportData(), the shape the
+	 * package was exported in).
+	 *
+	 * @param int   $productId
+	 * @param array $tree The package's tree, its language tags already the site's (translatePackage())
+	 * @return int[] site tag => texts written
+	 */
+	protected static function fillPackageTexts($productId, array $tree) {
+
+		if (!$tree || !self::fillLanguages()) {
+			return array();
+		}
+
+		$site = json_decode(json_encode(KenedoModel::getModel('ConfigboxModelProducts')->getExportData((int) $productId)), true);
+
+		if (!is_array($site)) {
+			return array();
+		}
+
+		$before = self::filledSoFar();
+
+		self::fillNodeTexts($tree, $site, (int) $productId, true);
+
+		$filled = self::filledSince($before);
+
+		if ($filled && !self::$run['dryRun']) {
+			self::announceProductTexts((int) $productId);
+		}
+
+		return $filled;
+	}
+
+	/**
+	 * One record of a package and the product's record it stands for, then their children.
+	 *
+	 * @param array $source  A node of the package (modelName, record, childRecords, propertyChildEntries)
+	 * @param array $site    The same node of the product on this site
+	 * @param int   $productId
+	 * @param bool  $byKey   Matched by a key (SKU, internal name) rather than by position
+	 */
+	protected static function fillNodeTexts(array $source, array $site, $productId, $byKey) {
+
+		$modelClass = isset($source['modelName']) ? (string) $source['modelName'] : '';
+
+		if ($modelClass === '' || !isset($site['modelName']) || $site['modelName'] !== $modelClass) {
+			return;
+		}
+
+		$model = KenedoModel::getModel($modelClass);
+		$tableKey = $model->getTableKey();
+		$id = isset($site['record'][$tableKey]) ? (int) $site['record'][$tableKey] : 0;
+		$record = isset($source['record']) ? (array) $source['record'] : array();
+
+		if (!$id) {
+			return;
+		}
+
+		$agrees = self::titleAgrees($modelClass, $id, $record);
+
+		if (!$agrees && !$byKey) {
+			self::line('note', '  '.$model->getModelName().' '.$id.' of product '.$productId.' is not the one in the package at that position (its title differs) - its texts are left out.');
+			return;
+		}
+
+		if ($agrees) {
+			self::fillTexts($modelClass, $id, $record, $productId);
+		}
+
+		$sourceGroups = self::childGroups($source);
+		$siteGroups = self::childGroups($site);
+
+		foreach ($sourceGroups as $group => $sourceChildren) {
+
+			$siteChildren = isset($siteGroups[$group]) ? $siteGroups[$group] : array();
+
+			if (!$siteChildren) {
+				continue;
+			}
+
+			$sourceNames = self::uniqueInternalNames($sourceChildren);
+			$siteNames = self::uniqueInternalNames($siteChildren);
+
+			if ($sourceNames !== null && $siteNames !== null) {
+				foreach ($sourceNames as $name => $index) {
+					if (isset($siteNames[$name])) {
+						self::fillNodeTexts($sourceChildren[$index], $siteChildren[$siteNames[$name]], $productId, true);
+					}
+				}
+			}
+			elseif (count($sourceChildren) === count($siteChildren)) {
+				foreach ($sourceChildren as $index => $child) {
+					self::fillNodeTexts($child, $siteChildren[$index], $productId, false);
+				}
+			}
+			else {
+				self::line('note', '  '.$model->getModelName().' '.$id.' of product '.$productId.' has '.count($siteChildren).' '.$group.' where the package has '.count($sourceChildren).
+					', and they carry no internal names to match them by - their texts are left out.');
+			}
+		}
+	}
+
+	/**
+	 * A node's children that can carry texts, grouped by where they hang (child records, or a property's
+	 * entries) and their model - in the order the export wrote them.
+	 *
+	 * @param array $node
+	 * @return array[] group => nodes
+	 */
+	protected static function childGroups(array $node) {
+
+		$groups = array();
+		$lists = array('records' => isset($node['childRecords']) ? (array) $node['childRecords'] : array());
+
+		foreach ((isset($node['propertyChildEntries']) ? (array) $node['propertyChildEntries'] : array()) as $property => $entries) {
+			$lists[$property] = (array) $entries;
+		}
+
+		foreach ($lists as $where => $children) {
+			foreach ($children as $child) {
+
+				if (!is_array($child) || empty($child['modelName'])) {
+					continue;
+				}
+
+				// Only what has texts, or holds records that do (a page has questions, a question answers).
+				$model = (string) $child['modelName'];
+				if (!self::translatableProperties($model)) {
+					continue;
+				}
+
+				$groups[$where.' ('.$model.')'][] = $child;
+			}
+		}
+
+		return $groups;
+	}
+
+	/**
+	 * @param array[] $nodes
+	 * @return int[]|null internal name => index, or null unless every node has one of its own
+	 */
+	protected static function uniqueInternalNames(array $nodes) {
+
+		$names = array();
+
+		foreach ($nodes as $index => $node) {
+
+			$name = isset($node['record']['internal_name']) ? trim((string) $node['record']['internal_name']) : '';
+
+			if ($name === '' || isset($names[$name])) {
+				return null;
+			}
+
+			$names[$name] = $index;
+		}
+
+		return $names;
+	}
+
+	/**
+	 * A builder's texts, written into the product it made where it has none in a language. The builder
+	 * runs once more, with an entity API that writes nothing: each record it would make is found among
+	 * the product's own (fillBuilderRecord()) and only its texts - the `$t()` pairs - are taken. A builder
+	 * says it can do that with `replaysTexts` (see runBuilder()).
+	 *
+	 * @param int   $productId
+	 * @param array $entry The product's entry in the definition
+	 * @return int[] site tag => texts written
+	 */
+	protected static function fillBuilderTexts($productId, array $entry) {
+
+		if (empty($entry['builder']) || !self::fillLanguages()) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ".(int) $productId." ORDER BY `ordering`, `id`");
+
+		self::$run['builderFill'] = array(
+			'productId' => (int) $productId,
+			'sku'       => (string) $entry['sku'],
+			'pages'     => array_map('intval', (array) $db->loadResultList()),
+			'nextPage'  => 0,
+		);
+
+		$before = self::filledSoFar();
+
+		try {
+			self::runBuilder($entry['builder'], $entry, 'texts', (int) $productId);
+		}
+		finally {
+			self::$run['builderFill'] = null;
+		}
+
+		$filled = self::filledSince($before);
+
+		if ($filled && !self::$run['dryRun']) {
+			self::announceProductTexts((int) $productId);
+		}
+
+		return $filled;
+	}
+
+	/**
+	 * The entity API of a builder that replays its texts: finds the record the builder would make among
+	 * the product's own and writes the texts it lacks. Makes nothing.
+	 *
+	 * @param string $entity product | page | question | answer - anything else is not looked for
+	 * @param array  $fields What the builder would make it with
+	 * @return array id: the record's id here, 0 where there is none (the builder's later steps then
+	 *               find nothing under it either)
+	 */
+	protected static function fillBuilderRecord($entity, array $fields) {
+
+		$state =& self::$run['builderFill'];
+		$productId = (int) $state['productId'];
+		$db = KenedoPlatform::getDb();
+		$id = 0;
+		$byKey = true;
+
+		if ($entity === 'product') {
+			$modelClass = 'ConfigboxModelProducts';
+			$id = (isset($fields['sku']) && (string) $fields['sku'] === $state['sku']) ? $productId : 0;
+		}
+		elseif ($entity === 'page') {
+			$modelClass = 'ConfigboxModelPages';
+			$byKey = false;
+			if (isset($fields['product_id']) && (int) $fields['product_id'] === $productId) {
+				$id = isset($state['pages'][$state['nextPage']]) ? $state['pages'][$state['nextPage']] : 0;
+				$state['nextPage']++;
+			}
+		}
+		elseif ($entity === 'question' || $entity === 'answer') {
+
+			$modelClass = ($entity === 'question') ? 'ConfigboxModelQuestions' : 'ConfigboxModelAnswers';
+			$parentColumn = ($entity === 'question') ? 'page_id' : 'question_id';
+			$parentId = isset($fields[$parentColumn]) ? (int) $fields[$parentColumn] : 0;
+			$name = isset($fields['internal_name']) ? trim((string) $fields['internal_name']) : '';
+
+			if ($parentId && $name !== '') {
+				$table = ($entity === 'question') ? '#__configbox_questions' : '#__configbox_answers';
+				$db->setPreparedQuery("SELECT `id` FROM `".$table."` WHERE `".$parentColumn."` = :parent AND `internal_name` = :name",
+					array('parent' => $parentId, 'name' => $name));
+				$ids = (array) $db->loadResultList();
+				$id = (count($ids) === 1) ? (int) reset($ids) : 0;
+			}
+		}
+		else {
+			return array('id' => 0);
+		}
+
+		if (!$id) {
+			return array('id' => 0);
+		}
+
+		$agrees = self::titleAgrees($modelClass, $id, $fields);
+
+		if (!$agrees && !$byKey) {
+			self::line('note', '  '.$entity.' '.$id.' of product '.$productId.' is not the one the builder makes at that position (its title differs) - its texts are left out.');
+			return array('id' => 0);
+		}
+
+		// A product's or page's URL segment the builder leaves to the model: the model makes it from the
+		// title when it saves the record (fillEmptyUrlSegments(); not on Magento), so it is made here the
+		// same way for the language that was missing.
+		if (($entity === 'product' || $entity === 'page') && KenedoPlatform::getName() !== 'magento2' && isset(self::translatableProperties($modelClass)['label'])) {
+			foreach (self::fillLanguages() as $tag) {
+				$labelKey = KenedoLanguageHelper::getTranslationKey('label', $tag);
+				$titleKey = KenedoLanguageHelper::getTranslationKey('title', $tag);
+				if (empty($fields[$labelKey]) && isset($fields[$titleKey]) && trim((string) $fields[$titleKey]) !== '') {
+					$fields[$labelKey] = ConfigboxUrlSegmentHelper::fromTitle((string) $fields[$titleKey], $tag);
+				}
+			}
+		}
+
+		if ($agrees) {
+			self::fillTexts($modelClass, $id, $fields, $productId);
+		}
+
+		return array('id' => $id);
+	}
+
+	/**
+	 * Tells the component that a product's texts changed, as saving it in the admin would
+	 * (onAfterStoreRecord for the product and each of its pages): the search index takes the new
+	 * language, and a platform that keeps a page per record and language (WordPress) renews it.
+	 *
+	 * @param int $productId
+	 */
+	protected static function announceProductTexts($productId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ".(int) $productId." ORDER BY `ordering`, `id`");
+		$pageIds = array_map('intval', (array) $db->loadResultList());
+
+		self::announceTexts('ConfigboxModelProducts', array((int) $productId));
+		self::announceTexts('ConfigboxModelPages', $pageIds);
+	}
+
+	/**
+	 * @param string $modelClass
+	 * @param int[]  $ids
+	 */
+	protected static function announceTexts($modelClass, array $ids) {
+
+		// What was read of the texts before is out of date.
+		KenedoPropertyTranslatable::forget();
+		ConfigboxCacheHelper::purgeCache();
+
+		$model = KenedoModel::getModel($modelClass);
+
+		foreach ($ids as $id) {
+			$record = $model->getRecord((int) $id);
+			if ($record) {
+				KenedoObserver::triggerEvent('onAfterStoreRecord', array($model->getModelName(), $record));
+			}
+		}
+	}
+
+	/** @return string "the missing texts in de-DE (12)" */
+	protected static function describeFilledLanguages(array $filled) {
+
+		$bits = array();
+
+		foreach ($filled as $tag => $number) {
+			$bits[] = $tag.' ('.$number.')';
+		}
+
+		return 'the missing texts in '.implode(', ', $bits);
+	}
+
+	/** A line per language: how many texts were written where a record had none, by string type. */
+	protected static function describeFilledTexts() {
+
+		foreach (self::$run['textsFilled'] as $tag => $types) {
+
+			ksort($types);
+			$bits = array();
+
+			foreach ($types as $type => $number) {
+				$bits[] = 'type '.$type.': '.$number;
+			}
+
+			self::line('note', 'Texts in '.$tag.' '.(self::$run['dryRun'] ? 'that would be filled in' : 'filled in').': '.array_sum($types).' ('.implode(', ', $bits).').');
+		}
+
+		foreach (self::$run['textsUpdated'] as $tag => $types) {
+			self::line('note', 'Texts in '.$tag.' the seeder wrote before '.(self::$run['dryRun'] ? 'that would be brought up to date' : 'brought up to date').': '.array_sum($types).'.');
+		}
 	}
 
 	/**
@@ -2022,10 +3059,18 @@ class ConfigboxSampleDataHelper {
 	 * the entity API - or an array with that function under `build` and, under `complete`, one that
 	 * fills in what a product the builder made earlier lacks (see completeProduct()).
 	 *
+	 * Phase `texts` runs `build` once more for a product the builder made earlier, to take its texts in
+	 * a language the product has none in (fillBuilderTexts()). Only for a builder whose array says
+	 * `replaysTexts => true`, which promises: every record it makes goes through `$ctx['create']`, every
+	 * change through `$ctx['update']`; while `$ctx['fill']` is set it writes no file and no row of its
+	 * own, and it returns once its products, pages, questions and answers are made. Then `create`
+	 * writes nothing - it answers with the id of the record the product already has (0 where there is
+	 * none) and fills in the texts that record lacks - and `update` does nothing.
+	 *
 	 * @param string $name
 	 * @param array  $entry What the definition says about it (a product: sku, title, lists)
-	 * @param string $phase build | complete
-	 * @param int    $productId For `complete`: the product the builder made earlier
+	 * @param string $phase build | complete | texts
+	 * @param int    $productId For `complete` and `texts`: the product the builder made earlier
 	 * @return mixed What the builder returns - a product id for a product builder; for `complete`, the
 	 *               list of what it filled in (empty when there was nothing to do or no `complete`)
 	 */
@@ -2038,8 +3083,12 @@ class ConfigboxSampleDataHelper {
 		}
 
 		$loaded = require $file;
+		$fill = ($phase === 'texts');
 
-		if (is_array($loaded)) {
+		if ($fill) {
+			$builder = (is_array($loaded) && !empty($loaded['replaysTexts']) && isset($loaded['build'])) ? $loaded['build'] : null;
+		}
+		elseif (is_array($loaded)) {
 			$builder = isset($loaded[$phase]) ? $loaded[$phase] : null;
 		}
 		else {
@@ -2053,8 +3102,19 @@ class ConfigboxSampleDataHelper {
 		$layer = self::$run['layer'];
 
 		return $builder(array(
-			// For `complete`: the product the builder made earlier.
+			// For `complete` and `texts`: the product the builder made earlier.
 			'existingId' => (int) $productId,
+			// Phase `texts`: make nothing, take the texts (see above).
+			'fill'      => $fill,
+			// How a builder makes and changes records - the entity API, or in phase `texts` its stand-in.
+			'create'    => $fill
+				? function($entity, array $fields) { return self::fillBuilderRecord($entity, $fields); }
+				: function($entity, array $fields) { return ConfigboxEntityApiHelper::create($entity, $fields); },
+			'update'    => $fill
+				? function($entity, $id, array $fields) { return array(); }
+				: function($entity, $id, array $fields) { return ConfigboxEntityApiHelper::update($entity, (int) $id, $fields); },
+			// A record's texts in a language it has none in: fillTexts(), site tag => texts written.
+			'fillTexts' => function($modelClass, $id, array $fields) { return self::fillTexts((string) $modelClass, (int) $id, $fields); },
 			'entry'     => $entry,
 			'languages' => self::$run['languages'],
 			'dryRun'    => self::$run['dryRun'],
@@ -2300,6 +3360,30 @@ class ConfigboxSampleDataHelper {
 			$wanted['tax_id'] = $company['vatId'];
 		}
 
+		// The dealer locator (ConfigboxPartnerLocator): the address on the company record itself, its
+		// phone and website, and where its pin goes - entered, so the demo needs no geocoding service.
+		if (!empty($company['address']['street'])) {
+			$wanted['address_line1'] = $company['address']['street'];
+		}
+		if (!empty($company['address']['postal'])) {
+			$wanted['postal_code'] = $company['address']['postal'];
+		}
+		if (isset($company['locator']) && $isPartner) {
+			$locator = $company['locator'];
+			$wanted['locator_listed'] = !empty($locator['listed']) ? 1 : 0;
+			if (isset($locator['phone'])) {
+				$wanted['company_phone'] = $locator['phone'];
+			}
+			if (isset($locator['website'])) {
+				$wanted['website'] = $locator['website'];
+			}
+			if (isset($locator['geo'])) {
+				$wanted['latitude'] = number_format((float) $locator['geo'][0], 6, '.', '');
+				$wanted['longitude'] = number_format((float) $locator['geo'][1], 6, '.', '');
+				$wanted['geo_source'] = 'manual';
+			}
+		}
+
 		// Its documents' currency - where the store has (and the settings section made) that currency.
 		if (!empty($company['currency'])) {
 			$currencyId = self::currencyId($company['currency']);
@@ -2333,6 +3417,15 @@ class ConfigboxSampleDataHelper {
 		if ($changes && !$dry) {
 			$changes['updated_at'] = self::$run['now'];
 			self::updateColumns('#__cbx_company', $id, $changes);
+		}
+
+		// Its logo, from sampledata/images/partner_logos/<key>.png - once; a logo the store uploaded stays.
+		$logo = self::getDataDir().'/images/partner_logos/'.$key.'.png';
+		if ($isPartner && is_file($logo) && trim((string) $row->logo) === '') {
+			if (!$dry) {
+				ConfigboxPartnerLocator::storeLogo($id, $logo);
+			}
+			self::count($dry ? 'created' : 'updated', 'logo of "'.$company['name'].'"');
 		}
 
 		// Who looks after it.
@@ -2540,10 +3633,10 @@ class ConfigboxSampleDataHelper {
 
 				// An account of the host, its party tied to it (ensurePersonAccount()).
 				$hadParty = (bool) self::findPartyId($person['email']);
-				$account = self::ensurePersonAccount($person['email'], $person['first'], $person['last']);
+				$account = self::ensurePersonAccount($person['email'], $person['first'], $person['last'], isset($person['language']) ? (string) $person['language'] : '');
 				$partyId = (int) $account['partyId'];
 				$made = !$hadParty;
-				$changed = $account['made'] || $account['linked'];
+				$changed = $account['made'] || $account['linked'] || $account['language'] !== '';
 
 				if ($dry && $made) {
 					self::count('created', $person['first'].' '.$person['last'].' of "'.$company['name'].'"');
@@ -2597,7 +3690,8 @@ class ConfigboxSampleDataHelper {
 				}
 
 				self::count($made ? 'created' : ($changed ? 'updated' : 'unchanged'), $person['first'].' '.$person['last'].' of "'.$company['name'].'"'
-					.($account['made'] ? ' (a new account)' : ($account['linked'] ? ' (tied to an account)' : '')));
+					.($account['made'] ? ' (a new account)' : ($account['linked'] ? ' (tied to an account)' : ''))
+					.($account['language'] !== '' ? ' (reads in '.$account['language'].')' : ''));
 			}
 
 			// A sales partner's people sign in into its customer group (what an approval does).
@@ -2703,6 +3797,14 @@ class ConfigboxSampleDataHelper {
 		}
 
 		if (!$dry) {
+			// The buyers of the generated history are left alone once they are there, so their addresses get the
+			// name here that ensureAddress() gives the others
+			$db = KenedoPlatform::getDb();
+			$db->setQuery("UPDATE `#__cbx_address` a INNER JOIN `#__cbx_party` p ON p.`id` = a.`party_id`
+				SET a.`label` = CONCAT(a.`line1`, ', ', a.`city`)
+				WHERE a.`label` = 'Billing' AND p.`email` LIKE '%@demo-partners.example'");
+			$db->query();
+
 			ConfigboxCommerce2Partner::flushCache();
 			ConfigboxCommerce2Mandate::flushCache();
 		}
@@ -2758,7 +3860,8 @@ class ConfigboxSampleDataHelper {
 	}
 
 	/**
-	 * A party's billing address (label "Billing"), made its default for billing and shipping.
+	 * A party's billing address, named after its street and city (a name that reads in every language; it was
+	 * "Billing" until 3.8.372, which is renamed), made its default for billing and shipping.
 	 *
 	 * @param int    $partyId
 	 * @param array  $address recipient, organization, email, street, postal, city, country, region
@@ -2769,7 +3872,8 @@ class ConfigboxSampleDataHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `id`, `tax_id`, `phone` FROM `#__cbx_address` WHERE `party_id` = ".(int) $partyId." AND `label` = 'Billing' ORDER BY `id` LIMIT 1");
+		$label = $address['street'].', '.$address['city'];
+		$db->setPreparedQuery("SELECT `id`, `label`, `tax_id`, `phone` FROM `#__cbx_address` WHERE `party_id` = :party AND `label` IN ('Billing', :label) ORDER BY `id` LIMIT 1", array('party' => (int) $partyId, 'label' => $label));
 		$existing = $db->loadObject();
 		$id = $existing ? (int) $existing->id : 0;
 		$taxId = isset($address['taxId']) ? (string) $address['taxId'] : '';
@@ -2781,6 +3885,10 @@ class ConfigboxSampleDataHelper {
 			// orders) refuse an address without it.
 			if (trim((string) $existing->phone) === '' && !self::$run['dryRun']) {
 				self::updateColumns('#__cbx_address', $id, array('phone' => $phone, 'updated_at' => self::$run['now']));
+			}
+
+			if ($existing->label === 'Billing' && !self::$run['dryRun']) {
+				self::updateColumns('#__cbx_address', $id, array('label' => $label, 'updated_at' => self::$run['now']));
 			}
 
 			// A VAT ID the definition names is filled in where the address has none (one of the
@@ -2811,7 +3919,7 @@ class ConfigboxSampleDataHelper {
 		$row = new stdClass();
 		$row->id = null;
 		$row->party_id = (int) $partyId;
-		$row->label = 'Billing';
+		$row->label = $label;
 		$row->recipient_name = $address['recipient'];
 		$row->organization = $address['organization'];
 		$row->phone = $phone;
@@ -2892,10 +4000,10 @@ class ConfigboxSampleDataHelper {
 	 * @return array partyId, cbUserId, made (bool: the account was registered now), linked (bool: an
 	 *               existing party was tied to the account now). partyId 0 on a dry run that would make it.
 	 */
-	protected static function ensurePersonAccount($email, $first, $last) {
+	protected static function ensurePersonAccount($email, $first, $last, $language = '') {
 
 		$db = KenedoPlatform::getDb();
-		$out = array('partyId' => self::findPartyId($email), 'cbUserId' => 0, 'made' => false, 'linked' => false);
+		$out = array('partyId' => self::findPartyId($email), 'cbUserId' => 0, 'made' => false, 'linked' => false, 'language' => '');
 
 		$platformUserId = self::findPlatformUserId($email);
 
@@ -2961,6 +4069,24 @@ class ConfigboxSampleDataHelper {
 		}
 		elseif (!self::$run['dryRun'] && $out['cbUserId']) {
 			$out['partyId'] = (int) ConfigboxCommerce2Party::getPartyIdForCbUser($out['cbUserId']);
+		}
+
+		// The language the person reads the shop, its mails and documents in: on the ConfigBox account and on the
+		// host's, where the host keeps one per account.
+		if ($language !== '' && in_array($language, KenedoLanguageHelper::getActiveLanguageTags(), true) && $out['cbUserId'] && !self::$run['dryRun']) {
+
+			$db->setPreparedQuery("SELECT `language_tag` FROM `#__configbox_users` WHERE `id` = :id", array('id' => $out['cbUserId']));
+
+			if ((string) $db->loadResult() !== $language) {
+				$db->setPreparedQuery("UPDATE `#__configbox_users` SET `language_tag` = :tag WHERE `id` = :id", array('tag' => $language, 'id' => $out['cbUserId']));
+				$db->query();
+				ConfigboxUserHelper::resetUserCache($out['cbUserId']);
+				$out['language'] = $language;
+			}
+
+			if ($platformUserId && KenedoPlatform::p()->setUserLanguage($platformUserId, $language) === true) {
+				$out['language'] = $language;
+			}
 		}
 
 		return $out;
@@ -3165,10 +4291,10 @@ class ConfigboxSampleDataHelper {
 	 * @param array $product  loadProduct()
 	 * @param int   $pick     Decides the answers
 	 * @param int   $quantity
-	 * @param float $taxRate
-	 * @return array product, selections[] (question, answer), quantity, unitNet, lineNet, lineTax
+	 * @param object $tax documentTax()
+	 * @return array product, selections[] (question, answer), quantity, unitNet, lineNet, taxRate, lineTax
 	 */
-	protected static function makeLine(array $product, $pick, $quantity, $taxRate) {
+	protected static function makeLine(array $product, $pick, $quantity, $tax) {
 
 		$unit = $product['basePrice'];
 		$selections = array();
@@ -3182,7 +4308,47 @@ class ConfigboxSampleDataHelper {
 		$unit = round($unit, 2);
 		$lineNet = round($unit * $quantity, 2);
 
-		return array('product' => $product, 'selections' => $selections, 'quantity' => (int) $quantity, 'unitNet' => $unit, 'lineNet' => $lineNet, 'lineTax' => round($lineNet * $taxRate / 100, 2));
+		return array('product' => $product, 'selections' => $selections, 'quantity' => (int) $quantity, 'unitNet' => $unit, 'lineNet' => $lineNet) + self::lineTax($product, $lineNet, $tax);
+	}
+
+	/**
+	 * How a document is taxed: as the store taxes a customer with this address (ConfigboxTaxTreatment) - the
+	 * same decision Commerce2FreezeService takes for a real one.
+	 *
+	 * @param string|null $snapshot        addressSnapshot(), null for a document without an address
+	 * @param string      $country         ISO code, for a document without an address
+	 * @param int         $customerPartyId whose VAT ID stands in for an address without one
+	 * @param float       $fallbackRate    the definition's rate, where the store has none for a product
+	 * @return object {treatment: object, country: string, fallbackRate: float}
+	 */
+	protected static function documentTax($snapshot, $country, $customerPartyId, $fallbackRate) {
+		$snapshot = $snapshot ?: json_encode(array('country_code' => $country));
+		return (object) array(
+			'treatment' => Commerce2FreezeService::treatmentForSnapshots(null, $snapshot, $snapshot, $customerPartyId),
+			'country' => $country,
+			'fallbackRate' => (float) $fallbackRate,
+		);
+	}
+
+	/**
+	 * A line's tax: none where the customer pays none, else the rate the product's tax class has at the
+	 * document's address, else - a product without a tax class - the definition's.
+	 *
+	 * @param array  $product loadProduct()
+	 * @param float  $lineNet
+	 * @param object $tax     documentTax()
+	 * @return array taxRate, lineTax
+	 */
+	protected static function lineTax(array $product, $lineNet, $tax) {
+
+		$rate = 0.0;
+
+		if ($tax->treatment->exempt == false) {
+			$storeRate = ConfigboxPrices::findRateForPlace((int) $product['taxclassId'], $tax->treatment->deliveryCountryId, $tax->treatment->deliveryStateId, 0, 0);
+			$rate = ($storeRate !== null) ? $storeRate : $tax->fallbackRate;
+		}
+
+		return array('taxRate' => $rate, 'lineTax' => round($lineNet * $rate / 100, 2));
 	}
 
 	/**
@@ -3193,18 +4359,16 @@ class ConfigboxSampleDataHelper {
 	 * @param array[] $products loadStoreProducts()
 	 * @param float   $target   What the document should be worth net, roughly
 	 * @param int     $seed     Decides products, answers and the number of lines
-	 * @param float   $taxRate
+	 * @param object  $tax      documentTax()
 	 * @return array[] makeLine()
 	 */
-	protected static function generateLines(array $products, $target, $seed, $taxRate) {
+	protected static function generateLines(array $products, $target, $seed, $tax) {
 
 		// A store with nothing to configure: one line that says what the amount is.
 		if (!$products) {
 			$net = round($target, 2);
-			return array(array(
-				'product' => array('id' => 0, 'title' => 'Demo item', 'sku' => 'DEMO', 'image' => '', 'taxclassId' => null, 'basePrice' => $net),
-				'selections' => array(), 'quantity' => 1, 'unitNet' => $net, 'lineNet' => $net, 'lineTax' => round($net * $taxRate / 100, 2),
-			));
+			$item = array('id' => 0, 'title' => 'Demo item', 'sku' => 'DEMO', 'image' => '', 'taxclassId' => null, 'basePrice' => $net);
+			return array(array('product' => $item, 'selections' => array(), 'quantity' => 1, 'unitNet' => $net, 'lineNet' => $net) + self::lineTax($item, $net, $tax));
 		}
 
 		$count = min(count($products), 1 + ($seed % 3));
@@ -3228,12 +4392,12 @@ class ConfigboxSampleDataHelper {
 				}
 			}
 
-			$line = self::makeLine($product, $seed + $n, 1, $taxRate);
+			$line = self::makeLine($product, $seed + $n, 1, $tax);
 
 			// Its share of the document's worth, in whole pieces - at least one, at most a pallet.
 			$quantity = (int) max(1, min(24, round($share / max($line['unitNet'], 0.01))));
 
-			$lines[] = self::makeLine($product, $seed + $n, $quantity, $taxRate);
+			$lines[] = self::makeLine($product, $seed + $n, $quantity, $tax);
 		}
 
 		return $lines;
@@ -3242,6 +4406,26 @@ class ConfigboxSampleDataHelper {
 	/** @return float[] net, tax - a document's totals are the sums of its lines, nothing else. */
 	protected static function totals(array $lines) {
 		return array('net' => round(array_sum(array_column($lines, 'lineNet')), 2), 'tax' => round(array_sum(array_column($lines, 'lineTax')), 2));
+	}
+
+	/** A document's tax per rate, by rate; empty for a tax-free one (Commerce2FreezeService::buildTaxBreakdown()). */
+	protected static function taxBreakdown(array $lines, $country) {
+
+		$byRate = array();
+
+		foreach ($lines as $item) {
+			if ($item['lineTax'] != 0.0) {
+				$key = sprintf('%05.2f', $item['taxRate']);
+				$entry = isset($byRate[$key]) ? $byRate[$key] : array('jurisdiction' => $country, 'name' => 'VAT', 'rate' => round($item['taxRate'], 2), 'taxable' => 0, 'amount' => 0);
+				$entry['taxable'] = round($entry['taxable'] + $item['lineNet'], 4);
+				$entry['amount'] = round($entry['amount'] + $item['lineTax'], 4);
+				$byRate[$key] = $entry;
+			}
+		}
+
+		ksort($byRate);
+
+		return array_values($byRate);
 	}
 
 	/** The address as a document freezes it (Commerce2FreezeService::addressSnapshot()). */
@@ -3275,11 +4459,10 @@ class ConfigboxSampleDataHelper {
 	 * @param string  $type    quote | order
 	 * @param array   $fields  The document's columns but the totals
 	 * @param array[] $lines   makeLine()
-	 * @param string  $country The jurisdiction of the tax rows
-	 * @param float   $taxRate
+	 * @param object  $tax     documentTax() - the one the lines were made with
 	 * @return int The document's id
 	 */
-	protected static function insertDocument($type, array $fields, array $lines, $country, $taxRate) {
+	protected static function insertDocument($type, array $fields, array $lines, $tax) {
 
 		$db = KenedoPlatform::getDb();
 		$totals = self::totals($lines);
@@ -3291,7 +4474,8 @@ class ConfigboxSampleDataHelper {
 		$doc->total_tax = $totals['tax'];
 		$doc->total_gross = $totals['net'] + $totals['tax'];
 		$doc->total_discount = 0;
-		$doc->tax_breakdown = json_encode(array(array('jurisdiction' => $country, 'name' => 'VAT', 'rate' => round((float) $taxRate, 2), 'taxable' => round($totals['net'], 4), 'amount' => round($totals['tax'], 4))), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		$doc->tax_breakdown = json_encode(self::taxBreakdown($lines, $tax->country), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		$doc->tax_treatment = $tax->treatment->kind;
 		$doc->source = 'native';
 		// Last changed: the latest thing that happened to it (released, approval asked or decided, paid) -
 		// so a seeded document is not older than its own history.
@@ -3322,9 +4506,10 @@ class ConfigboxSampleDataHelper {
 			$line->unit_price_net = $item['unitNet'];
 			$line->line_total_net = $item['lineNet'];
 			$line->tax_category = ($item['product']['taxclassId'] !== null) ? (string) $item['product']['taxclassId'] : null;
-			$line->tax_status = 'taxable';
+			$line->tax_status = $tax->treatment->exempt ? 'exempt' : 'taxable';
+			$line->taxability_reason = $tax->treatment->kind;
 			$line->taxable_amount = $item['lineNet'];
-			$line->tax_rate = $taxRate;
+			$line->tax_rate = $item['taxRate'];
 			$line->tax_amount = $item['lineTax'];
 			$line->tax_behavior = 'exclusive';
 			$line->configuration_code = self::configurationCode($item);
@@ -3358,9 +4543,9 @@ class ConfigboxSampleDataHelper {
 				$rate->id = null;
 				$rate->{$fk} = $docId;
 				$rate->line_id = (int) $line->id;
-				$rate->jurisdiction = $country;
+				$rate->jurisdiction = $tax->country;
 				$rate->tax_name = 'VAT';
-				$rate->rate = $taxRate;
+				$rate->rate = $item['taxRate'];
 				$rate->taxable_amount = $item['lineNet'];
 				$rate->tax_amount = $item['lineTax'];
 				$db->insertObject('#__cbx_'.$type.'_tax_rate', $rate, 'id');
@@ -3395,7 +4580,9 @@ class ConfigboxSampleDataHelper {
 
 		$db = KenedoPlatform::getDb();
 		$dry = self::$run['dryRun'];
-		$buyers = str_replace('%d', '%', $history['buyerEmail']);
+		// The buyers by their addresses, and any still at the numbered one of before 18 Dec 2026
+		$buyers = array('buyers' => self::historyBuyerEmails($history), 'former' => !empty($history['formerBuyerEmail']) ? str_replace('%d', '%', $history['formerBuyerEmail']) : '-');
+		$whereBuyers = "(`email` IN (:buyers) OR `email` LIKE :former)";
 
 		$counts = array();
 
@@ -3403,7 +4590,7 @@ class ConfigboxSampleDataHelper {
 		$counts['orders'] = (int) $db->loadResult();
 		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_quote` WHERE `quote_number` LIKE :prefix", array('prefix' => $history['numberPrefix'].'%'));
 		$counts['quotes'] = (int) $db->loadResult();
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_party` WHERE `email` LIKE :buyers", array('buyers' => $buyers));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_party` WHERE ".$whereBuyers, $buyers);
 		$counts['buyers'] = (int) $db->loadResult();
 
 		if (!$dry) {
@@ -3411,7 +4598,7 @@ class ConfigboxSampleDataHelper {
 			$db->query();
 			$db->setPreparedQuery("DELETE FROM `#__cbx_quote` WHERE `quote_number` LIKE :prefix", array('prefix' => $history['numberPrefix'].'%'));
 			$db->query();
-			$db->setPreparedQuery("DELETE FROM `#__cbx_party` WHERE `email` LIKE :buyers", array('buyers' => $buyers));
+			$db->setPreparedQuery("DELETE FROM `#__cbx_party` WHERE ".$whereBuyers, $buyers);
 			$db->query();
 		}
 
@@ -3440,6 +4627,21 @@ class ConfigboxSampleDataHelper {
 	}
 
 	/**
+	 * @param array $history
+	 * @return string[] The addresses of the history's buyers, one per place (history > buyers, `email`)
+	 */
+	protected static function historyBuyerEmails(array $history) {
+
+		$emails = array();
+
+		foreach ($history['places'] as $place) {
+			$emails[] = (string) self::historyBuyer($history, $place[2])['email'];
+		}
+
+		return $emails;
+	}
+
+	/**
 	 * Buyers of a history an earlier version wrote - "Demo buyer <city>" at "Demo street 1", postcode
 	 * 00000, no phone - get the definition's company, contact, address and phone: on the buyer, on its
 	 * address and on the addresses frozen into the history's quotes and orders. A value is replaced
@@ -3460,7 +4662,7 @@ class ConfigboxSampleDataHelper {
 
 				$city = $place[2];
 				$buyer = self::historyBuyer($history, $city);
-				$partyId = self::findPartyId(sprintf($history['buyerEmail'], $index + 1));
+				$partyId = self::findPartyId($buyer['email']);
 
 				if (!$partyId) {
 					continue;
@@ -3640,13 +4842,12 @@ class ConfigboxSampleDataHelper {
 		$history = $data['history'];
 		$db = KenedoPlatform::getDb();
 		$dry = self::$run['dryRun'];
-		$taxRate = (float) $data['taxRate'];
 		$expected = self::expectedHistoryOrders($history);
 
 		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_order` WHERE `import_batch_id` = :batch", array('batch' => $history['batch']));
 		$have = (int) $db->loadResult();
 
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_party` WHERE `email` LIKE :buyers", array('buyers' => str_replace('%d', '%', $history['buyerEmail'])));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_party` WHERE `email` IN (:buyers)", array('buyers' => self::historyBuyerEmails($history)));
 		$buyers = (int) $db->loadResult();
 
 		if ($have === $expected && $buyers === count($history['places'])) {
@@ -3705,16 +4906,17 @@ class ConfigboxSampleDataHelper {
 				}
 
 				$buyer = self::historyBuyer($history, $city);
-				$partyId = self::createParty('organization', $buyer['name'], sprintf($history['buyerEmail'], $index + 1), '', '', $authorPartyId);
+				$partyId = self::createParty('organization', $buyer['name'], $buyer['email'], '', '', $authorPartyId);
 
 				$addressId = self::ensureAddress($partyId, array(
-					'recipient' => $buyer['first'].' '.$buyer['last'], 'organization' => $buyer['name'], 'email' => sprintf($history['buyerEmail'], $index + 1),
+					'recipient' => $buyer['first'].' '.$buyer['last'], 'organization' => $buyer['name'], 'email' => $buyer['email'],
 					'street' => $buyer['street'], 'postal' => $buyer['postal'], 'city' => $city, 'country' => $country, 'region' => $region, 'phone' => $buyer['phone'],
 				), '');
 
 				// Somebody who buys directly raised the document themselves.
 				$authorPartyId = $authorPartyId ?: $partyId;
 				$snapshot = self::addressSnapshot($addressId);
+				$tax = self::documentTax($snapshot, $country, $partyId, $data['taxRate']);
 
 				for ($i = 0; $i < $orders; $i++) {
 
@@ -3731,7 +4933,7 @@ class ConfigboxSampleDataHelper {
 					$daysAgo = (($sequence * 37) % 360) + ($recent ? 0 : 365);
 					$created = self::ago($daysAgo * 86400);
 
-					$lines = self::generateLines($products, $target, $sequence, $taxRate);
+					$lines = self::generateLines($products, $target, $sequence, $tax);
 					$number = $history['numberPrefix'].str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
 
 					$base = array(
@@ -3747,7 +4949,7 @@ class ConfigboxSampleDataHelper {
 
 					$orderId = self::insertDocument('order', array_merge($base, array(
 						'order_number' => $number, 'status' => 'confirmed', 'paid' => '1', 'import_batch_id' => $history['batch'], 'created_at' => $created,
-					)), $lines, $country, $taxRate);
+					)), $lines, $tax);
 					$orderCount++;
 
 					// Roughly three quotes for every two orders: every order had one, and some came to nothing.
@@ -3755,7 +4957,7 @@ class ConfigboxSampleDataHelper {
 
 						// The quote that became the order has the order's lines; the one that came to
 						// nothing asked for a little more.
-						$quoteLines = ($n === 0) ? $lines : self::generateLines($products, $target * 1.2, $sequence + 3, $taxRate);
+						$quoteLines = ($n === 0) ? $lines : self::generateLines($products, $target * 1.2, $sequence + 3, $tax);
 						$quoteTime = strtotime($created.' UTC') - ($earlier + 5) * 86400;
 						$quoteCreated = gmdate('Y-m-d H:i:s', $quoteTime);
 
@@ -3767,7 +4969,7 @@ class ConfigboxSampleDataHelper {
 						$quoteId = self::insertDocument('quote', array_merge($base, array(
 							'quote_number' => $number.'-'.($n + 1), 'status' => $status, 'converted_order_id' => ($n === 0) ? $orderId : null,
 							'pricing_mode' => 'auto', 'created_at' => $quoteCreated, 'valid_until' => gmdate('Y-m-d', $quoteTime + 30 * 86400),
-						)), $quoteLines, $country, $taxRate);
+						)), $quoteLines, $tax);
 						$quoteCount++;
 
 						if ($n === 0) {
@@ -3916,11 +5118,10 @@ class ConfigboxSampleDataHelper {
 
 		$db = KenedoPlatform::getDb();
 		$dry = self::$run['dryRun'];
-		$taxRate = (float) $data['taxRate'];
 		$currency = (string) ConfigboxCurrencyHelper::getBaseCurrency()->code;
 		$validity = Commerce2QuoteService::DEFAULT_VALIDITY_DAYS;
 
-		$linesOf = function(array $doc) use ($taxRate) {
+		$linesOf = function(array $doc, $tax) {
 
 			$lines = array();
 
@@ -3933,7 +5134,7 @@ class ConfigboxSampleDataHelper {
 					return null;
 				}
 
-				$lines[] = self::makeLine($product, (int) $line['pick'], (int) $line['quantity'], $taxRate);
+				$lines[] = self::makeLine($product, (int) $line['pick'], (int) $line['quantity'], $tax);
 			}
 
 			return $lines;
@@ -3953,7 +5154,9 @@ class ConfigboxSampleDataHelper {
 			}
 
 			$parties = self::resolveDocumentParties($data, $quote);
-			$lines = $linesOf($quote);
+			$snapshot = $parties ? self::addressSnapshot($parties['addressId']) : null;
+			$tax = $parties ? self::documentTax($snapshot, $parties['country'], $parties['customer'], $data['taxRate']) : null;
+			$lines = $parties ? $linesOf($quote, $tax) : null;
 
 			if ($dry && (!$parties || !$lines)) {
 				self::count('created', 'quote '.$quote['number'].' ('.$quote['status'].')');
@@ -3961,7 +5164,7 @@ class ConfigboxSampleDataHelper {
 			}
 
 			if (!$parties || !$lines) {
-				self::count('skipped', 'quote '.$quote['number'].' - '.(!$lines ? 'a product it names is not in the store' : 'somebody it names is not there'));
+				self::count('skipped', 'quote '.$quote['number'].' - '.($parties ? 'a product it names is not in the store' : 'somebody it names is not there'));
 				continue;
 			}
 
@@ -3972,7 +5175,6 @@ class ConfigboxSampleDataHelper {
 
 			// A few minutes apart, so the lists sort the same way on every site.
 			$created = self::ago($quote['daysAgo'] * 86400 + $number * 420);
-			$snapshot = self::addressSnapshot($parties['addressId']);
 			$pricing = isset($quote['pricing']) ? $quote['pricing'] : 'auto';
 
 			$fields = array(
@@ -4024,7 +5226,7 @@ class ConfigboxSampleDataHelper {
 
 			try {
 
-				$quoteId = self::insertDocument('quote', $fields, $lines, $parties['country'], $taxRate);
+				$quoteId = self::insertDocument('quote', $fields, $lines, $tax);
 
 				if (isset($quote['order'])) {
 
@@ -4045,7 +5247,7 @@ class ConfigboxSampleDataHelper {
 						$orderFields['sales_partner_id'] = $parties['partnerId'];
 					}
 
-					$orderId = self::insertDocument('order', $orderFields, $lines, $parties['country'], $taxRate);
+					$orderId = self::insertDocument('order', $orderFields, $lines, $tax);
 
 					$db->setQuery("UPDATE `#__cbx_quote` SET `converted_order_id` = ".$orderId." WHERE `id` = ".$quoteId);
 					$db->query();
@@ -4074,7 +5276,9 @@ class ConfigboxSampleDataHelper {
 			}
 
 			$parties = self::resolveDocumentParties($data, $order);
-			$lines = $linesOf($order);
+			$snapshot = $parties ? self::addressSnapshot($parties['addressId']) : null;
+			$tax = $parties ? self::documentTax($snapshot, $parties['country'], $parties['customer'], $data['taxRate']) : null;
+			$lines = $parties ? $linesOf($order, $tax) : null;
 
 			if ($dry) {
 				self::count('created', 'order '.$order['number'].' ('.$order['status'].')');
@@ -4082,12 +5286,11 @@ class ConfigboxSampleDataHelper {
 			}
 
 			if (!$parties || !$lines) {
-				self::count('skipped', 'order '.$order['number'].' - '.(!$lines ? 'a product it names is not in the store' : 'somebody it names is not there'));
+				self::count('skipped', 'order '.$order['number'].' - '.($parties ? 'a product it names is not in the store' : 'somebody it names is not there'));
 				continue;
 			}
 
 			$created = self::ago($order['daysAgo'] * 86400 + $number * 420);
-			$snapshot = self::addressSnapshot($parties['addressId']);
 
 			$fields = array(
 				'order_number' => $order['number'], 'author_party_id' => $parties['author'], 'customer_party_id' => $parties['customer'],
@@ -4105,7 +5308,7 @@ class ConfigboxSampleDataHelper {
 			$db->startTransaction();
 
 			try {
-				self::insertDocument('order', $fields, $lines, $parties['country'], $taxRate);
+				self::insertDocument('order', $fields, $lines, $tax);
 				$db->commitTransaction();
 			}
 			catch (Throwable $e) {
@@ -4144,7 +5347,7 @@ class ConfigboxSampleDataHelper {
 	 * day changes nothing. A quote that became an order is won when its order was made.
 	 *
 	 * Per quote of the definition, `deal`: stage (a stage key), status (open | won | lost, default open),
-	 * closeAfter (days after the quote was made: the expected close date), closedAfter (days after it was
+	 * closeAfter (days after the quote was made: the expected close date; four weeks past today at least, or an open deal looks forgotten), closedAfter (days after it was
 	 * made: when it was won or lost), lostReason.
 	 *
 	 * @param array $data
@@ -4269,14 +5472,42 @@ class ConfigboxSampleDataHelper {
 
 			$db->setPreparedQuery("SELECT `id` FROM `".$table."` WHERE `".$column."` = :number LIMIT 1", array('number' => $doc['number']));
 
-			if ((int) $db->loadResult()) {
-				self::count('unchanged', '', $size);
+			$existingId = (int) $db->loadResult();
+
+			if ($existingId) {
+
+				// Made earlier in another language than the one the definition gives it now (its own `language`, its
+				// author's, its customer's country's - as a new one would be made): its item names, questions and
+				// answers are put into that one, only those still exactly as frozen.
+				$parties = self::resolveFrozenParties($data, $doc);
+				$language = '';
+				$changed = 0;
+				if ($parties) {
+					$language = self::documentLanguage(array('language' => !empty($doc['language']) ? (string) $doc['language'] : self::authorLanguage($data, $doc)), $parties);
+					$changed = self::relanguageFrozenDocument($kind, $existingId, $language);
+				}
+
+				if ($changed) {
+					self::count('updated', $kind.' '.$doc['number'].' - '.$changed.' texts in '.$language);
+					self::count('unchanged', '', $size - 1);
+				}
+				else {
+					self::count('unchanged', '', $size);
+				}
+
 				continue;
 			}
 
 			// An order the platform cannot place for the seeder.
 			if ($kind === 'order' && $hostCheckout && !$hook) {
 				self::line('note', '  left out: order '.$doc['number'].' - the shop runs checkout');
+				continue;
+			}
+
+			// An order the definition keeps away from shops that run checkout themselves.
+			$notHere = self::getHostCheckoutSkipReason($doc, $hostCheckout);
+			if ($notHere !== '') {
+				self::line('note', '  left out: order '.$doc['number'].' - '.$notHere);
 				continue;
 			}
 
@@ -4300,6 +5531,9 @@ class ConfigboxSampleDataHelper {
 			// The process cache and the question instances hold the texts of the language they were read in:
 			// forgotten at each switch, or the next document takes the last one's names.
 			$languageBefore = (string) KText::getLanguageTag();
+			if (empty($doc['language'])) {
+				$doc['language'] = self::authorLanguage($data, $doc);
+			}
 			$languageNow = self::documentLanguage($doc, $parties);
 			if ($languageNow !== $languageBefore) {
 				KText::setLanguage($languageNow);
@@ -4329,6 +5563,158 @@ class ConfigboxSampleDataHelper {
 				}
 			}
 		}
+	}
+
+	/**
+	 * The language of the person who raises a document, where the definition gives that person one (`language`
+	 * in a company's `people`): their documents are in their language. A company's document is raised by its
+	 * first person, as in resolveFrozenParties().
+	 *
+	 * @param array $data
+	 * @param array $doc
+	 * @return string A language tag, '' where the person has none
+	 */
+	protected static function authorLanguage(array $data, array $doc) {
+
+		list($byKind, $byKey) = array_pad(explode(':', (string) $doc['by'], 2), 2, '');
+
+		if ($byKind === 'company') {
+			$people = isset($data['companies'][$byKey]['people']) ? $data['companies'][$byKey]['people'] : array();
+			return !empty($people[0]['language']) ? (string) $people[0]['language'] : '';
+		}
+
+		foreach ($byKind === 'person' ? $data['companies'] : array() as $company) {
+			foreach ((array) ($company['people'] ?? array()) as $person) {
+				if ($person['email'] === $byKey) {
+					return !empty($person['language']) ? (string) $person['language'] : '';
+				}
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Puts the texts a document froze - its items' product names, the questions and the answers picked - into another
+	 * language, and those of the order it became (a quote's converted_order_id). A text is replaced only where it is
+	 * still exactly the record's text in another of the store's languages: what the seeder froze. Anything else (a
+	 * value typed into a text box, a text somebody changed, a product whose text is gone) stays. A second run finds
+	 * nothing to do.
+	 *
+	 * @param string $kind     quote | order
+	 * @param int    $id
+	 * @param string $language The tag the texts should be in
+	 * @return int How many texts were (or, on a dry run, would be) replaced
+	 */
+	protected static function relanguageFrozenDocument($kind, $id, $language) {
+
+		$db = KenedoPlatform::getDb();
+		$dry = self::$run['dryRun'];
+		$documents = array(array($kind, (int) $id));
+
+		if ($kind === 'quote') {
+			$db->setPreparedQuery("SELECT IFNULL(`converted_order_id`, 0) FROM `#__cbx_quote` WHERE `id` = :id", array('id' => (int) $id));
+			$orderId = (int) $db->loadResult();
+			if ($orderId) {
+				$documents[] = array('order', $orderId);
+			}
+		}
+
+		// The record's text per language, read once
+		$texts = array();
+		$textsOf = function($type, $key) use ($db, &$texts) {
+			if (!isset($texts[$type][$key])) {
+				$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :key", array('type' => (int) $type, 'key' => (int) $key));
+				$texts[$type][$key] = array();
+				foreach ((array) $db->loadObjectList() as $row) {
+					$texts[$type][$key][(string) $row->language_tag] = (string) $row->text;
+				}
+			}
+			return $texts[$type][$key];
+		};
+
+		// The text in $language for one that is another language's text of the record; null where it is not
+		$translate = function($text, array $byLanguage) use ($language) {
+			$text = (string) $text;
+			if (!isset($byLanguage[$language]) || $byLanguage[$language] === '' || $byLanguage[$language] === $text) {
+				return null;
+			}
+			foreach ($byLanguage as $tag => $other) {
+				if ($tag !== $language && $other === $text) {
+					return $byLanguage[$language];
+				}
+			}
+			return null;
+		};
+
+		$changed = 0;
+
+		foreach ($documents as $document) {
+
+			list($docKind, $docId) = $document;
+			$lineTable = ($docKind === 'quote') ? '#__cbx_quote_line' : '#__cbx_order_line';
+			$configTable = ($docKind === 'quote') ? '#__cbx_quote_line_config' : '#__cbx_order_line_config';
+			$parentColumn = ($docKind === 'quote') ? 'quote_id' : 'order_id';
+
+			$db->setPreparedQuery("SELECT `id`, `product_id`, `product_snapshot` FROM `".$lineTable."` WHERE `".$parentColumn."` = :id", array('id' => $docId));
+
+			foreach ((array) $db->loadObjectList() as $line) {
+
+				$snapshot = json_decode((string) $line->product_snapshot, true);
+
+				if (is_array($snapshot) && isset($snapshot['title'])) {
+					$title = $translate($snapshot['title'], $textsOf(self::STR_PRODUCT_TITLE, (int) $line->product_id));
+					if ($title !== null) {
+						$snapshot['title'] = $title;
+						$changed++;
+						if (!$dry) {
+							$db->setPreparedQuery("UPDATE `".$lineTable."` SET `product_snapshot` = :snapshot WHERE `id` = :id", array('snapshot' => json_encode($snapshot, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'id' => (int) $line->id));
+							$db->query();
+						}
+					}
+				}
+
+				$db->setPreparedQuery("SELECT `id`, `question_id`, `answer_id`, `question_snapshot`, `output_value` FROM `".$configTable."` WHERE `line_id` = :id", array('id' => (int) $line->id));
+
+				foreach ((array) $db->loadObjectList() as $row) {
+
+					$set = array();
+					$question = json_decode((string) $row->question_snapshot, true);
+
+					if (is_array($question) && isset($question['question_title'])) {
+						$title = $translate($question['question_title'], $textsOf(self::STR_QUESTION_TITLE, (int) $row->question_id));
+						if ($title !== null) {
+							$question['question_title'] = $title;
+							$set['question_snapshot'] = json_encode($question, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+						}
+					}
+
+					if ((int) $row->answer_id) {
+						$answer = $translate($row->output_value, $textsOf(self::STR_ANSWER_TITLE, (int) $row->answer_id));
+						if ($answer !== null) {
+							$set['output_value'] = $answer;
+						}
+					}
+
+					if (!$set) {
+						continue;
+					}
+
+					$changed += count($set);
+
+					if (!$dry) {
+						$assignments = array();
+						foreach (array_keys($set) as $column) {
+							$assignments[] = "`".$column."` = :".$column;
+						}
+						$db->setPreparedQuery("UPDATE `".$configTable."` SET ".implode(', ', $assignments)." WHERE `id` = :id", array_merge($set, array('id' => (int) $row->id)));
+						$db->query();
+					}
+				}
+			}
+		}
+
+		return $changed;
 	}
 
 	/**
@@ -4688,10 +6074,17 @@ class ConfigboxSampleDataHelper {
 			}
 			elseif ($hook) {
 				self::updateColumns('#__cbx_quote', $quoteId, array('status' => 'accepted'));
-				$orderId = (int) KenedoPlatform::p()->createHostOrderForSeed($quoteId, (string) $order['status'], !empty($order['paid']), $orderCreated);
+				$why = '';
+				try {
+					$orderId = (int) KenedoPlatform::p()->createHostOrderForSeed($quoteId, (string) $order['status'], !empty($order['paid']), $orderCreated);
+				}
+				catch (Throwable $e) {
+					$orderId = 0;
+					$why = $e->getMessage();
+				}
 				if (!$orderId) {
 					$status = 'accepted';
-					$said[] = 'the shop placed no order';
+					$said[] = 'the shop placed no order'.($why !== '' ? ' ('.$why.')' : '');
 				}
 			}
 			else {
@@ -4714,6 +6107,22 @@ class ConfigboxSampleDataHelper {
 		self::dateLines('quote', $quoteId, $created);
 
 		return $said ? ' - '.implode(', ', $said) : '';
+	}
+
+	/**
+	 * Why an order of the definition is not placed on this platform, or '' when it is. An order entry with
+	 * `notWhereHostChecksOut` (the reason, as a phrase) is left out where the host runs checkout - one the
+	 * host shop cannot take, such as an order in a currency other than its base currency.
+	 *
+	 * @param array $order        The definition's entry
+	 * @param bool  $hostCheckout Whether the host runs checkout (hostOwnsCheckout())
+	 * @return string
+	 */
+	public static function getHostCheckoutSkipReason(array $order, $hostCheckout) {
+		if (!$hostCheckout || empty($order['notWhereHostChecksOut'])) {
+			return '';
+		}
+		return (string) $order['notWhereHostChecksOut'];
 	}
 
 	/**
@@ -4764,10 +6173,16 @@ class ConfigboxSampleDataHelper {
 					'valid_until' => gmdate('Y-m-d', strtotime($created.' UTC') + Commerce2QuoteService::DEFAULT_VALIDITY_DAYS * 86400)));
 			}
 
-			$orderId = (int) KenedoPlatform::p()->createHostOrderForSeed($quoteId, (string) $order['status'], !empty($order['paid']), $created);
+			// The platform says why it placed none by throwing; null alone leaves the reason to its log.
+			try {
+				$orderId = (int) KenedoPlatform::p()->createHostOrderForSeed($quoteId, (string) $order['status'], !empty($order['paid']), $created);
+			}
+			catch (Throwable $e) {
+				throw new Exception('the shop placed no order for it: '.$e->getMessage(), 0, $e);
+			}
 
 			if (!$orderId) {
-				throw new Exception('the shop placed no order for it.');
+				throw new Exception('the shop placed no order for it (the reason is in the platform\'s error log).');
 			}
 
 			self::updateColumns('#__cbx_quote', $quoteId, array('status' => 'converted', 'converted_order_id' => $orderId));
@@ -4886,6 +6301,58 @@ class ConfigboxSampleDataHelper {
 
 			self::count('created', $what);
 		}
+	}
+
+	// ================================================================================================
+	// reviews
+	// ================================================================================================
+
+	/** Product reviews. One that is there keeps its date and whether it is approved. */
+	protected static function seedReviews(array $data) {
+
+		$db = KenedoPlatform::getDb();
+
+		foreach ($data['reviews'] as $review) {
+
+			$productId = self::findProductId($review['product']);
+
+			if (!$productId) {
+				self::count('skipped', 'review by '.$review['name'].': there is no product '.$review['product']);
+				continue;
+			}
+
+			$db->setPreparedQuery("SELECT * FROM `#__configbox_reviews` WHERE `product_id` = :p AND `name` = :n ORDER BY `id` LIMIT 1", array('p' => $productId, 'n' => $review['name']));
+			$row = $db->loadObject();
+
+			$wanted = array('rating' => $review['rating'], 'comment' => $review['comment'], 'language_tag' => $review['language']);
+			$label = 'review of '.$review['product'].' by '.$review['name'];
+
+			if ($row) {
+				$changes = self::diff($row, $wanted);
+				// One from an earlier set takes its place in the order, too
+				if (isset($changes['comment'])) {
+					$changes['date_created'] = self::ago($review['daysAgo'] * 86400);
+				}
+				if (!self::$run['dryRun']) {
+					self::updateColumns('#__configbox_reviews', $row->id, $changes);
+				}
+				self::count($changes ? 'updated' : 'unchanged', $label);
+				continue;
+			}
+
+			if (!self::$run['dryRun']) {
+				$new = (object) $wanted;
+				$new->id = null;
+				$new->name = $review['name'];
+				$new->product_id = $productId;
+				$new->published = '1';
+				$new->date_created = self::ago($review['daysAgo'] * 86400);
+				$db->insertObject('#__configbox_reviews', $new, 'id');
+			}
+
+			self::count('created', $label);
+		}
+
 	}
 
 	// ================================================================================================
@@ -5403,19 +6870,22 @@ class ConfigboxSampleDataHelper {
 			$quotePrefix = !empty($data['documents']) ? $db->getEscaped($data['documents']['quotePrefix']) : '-';
 			$orderPrefix = !empty($data['documents']) ? $db->getEscaped($data['documents']['orderPrefix']) : '-';
 			$historyPrefix = !empty($data['history']) ? $db->getEscaped($data['history']['numberPrefix']) : '';
-			$buyers = !empty($data['history']) ? "'".$db->getEscaped(str_replace('%d', '%', $data['history']['buyerEmail']))."'" : "''";
+			$buyers = !empty($data['history']) ? $in(self::historyBuyerEmails($data['history'])) : "''";
 
 			$counts = array(
 				'customer groups'  => $one("SELECT COUNT(*) FROM `#__configbox_groups` WHERE `title` IN (".$in(array_column($data['groups'], 'title')).")"),
 				'products'         => $one("SELECT COUNT(DISTINCT `sku`) FROM `#__configbox_products` WHERE `sku` IN (".$in(array_column($data['products'], 'sku')).")"),
 				'product lists'    => 0,
+				'product reviews'  => array_sum(array_map(function($review) use ($one, $db) {
+					return $one("SELECT COUNT(*) FROM `#__configbox_reviews` AS r JOIN `#__configbox_products` AS p ON p.`id` = r.`product_id` WHERE p.`sku` = '".$db->getEscaped($review['product'])."' AND r.`name` = '".$db->getEscaped($review['name'])."'");
+				}, $data['reviews'])),
 				'products with a materials list' => $one("SELECT COUNT(DISTINCT p.`sku`) FROM `#__configbox_products` AS p JOIN `#__configbox_bom_items` AS b ON b.`product_id` = p.`id` WHERE p.`sku` IN (".$in(array_column($data['products'], 'sku')).")"),
 				'regional sales managers' => $one("SELECT COUNT(*) FROM `#__cbx_regional_sales_manager` WHERE `email` IN (".$in(array_merge(array_column($data['managers'], 'email'), array_column(array_filter($data['accounts'], function($a) { return isset($a['manages']); }), 'email'))).")"),
 				'sales partners'   => $grouped("SELECT CONCAT(`status`, IF(`may_place_orders` = 1, '', ', may not order')) AS k, COUNT(*) AS n FROM `#__cbx_company` WHERE `company_type` = 'sales_partner' AND `company_name` IN (".$names.") GROUP BY k"),
 				'territories'      => $one("SELECT COUNT(*) FROM `#__cbx_sales_partner_territory` AS t JOIN `#__cbx_company` AS c ON c.`id` = t.`sales_partner_id` WHERE c.`company_name` IN (".$names.")"),
 				'companies that buy for themselves' => $one("SELECT COUNT(*) FROM `#__cbx_company` WHERE `company_type` = 'direct_customer' AND `company_name` IN (".$names.")"),
 				'employees'        => $grouped("SELECT IFNULL(r.`role`, 'sales partner employee') AS k, COUNT(*) AS n FROM `#__cbx_party_relationship` AS r JOIN `#__cbx_party` AS p ON p.`id` = r.`from_party_id` WHERE r.`relation` = 'works_at' AND p.`email` LIKE ".$domain." GROUP BY k"),
-				'partner customers' => $one("SELECT COUNT(*) FROM `#__cbx_party` WHERE `kind` = 'organization' AND `owner_agent_party_id` IS NOT NULL AND `email` LIKE ".$domain." AND `email` NOT LIKE ".$buyers),
+				'partner customers' => $one("SELECT COUNT(*) FROM `#__cbx_party` WHERE `kind` = 'organization' AND `owner_agent_party_id` IS NOT NULL AND `email` LIKE ".$domain." AND `email` NOT IN (".$buyers.")"),
 				'single customers' => $one("SELECT COUNT(*) FROM `#__cbx_party` WHERE `email` IN (".$in(array_column($data['persons'], 'email')).")"),
 				'addresses'        => $one("SELECT COUNT(*) FROM `#__cbx_address` AS a JOIN `#__cbx_party` AS p ON p.`id` = a.`party_id` WHERE p.`email` LIKE ".$domain." OR p.`id` IN (SELECT `party_id` FROM `#__cbx_company` WHERE `company_name` IN (".$names."))"),
 				'account requests waiting' => $one("SELECT COUNT(*) FROM `#__cbx_company_user` AS e JOIN `#__cbx_party` AS p ON p.`id` = e.`party_id` WHERE e.`status` = 'pending' AND p.`email` LIKE ".$domain),
@@ -5436,7 +6906,7 @@ class ConfigboxSampleDataHelper {
 				$counts['generated history'] = array(
 					'orders' => $one("SELECT COUNT(*) FROM `#__cbx_order` WHERE `import_batch_id` = '".$db->getEscaped($data['history']['batch'])."'"),
 					'quotes' => $one("SELECT COUNT(*) FROM `#__cbx_quote` WHERE `quote_number` LIKE '".$historyPrefix."%'"),
-					'buyers' => $one("SELECT COUNT(*) FROM `#__cbx_party` WHERE `email` LIKE ".$buyers),
+					'buyers' => $one("SELECT COUNT(*) FROM `#__cbx_party` WHERE `email` IN (".$buyers.")"),
 				);
 			}
 

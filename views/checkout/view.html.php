@@ -91,14 +91,12 @@ class ConfigboxViewCheckout extends KenedoView {
 	public $backToCartUrl;
 
 	/**
-	 * @var string HTML from the terms and conditions view
-	 * @see ConfigboxViewTerms
+	 * @var string The store's terms and conditions (Store information), HTML as the store wrote them
 	 */
 	public $termsHtml;
 
 	/**
-	 * @var string HTML from the refund policy view
-	 * @see ConfigboxViewRefundpolicy
+	 * @var string The store's refund policy (Store information), HTML as the store wrote it
 	 */
 	public $refundPolicyHtml;
 
@@ -130,6 +128,7 @@ class ConfigboxViewCheckout extends KenedoView {
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/jquery.ui-1.12.1/jquery-ui.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/checkout.css';
 		return $urls;
 	}
@@ -171,6 +170,7 @@ class ConfigboxViewCheckout extends KenedoView {
 		$attributes = array(
 			'data-url-address-view' => KLink::getRoute('index.php?option=com_configbox&view=checkoutaddress&output_mode=view_only', false),
 			'data-url-delivery-view' => KLink::getRoute('index.php?option=com_configbox&view=checkoutdelivery&output_mode=view_only', false),
+			'data-text-choice-failed' => KText::_('A system error occurred. Please try again later.'),
 			'data-url-payment-view' => KLink::getRoute('index.php?option=com_configbox&view=checkoutpayment&output_mode=view_only', false),
 			'data-url-order-view' => KLink::getRoute('index.php?option=com_configbox&view=record&output_mode=view_only', false),
 			'data-url-psp-view' => KLink::getRoute('index.php?option=com_configbox&view=checkoutpspbridge&output_mode=view_only', false),
@@ -224,8 +224,11 @@ class ConfigboxViewCheckout extends KenedoView {
 		// Assign the payment subview HTML
 		$this->paymentHtml = KenedoView::getView('ConfigboxViewCheckoutpayment')->getHtml();
 
-		$this->termsHtml = KenedoView::getView('ConfigboxViewTerms')->getHtml();
-		$this->refundPolicyHtml = KenedoView::getView('ConfigboxViewRefundpolicy')->getHtml();
+		// The store's own texts (Store information), shown in the checkout's dialogs under their titles - not
+		// the terms and refund policy pages, which carry a page heading of their own
+		$shopData = ConfigboxStoreHelper::getStoreRecord();
+		$this->termsHtml = (string) $shopData->tac;
+		$this->refundPolicyHtml = (string) $shopData->refundpolicy;
 
 		
 		// Assign the checkout record subview HTML

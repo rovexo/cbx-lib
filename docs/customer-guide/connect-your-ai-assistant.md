@@ -57,7 +57,7 @@ To connect another one, do the same with the other assistant: each is connected 
 
 Your assistant opens the shop in your browser. You sign in with your account - **the assistant
 never sees your password**. Then a card asks you two things, and you choose **Allow** or
-**Do not allow**:
+**Deny**:
 
 - **Give this agent a name** - one you will recognise, such as *Claude on my laptop* or
   *Purchasing*. It tells your assistants apart in your account, in their activity and on the quotes

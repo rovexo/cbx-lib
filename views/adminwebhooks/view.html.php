@@ -31,10 +31,16 @@ class ConfigboxViewAdminwebhooks extends KenedoView {
 		parent::prepareTemplateVarsList();
 		$this->contentAfterTitle = ConfigboxScheduledJobsHelper::renderNotice(ConfigboxScheduledJobsHelper::JOB_WEBHOOKS_DELIVER);
 
+		// What a delivery looks like: the webhook reference, in a new tab (each event's own section is linked
+		// from the record's event list).
+		$this->contentAfterTitle .= '<p class="form-text cb-webhooks-reference">'.hsc(KText::_('WEBHOOK_REFERENCE_NOTE', 'What each event sends, with examples:'))
+			.' <a class="cb-webhooks-data-shapes" href="'.hsc(ConfigboxWebhookEvents::getReferenceUrl()).'" target="_blank" rel="noopener">'
+			.hsc(KText::_('WEBHOOK_REFERENCE_LINK', 'Data shapes of the webhook events')).'</a></p>';
+
 		// The webhooks customers set up themselves are not in this list: say where they are.
 		$customerHooks = count(ConfigboxCustomerWebhooks::getAll());
 		if ($customerHooks) {
-			$this->contentAfterTitle .= '<p class="form-text cb-webhooks-customer-note">'.hsc(sprintf(KText::_('CWH_ADMIN_STORE_NOTE', 'Your customers and sales partners have %s webhooks of their own.'), $customerHooks))
+			$this->contentAfterTitle .= '<p class="form-text cb-webhooks-customer-note">'.hsc(($customerHooks === 1) ? KText::_('CWH_ADMIN_STORE_NOTE_ONE', 'Your customers and sales partners have 1 webhook of their own.') : sprintf(KText::_('CWH_ADMIN_STORE_NOTE', 'Your customers and sales partners have %s webhooks of their own.'), $customerHooks))
 				.' <a href="'.hsc(KLink::getRoute('index.php?option=com_configbox&controller=admincustomerwebhooks', false)).'">'.KText::_('CWH_ADMIN_TITLE', 'Customer webhooks').'</a></p>';
 		}
 	}

@@ -179,7 +179,7 @@ class ConfigboxModelShopData extends KenedoModel {
 			'name'=>'shopphonesales',
 			'label'=>KText::_('Phone Sales'),
 			'apiDescription'=>'The sales phone number shown to customers.',
-			'type'=>'string',
+			'type'=>'phone', 'countryField' => 'country_id', 'maxLength' => 100,
 			'required'=>0,
 			'positionForm'=>1000,
 		);
@@ -188,7 +188,7 @@ class ConfigboxModelShopData extends KenedoModel {
 			'name'=>'shopphonesupport',
 			'label'=>KText::_('Phone Support'),
 			'apiDescription'=>'The support phone number shown to customers.',
-			'type'=>'string',
+			'type'=>'phone', 'countryField' => 'country_id', 'maxLength' => 100,
 			'required'=>0,
 			'positionForm'=>1100,
 		);
@@ -215,7 +215,7 @@ class ConfigboxModelShopData extends KenedoModel {
 			'name'=>'shopfax',
 			'label'=>KText::_('Fax'),
 			'apiDescription'=>'The fax number, printed on documents when set.',
-			'type'=>'string',
+			'type'=>'phone', 'countryField' => 'country_id', 'maxLength' => 100,
 			'required'=>0,
 			'positionForm'=>1400,
 		);
@@ -367,6 +367,20 @@ class ConfigboxModelShopData extends KenedoModel {
 		}
 
 		return $record;
+	}
+
+	/**
+	 * Stores the record and makes ConfigboxStoreHelper read it again - it keeps the store record for
+	 * the rest of the request.
+	 *
+	 * @param object $data
+	 * @return mixed What KenedoModel::store() returns
+	 * @throws Exception
+	 */
+	function store($data) {
+		$response = parent::store($data);
+		ConfigboxStoreHelper::forgetStoreRecords();
+		return $response;
 	}
 
 	/**

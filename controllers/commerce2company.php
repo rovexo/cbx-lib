@@ -78,7 +78,13 @@ class ConfigboxControllerCommerce2Company extends KenedoController {
 			return false;
 		}
 
-		return (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		try {
+			return (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		}
+		catch (KenedoValidationException $e) {
+			$this->refuse($e->getMessage());
+			return false;
+		}
 	}
 
 	/** Set up the company account, with the signed-in person as its administrator. */

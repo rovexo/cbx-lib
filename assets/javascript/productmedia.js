@@ -5,7 +5,8 @@
  * module adds the behaviour:
  *
  *  - previous / next buttons, the row of small pictures, the keyboard (arrow keys, Home, End while
- *    the focus is inside the slideshow; Escape closes the large view)
+ *    the focus is inside the slideshow). The small pictures are one tab stop (roving tabindex: the
+ *    current one); on one of them the arrow keys move on from THAT picture, the focus along.
  *  - swiping is the browser's own scroll-snap - this module follows where the row came to rest
  *  - the ARIA carousel pattern: only the current slide is exposed (the others are aria-hidden and
  *    inert), the small pictures say which one is current, the live region announces "2 of 5"
@@ -13,12 +14,18 @@
  *    embedded page is unloaded the moment its slide is left
  *  - YouTube and embeds are click-to-load: the other site is not contacted before the visitor
  *    presses play (the still is a copy on this site)
- *  - the large view: the same slideshow, fixed over the page, with the focus kept inside it
+ *  - the large view of a picture: a Bootstrap dialog in the storefront's dialog skin, copied from the
+ *    <template> the view renders (texts translated there). Its arrows and arrow keys move through the
+ *    pictures - the slideshow behind follows, so closing it leaves the visitor on the picture they
+ *    looked at last. The enlarge button only shows on a picture's slide. With several pictures it
+ *    has a row of small ones too (buttons; the current one is aria-current and the row's tab stop,
+ *    and the arrow keys move on from the focused one, the focus along). On opening, the focus goes
+ *    to the close button - not to the dialog itself, which would ring the whole dialog.
  *  - prefers-reduced-motion: no smooth scrolling
  *
  * One instance per [data-cb-gallery] element; initGalleries() is idempotent.
  */
-define(['cbj'], function(cbj) {
+define(['cbj', 'bootstrap', 'configbox/dialogHost'], function(cbj, bootstrap, dialogHost) {
 
 	'use strict';
 
@@ -52,8 +59,7 @@ define(['cbj'], function(cbj) {
 			this.targetIndex = null;
 			this.targetTimer = null;
 			this.scrollFrame = null;
-			this.expanded = false;
-			this.focusBeforeExpand = null;
+			this.dialog = null;
 
 			this.bind();
 			this.updateControls();
@@ -78,8 +84,16 @@ define(['cbj'], function(cbj) {
 			});
 
 			if (this.expandButton) {
-				this.expandButton.addEventListener('click', () => this.setExpanded(!this.expanded));
+				this.expandButton.addEventListener('click', () => this.openDialog());
 			}
+
+			// A click on the picture itself enlarges it too (the button is the keyboard's way).
+			this.slides.forEach((slide) => {
+				const image = slide.querySelector('.cb-gallery-image');
+				if (image && this.expandButton) {
+					image.addEventListener('click', () => this.openDialog());
+				}
+			});
 
 			this.root.querySelectorAll('.cb-gallery-play').forEach((button) => {
 				button.addEventListener('click', () => this.loadEmbed(button.closest('.cb-gallery-embed')));
@@ -223,12 +237,17 @@ define(['cbj'], function(cbj) {
 				else {
 					thumb.removeAttribute('aria-current');
 				}
+				thumb.tabIndex = (i === this.index) ? 0 : -1;
 			});
 
 			this.keepThumbInView(this.thumbs[this.index]);
 
 			if (this.counter) {
 				this.counter.textContent = String(this.index + 1);
+			}
+
+			if (this.expandButton) {
+				this.expandButton.hidden = !this.isImage(this.index);
 			}
 
 			// Not `disabled`: a focused button that becomes disabled drops the focus on the page.
@@ -383,14 +402,8 @@ define(['cbj'], function(cbj) {
 		 */
 		onKeyDown(event) {
 
-			if (event.key === 'Escape' && this.expanded) {
-				event.preventDefault();
-				this.setExpanded(false);
-				return;
-			}
-
-			if (event.key === 'Tab' && this.expanded) {
-				this.trapFocus(event);
+			// The large view takes the arrow keys while it is open (openDialog()).
+			if (this.dialog) {
 				return;
 			}
 
@@ -404,14 +417,18 @@ define(['cbj'], function(cbj) {
 				return;
 			}
 
+			// On a small picture the keys move on from that one, not from the current slide.
+			const fromThumb = !!target?.classList?.contains('cb-gallery-thumb');
+			const from = fromThumb ? parseInt(target.getAttribute('data-index'), 10) : this.index;
+
 			let index = null;
 
 			switch (event.key) {
 				case 'ArrowLeft':
-					index = this.index - 1;
+					index = from - 1;
 					break;
 				case 'ArrowRight':
-					index = this.index + 1;
+					index = from + 1;
 					break;
 				case 'Home':
 					index = 0;
@@ -425,8 +442,6 @@ define(['cbj'], function(cbj) {
 
 			event.preventDefault();
 
-			const fromThumb = target && target.classList && target.classList.contains('cb-gallery-thumb');
-
 			this.go(index);
 
 			// Moving through the small pictures moves the focus along with the selection.
@@ -437,79 +452,188 @@ define(['cbj'], function(cbj) {
 		}
 
 		/**
-		 * Keeps Tab and Shift+Tab inside the large view.
-		 * @param {KeyboardEvent} event
+		 * @param {number} index
+		 * @returns {boolean} Whether that slide is a picture
 		 */
-		trapFocus(event) {
+		isImage(index) {
+			return this.slides[index]?.getAttribute('data-type') === 'image';
+		}
 
-			const focusable = Array.from(this.root.querySelectorAll('button, [href], iframe, video, [tabindex]:not([tabindex="-1"])'))
-				.filter((el) => !el.hidden && !el.closest('[inert]') && el.offsetParent !== null);
+		/**
+		 * Shows the current picture large, in a dialog.
+		 */
+		openDialog() {
 
-			if (!focusable.length) {
+			const template = document.getElementById(this.root.id + '-dialog');
+
+			if (this.dialog || !template || !this.isImage(this.index)) {
 				return;
 			}
 
-			const first = focusable[0];
-			const last = focusable[focusable.length - 1];
+			const host = template.content.firstElementChild.cloneNode(true);
+			const element = host.querySelector('.modal');
+			const opener = document.activeElement;
 
-			if (event.shiftKey && document.activeElement === first) {
-				event.preventDefault();
-				last.focus();
-			}
-			else if (!event.shiftKey && document.activeElement === last) {
-				event.preventDefault();
-				first.focus();
-			}
+			dialogHost.add(host);
+
+			const modal = new bootstrap.Modal(element);
+			this.dialog = { host: host, element: element };
+
+			this.showInDialog(this.index);
+
+			host.querySelector('.cb-gallery-prev')?.addEventListener('click', () => this.stepInDialog(-1));
+			host.querySelector('.cb-gallery-next')?.addEventListener('click', () => this.stepInDialog(1));
+
+			host.querySelectorAll('.cb-gallery-dialog-thumb').forEach((thumb) => {
+				thumb.addEventListener('click', () => {
+					const index = parseInt(thumb.getAttribute('data-index'), 10);
+					this.go(index);
+					this.showInDialog(index);
+				});
+			});
+
+			// The keys on the document, not the dialog: until Bootstrap's fade-in has moved the focus into
+			// the dialog, an arrow key would reach the slideshow behind it instead (onKeyDown steps aside
+			// while the dialog is open), and Escape would get lost - Bootstrap only hears it in the dialog,
+			// and not at all while the dialog is still fading in. Escape pressed then closes it once it is in.
+			let isShown = false;
+			let closeWhenShown = false;
+
+			const onKey = (event) => {
+				if (event.altKey || event.ctrlKey || event.metaKey) {
+					return;
+				}
+				if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+					event.preventDefault();
+					// On a small picture the keys move on from that one, not from the picture shown.
+					const thumb = document.activeElement?.closest('.cb-gallery-dialog-thumb');
+					const onThumb = !!thumb && host.contains(thumb);
+					const from = onThumb ? parseInt(thumb.getAttribute('data-index'), 10) : this.index;
+					// At the end of the row the focused picture itself is shown (as the slideshow does).
+					if (!this.stepInDialog(event.key === 'ArrowLeft' ? -1 : 1, from) && onThumb) {
+						this.go(from);
+						this.showInDialog(from);
+					}
+					// Moving through the small pictures moves the focus along with the selection.
+					if (onThumb) {
+						host.querySelector('.cb-gallery-dialog-thumb[aria-current="true"]')?.focus();
+					}
+				}
+				else if (event.key === 'Escape' && !isShown) {
+					closeWhenShown = true;
+				}
+				else if (event.key === 'Escape' && !element.contains(document.activeElement)) {
+					modal.hide();
+				}
+			};
+
+			document.addEventListener('keydown', onKey);
+
+			// Bootstrap's events are native ones with dots in their names - not for jQuery.
+			element.addEventListener('shown.bs.modal', () => {
+				isShown = true;
+				// Bootstrap has just focused the dialog element itself; the close button is where the
+				// keyboard starts (the arrow keys work anywhere in the dialog).
+				host.querySelector('[data-bs-dismiss="modal"]')?.focus();
+				// Before the dialog was shown its row of small pictures had no size to scroll in.
+				host.querySelector('.cb-gallery-dialog-thumb[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+				if (closeWhenShown) {
+					modal.hide();
+				}
+			});
+
+			element.addEventListener('hidden.bs.modal', () => {
+				document.removeEventListener('keydown', onKey);
+				modal.dispose();
+				host.remove();
+				this.dialog = null;
+				const back = (opener && document.contains(opener) && !opener.hidden) ? opener : this.expandButton;
+				back?.focus();
+			});
+
+			modal.show();
 
 		}
 
 		/**
-		 * Opens or closes the large view.
-		 * @param {boolean} expanded
+		 * Moves the dialog to the next picture in a direction; the slideshow behind follows.
+		 * @param {number} direction -1 or 1
+		 * @param {number} from The slide to move on from - the current one, or a focused small picture's
+		 * @returns {boolean} Whether there was a picture in that direction
 		 */
-		setExpanded(expanded) {
+		stepInDialog(direction, from = this.index) {
 
-			if (expanded === this.expanded) {
+			for (let i = from + direction; i >= 0 && i < this.count; i += direction) {
+				if (this.isImage(i)) {
+					this.go(i);
+					this.showInDialog(i);
+					return true;
+				}
+			}
+
+			return false;
+
+		}
+
+		/**
+		 * Puts a slide's picture, caption and place into the open dialog.
+		 * @param {number} index
+		 */
+		showInDialog(index) {
+
+			if (!this.dialog) {
 				return;
 			}
 
-			this.expanded = expanded;
+			const slide = this.slides[index];
+			const source = slide.querySelector('.cb-gallery-image');
+			const caption = slide.querySelector('.cb-gallery-caption');
+			const host = this.dialog.host;
+			const image = host.querySelector('.cb-gallery-dialog-image');
+			const pictures = this.slides.filter((s, i) => this.isImage(i));
+			const position = pictures.indexOf(slide);
 
-			if (expanded) {
-				this.focusBeforeExpand = document.activeElement;
-				this.root.classList.add('is-expanded');
-				this.root.setAttribute('role', 'dialog');
-				this.root.setAttribute('aria-modal', 'true');
-				document.documentElement.classList.add('cb-gallery-open');
-			}
-			else {
-				this.root.classList.remove('is-expanded');
-				this.root.removeAttribute('role');
-				this.root.removeAttribute('aria-modal');
-				document.documentElement.classList.remove('cb-gallery-open');
-			}
-
-			if (this.expandButton) {
-				const label = this.expandButton.getAttribute(expanded ? 'data-label-close' : 'data-label-open');
-				this.expandButton.setAttribute('aria-label', label);
-				this.expandButton.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-			}
-
-			// The row changed width: put it back on the current slide, without a visible slide-by.
-			this.snapTo(this.index);
-			window.requestAnimationFrame(() => {
-				this.snapTo(this.index);
-				this.keepThumbInView(this.thumbs[this.index]);
-			});
-
-			if (expanded) {
-				if (this.expandButton) {
-					this.expandButton.focus();
+			// The stage keeps its size; a picture that is still loading shows the spinner behind it. Once
+			// it is in, its shape sizes its box (productmedia.css: as large as the stage allows).
+			const loaded = () => {
+				if (image.naturalWidth && image.naturalHeight) {
+					image.style.setProperty('--cb-gallery-dialog-picture-ratio', String(image.naturalWidth / image.naturalHeight));
 				}
+				image.classList.remove('is-loading');
+			};
+
+			image.classList.add('is-loading');
+			image.addEventListener('load', loaded, { once: true });
+			image.setAttribute('alt', source.getAttribute('alt') || '');
+			image.setAttribute('src', source.currentSrc || source.getAttribute('src'));
+
+			if (image.complete) {
+				loaded();
 			}
-			else if (this.focusBeforeExpand && typeof this.focusBeforeExpand.focus === 'function') {
-				this.focusBeforeExpand.focus();
+
+			const captionText = caption ? caption.textContent.trim() : '';
+			const dialogCaption = host.querySelector('.cb-gallery-dialog-caption');
+			if (dialogCaption) {
+				dialogCaption.textContent = captionText;
+				dialogCaption.hidden = (captionText === '');
 			}
+
+			host.querySelectorAll('.cb-gallery-dialog-thumb').forEach((thumb) => {
+				if (parseInt(thumb.getAttribute('data-index'), 10) === index) {
+					thumb.setAttribute('aria-current', 'true');
+					thumb.tabIndex = 0;
+					thumb.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+				}
+				else {
+					thumb.removeAttribute('aria-current');
+					thumb.tabIndex = -1;
+				}
+			});
+			host.querySelector('.cb-gallery-dialog-counter').textContent = (pictures.length > 1) ? (position + 1) + ' / ' + pictures.length : '';
+
+			// Not `disabled`: a focused button that becomes disabled drops the focus on the page.
+			host.querySelector('.cb-gallery-prev')?.setAttribute('aria-disabled', position === 0 ? 'true' : 'false');
+			host.querySelector('.cb-gallery-next')?.setAttribute('aria-disabled', position === pictures.length - 1 ? 'true' : 'false');
 
 		}
 

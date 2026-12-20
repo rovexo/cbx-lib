@@ -114,7 +114,13 @@ that account, leaves its password alone and tells the person to sign in with the
 
 ## 5. The password rules
 
-`ConfigboxPasswordRules` is the one validator:
+`ConfigboxPasswordRules` is the one validator, for the welcome page and for every other form that sets a
+password (registration, company account request, sales partner application, security page, change with a code by
+e-mail). Forms with one message per field use `getProblem()` and print `getHint()` at the field. Where the host
+owns its customers' passwords (`hostSetsPassword()`, Magento), those two answer with the host's rule instead.
+Signing in is never checked against the rules, so an older, shorter password keeps working.
+
+The rules:
 
 - at least 10 characters, at most 128,
 - at least one letter and one digit,

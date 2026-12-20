@@ -997,7 +997,6 @@ class ConfigboxChatVendorRelayHelper {
 		$status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
 		$curlError = curl_error($handle);
 
-		curl_close($handle);
 
 		$retryAfter = null;
 		if (isset($headers['retry-after'])) {

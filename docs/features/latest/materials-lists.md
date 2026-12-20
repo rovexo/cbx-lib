@@ -61,7 +61,6 @@ floor.
 - [The materials check](../../admin-guide/materials/img/check.jpeg) — dark version too
 - [An order's materials](../../admin-guide/materials/img/order-materials.jpeg) — dark version too
 - [The parts catalogue](../../admin-guide/materials/img/parts-list.jpeg) — dark version too
-- Visual wanted: the production sheet PDF.
 
 ---
 

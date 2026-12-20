@@ -304,8 +304,10 @@ class ConfigboxCountryHelper {
 
 	/**
 	 * The last line of a printed address: the state or province and the country by name. Commerce
-	 * addresses carry ISO codes (`DE-BY`, `DE`); a code the store's geography does not know is shown
-	 * as it is rather than dropped.
+	 * addresses carry ISO codes (`DE-BY`, `DE`). A state the store's geography names is printed by its
+	 * name; a subdivision code it does not know (`FR-33`) is left out - a code means nothing on an
+	 * envelope. An unknown country code is still printed as it is. The country is named in the reader's
+	 * language.
 	 *
 	 * @param string $countryCode     ISO 3166-1 alpha-2
 	 * @param string $subdivisionCode ISO 3166-2, or empty
@@ -320,29 +322,40 @@ class ConfigboxCountryHelper {
 
 		if ($subdivisionCode !== '') {
 			$db->setQuery("SELECT `name` FROM `#__configbox_states` WHERE `iso_code` = '".$db->getEscaped($subdivisionCode)."' LIMIT 1");
-			$name = $db->loadResult();
-			$parts[] = ($name) ? $name : $subdivisionCode;
+			$name = trim((string) $db->loadResult());
+			if ($name !== '') {
+				$parts[] = $name;
+			}
 		}
 
 		if ($countryCode !== '') {
 			$db->setQuery("SELECT `country_name` FROM `#__configbox_countries` WHERE `country_2_code` = '".$db->getEscaped($countryCode)."' LIMIT 1");
 			$name = $db->loadResult();
-			$parts[] = ($name) ? $name : $countryCode;
+			$parts[] = self::getLocalizedName($countryCode, ($name) ? $name : $countryCode);
 		}
 
 		return implode(', ', $parts);
 
 	}
 
+	/**
+	 * A country's name by the store's record id, in the language of the page, mail or document it is
+	 * printed on (see getLocalizedName()). For display only - never store it or compare with it.
+	 *
+	 * @param int $id
+	 * @return string '' for no or an unknown country
+	 */
 	static function getCountryName($id) {
 
 		if (!$id) return '';
 
-		$query = "SELECT `country_name` FROM `#__configbox_countries` WHERE `id` = ".(int)$id;
+		$query = "SELECT `country_name`, `country_2_code` FROM `#__configbox_countries` WHERE `id` = ".(int)$id;
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery($query);
-		return $db->loadResult();
+		$country = $db->loadObject();
+
+		return $country ? self::getLocalizedName($country->country_2_code, $country->country_name) : '';
 
 	}
 
@@ -620,23 +633,23 @@ class ConfigboxCountryHelper {
 
 	}
 
-	static function createStateSelect($name, $selectedId = 0, $countryId = 0, $nulloptionlabel = NULL, $countySelectId = NULL, $selectClasses = NULL) {
+	static function createStateSelect($name, $selectedId = 0, $countryId = 0, $nulloptionlabel = NULL, $countySelectId = NULL, $selectClasses = NULL, $attributes = array()) {
 
 		$options = self::getStateSelectOptions($countryId);
 
 		if ($countySelectId) {
 			$selectClass = 'updates-counties chosen-dropdown';
-			$attributes = array('data-county-select-id' => $countySelectId);
+			$attributes['data-county-select-id'] = $countySelectId;
 		}
 		else {
 			$selectClass = 'chosen-dropdown';
-			$attributes = array();
 		}
 
 		// The cascade rebuild (customerform.js resetOptions) keeps a "please choose" option and
 		// reads its label from here - the initial markup's own placeholder may say something else
 		// ("Select a country first") that would be wrong once a country IS chosen.
 		$attributes['data-placeholder'] = KText::_('Select a state');
+		$attributes['data-placeholder-without-parent'] = KText::_('Select a country first');
 
 		if ($selectClasses) {
 			$selectClass .= ' '.$selectClasses;
@@ -648,7 +661,7 @@ class ConfigboxCountryHelper {
 	}
 
 
-	static function createCountySelect($name, $selected, $stateId, $nulloptionlabel = NULL, $citySelectId = NULL, $selectClasses = NULL) {
+	static function createCountySelect($name, $selected, $stateId, $nulloptionlabel = NULL, $citySelectId = NULL, $selectClasses = NULL, $attributes = array()) {
 
 		$options = array();
 
@@ -663,11 +676,10 @@ class ConfigboxCountryHelper {
 
 		if ($citySelectId) {
 			$selectClass = 'updates-cities chosen-dropdown';
-			$attributes = array('data-city-select-id' => $citySelectId);
+			$attributes['data-city-select-id'] = $citySelectId;
 		}
 		else {
 			$selectClass = 'chosen-dropdown';
-			$attributes = array();
 		}
 
 		// See createStateSelect - the cascade rebuild reads its placeholder label from here.
@@ -701,17 +713,19 @@ class ConfigboxCountryHelper {
 		return $input;
 	}
 
-	static function getCitySelect($name, $selected, $countyId, $nullOptionLabel = NULL, $selectClasses = NULL) {
+	static function getCitySelect($name, $selected, $countyId, $nullOptionLabel = NULL, $selectClasses = NULL, $attributes = array()) {
 
 		$selectClass = 'chosen-dropdown'.($selectClasses ? ' '.$selectClasses : '');
 
 		// See createStateSelect - the cascade rebuild (customerform.js resetOptions) reads its
 		// "please choose" label from here once a county is chosen.
-		$placeholder = $nullOptionLabel ? array('data-placeholder' => $nullOptionLabel) : array();
+		if ($nullOptionLabel) {
+			$attributes['data-placeholder'] = $nullOptionLabel;
+		}
 
 		if (!$countyId) {
 			$options = array(KText::_('Select county first'));
-			$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $selectClass, NULL, $placeholder);
+			$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $selectClass, NULL, $attributes);
 			return $selectBox;
 		}
 
@@ -726,7 +740,7 @@ class ConfigboxCountryHelper {
 			$options[$city['id']] = $city['city_name'];
 		}
 
-		$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $selectClass, NULL, $placeholder);
+		$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $selectClass, NULL, $attributes);
 
 		return $selectBox;
 
@@ -784,6 +798,31 @@ class ConfigboxCountryHelper {
 
 		return $options;
 
+	}
+
+	/**
+	 * The states or provinces a Commerce address can name, per country: the published states that carry an
+	 * ISO 3166-2 code - the code is what a Commerce address stores (`subdivision_code`, e.g. `US-CA`). A
+	 * country without such states has no entry, and its address form asks for no state.
+	 *
+	 * @return array[] country_2_code => list of [iso_code, name], in the store's order
+	 */
+	static function getSubdivisionLists() {
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("
+			SELECT c.`country_2_code`, s.`iso_code`, s.`name`
+			FROM `#__configbox_states` AS s
+			INNER JOIN `#__configbox_countries` AS c ON c.`id` = s.`country_id`
+			WHERE s.`published` = '1' AND s.`iso_code` <> ''
+			ORDER BY c.`country_2_code`, s.`ordering`, s.`name`");
+
+		$lists = array();
+		foreach ((array) $db->loadObjectList() as $row) {
+			$lists[$row->country_2_code][] = array($row->iso_code, $row->name);
+		}
+
+		return $lists;
 	}
 
 	static function getStateList($countryId) {

@@ -18,7 +18,8 @@ and script a custom property type without touching any controller, view, or quer
 > reach for a new class to do.
 
 All paths below are relative to the component root `docroot/components/com_configbox/` unless stated
-otherwise. Source references are point-in-time (component **3.4.1**) — verify against the code.
+otherwise. File and line references can move between versions:
+check them against the code of your installation.
 
 ---
 
@@ -446,6 +447,37 @@ the base `getDataFromRequest()` — only use them for trusted admin-only fields)
 | `platforms` | array of platform names the property APPLIES on (`joomla`, `wordpress`, `magento2`, `standalone`); absent = all. The property still exists everywhere — stored, readable, writable, one schema for every host. What this changes is presentation: elsewhere it is hidden in the form (`isVisible()` false, same as `invisible`) and can never be required (`isRequired()` false, so `platforms` overrides `required`). Emitted as `x-configbox-platforms` and stated in the field's description. |
 | `platformDefaults` | map of platform name → the value a NEW record starts with there, e.g. `array('magento2' => 0)`, overriding `default` on that host only. The column, its DB-level default and every existing row stay identical everywhere. Use it with `platforms` when a field is hidden on a host AND has to start at a different value there. Emitted as `x-configbox-platform-defaults`. |
 | `deprecated` | `true` marks the field deprecated in the schema (native keyword) and the record stub. |
+
+### Retired choices and hidden fields - showing them again
+
+Core sometimes stops offering something without deleting it: a dropdown value moves to `retiredChoices`
+(not offered, but kept and shown on the records that have it) and its fields get `'invisible' => true`
+(rendered hidden and still posted, so their values survive a save). A store that still uses such a
+feature re-declares the core definitions in its `model_property_customization/` file, changing only those
+keys - starting from the core definition keeps labels, positions and conditions following core:
+
+```php
+// data/customization/model_property_customization/products.php
+function customPropertyDefinitionsProducts() {
+
+	$core = KenedoModel::getModel('ConfigboxModelProducts')->getPropertyDefinitions();
+
+	// Offer a retired choice again
+	$type = $core['visualization_type'];
+	$type['items'] = $type['items'] + $type['retiredChoices'];
+	unset($type['retiredChoices']);
+
+	return array(
+		'visualization_type' => $type,
+	);
+}
+```
+
+A field hidden with `'invisible' => true` comes back the same way, by unsetting `invisible` on its copied
+definition. A custom definition replaces the core one of the same name whole, which is why the example
+copies it first. (Core retires nothing at the moment: ShapeDiver went this way in December 2026 and was
+then removed altogether. The mechanism is pinned by `tests/specs/backend/shapediver-removed.spec.ts`
+(ADM-SD-02), whose fixture declares a retired choice of its own.)
 
 ---
 

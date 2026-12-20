@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/webhook.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/webhook.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one webhook record. `required` applies to creation; an update may send any subset.",
@@ -161,10 +161,10 @@
         "entity": "webhook",
         "kind": "write",
         "notWritable": {
-            "deliveries": "childentries — assembles no value at all - child rows are stored through their own entity"
+            "deliveries": "childentries — is a list of records of their own; store them through their own entity"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/webhook.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/webhook.json",
         "readOnly": [
             "id"
         ]

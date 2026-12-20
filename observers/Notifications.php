@@ -24,6 +24,8 @@ class ObserverNotifications {
 
 		// Get the order record for the order ID
 		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
+		// Read anew: one loaded earlier in this request has the status before
+		$orderModel->unsetOrderRecord($orderId);
 		$orderRecord = $orderModel->getOrderRecord($orderId);
 
 		// Check if orderRecord actually exists
@@ -31,6 +33,13 @@ class ObserverNotifications {
 			KLog::log('Set status was called for a non existent order record. Order ID passed was: '.var_export($orderId,true).', getOrderRecord response was '.var_export($orderRecord,true),'error');
 			return false;
 		}
+
+		// The mail is about the new status. ObserverOrders, which writes it, runs after this observer (they run in
+		// the order of their file names), so the record read here still has the old one - and what the customer may
+		// see (prices once a quotation is sent) follows the status. A copy: the model keeps the record it read for the
+		// observers after this one.
+		$orderRecord = clone $orderRecord;
+		$orderRecord->status = (int) $status;
 
 		// Get the appropriate notifications directly from DB for easier handling and better performance
 		$db = KenedoPlatform::getDb();
@@ -115,6 +124,8 @@ class ObserverNotifications {
 
 					$orderModel->unsetOrderRecord($orderId);
 					$orderRecord = $orderModel->getOrderRecord($orderId);
+					$orderRecord = clone $orderRecord; // see above
+					$orderRecord->status = (int) $status;
 
 				}
 

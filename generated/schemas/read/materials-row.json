@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/materials-row.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/materials-row.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one materials-row record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -64,7 +64,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "column_question_id_display_value": {
@@ -115,7 +115,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "cut_length_calculation_id_display_value": {
@@ -166,7 +166,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "cut_pieces_calculation_id_display_value": {
@@ -238,7 +238,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "cut_width_calculation_id_display_value": {
@@ -265,7 +265,7 @@
             "x-configbox-references": {
                 "entity": "materials-group",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/materials-group.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-group.json"
             }
         },
         "group_id_display_value": {
@@ -384,7 +384,7 @@
             "x-configbox-references": {
                 "entity": "materials-kit",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/materials-kit.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-kit.json"
             }
         },
         "kit_id_display_value": {
@@ -456,7 +456,7 @@
             "x-configbox-references": {
                 "entity": "part",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/part.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/part.json"
             }
         },
         "part_id_display_value": {
@@ -560,7 +560,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         },
         "product_id_display_value": {
@@ -629,7 +629,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "quantity_calculation_id_display_value": {
@@ -676,7 +676,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "row_question_id_display_value": {

@@ -43,12 +43,14 @@ class Commerce2ProviderBanktransfer extends Commerce2PaymentProviderBase {
 		};
 
 		$add('COMMERCE2_PAYMENT_BANK_HOLDER', $s->get('account_holder', ''));
-		$add('COMMERCE2_PAYMENT_BANK_IBAN', $s->get('iban', ''));
+		// In groups of four, as people read it (new orders: the details are kept with the order as they were)
+		$add('COMMERCE2_PAYMENT_BANK_IBAN', ConfigboxPaymentUrls::formatIban($s->get('iban', '')));
 		$add('COMMERCE2_PAYMENT_BANK_BIC', $s->get('bic', ''));
 		$add('COMMERCE2_PAYMENT_BANK_NAME', $s->get('bank_name', ''));
 		// The order number is the payment reference — critical for reconciliation.
 		$add('COMMERCE2_PAYMENT_BANK_REFERENCE', $ctx->orderNumber);
-		$add('COMMERCE2_LABEL_TOTAL_GROSS', cbprice($ctx->amount));
+		// In the order's currency, not the visitor's
+		$add('COMMERCE2_LABEL_TOTAL_GROSS', cbdocprice($ctx->amount, (string) $ctx->currency));
 
 		$html = '<div class="commerce2-bank-details">';
 		$freeText = trim((string) $s->get('instructions', ''));

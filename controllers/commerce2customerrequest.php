@@ -43,7 +43,7 @@ class ConfigboxControllerCommerce2customerrequest extends ConfigboxControllerCom
 
 		if (KenedoPlatform::p()->isLoggedIn()) {
 
-			$partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+			$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 			$state = ConfigboxCommerce2CustomerArea::getStateForParty($partyId);
 
 			// Nothing left to ask for: the person belongs to a company, or sets one up themselves.

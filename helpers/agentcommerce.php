@@ -1125,7 +1125,8 @@ class ConfigboxAgentCommerce {
 		$result = Commerce2PaymentService::chargeDelegated($handler['providerRow'], $order, $credential, array(
 			'returnUrl'  => ConfigboxStorefrontCommerceHelper::paymentReturnUrl((int) $order->id),
 			'webhookUrl' => ConfigboxStorefrontCommerceHelper::paymentWebhookUrl(),
-			'cancelUrl'  => self::documentUrl('order', (int) $order->id, (int) $session->party_id),
+			// The payment's cancel task: the ledger records the cancel, the customer lands on the order
+			'cancelUrl'  => ConfigboxStorefrontCommerceHelper::absoluteUrl(ConfigboxCommerce2Provisional::cancelLink($order)),
 		));
 
 		$outcome = $result['outcome'];
@@ -1269,6 +1270,8 @@ class ConfigboxAgentCommerce {
 			'postal_code'    => isset($address['postalCode']) ? (string) $address['postalCode'] : null,
 			'city'           => isset($address['city']) ? (string) $address['city'] : '',
 			'country_code'   => isset($address['country']) ? strtoupper((string) $address['country']) : '',
+			// A carrier (and a host's address check) wants a number to call
+			'phone'          => self::addressPhone($session),
 			'label'          => 'Agent checkout '.substr((string) $session->public_id, -6),
 		), function ($v) { return $v !== null && $v !== ''; }));
 
@@ -1283,12 +1286,11 @@ class ConfigboxAgentCommerce {
 			$id = (int) $saved['address']['id'];
 		}
 
-		// What the tool has no field for and a carrier (and a host's address check) wants: the buyer's
-		// phone number, and the state where the agent sent its code. Only what it sent.
-		$extras = array_filter(array('phone' => self::addressPhone($session), 'subdivision_code' => self::addressSubdivision($address)), 'strlen');
-		foreach ($id ? $extras : array() as $column => $value) {
+		// What the tool has no field for: the state, where the agent sent its code.
+		$subdivision = self::addressSubdivision($address);
+		if ($id && $subdivision !== '') {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__cbx_address` SET `".$column."` = ? WHERE `id` = ?", array($value, $id));
+			$db->setPreparedQuery("UPDATE `#__cbx_address` SET `subdivision_code` = ? WHERE `id` = ?", array($subdivision, $id));
 			$db->query();
 		}
 
@@ -1526,6 +1528,11 @@ class ConfigboxAgentCommerce {
 		$defaultBilling = self::partyDefault($session, 'default_billing_address_id');
 		$hasAgentAddress = ($agentAddressId || $agentAddress);
 
+		// Nothing sent: the addresses the quote will get, which may be the company's
+		if (!$hasAgentAddress) {
+			list($defaultBilling, $defaultShipping) = Commerce2FreezeService::defaultAddressIds((int) $session->party_id);
+		}
+
 		$doc = new stdClass();
 		$doc->customer_party_id = (int) $session->party_id;
 		$doc->shipping_address_snapshot = $agentAddress ? json_encode($agentAddress)
@@ -1556,10 +1563,9 @@ class ConfigboxAgentCommerce {
 			return true;
 		}
 
-		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT COALESCE(`default_shipping_address_id`, `default_billing_address_id`) FROM `#__cbx_party` WHERE `id` = ?", array((int) $session->party_id));
+		list(, $shippingId) = Commerce2FreezeService::defaultAddressIds((int) $session->party_id);
 
-		return ((int) $db->loadResult() > 0);
+		return ($shippingId > 0);
 	}
 
 	/** The answers of a configuration as name/value pairs, for the line's attributes. */

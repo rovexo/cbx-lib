@@ -45,7 +45,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $shopdesc_en_US        derived; en-US text of `shopdesc`
  * @property string  $shopemailsales        Email Sales — The sales e-mail address: shown to customers and used as the sender of the store's e-mails. [varchar(255) NOT NULL]
  * @property string  $shopemailsupport      Email Support — The support e-mail address shown to customers. [varchar(255) NOT NULL]
- * @property string  $shopfax               Fax — The fax number, printed on documents when set. [varchar(255) NOT NULL]
+ * @property string  $shopfax               Fax — The fax number, printed on documents when set. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. [varchar(255) NOT NULL]
  * @property string  $shopiban              IBAN — The IBAN of the store's bank account, printed on invoices. [varchar(255) NOT NULL]
  * @property ?string $shoplegalvenue        Legal Venue — The place of jurisdiction, printed in the legal notice of documents. [varchar(255) NULL]
  * @property string  $shoplogo              Logo — The store's logo image, used on documents and e-mails. The file name; `shoplogo_href` is its URL. [varchar(255) NOT NULL]
@@ -53,8 +53,8 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $shoplogo_path         derived; filesystem path of `shoplogo`, '' when unset
  * @property string  $shopname              Shop Name — The shop name appears in various places like invoices, email and PDF footers, sender name of emails etc. [varchar(255) NOT NULL; form-required]
  * @property ?string $shopowner             Company Owner — The name of the person who owns or represents the company, as printed in the legal notice of documents. [varchar(255) NULL]
- * @property string  $shopphonesales        Phone Sales — The sales phone number shown to customers. [varchar(255) NOT NULL]
- * @property string  $shopphonesupport      Phone Support — The support phone number shown to customers. [varchar(255) NOT NULL]
+ * @property string  $shopphonesales        Phone Sales — The sales phone number shown to customers. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. [varchar(255) NOT NULL]
+ * @property string  $shopphonesupport      Phone Support — The support phone number shown to customers. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. [varchar(255) NOT NULL]
  * @property string  $shopuid               VAT IN — The store's VAT identification number, printed on invoices. [varchar(255) NOT NULL]
  * @property ?string $shopwebsite           Shop Website — The URL will be displayed in email and PDF footers. The scheme (http or https) is optional. [varchar(255) NULL]
  * @property string  $shopzipcode           ZIP Code — Postal code of the store's address. [varchar(255) NOT NULL]

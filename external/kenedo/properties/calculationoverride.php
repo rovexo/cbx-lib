@@ -145,7 +145,7 @@ class KenedoPropertyCalculationOverride extends KenedoProperty {
 	protected function getOverrideLabel() {
 
 		$propName = $this->getPropertyDefinition('overridePropertyName');
-		$props = $this->model->getPropertyDefinitions();
+		$props = $this->model->getEffectivePropertyDefinitions();
 		if (!empty($props[$propName]['label'])) {
 			return $props[$propName]['label'];
 		}
@@ -176,7 +176,7 @@ class KenedoPropertyCalculationOverride extends KenedoProperty {
 		$options = array();
 
 		$propName = $this->getPropertyDefinition('overridePropertyName');
-		$props = $this->model->getPropertyDefinitions();
+		$props = $this->model->getEffectivePropertyDefinitions();
 		if (!empty($props[$propName]['defaultlabel'])) {
 			$options[0] = $props[$propName]['defaultlabel'];
 		}

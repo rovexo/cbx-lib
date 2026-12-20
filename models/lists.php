@@ -63,6 +63,24 @@ class ConfigboxModelLists extends KenedoModel {
 			'apiDescription'=>'The product list\'s name, shown as the heading of its storefront page.',
 		);
 
+		// Not on Magento, which shows the shop's own lists
+		$propDefs['label'] = array(
+			'name'=>'label',
+			'platforms'=>array('joomla', 'standalone', 'wordpress'),
+			'label'=>KText::_('LABEL_SEF_SEGMENT'),
+			'tooltip'=>KText::_('TOOLTIP_URL_SEGMENT_LIST'),
+			'type'=>'translatable',
+			'langType'=>ConfigboxUrlSegmentHelper::TYPE_LIST,
+			'required'=>0,
+			'positionForm'=>25000,
+			'apiTitle'=>'URL segment',
+			'apiDescription'=>'The list\'s slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one.',
+		);
+
+		if (KenedoPlatform::getName() == 'wordpress') {
+			$propDefs['label']['label'] = KText::_('WORDPRESS_LABEL_SEF_SEGMENT_PRODUCT');
+		}
+
 		$propDefs['layoutname'] = array(
 			'name'=>'layoutname',
 			'label'=>KText::_('Template'),
@@ -95,6 +113,19 @@ class ConfigboxModelLists extends KenedoModel {
 			'positionList'=>40000,
 			'canSortBy'=>true,
 			'positionForm'=>40000,
+		);
+
+		// The lists' own order. A store can show the category chips of a product list in it (Settings >
+		// Storefront pages, "Order of the category chips"); by default they go by title.
+		$propDefs['ordering'] = array(
+			'name'=>'ordering', 'dataType' => 'int',
+			'label'=>KText::_('Ordering'),
+			'type'=>'ordering',
+			'canSortBy'=>true,
+			'positionList'=>5000, // first, like the other sortable listings
+			'positionForm'=>45000,
+			'apiTitle'=>'Ordering',
+			'apiDescription'=>'The list\'s place among the product lists. The category chips of a product list follow it where the store setting `product_list_chip_order` is `ordering`.',
 		);
 
 		$propDefs['description_start'] = array(
@@ -146,6 +177,24 @@ class ConfigboxModelLists extends KenedoModel {
 			'apiDescription'=>'How products are ordered on the list page. `manual` uses the order set by the assignment records; the other values sort by the named field.',
 		);
 
+		$propDefs['featured_product_id'] = array(
+			'name'=>'featured_product_id',
+			'label'=>KText::_('FEATURED_PRODUCT_LABEL', 'Featured product'),
+			'tooltip'=>KText::_('FEATURED_PRODUCT_TOOLTIP', 'Shown large above the other products of this list. You can pick any active product of the list – a product you just added appears here after you saved. If the product is made inactive or taken out of the list, the list simply shows no featured product.'),
+			'type'=>'join',
+			'nullable'=>true,
+			'defaultlabel'=>KText::_('FEATURED_PRODUCT_NONE', 'None'),
+			'propNameKey'=>'id',
+			'propNameDisplay'=>'title',
+			'modelClass'=>'ConfigboxModelProducts',
+			'modelMethod'=>'getRecords',
+			'formChoices'=>array('ConfigboxModelLists', 'getFeaturedProductChoices'),
+			'required'=>0,
+			'positionForm'=>105000,
+			'apiTitle'=>'Featured product',
+			'apiDescription'=>'The product shown large above the cards of the unfiltered list. Null for none. Shown only while the product is published and assigned to this list.',
+		);
+
 		$propDefs['product_assignments'] = array (
 			'name'=>'product_assignments',
 			'label'=>KText::_('Products'),
@@ -189,6 +238,118 @@ class ConfigboxModelLists extends KenedoModel {
 		);
 
 		return $propDefs;
+
+	}
+
+	/**
+	 * @return bool Whether lists have a URL segment here (not on Magento)
+	 */
+	protected function hasUrlSegments() {
+		return isset($this->getProperties()['label']);
+	}
+
+	function prepareForStorage($data) {
+
+		if ($this->hasUrlSegments()) {
+
+			$typedTags = ConfigboxUrlSegmentHelper::getTypedLanguageTags($data);
+			$this->fillEmptyUrlSegments($data);
+
+			foreach (ConfigboxUrlSegmentHelper::freeSegments(ConfigboxUrlSegmentHelper::TYPE_LIST, $data, $typedTags) as $notice) {
+				$this->addStoreNotice($notice);
+			}
+		}
+
+		return parent::prepareForStorage($data);
+	}
+
+	/**
+	 * Importers and scripts call store() without prepareForStorage(). A list has its segment then too: one
+	 * the data does not mention is kept, not deleted.
+	 */
+	function store($data) {
+
+		if ($this->hasUrlSegments()) {
+			$this->fillEmptyUrlSegments($data);
+		}
+
+		return parent::store($data);
+	}
+
+	/**
+	 * A segment per language the list has a title in: the stored one if the data does not mention it (NULL),
+	 * else made from the title.
+	 *
+	 * @param object $data
+	 */
+	protected function fillEmptyUrlSegments($data) {
+
+		$id = (int) ($data->id ?? 0);
+		$stored = null;
+
+		foreach (KenedoLanguageHelper::getActiveLanguageTags() as $tag) {
+
+			$segmentKey = KenedoLanguageHelper::getTranslationKey('label', $tag);
+			$titleKey = KenedoLanguageHelper::getTranslationKey('title', $tag);
+
+			if (isset($data->$segmentKey) && trim((string) $data->$segmentKey) !== '') {
+				continue;
+			}
+
+			if ($stored === null) {
+				$stored = ConfigboxUrlSegmentHelper::getStoredSegments(ConfigboxUrlSegmentHelper::TYPE_LIST, $id);
+			}
+
+			if (!isset($data->$segmentKey) && !empty($stored[$tag])) {
+				$data->$segmentKey = $stored[$tag];
+				continue;
+			}
+
+			$title = trim((string) ($data->$titleKey ?? ''));
+
+			if ($title !== '') {
+				$data->$segmentKey = ConfigboxUrlSegmentHelper::getFreeSegment(ConfigboxUrlSegmentHelper::TYPE_LIST,
+					ConfigboxUrlSegmentHelper::fromListTitle($title, $tag), $tag, $id);
+			}
+		}
+
+	}
+
+	function afterDelete($id) {
+		ConfigboxUrlSegmentHelper::forgetFormerSegments(ConfigboxUrlSegmentHelper::TYPE_LIST, (int) $id);
+	}
+
+	/**
+	 * The featured product's choices: the list's published products, by title.
+	 *
+	 * @param object|null $data the list being edited
+	 * @return string[] product id => title
+	 * @see KenedoPropertyJoin::getFormChoices()
+	 */
+	static function getFeaturedProductChoices($data) {
+
+		$listId = !empty($data->id) ? (int) $data->id : 0;
+		$choices = array();
+
+		if (!$listId) {
+			return $choices;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("
+			SELECT p.`id`, COALESCE(s.`text`, '') AS `title`
+			FROM `#__configbox_xref_list_product` AS x
+			INNER JOIN `#__configbox_products` AS p ON p.`id` = x.`product_id`
+			LEFT JOIN `#__configbox_strings` AS s ON s.`key` = p.`id` AND s.`type` = 1 AND s.`language_tag` = :languageTag
+			WHERE x.`list_id` = :listId AND p.`published` = '1'", array('listId' => $listId, 'languageTag' => KText::getLanguageTag()));
+
+		foreach ((array) $db->loadObjectList() as $product) {
+			$choices[(int) $product->id] = ($product->title !== '') ? $product->title : 'ID '.(int) $product->id;
+		}
+
+		natcasesort($choices);
+
+		return $choices;
 
 	}
 

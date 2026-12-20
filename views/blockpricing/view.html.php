@@ -60,7 +60,7 @@ class ConfigboxViewBlockpricing extends KenedoView {
 	public $showPrices;
 
 	/**
-	 * @var bool $showQuestionPrices Indicates if individual question prices should be displayed
+	 * @var bool $showQuestionPrices Indicates if the question prices and the pages' subtotals of them should be displayed
 	 */
 	public $showQuestionPrices;
 
@@ -78,11 +78,6 @@ class ConfigboxViewBlockpricing extends KenedoView {
 	 * @var bool $showPayment Indicates if payment method infos should be displayed
 	 */
 	public $showPayment;
-
-	/**
-	 * @var bool $showCartButton Indicates if add-to-cart button should be displayed
-	 */
-	public $showCartButton;
 
 	/**
 	 * @var bool $showNetInB2c Indicates if net total should be displayed when in B2C mode
@@ -103,6 +98,12 @@ class ConfigboxViewBlockpricing extends KenedoView {
 	 * @var string $mode Either 'b2b' or 'b2c', depending on customer group setting
 	 */
 	public $mode;
+
+	/**
+	 * @var bool Whether the overview names its price label ("Price", "Per year"): only where the
+	 *      product has a regular and a recurring overview to tell apart
+	 */
+	public $showPricingTitle = false;
 
 	/**
 	 * @var string $labelKey Either 'priceLabel' or 'priceRecurringLabel'
@@ -139,23 +140,6 @@ class ConfigboxViewBlockpricing extends KenedoView {
 	 */
 	public $totalNetKey;
 
-	/**
-	 * @var string $addToCartLinkClasses CSS classes for the add-to-cart button
-	 */
-	public $addToCartLinkClasses;
-
-	/** @var bool Somebody of a sales partner: the configuration can go into a quote (ConfigboxCommerce2Partner::getConfiguratorFinishOptions) */
-	public $showAddToQuote = false;
-
-	/** @var bool A visitor who is not signed in: "Add to a quote" asks them to sign in first (configbox/loginModal) */
-	public $quoteNeedsLogin = false;
-	/** @var bool The configuration can go into the cart - not for a sales partner that may not place orders */
-	public $showAddToCart = true;
-
-	/**
-	 * @var string $addToCartLink URL for adding the product to the cart
-	 */
-	public $addToCartLink;
     public string $pricePerItemTaxKey;
     public string $totalTaxKey;
     public string $taxRateKey;
@@ -225,16 +209,7 @@ class ConfigboxViewBlockpricing extends KenedoView {
 		$this->showNetInB2c = $product->pm_show_net_in_b2c;
 
 		$this->productId = $product->id;
-
-		$this->addToCartLink = '';
-		$this->addToCartLinkClasses = 'trigger-add-to-cart';
-
-		// Somebody of a sales partner puts the configuration in a quote - and in the cart only where
-		// the company may place orders.
-		$finishOptions = ConfigboxCommerce2Partner::getConfiguratorFinishOptions();
-		$this->showAddToQuote = $finishOptions['quote'];
-		$this->showAddToCart = $finishOptions['cart'];
-		$this->quoteNeedsLogin = !empty($finishOptions['quoteNeedsLogin']);
+		$this->showPricingTitle = (bool) $product->use_recurring_pricing;
 
 		if ($product->pm_regular_show_overview) {
 
@@ -244,7 +219,6 @@ class ConfigboxViewBlockpricing extends KenedoView {
 			$this->showQuestionPrices = $product->pm_regular_show_questionprices;
 			$this->expandPages = $product->pm_regular_expand_categories;
 			$this->showTaxes = $product->pm_regular_show_taxes;
-			$this->showCartButton = $product->pm_regular_show_cart_button;
 			$this->cssClass = 'pricing-regular';
 			$this->priceKey = 'price';
 			$this->productPriceKey = 'productPrice';
@@ -263,10 +237,7 @@ class ConfigboxViewBlockpricing extends KenedoView {
 
 			$this->isRegular = true;
 
-			if (KenedoPlatform::getName() == 'magento2') {
-            	$this->showCartButton = false;
-            }
-            $regularTree = $this->getViewOutput();
+			$regularTree = $this->getViewOutput();
 			
 		}
 		else {
@@ -281,9 +252,8 @@ class ConfigboxViewBlockpricing extends KenedoView {
 			$this->showQuestionPrices = $product->pm_recurring_show_questionprices;
 			$this->expandPages = $product->pm_recurring_expand_categories;
 			$this->showTaxes = $product->pm_recurring_show_taxes;
-			$this->showCartButton = $product->pm_recurring_show_cart_button;
 
-			$this->cssClass = 'price-recurring';
+			$this->cssClass = 'pricing-recurring';
 			$this->priceKey = 'priceRecurring';
 			$this->productPriceKey = 'productPriceRecurring';
 			$this->labelKey = 'priceRecurringLabel';
@@ -299,11 +269,6 @@ class ConfigboxViewBlockpricing extends KenedoView {
 			$this->totalGrossKey = 'priceRecurringGross';
 
 			$this->isRegular = false;
-
-
-            if (KenedoPlatform::getName() == 'magento2') {
-				$this->showCartButton = false;
-            }
 
 			$recurringTree = $this->getViewOutput();
 		
@@ -331,6 +296,20 @@ class ConfigboxViewBlockpricing extends KenedoView {
 		</div>
 		<?php
 		
+	}
+
+	/**
+	 * A total's wording for one item and for several, both rendered, the one for the current quantity
+	 * shown: a question that is the quantity ordered changes it live (configurator.js updatePricing).
+	 *
+	 * @param string $one The wording for one item ("Net price"), translated
+	 * @param string $many The wording with a %s for the quantity ("Net price for %s items"), translated
+	 * @return string HTML
+	 */
+	function getQuantityLabel($one, $many) {
+		$quantity = intval($this->pricing['quantity']);
+		return '<span class="pricing-label-one"'.(($quantity != 1) ? ' hidden' : '').'>'.hsc($one).'</span>'
+			.'<span class="pricing-label-many"'.(($quantity == 1) ? ' hidden' : '').'>'.sprintf(hsc($many), '<span class="item-quantity">'.$quantity.'</span>').'</span>';
 	}
 
 	/**

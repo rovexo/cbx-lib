@@ -44,7 +44,7 @@ ob_start();
 <?php if ($place['useCityLists']) { ?>
 	<div class="c2p-field c2p-col-8 customer-field customer-field-address_city_id c2p-field-city<?php echo $cityRequired ? ' is-required' : '';?><?php echo $place['hasCities'] ? '' : ' uses-textfield-instead';?>">
 		<label for="address_city_id"><?php echo KText::_('City');?><?php echo $mark('city');?></label>
-		<?php echo ConfigboxCountryHelper::getCitySelect('address_city_id', $place['cityId'], $place['countyId'], KText::_('Select City'), 'c2p-select');?>
+		<?php echo ConfigboxCountryHelper::getCitySelect('address_city_id', $place['cityId'], $place['countyId'], KText::_('Select city'), 'c2p-select');?>
 	</div>
 <?php }
 $postalAndCity = ob_get_clean();
@@ -68,7 +68,7 @@ if (!$place['useCityLists']) {
 <?php if ($place['showCounty']) { ?>
 	<div class="c2p-field c2p-col-4 c2p-field-county customer-field<?php echo $required('county') ? ' is-required' : '';?><?php echo $place['hasCounties'] ? '' : ' has-no-data';?>">
 		<label for="address_county_id"><?php echo KText::_('County');?><?php echo $mark('county');?></label>
-		<?php echo ConfigboxCountryHelper::createCountySelect('address_county_id', $place['countyId'], $place['stateId'], KText::_('Select County'), $place['useCityLists'] ? 'address_city_id' : NULL, 'c2p-select');?>
+		<?php echo ConfigboxCountryHelper::createCountySelect('address_county_id', $place['countyId'], $place['stateId'], KText::_('Select county'), $place['useCityLists'] ? 'address_city_id' : NULL, 'c2p-select');?>
 	</div>
 <?php }
 

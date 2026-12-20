@@ -15,7 +15,7 @@ $failedKeys = array_keys($this->errors);
 			</div>
 		</header>
 
-		<form method="post" action="<?php echo hsc($this->urlForm);?>" class="c2p-card c2p-form cb-invitation-form"<?php echo ConfigboxFormIssuesHelper::getFormAttributes();?>
+		<form method="post" action="<?php echo hsc($this->urlForm);?>" class="cb-card c2p-card c2p-form cb-invitation-form"<?php echo ConfigboxFormIssuesHelper::getFormAttributes();?>
 		      data-email="<?php echo hsc($this->invitation->email);?>"
 		      data-rules="<?php echo hsc(json_encode($this->rules, JSON_UNESCAPED_UNICODE));?>"
 		      data-common="<?php echo hsc(json_encode(ConfigboxPasswordRules::COMMON));?>"
@@ -48,10 +48,9 @@ $failedKeys = array_keys($this->errors);
 				<p class="cb-invitation-host-note"><?php echo KText::_('INVITATION_PAGE_HOST_NOTE', 'Confirm, and we set up your account. You then get a second e-mail with a link to choose your password.');?></p>
 
 				<div class="c2p-form-actions">
-					<button type="submit" class="btn btn-primary cb-invitation-submit">
-						<span class="cb-invitation-spinner" aria-hidden="true" hidden></span>
-						<span class="cb-invitation-submit-idle"><?php echo KText::_('INVITATION_PAGE_CONFIRM', 'Set up my account');?></span>
-						<span class="cb-invitation-submit-busy" hidden><?php echo KText::_('INVITATION_PAGE_BUSY', 'Setting up your account…');?></span>
+					<button type="submit" class="cb-btn cb-btn-primary cb-invitation-submit">
+						<span class="cb-btn-label-idle"><?php echo KText::_('INVITATION_PAGE_CONFIRM', 'Set up my account');?></span>
+						<span class="cb-btn-label-busy" data-label="<?php echo hsc(KText::_('INVITATION_PAGE_BUSY', 'Setting up your account…'));?>"></span>
 					</button>
 				</div>
 
@@ -105,10 +104,9 @@ $failedKeys = array_keys($this->errors);
 				} ?>
 
 				<div class="c2p-form-actions">
-					<button type="submit" class="btn btn-primary cb-invitation-submit">
-						<span class="cb-invitation-spinner" aria-hidden="true" hidden></span>
-						<span class="cb-invitation-submit-idle"><?php echo KText::_('INVITATION_PAGE_SUBMIT', 'Set password and sign in');?></span>
-						<span class="cb-invitation-submit-busy" hidden><?php echo KText::_('INVITATION_PAGE_BUSY', 'Setting up your account…');?></span>
+					<button type="submit" class="cb-btn cb-btn-primary cb-invitation-submit">
+						<span class="cb-btn-label-idle"><?php echo KText::_('INVITATION_PAGE_SUBMIT', 'Set password and sign in');?></span>
+						<span class="cb-btn-label-busy" data-label="<?php echo hsc(KText::_('INVITATION_PAGE_BUSY', 'Setting up your account…'));?>"></span>
 					</button>
 				</div>
 
@@ -125,7 +123,7 @@ $failedKeys = array_keys($this->errors);
 			</div>
 		</header>
 
-		<form method="post" action="<?php echo hsc($this->urlForm);?>" class="c2p-card c2p-form cb-invitation-form cb-invitation-join-form">
+		<form method="post" action="<?php echo hsc($this->urlForm);?>" class="cb-card c2p-card c2p-form cb-invitation-form cb-invitation-join-form">
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 
 			<?php if ($this->failure !== '') { ?>
@@ -148,16 +146,15 @@ $failedKeys = array_keys($this->errors);
 			<?php if ($this->signedInAsInvitee) { ?>
 				<p class="cb-invitation-join-note"><?php echo KText::_('INVITATION_JOIN_NOTE', 'You keep your account and your password. After joining, you find the customers, quotes and orders of the company in the partner area.');?></p>
 				<div class="c2p-form-actions">
-					<button type="submit" class="btn btn-primary cb-invitation-submit cb-invitation-join">
-						<span class="cb-invitation-spinner" aria-hidden="true" hidden></span>
-						<span class="cb-invitation-submit-idle"><?php echo KText::_('INVITATION_JOIN_BUTTON', 'Join the company');?></span>
-						<span class="cb-invitation-submit-busy" hidden><?php echo KText::_('INVITATION_JOIN_BUSY', 'Joining…');?></span>
+					<button type="submit" class="cb-btn cb-btn-primary cb-invitation-submit cb-invitation-join">
+						<span class="cb-btn-label-idle"><?php echo KText::_('INVITATION_JOIN_BUTTON', 'Join the company');?></span>
+						<span class="cb-btn-label-busy" data-label="<?php echo hsc(KText::_('INVITATION_JOIN_BUSY', 'Joining…'));?>"></span>
 					</button>
 				</div>
 			<?php } else { ?>
 				<p class="cb-invitation-join-note"><?php echo KText::_('INVITATION_JOIN_SIGN_IN_NOTE', 'You have an account in our shop with this address already. Sign in with it, and you come back here to accept.');?></p>
 				<div class="c2p-form-actions">
-					<a class="btn btn-primary cb-invitation-sign-in" href="<?php echo hsc($this->urlSignInHere);?>"><?php echo KText::_('INVITATION_DONE_LOGIN', 'Sign in');?></a>
+					<a class="cb-btn cb-btn-primary cb-invitation-sign-in" href="<?php echo hsc($this->urlSignInHere);?>"><?php echo KText::_('INVITATION_DONE_LOGIN', 'Sign in');?></a>
 				</div>
 			<?php } ?>
 		</form>
@@ -171,7 +168,7 @@ $failedKeys = array_keys($this->errors);
 			</div>
 		</header>
 
-		<div class="c2p-card cb-invitation-done cb-invitation-done-<?php echo hsc($this->outcome);?>">
+		<div class="cb-card c2p-card cb-invitation-done cb-invitation-done-<?php echo hsc($this->outcome);?>">
 			<?php if ($this->outcome === 'host_mail') { ?>
 				<h2><?php echo KText::_('INVITATION_DONE_HOST_TITLE', 'Your account is set up');?></h2>
 				<p><?php echo sprintf(KText::_('INVITATION_DONE_HOST_TEXT', 'We sent a second e-mail to %s. It holds the link to choose your password - after that you can sign in.'), '<strong>'.hsc($this->invitation->email).'</strong>');?></p>
@@ -179,25 +176,25 @@ $failedKeys = array_keys($this->errors);
 				<h2><?php echo KText::_('INVITATION_DONE_HOST_TITLE', 'Your account is set up');?></h2>
 				<p><?php echo KText::_('INVITATION_DONE_RESET_TEXT', 'One step is left: choose your password. Ask for the password link on the next page, with the e-mail address this invitation went to.');?></p>
 				<?php if ($this->urlReset !== '') { ?>
-					<a class="btn btn-primary cb-invitation-reset" href="<?php echo hsc($this->urlReset);?>"><?php echo KText::_('INVITATION_DONE_RESET_BUTTON', 'Choose my password');?></a>
+					<a class="cb-btn cb-btn-primary cb-invitation-reset" href="<?php echo hsc($this->urlReset);?>"><?php echo KText::_('INVITATION_DONE_RESET_BUTTON', 'Choose my password');?></a>
 				<?php } ?>
 			<?php } else { ?>
 				<h2><?php echo KText::_('INVITATION_DONE_EXISTING_TITLE', 'You are in');?></h2>
 				<p><?php echo KText::_('INVITATION_DONE_EXISTING_TEXT', 'This e-mail address has an account here already, so nothing changed about your password. Sign in with the password you have.');?></p>
-				<a class="btn btn-primary cb-invitation-login" href="<?php echo hsc($this->urlLogin);?>"><?php echo KText::_('INVITATION_DONE_LOGIN', 'Sign in');?></a>
+				<a class="cb-btn cb-btn-primary cb-invitation-login" href="<?php echo hsc($this->urlLogin);?>"><?php echo KText::_('INVITATION_DONE_LOGIN', 'Sign in');?></a>
 			<?php } ?>
 		</div>
 
 	<?php } elseif ($this->state === 'busy') { ?>
 
-		<div class="c2p-card c2p-status c2p-status-pending cb-invitation-busy">
+		<div class="cb-card c2p-card c2p-status c2p-status-pending cb-invitation-busy">
 			<h1 class="page-title"><?php echo KText::_('INVITATION_BUSY_TITLE', 'Please wait a moment');?></h1>
 			<p><?php echo KText::_('INVITATION_BUSY_TEXT', 'This page was opened very often in a short time. Please wait a few minutes and open your invitation link again.');?></p>
 		</div>
 
 	<?php } else { ?>
 
-		<div class="c2p-card c2p-status c2p-status-suspended cb-invitation-dead">
+		<div class="cb-card c2p-card c2p-status c2p-status-suspended cb-invitation-dead">
 			<h1 class="page-title"><?php echo hsc($this->getPageTitle());?></h1>
 			<p><?php echo KText::_('INVITATION_DEAD_TEXT', 'An invitation link works once and for a limited time. This one was used already, has expired, or was taken back.');?></p>
 			<p><?php echo KText::_('INVITATION_DEAD_ASK', 'Please ask whoever invited you to send you a new invitation.');?>

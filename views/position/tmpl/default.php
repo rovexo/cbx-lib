@@ -98,7 +98,7 @@ $showNet = ($this->position) ? ConfigboxPrices::groupShowsNet($this->record->gro
 						<tfoot>
 						<?php if ($this->position->productBasePriceNet != 0 || $this->position->productBasePriceRecurringNet != 0) { ?>
 							<tr class="position-base-price">
-								<td colspan="<?php echo ($this->showSkus) ? '3':'2';?>"><?php echo KText::_('Base Price');?></td>
+								<td colspan="<?php echo ($this->showSkus) ? '3':'2';?>"><?php echo KText::_('Base price');?></td>
 								<?php if ($this->position->usesRecurring) { ?>
 									<td class="position-base-price-recurring price-field"><?php echo cbprice( $showNet ? $this->position->productBasePriceRecurringNet : $this->position->productBasePriceRecurringGross )?></td>
 								<?php } ?>

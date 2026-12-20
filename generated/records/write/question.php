@@ -21,6 +21,7 @@ defined('CB_VALID_ENTRY') or die();
  * Values arrive as strings from a form post and as real ints and floats from the entity
  * API; validateData() accepts both, which is what the type unions state.
  *
+ * @property string          $answer_layout                        Answer layout — How a `radiobuttons` or `images` question lays out its answers in the configurator. `grid` (the default): tiles side by side, as many in a row as the column fits. `row`: one answer per row with the price at the right edge. `compact`: small buttons as wide as their text. `pictures`: large pictures, one to three in a row; a question without answer pictures shows as `grid`. Presentation only.
  * @property bool|string     $asproducttitle                       Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations.
  * @property string          $behavior_on_activation               On becoming applicable — What the engine does to this question's selection when its rule starts holding: `none` leaves it unanswered, `select_default` picks the answer flagged default, `select_any` picks the first available one.
  * @property string          $behavior_on_changes                  On engine-driven change — Whether the customer is asked to confirm when the engine changes this question's selection as a side effect of another choice. `silent` changes it and reports the change in `autoChanges`; `confirm` returns `needsConfirmation` and changes nothing until the call is repeated with `confirmed=1`.
@@ -46,7 +47,6 @@ defined('CB_VALID_ENTRY') or die();
  * @property int|string      $id                                   Identifies the record on an update; empty or absent on a create.
  * @property string          $input_restriction                    Accepted input — What a free-input question accepts: `integer`, `decimal`, or `plaintext` for unrestricted text. Only enforced when `validate` is set.
  * @property string          $internal_name                        Internal name — Stable identifier for this question, used in calculation formulas and rule conditions instead of the numeric id. Not shown to customers. Changing it breaks any formula that refers to it.
- * @property bool|string     $is_shapediver_control                Drives a ShapeDiver parameter — Whether selections here are pushed to the 3D model. Requires `shapediver_parameter_id` and a page whose visualization type is `shapediver`.
  * @property float|string    $maxval                               Maximum value — Highest value accepted, when `set_max_value` is `static`.
  * @property float|string    $minval                               Minimum value — Lowest value accepted, when `set_min_value` is `static`.
  * @property float|string    $multiplicator                        Price multiplier — Factor applied to the result of `calcmodel`. 1 leaves the calculated price unchanged.
@@ -68,11 +68,11 @@ defined('CB_VALID_ENTRY') or die();
  * @property string|array    $rules                                Visibility rule — Condition deciding whether this question applies. Empty means it always applies. Send the nested authoring form, not the stored token stream: `{"all": [{"question": 11, "operator": "==", "value": 22}]}`, with `any` and `not` available. Read `GET /configuratorpage/explainQuestion` to see why a rule currently holds or fails. Authoring form (nested array) or the stored token stream.
  * @property string          $set_max_value                        Maximum source — Where the upper bound comes from. `static` uses `maxval`; `calculated` uses the calculation in `calcmodel_id_max_val` and is re-evaluated as other answers change; `none` sets no upper bound.
  * @property string          $set_min_value                        Minimum source — Where the lower bound comes from. `static` uses `minval`; `calculated` uses the calculation in `calcmodel_id_min_val` and is re-evaluated as other answers change; `none` sets no lower bound.
- * @property string          $shapediver_parameter_id              ShapeDiver parameter — The parameter name in the ShapeDiver model that this question's value is written to.
  * @property bool|string     $show_in_overview                     Show in summaries — Whether this question appears in cart lines, quotes and order confirmations. `GET /cart/getCart` returns only the questions with this set - read `getConfiguration` for the complete configuration.
  * @property bool|string     $show_unit                            Show unit — Whether the `unit` text is rendered next to the input.
  * @property float|string    $slider_steps                         Slider step — Increment the slider moves in. With a range of 0-100 and a step of 25 the customer can pick 0, 25, 50, 75 or 100.
  * @property bool|string     $text_calcmodel                       Show in configurator — Whether this question is rendered at all. Off makes it a computed value that still prices and still participates in rules, but that the customer never sees.
+ * @property int|string      $textarea_rows                        Lines shown — How many lines high a `textarea` question's field is (1-50). It does not limit what is typed. Null: the usual height. Presentation only.
  * @property string|null     $title_de_DE                          de-DE text of `title`; NULL when the request did not carry it
  * @property string|null     $title_en_US                          en-US text of `title`; NULL when the request did not carry it
  * @property string          $title_display                        Title placement — Where the question's title is rendered relative to its input, or whether it is rendered at all.

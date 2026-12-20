@@ -16,8 +16,6 @@ class ConfigboxViewCommerce2Quotes extends KenedoView {
 	public $quotes = array();
 	/** @var string[] quote_id => detail URL */
 	public $quoteUrls = array();
-	/** @var string[] status key => localized label */
-	public $statusLabels = array();
 
 	/**
 	 * @return NULL
@@ -51,12 +49,10 @@ class ConfigboxViewCommerce2Quotes extends KenedoView {
 			throw new Exception(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'));
 		}
 
-		$this->partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$this->partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 
 		$quoteModel = KenedoModel::getModel('ConfigboxModelQuote');
 		$this->quotes = $quoteModel->getQuotesForParty($this->partyId);
-
-		$this->statusLabels = ConfigboxCommerceEnums::quoteStatus();
 
 		foreach ($this->quotes as $q) {
 			$this->quoteUrls[$q->id] = KLink::getRoute('index.php?option=com_configbox&controller=commerce2quotes&task=showQuote&quote_id='.(int) $q->id, false);

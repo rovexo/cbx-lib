@@ -32,6 +32,7 @@ Events that carry it:
 | `eclass_code` | string or null | yes | ECLASS code — Classification code in the ECLASS standard, e.g. 21-01-04-90. |
 | `enable_reviews` | string | yes | Reviews — Whether customer reviews are shown and accepted for this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
 | `external_reviews_id` | string | yes | External reviews id — Identifier used by a third-party review provider to match this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `gallery_ratio` | string | yes | Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `1-1`, `16-9`, `3-2`, `4-3`; default `4-3` |
 | `gtin` | string or null | yes | GTIN — Global Trade Item Number (EAN/UPC), 8 to 14 digits. Published in the catalogue and in the product page's structured data. |
 | `id` | integer | yes | ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. default `0` |
 | `label` | string | yes | URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
@@ -39,6 +40,24 @@ Events that carry it:
 | `longdescription` | string | yes | Long description — Secondary rich text for a product detail pane. Accepts HTML. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `mpn` | string or null | yes | Manufacturer part number — The manufacturer's own part number, where it differs from the SKU. |
 | `order_unit` | string or null | yes | Order unit — Unit of measure as a UN/ECE Recommendation 20 code (C62 = piece). Empty means piece. |
+| `page_layout` | object | yes | A preset by name, or "custom" with the arrangement per screen size. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `` |
+| `page_layout.preset` | string | yes | standard: picture and overview left, questions right; configurator-left: mirrored; picture-top: picture full width, questions and overview below; one-column; no-picture: questions and overview only; custom: the three screen sizes below apply. default: the store's default layout (Settings). one of `default`, `standard`, `configurator-left`, `picture-top`, `one-column`, `no-picture`, `custom` |
+| `page_layout.desktop` | object | no | Desktop (from 992 px) or tablet (768-991 px): the width of the left column and where each block goes. |
+| `page_layout.desktop.left` | integer | no | Width of the left column in the 12-column grid; the right column takes the rest. at least 3; at most 9 |
+| `page_layout.desktop.blocks` | array of object | no | Each block once; the order is the order within its place. |
+| `page_layout.desktop.blocks[].block` | string | yes | visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
+| `page_layout.desktop.blocks[].place` | string | yes | top: full width above the columns; left or right: a column. one of `top`, `left`, `right` |
+| `page_layout.desktop.blocks[].visible` | boolean | yes | Whether the block shows at this size. Always true for the configurator. |
+| `page_layout.tablet` | object | no | Desktop (from 992 px) or tablet (768-991 px): the width of the left column and where each block goes. |
+| `page_layout.tablet.left` | integer | no | Width of the left column in the 12-column grid; the right column takes the rest. at least 3; at most 9 |
+| `page_layout.tablet.blocks` | array of object | no | Each block once; the order is the order within its place. |
+| `page_layout.tablet.blocks[].block` | string | yes | visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
+| `page_layout.tablet.blocks[].place` | string | yes | top: full width above the columns; left or right: a column. one of `top`, `left`, `right` |
+| `page_layout.tablet.blocks[].visible` | boolean | yes | Whether the block shows at this size. Always true for the configurator. |
+| `page_layout.phone` | object | no | A phone (below 768 px) is one column: the order and what shows. |
+| `page_layout.phone.blocks` | array of object | no | Each block once, top to bottom. |
+| `page_layout.phone.blocks[].block` | string | yes | visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
+| `page_layout.phone.blocks[].visible` | boolean | yes | Whether the block shows on a phone. Always true for the configurator. |
 | `page_nav_block_on_missing_selections` | string | yes | Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
 | `page_nav_cart_button_last_page_only` | string | yes | Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
 | `page_nav_show_buttons` | string | yes | Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
@@ -46,19 +65,17 @@ Events that carry it:
 | `partner_commission_percent` | number or null | yes | Sales partner commission — Commission a sales partner earns on this product, as a percentage of its net value. Empty = the partner's or the store's percentage applies. A sales-partner-product row wins over this. |
 | `partner_overage_percent` | number or null | yes | Sales partner overage share — The share of the overage (what a partner sells for above the store's price) a sales partner keeps on this product, as a percentage. Empty = the partner's or the store's percentage applies. |
 | `pm_recurring_expand_categories` | string | yes | Expand Configurator Pages — Whether the page groups in the overview of the recurring prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`, `3`; default `3` |
-| `pm_recurring_show_cart_button` | string | yes | Show cart button — Whether the overview of the recurring prices carries its own add-to-cart button. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
 | `pm_recurring_show_categories` | string | yes | Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
 | `pm_recurring_show_overview` | string | yes | Show overview — Whether the configurator page shows the price overview of the recurring prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_recurring_show_prices` | string | yes | Show Prices — Whether the overview of the recurring prices shows prices, or only lists what was selected. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_recurring_show_questionprices` | string | yes | Show question prices — Whether the overview of the recurring prices shows a price per question. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
+| `pm_recurring_show_prices` | string | yes | Show Prices — Whether customers see the recurring prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
+| `pm_recurring_show_questionprices` | string | yes | Show question prices — Whether customers see what each question and answer adds to the recurring price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
 | `pm_recurring_show_questions` | string | yes | Show questions — Whether the overview of the recurring prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
 | `pm_recurring_show_taxes` | string | yes | Show taxes — Whether the overview of the recurring prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
 | `pm_regular_expand_categories` | string | yes | Expand Configurator Pages — Whether the page groups in the overview of the one-off (regular) prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`, `3`; default `3` |
-| `pm_regular_show_cart_button` | string | yes | Show cart button — Whether the overview of the one-off (regular) prices carries its own add-to-cart button. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
 | `pm_regular_show_categories` | string | yes | Show Configurator Pages — Whether the overview of the one-off (regular) prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
 | `pm_regular_show_overview` | string | yes | Show overview — Whether the configurator page shows the price overview of the one-off (regular) prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_regular_show_prices` | string | yes | Show Prices — Whether the overview of the one-off (regular) prices shows prices, or only lists what was selected. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_regular_show_questionprices` | string | yes | Show question prices — Whether the overview of the one-off (regular) prices shows a price per question. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
+| `pm_regular_show_prices` | string | yes | Show Prices — Whether customers see the one-off (regular) prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure and the cart has no total; the product can then be quoted, not ordered. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
+| `pm_regular_show_questionprices` | string | yes | Show question prices — Whether customers see what each question and answer adds to the one-off (regular) price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
 | `pm_regular_show_questions` | string | yes | Show questions — Whether the overview of the one-off (regular) prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
 | `pm_regular_show_taxes` | string | yes | Show taxes — Whether the overview of the one-off (regular) prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
 | `pm_show_delivery_options` | string | yes | Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
@@ -84,8 +101,8 @@ Events that carry it:
 | `product_list_ids` | array of string | yes | In which product lists do you want to show this product? — Manage product lists in the menu to the left. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `published` | string | yes | Published — Whether the product is live. An unpublished product stays readable through the API but cannot be configured or bought. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `1` |
 | `recurring_interval` | string | yes | Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
-| `shapediver_model_data` | string | yes | ShapeDiver model — Configuration payload identifying the ShapeDiver model to load. Only used when `visualization_type` is `shapediver`. |
-| `show_buy_button` | string | yes | Show buy button — Whether the configurator offers an add-to-cart action. Off makes the product configurable but not purchasable - the usual setting for a quote-only product. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `1` |
+| `show_buy_as_shown` | string | yes | Offer to buy it as shown — For a configurable product with `show_buy_button` on: whether the product list and the product page offer Buy beside Configure when the preset answers already make a complete configuration. Off, the customer always goes through the configurator. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `1` |
+| `show_buy_button` | string | yes | Show buy button — Whether the product list and the product page offer Buy. Off, neither does; for a configurable product `show_buy_as_shown` decides as well. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `1` |
 | `show_product_details_button` | string | yes | Show a product details button on product list page? — Be sure to make appropriate settings at Display on Product detail pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `0` |
 | `sku` | string | yes | SKU — Stock keeping unit for the product. Carried onto order lines, so it is what an ERP or fulfilment integration matches on. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `taxclass_id` | integer or null | yes | Tax class — Tax class applied to the one-off total. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
@@ -98,7 +115,7 @@ Events that carry it:
 | `visualization_base_image` | string | yes | Base image — Bottom layer of a `composite` visualisation, over which the selected answers' images are stacked. Ignored for the other visualisation types. The record also carries read-only `visualization_base_image_href` and `visualization_base_image_path`. |
 | `visualization_base_image_href` | string | yes | Derived; URL of `visualization_base_image`, '' when unset |
 | `visualization_base_image_path` | string | yes | Derived; filesystem path of `visualization_base_image`, '' when unset |
-| `visualization_type` | string | yes | Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`; `shapediver` embeds a live 3D model driven by the questions flagged `is_shapediver_control`. one of `composite`, `none`, `shapediver`; default `none` |
+| `visualization_type` | string | yes | Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`. one of `composite`, `none`; default `none` |
 | `was_price` | number | yes | Reference price — Struck-through price shown beside the total to indicate a reduction. Display only; never enters a total. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `was_price_recurring` | number | yes | Recurring reference price — Struck-through recurring price. Display only; never enters a total. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 
@@ -133,6 +150,7 @@ A whole delivery body with this resource (illustrative - built from the schema; 
         "eclass_code": "eclass_code",
         "enable_reviews": "2",
         "external_reviews_id": "external_reviews_id",
+        "gallery_ratio": "4-3",
         "gtin": "gtin",
         "id": "0",
         "label": "label",
@@ -140,6 +158,7 @@ A whole delivery body with this resource (illustrative - built from the schema; 
         "longdescription": "longdescription",
         "mpn": "mpn",
         "order_unit": "order_unit",
+        "page_layout": "",
         "page_nav_block_on_missing_selections": "2",
         "page_nav_cart_button_last_page_only": "2",
         "page_nav_show_buttons": "2",
@@ -147,7 +166,6 @@ A whole delivery body with this resource (illustrative - built from the schema; 
         "partner_commission_percent": 12.5,
         "partner_overage_percent": 12.5,
         "pm_recurring_expand_categories": "3",
-        "pm_recurring_show_cart_button": "2",
         "pm_recurring_show_categories": "2",
         "pm_recurring_show_overview": "2",
         "pm_recurring_show_prices": "2",
@@ -155,7 +173,6 @@ A whole delivery body with this resource (illustrative - built from the schema; 
         "pm_recurring_show_questions": "2",
         "pm_recurring_show_taxes": "2",
         "pm_regular_expand_categories": "3",
-        "pm_regular_show_cart_button": "2",
         "pm_regular_show_categories": "2",
         "pm_regular_show_overview": "2",
         "pm_regular_show_prices": "2",
@@ -187,7 +204,7 @@ A whole delivery body with this resource (illustrative - built from the schema; 
         ],
         "published": "1",
         "recurring_interval": "recurring_interval",
-        "shapediver_model_data": "shapediver_model_data",
+        "show_buy_as_shown": "1",
         "show_buy_button": "1",
         "show_product_details_button": "0",
         "sku": "sku",

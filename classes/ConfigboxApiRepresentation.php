@@ -24,6 +24,33 @@ defined('CB_VALID_ENTRY') or die();
 class ConfigboxApiRepresentation {
 
 	// =============================================================================================
+	// What a party viewer does not get - ONE declaration, read by filterDocument() and by the
+	// developer reference of customer webhooks (ConfigboxCustomerWebhookDocs), so the documented
+	// shape and the delivered one cannot part.
+	// =============================================================================================
+
+	/** Fields of a quote or order for the store's readers only (back-office tokens, the store's webhooks). */
+	const PARTY_HIDDEN_FIELDS = array(
+		'quote' => array('internalNote', 'internalNoteUpdatedAt', 'internalNoteUpdatedById', 'releasedById', 'listTotal'),
+		'order' => array('releasedById', 'listTotal'),
+	);
+
+	/** Fields of a document line for the store's readers only: the price layers and who changed them. */
+	const PARTY_HIDDEN_LINE_FIELDS = array('prices', 'priceOverridden', 'overrideReason');
+
+	/** Fields of a quote or order only the sales partner that raised it gets (its earnings, its deal). */
+	const PARTNER_ONLY_FIELDS = array('partner', 'deal');
+
+	/** Fields of a document line only the sales partner that raised the document gets. */
+	const PARTNER_ONLY_LINE_FIELDS = array('partner');
+
+	/** Fields of a quote left out while its prices are not released. */
+	const UNRELEASED_HIDDEN_FIELDS = array('total', 'discount', 'taxes');
+
+	/** Fields of a quote's line left out while its prices are not released (and `price` of each selection). */
+	const UNRELEASED_HIDDEN_LINE_FIELDS = array('unitPrice', 'lineTotal', 'taxRate');
+
+	// =============================================================================================
 	// Entry points
 	// =============================================================================================
 
@@ -75,7 +102,6 @@ class ConfigboxApiRepresentation {
 		switch ($type) {
 
 			case 'quote':
-				unset($data['internalNote'], $data['internalNoteUpdatedAt'], $data['internalNoteUpdatedById']);
 				return self::filterDocument($type, $data, $viewer);
 
 			case 'order':
@@ -145,17 +171,16 @@ class ConfigboxApiRepresentation {
 
 		if (!$ownPartner) {
 			// The partner's sales tracking is its own business - never its customer's.
-			unset($data['partner'], $data['deal']);
+			$data = array_diff_key($data, array_flip(self::PARTNER_ONLY_FIELDS));
 			foreach ($data['lines'] as $index => $line) {
-				unset($data['lines'][$index]['partner']);
+				$data['lines'][$index] = array_diff_key($line, array_flip(self::PARTNER_ONLY_LINE_FIELDS));
 			}
 		}
 
-		unset($data['releasedById']);
-
-		// The store's working figures: the list price beside its own, who changed which line. A buyer sees
-		// the price it pays; the list price next to the store's own is the store's business.
-		unset($data['listTotal']);
+		// The store's own: its internal note, who released the prices, and its working figures - the list
+		// price beside its own, who changed which line. A buyer sees the price it pays; the list price next
+		// to the store's own is the store's business.
+		$data = array_diff_key($data, array_flip(self::PARTY_HIDDEN_FIELDS[$type]));
 		foreach ($data['lines'] as $index => $line) {
 			// What a single choice costs is the list price's composition: beside the store's own price it
 			// would show the difference between the two.
@@ -164,7 +189,7 @@ class ConfigboxApiRepresentation {
 					$data['lines'][$index]['selections'][$selectionIndex]['price'] = null;
 				}
 			}
-			unset($data['lines'][$index]['prices'], $data['lines'][$index]['priceOverridden'], $data['lines'][$index]['overrideReason']);
+			$data['lines'][$index] = array_diff_key($data['lines'][$index], array_flip(self::PARTY_HIDDEN_LINE_FIELDS));
 		}
 
 		// The customer of a sales partner pays the partner's prices: those are its figures, not the store's
@@ -175,13 +200,13 @@ class ConfigboxApiRepresentation {
 
 		// A buyer sees prices once they are released - an order always has them.
 		if ($type === 'quote' && !$data['pricesReleased']) {
-			unset($data['total'], $data['discount'], $data['taxes']);
+			$data = array_diff_key($data, array_flip(self::UNRELEASED_HIDDEN_FIELDS));
 			// The deal's value is the quote's money too.
 			if (!empty($data['deal'])) {
 				$data['deal']['value'] = null;
 			}
 			foreach ($data['lines'] as $index => $line) {
-				unset($data['lines'][$index]['unitPrice'], $data['lines'][$index]['lineTotal'], $data['lines'][$index]['taxRate']);
+				$data['lines'][$index] = array_diff_key($line, array_flip(self::UNRELEASED_HIDDEN_LINE_FIELDS));
 				foreach ($line['selections'] as $selectionIndex => $selection) {
 					unset($data['lines'][$index]['selections'][$selectionIndex]['price']);
 				}
@@ -1260,7 +1285,8 @@ class ConfigboxApiRepresentation {
 		$totalNet = 0.0;
 
 		foreach ($db->loadAssocList() ?: array() as $position) {
-			$lineNet = round((float) $position['price_net'] * max(1, (int) $position['quantity']), 4);
+			// price_net is the position's total, its quantity included (ConfigboxModelOrderrecord::createOrderRecord())
+			$lineNet = round((float) $position['price_net'], 4);
 			$totalNet += $lineNet;
 			$positions[] = array(
 				'id'           => (int) $position['id'],
@@ -1268,7 +1294,7 @@ class ConfigboxApiRepresentation {
 				'productTitle' => (string) ConfigboxCacheHelper::getOrderTranslation($orderId, 'configbox_strings', 1, $position['product_id']),
 				'sku'          => (string) $position['product_sku'],
 				'quantity'     => (int) $position['quantity'],
-				'priceNet'     => self::decimal($position['price_net']),
+				'priceNet'     => self::decimal(round($lineNet / max(1, (int) $position['quantity']), 4)),
 				'lineNet'      => self::decimal($lineNet),
 				'weight'       => ($position['weight'] === null) ? null : (float) $position['weight'],
 			);

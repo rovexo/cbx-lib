@@ -50,7 +50,7 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 					$data->$key = KRequest::getVar($key,'','METHOD');
 				}
 				elseif (isset($this->propertyDefinition['optionTags']['ALLOW_HTML'])) {
-					$data->$key = KRequest::getHtml($key,'');
+					$data->$key = $this->keepPlainText(KRequest::getVar($key, ''), KRequest::getHtml($key, ''));
 				}
 				else {
 					$data->$key = KRequest::getString($key,'');
@@ -64,6 +64,23 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 			unset( $data->{$this->propertyName} );
 		}
 		
+	}
+
+	/**
+	 * The HTML filter writes a plain text's "&" as "&amp;", so a text without markup would change with every
+	 * first save. Where that is all the filter did, the text stays as it was sent.
+	 *
+	 * @param mixed $sent The text as it was sent
+	 * @param mixed $filtered The same after the HTML filter
+	 * @return mixed
+	 */
+	protected function keepPlainText($sent, $filtered) {
+
+		if (!is_string($sent) || !is_string($filtered) || strpos($sent, '<') !== false) {
+			return $filtered;
+		}
+
+		return (html_entity_decode($filtered, ENT_QUOTES | ENT_HTML5, 'UTF-8') === $sent) ? $sent : $filtered;
 	}
 
 	function getDataKeysForBaseTable($data) {
@@ -98,7 +115,13 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 		$db = KenedoPlatform::getDb();
 		
 		$languages = KenedoLanguageHelper::getActiveLanguages();
-		
+
+		// The URL segment of a product, page or product list: the word it had goes on leading to it
+		$isUrlSegment = in_array((int) $this->propertyDefinition['langType'], KenedoLanguageHelper::TYPES_WITHOUT_FALLBACK, true);
+		$formerSegments = $isUrlSegment
+			? ConfigboxUrlSegmentHelper::getStoredSegments($this->propertyDefinition['langType'], $data->{$this->model->getTableKey()})
+			: array();
+
 		foreach ($languages as $language) {
 			$type = $this->propertyDefinition['langType'];
 			$key = $data->{$this->model->getTableKey()};
@@ -114,6 +137,10 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 				$query = "DELETE FROM `#__configbox_strings` WHERE `type` = ".intval($type)." AND `key` = ".intval($key)." AND `language_tag` = '".$db->getEscaped($language->tag)."'";
 				$db->setQuery($query);
 				$db->query();
+			}
+
+			if ($isUrlSegment) {
+				ConfigboxUrlSegmentHelper::keepFormerSegment($type, (int) $key, $language->tag, $formerSegments[$language->tag] ?? '', (string) $text);
 			}
 
 //			unset($data->$dataFieldKey);
@@ -152,8 +179,8 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 
 				$count++;
 
-				// Change alias for product and page aliases (the URL segment value)
-				if ($type == 17 or $type == 18) {
+				// Change alias for product, page and product list aliases (the URL segment value)
+				if (in_array((int) $type, KenedoLanguageHelper::TYPES_WITHOUT_FALLBACK, true)) {
 					$text = $text . '-copy-' . $key;
 				}
 
@@ -414,7 +441,9 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 	 * @param object $data
 	 */
 	public function appendDataForPostCaching(&$data) {
-		$languageTag = ($this->model->languageTag) ? $this->model->languageTag : KText::getLanguageTag();
+		// The current language, not the model's languageTag: that one is of the model's latest read, and a
+		// record out of the cache was not read now - in a process that switched languages it was the old one.
+		$languageTag = KText::getLanguageTag();
 		$keyDesiredLanguage = KenedoLanguageHelper::getTranslationKey($this->propertyName, $languageTag);
 		if (!isset($data->{$keyDesiredLanguage})) {
 			KLog::log('Requested translation from possibly cached item, but translation does not exist in record. Desired key was "'.$keyDesiredLanguage.'", data was '. var_export($data, true), 'error');

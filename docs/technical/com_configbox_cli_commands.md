@@ -82,7 +82,7 @@ All commands live under the `configbox` namespace, grouped by area (`cache:`, `c
 
 ### 1.0 Also in the back office and over MCP
 
-**The rule (Martin, 2026-12-14):** what a store owner or their staff manage must be doable in the back
+**The rule:** what a store owner or their staff manage must be doable in the back
 office; the CLI is the second door for scripts and automation, and the MCP tools the third, for the
 back-office assistant and outside AI agents. All three call the same helper function. Developer and
 operations tooling stays CLI-only, but where staff would look for the same information, the back office
@@ -558,8 +558,7 @@ leaked database useless. Lost one? Revoke it and mint another; it costs one comm
 `mint` writes the token to stdout on its own final line, unstyled, so `… | tail -1` captures exactly
 the token and nothing else.
 
-**A scope is `<area>:<level>`.** Seven areas — `catalog`, `store`, `customers`, `orders`,
-`conversations`, `code`, `system` — each `read` or `write`. Within an area `write` implies `read`;
+**A scope is `<area>:<level>`.** Twelve areas — `catalog`, `store`, `customers`, `orders`, `conversations`, `code`, `system`, `access` and `materials` for the back office, `storefront`, `account` and `partner` for a customer's own agent (`configbox:token:scopes` prints them) — each `read` or `write` (`storefront` also `order`). Within an area `write` implies `read`;
 across areas nothing implies anything; every token reads `store` (minus its secret fields) whether or
 not it is granted, because that is the vocabulary every other area is expressed in. `code:write` is
 permission to run PHP on the server and is never bundled by a preset — spell it out explicitly, on top
@@ -658,10 +657,12 @@ building the document. The `joomla.invalid` warning does not change the exit cod
 
 ### 1.12 `configbox:chatadvisor:analyze` — lessons-learned reviews
 
-Reviews finished chat advisor conversations: one Claude call per idle, unanalyzed conversation over
+Reviews finished chat advisor conversations: one call to the analysis model per idle, unanalyzed conversation over
 the full transcript and tool trace, producing the compact lessons-learned text the analysis agent
 later reads in bulk. The review lands on the conversation row and in the cumulative
-`custom_chatadvisor_lessons.log` stream. Meant for cron; a conversation is analyzed once.
+`custom_chatadvisor_lessons.log` stream. Meant for cron; a conversation is analyzed once. A review that fails
+is tried again after a growing pause, three times at most, and then given up; the journal shows which and why
+([details](com_configbox_chat_advisor.md#9-the-analysis-layers)).
 
 ```
 php cli/joomla.php configbox:chatadvisor:analyze [--idle-minutes=30] [--max=20] [--source=both|human|agent]
@@ -1118,6 +1119,26 @@ or after groups were made by hand. Exit 0 when done (also with `--dry-run`), 1 w
 Core: `ConfigboxGroupBackfill::run($dryRun)`. Joomla only for now (WordPress roles are assigned at
 sign-in; Magento has no website groups - see `com_configbox_approvals.md`).
 
+### 1.19h `configbox:locator:geocode` — the dealer locator's pins
+
+```bash
+php cli/joomla.php configbox:locator:geocode            # look up what is missing or out of date
+php cli/joomla.php configbox:locator:geocode --force    # look up every sales partner again
+```
+
+Gives every sales partner its pin on the dealer locator's map: looks up the coordinates of each
+partner's address with the service chosen in **Settings › Sales partners › Dealer locator**
+(OpenStreetMap or Google) where they are missing or the address changed since the last lookup (the
+record keeps a hash of the address it was looked up from). Coordinates entered by hand on the company
+record (`geo_source = manual`) are never replaced. OpenStreetMap is asked once a second, as its usage
+policy wants; expired answers are removed from the lookup cache (`#__cbx_geocode_cache`) at the end.
+
+Saving a partner does the same for that partner, and the locator page looks up two missing ones per
+visit - the command does them all at once, e.g. after an import. Exit 0 when done (also when an
+address was not found), 1 when the locator is switched off, no service is chosen, or the run failed.
+Core: `ConfigboxPartnerLocator::refreshAllCoordinates($force, $onPartner)`. Joomla only for now. See
+the admin guide's `commerce/set-up-the-dealer-locator.md`.
+
 ### 1.19f `configbox:secrets:rotate` — re-encrypt the stored credentials after the site secret changed
 
 ```bash
@@ -1510,6 +1531,7 @@ Once enabled, `php cli/joomla.php list` shows the `configbox` command namespace.
 | `configbox:agentlog:prune` | — | `--dry-run`, `--days=<n>`, `--detail-days=<n>` | `ConfigboxCliHelper::pruneAgentLog()` → `ConfigboxAgentLogHelper::prune()` |
 | `configbox:agentlog:link` | — | — | `ConfigboxCliHelper::linkAgentLog()` → `ConfigboxAgentLogHelper::linkAllLeadUps()` |
 | `configbox:groups:backfill` | — | `--dry-run` | `ConfigboxGroupBackfill::run()` |
+| `configbox:locator:geocode` | — | `--force` | `ConfigboxPartnerLocator::refreshAllCoordinates()` |
 | `configbox:sampledata:seed` | — | `--layer=<demo\|suite\|all>`, `--section=<a,b>`, `--dry-run`, `--reset`, `--report`, `--force` | `ConfigboxCliHelper::seedSampleData()` → `ConfigboxSampleDataHelper::seed()` |
 | `configbox:token:mint` | `name` | `-s\|--scope` (repeatable, `<area>:<level>`), `-p\|--preset`, `--expires`, `--for-customer=<id>`, `--order-limit=<amount>` | `ConfigboxApiTokenHelper::mint()` |
 | `configbox:client:create` | `name` | `--for-customer=<id>`, `-s\|--scope` (repeatable), `--order-limit=<amount>`, `--revoke=<client id>` | `ConfigboxOauthHelper::createMachineClient()` / `revokeMachineClient()` |

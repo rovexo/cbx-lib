@@ -1,12 +1,12 @@
 ---
 sidebar_position: 6
 sidebar_label: Set up the visual preview
-description: Live product visualization — 2D composite images per answer, or a 3D ShapeDiver model.
+description: Live product visualization — 2D composite images per answer.
 ---
 
 # Set up the visual preview
 
-> **Audience:** store admins · **Scope:** product visualization (2D composite / 3D) · **Last reviewed:** 2026-07-20
+> **Audience:** store admins · **Scope:** product visualization (2D composite) · **Last reviewed:** 2026-12-19
 
 **What this does** — Gives the configurator its most engaging feature: a product image that
 updates with every choice. Here is the demo Car doing it — the image is a stack of layers, one
@@ -21,8 +21,6 @@ On the product form, **Visualization → What type of visualization do you want 
 - **No visualization** — the configurator runs without a preview.
 - **Composite Image** — 2D layering: a **base image** plus one transparent overlay per selected
   answer. All you need is image files; this is the right choice for most products.
-- **ShapeDiver** — an interactive 3D model (rotate/zoom), driven by your questions. Needs a
-  prepared model on the ShapeDiver platform; questions/answers bind to its parameters.
 
 ## Set up a 2D composite preview
 
@@ -71,18 +69,6 @@ is not obvious.
 
 Both live under the site's public data store, in `vis_product_images` and `vis_answer_images`. Back
 those up with the database; a restored database without them shows the frame and no artwork.
-
-## Set up a 3D ShapeDiver preview
-
-1. On the product: visualization type **ShapeDiver**, and select the **ShapeDiver model**.
-2. On each question that drives the model: **Visualization → Controls a ShapeDiver parameter?**
-   → pick the **parameter**.
-3. On each answer of choice questions: set the **ShapeDiver choice value** the model expects
-   when that answer is selected. Value questions (sliders, text) pass their entry directly.
-4. Test live — the viewer updates with each selection.
-
-The division of labor: the *model* (built on ShapeDiver) defines what can vary; CBX just
-sends your customers' choices into its parameters.
 
 ## Good to know
 

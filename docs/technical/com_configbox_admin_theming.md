@@ -2,7 +2,7 @@
 
 > **Scope:** how the CBX backend decides its colour scheme and where its colours come from — the
 > `data-bs-theme` anchor, `getAdminColorScheme()` per platform, the `--cb-*` token set, the vendor
-> overrides, and the rules custom admin CSS has to follow · **Last reviewed:** 2026-12-13
+> overrides, the rules custom admin CSS has to follow, and how the storefront picks its scheme · **Last reviewed:** 2026-12-16
 
 The CBX backend follows a **light / dark / auto** colour scheme, and every colour in it comes from one
 token layer: `assets/css/admin-theme.css`. This page is the reference for that layer. For the *other*
@@ -86,7 +86,7 @@ The set, by group:
 | **Warning (amber)** | `--cb-warning` (accent, icons, rules - 4.6:1 on white), `--cb-warning-text` (text on the soft fill, 7:1 light / 7.9:1 dark), `--cb-warning-bg` (light `#fdf6e8`; dark the amber at 10 % alpha over the surface), `--cb-warning-border`. The same token roots set Bootstrap's `--bs-warning-text-emphasis`, `--bs-warning-bg-subtle`, `--bs-warning-border-subtle` and the solid `--bs-warning` / `--bs-warning-rgb` (`#eea83f`, dark text on it 7.6:1) from them, so `.alert-warning`, `.text-bg-warning` badges and the `*-subtle` utilities inside `.cb-content` are the amber, not Bootstrap's lemon (since 2026-12-14) |
 | **Form fields** | `--cb-input-bg`, `--cb-input-text`, `--cb-input-border`, `--cb-input-focus-border` |
 | **Buttons** | `--cb-primary` (+ `-border`, `-hover`, `-hover-border`), `--cb-btn-bg`, `--cb-btn-text`, `--cb-btn-border`, `--cb-btn-hover-bg`, `--cb-btn-hover-border` |
-| **Customer form** | `--cb-customerform-required-mark` — consumed by `customerform.css`, which the **storefront** loads too. The rule names the light value as its `var()` fallback, so where `admin-theme.css` is absent (the storefront, light by design) the form renders exactly as it always has, whatever the OS or the site template says |
+| **Customer form** | `--cb-customerform-required-mark` — the star of a required field, consumed by `customerform.css`, which the **storefront** loads too. On the storefront `admin-theme.css` is absent and the rule falls back to the storefront's own `--cb-text-muted` (`assets/css/storefront.css`, light and dark). |
 | **Elevation** | `--cb-shadow-sm`, `--cb-shadow`, `--cb-inset-shadow` |
 | **Charts** | `--cb-chart-1`, `--cb-chart-2`, `--cb-chart-3`, `--cb-chart-muted` - the dashboard's Commerce panel ([`com_configbox_commerce_dashboard.md`](com_configbox_commerce_dashboard.md#charts) has the values and why) |
 | **Editor palette** | node/token fills for the calc, rule and matrix editors, tuned to stay legible on both schemes. `--cb-node-selected` is the canvas's selection *outline* (near-white in dark); `--cb-node-picked` is the *fill* of the picked subject in the subject picker — keep the two apart, a near-white fill is a white chip in a dark list |
@@ -172,7 +172,53 @@ history does not survive the switch.
 - [Adding a custom property type](../customization/com_configbox_custom_properties.md) — including its
   per-property stylesheet
 
-## 6. See also
+## 6. The storefront's colour scheme
+
+The configurator storefront (`assets/css/storefront.css`, loaded by the configurator page) has a token
+set of its own — one `light-dark()` declaration per colour — and decides its scheme by a simpler rule
+than the back office, because a shop's theme, not CBX, owns the page around it:
+
+| Situation | Scheme |
+|---|---|
+| `data-bs-theme="dark"` on `<html>` or any ancestor of the view | dark |
+| `data-bs-theme="light"` on `<html>` or any ancestor | light |
+| No attribute at all | **light** — the visitor's system setting is *not* followed |
+| No attribute, and the class `cb-scheme-auto` on the view or an ancestor | the visitor's system setting (`prefers-color-scheme`) |
+| The class `cb-scheme-light` or `cb-scheme-dark` on the view or an ancestor | light / dark, **whatever the host sets** |
+
+**The store chooses** in **Settings → Storefront pages → Colour scheme of the storefront**
+(`storefront_color_scheme`):
+
+| Choice | Stored | Class on every storefront view |
+|---|---|---|
+| Same as the website (default) | `host` | none |
+| Light | `light` | `cb-scheme-light` |
+| Dark | `dark` | `cb-scheme-dark` |
+| Same as the visitor's device | `device` | `cb-scheme-auto` |
+
+One place decides: `KenedoView::getViewCssClasses()` asks `ConfigboxStorefrontSchemeHelper`
+(`helpers/storefrontscheme.php`) for every view whose `getStyleSheetUrls()` contains
+`css/storefront.css`, so a new view on the storefront design gets the class by loading that stylesheet.
+The class is in the server's HTML: there is no flash of the other scheme. A dialog at the end of
+`<body>` is outside the view: `configbox/dialogHost::add(dialog)` puts it there, in a `.cb-content` of its own
+(Bootstrap and the storefront's styles apply inside one only) with the view's scheme. Pages that do not load `storefront.css`
+(sign-in, customer and partner area, the advisor panel) are not affected.
+
+An explicit `data-bs-theme` wins over "no attribute" and over `cb-scheme-auto`. **Light is the default since
+2026-12-16** (before, a page without the attribute followed the system): Magento's Luma and most
+WordPress themes are light-only and declare nothing, and a visitor with a dark system got a black
+configurator inside a white shop. A host that has a dark mode of its own says so the standard way — the
+Joomla demo site's colour-scheme switch stamps `data-bs-theme` on `<html>` before the first paint — and
+a shop that wants the system setting followed without a switch chooses *Same as the visitor's device*. There is no dark rule to write: the tokens resolve per scheme by
+themselves, and a store's own values for `--cb-primary`, `--cb-surface` … on `.cb-content` win over
+them (they are declared at zero specificity). A store that restates tokens gives them a value for
+each scheme it allows - with `light-dark()`, or per `data-bs-theme` as the Joomla demo site's
+`user.css` does; a light-only value next to `cb-scheme-auto` leaves white cards on a dark ground. A
+stylesheet that restates tokens per `data-bs-theme` has to restate them for `.cb-scheme-light` and
+`.cb-scheme-dark` as well (the demo site's `user.css`, sections 2, 2b and 17), or the store's Light and
+Dark get the host's values.
+
+## 7. See also
 
 - [`com_configbox_host_stylesheets.md`](com_configbox_host_stylesheets.md) — the per-host anti-bleed
   stylesheets, which consume these tokens

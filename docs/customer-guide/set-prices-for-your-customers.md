@@ -43,7 +43,7 @@ price never ends up below ours. After the **Valid until** date the quote cannot 
 **Copy into a new quote** makes a new one at today's prices, without the prices you or the shop set, and
 you ask for prices again.
 
-**Your customer's copy** - the button **Quote for my customer** prints the quote at your prices, addressed
+**Your customer's copy** - the button **PDF for customer** prints the quote at your prices, addressed
 from you, and passes on the discount the shop gives you as the same share of your prices, split over the
 tax rates - 10 % off from the shop is 10 % off for your customer. It shows
 nothing of what you earn, and your earnings stay as they are (worked out before any discount). Your

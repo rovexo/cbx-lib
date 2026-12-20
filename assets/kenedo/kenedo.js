@@ -1,7 +1,7 @@
 /**
  * @module kenedo
  */
-define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap) {
+define(['cbj', 'configbox/server', 'bootstrap', 'configbox/dialogHost'], function(cbj, server, bootstrap, dialogHost) {
 
 	"use strict";
 
@@ -47,6 +47,7 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 			// 'search' is what a type=search box fires for its clear control where it has one (Chromium,
 			// WebKit). It fires for Enter too, but not once the keydown above has been default-prevented.
 			cbj(document).on('search',  '.cb-list input.cb-list-filter', kenedo.onSubmitListFilters);
+			cbj(document).on('click',   '.cb-list .trigger-reset-list-filters', kenedo.onResetListFilters);
 			cbj(document).on('click',  '.cb-list .trigger-toggle-record-activation', kenedo.onToggleRecordActivation);
 			// Delegated, so a list or form injected later is live immediately.
 			cbj(document).on('click',  '.cb-list .trigger-kenedo-list-task', kenedo.onListTaskButtonClicked);
@@ -147,6 +148,15 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 				 */
 				cbj(this).closest('.cb-form').trigger('kenedoFormDataChanged', [record, form]);
 
+			});
+
+			// A link that names a field (&focus=<property name>) points at it - the back-office assistant's
+			// links and show_screen use it. On a full page load and after every subview alike.
+			cbj(function() {
+				kenedo.showRequestedField();
+			});
+			cbj(document).on('cbViewInjected', function() {
+				kenedo.showRequestedField();
 			});
 
 			// Toggle form field groups display
@@ -302,7 +312,50 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 					this.defaultValue = this.value;
 				}
 			});
+			// The same for a select that shares such a button - it carries the value it was applied with.
+			list.find('select.cb-list-filter[data-applied-value]').each(function() {
+				this.dataset.appliedValue = this.value;
+			});
 
+			kenedo.refreshList(list);
+
+		},
+
+		/**
+		 * "Reset filters" of a list that has nothing to show: empties the filters the user can set (the
+		 * one that ties an embedded list to its record stays) and reloads the list.
+		 */
+		onResetListFilters: function() {
+
+			const list = cbj(this).closest('.cb-list');
+
+			list.find('.cb-list-filter[name]').each(function() {
+
+				if (this.closest('.cb-filter--fixed')) {
+					return;
+				}
+
+				if (this.tagName === 'SELECT') {
+					// The first choice is the one that does not filter. A picker with a search field has its options
+					// in another order by now, and noted the first one (tomselect.js, enhance).
+					if (this.dataset.firstValue !== undefined) {
+						this.value = this.dataset.firstValue;
+					}
+					else {
+						this.selectedIndex = 0;
+					}
+					if (this.dataset.appliedValue !== undefined) {
+						this.dataset.appliedValue = this.value;
+					}
+					return;
+				}
+
+				this.value = '';
+				this.defaultValue = '';
+
+			});
+
+			this.disabled = true;
 			kenedo.refreshList(list);
 
 		},
@@ -360,7 +413,7 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 				// something the user never confirmed, and the page link thrown away with it, as a
 				// changed filter sends the list back to page 1.
 				const appliedWithButton = (this.tagName === 'INPUT' && kenedo.hasListFilterButton(this));
-				filters[this.name] = (appliedWithButton) ? this.defaultValue : cbj(this).val();
+				filters[this.name] = this.dataset.appliedValue ?? ((appliedWithButton) ? this.defaultValue : cbj(this).val());
 			});
 			return filters;
 		},
@@ -479,7 +532,7 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 					const filtersShown = view.find('.cb-filters--shown').length > 0;
 					const freshView = cbj(cbj.parseHTML(String(html), document, true));
 					if (filtersShown) {
-						freshView.find('.cb-filters--collapsible').first().addClass('cb-filters--shown');
+						freshView.find('.cb-filters--collapsible').addClass('cb-filters--shown');
 					}
 					// A view may render something of its own above its list (the companies' counts and
 					// notices, the quotes' settings line). That is outside the view's element, so the
@@ -545,15 +598,15 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 		afterFormSaveHandlers: [],
 
 		/**
-		 * Where a modal has to live to be shown: the admin's dedicated container, or the body.
+		 * Where a modal has to live to be shown: the admin's dedicated container, or one at the end of the body.
 		 *
 		 * Modals are moved OUT of the markup that declares them and into one container, because a
 		 * modal rendered inside a form or a table cell inherits that context's stacking and overflow
 		 * and can end up clipped or behind the backdrop.
 		 *
-		 * The body fallback matters on the site side and in any view that has no admin chrome: with
-		 * no container and no fallback, appendTo() of an empty set silently does nothing and the
-		 * modal never appears at all.
+		 * The fallback matters on the site side (the quick-edit links) and in any view that has no admin
+		 * chrome: with no container and no fallback, appendTo() of an empty set silently does nothing and
+		 * the modal never appears at all.
 		 *
 		 * @returns {jQuery}
 		 */
@@ -561,7 +614,13 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 
 			const parent = cbj('.view-admin .configbox-modals');
 
-			return (parent.length > 0) ? parent : cbj('body');
+			if (parent.length > 0) {
+				return parent;
+			}
+
+			const host = cbj('body > .cb-modals-host');
+
+			return (host.length > 0) ? host : cbj(dialogHost.create()).addClass('cb-modals-host');
 
 		},
 
@@ -767,7 +826,11 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 				return;
 			}
 
-			if (task === 'apply') {
+			// A form that closes over its message would take it along, so it stays open when there is something
+			// to say about what was stored.
+			const hasNotices = (response.meta.notices || []).length > 0;
+
+			if (task === 'apply' || (hasNotices && (form.closest('.modal').length > 0 || kenedo.isInFrameDialog()))) {
 
 				// An insert now has an id; keep editing the record we just created.
 				if (response.data.id) {
@@ -906,6 +969,9 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 
 				wrapper.find('.cb-messages-error').show();
 
+				// A folded form opens to show what was refused (configbox/disclosure listens).
+				form.get(0)?.dispatchEvent(new CustomEvent('cbx:form-errors', { bubbles: true, detail: { errors: errors } }));
+
 				wrapper.find('.cb-messages-error').addClass('flash');
 				window.setTimeout(function(){
 					wrapper.find('.cb-messages-error').removeClass('flash');
@@ -932,6 +998,60 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 
 		},
 
+
+		/**
+		 * The address this page last pointed at a field for - so a modal or a list refreshing inside the
+		 * same screen (both announce cbViewInjected) does not scroll the admin back to it.
+		 */
+		lastPointedAt: '',
+
+		/**
+		 * Points at the field the address names with `focus`: unfolds the groups around it, scrolls it
+		 * into the middle of the screen, marks it for a few seconds and puts the caret in it. The
+		 * server already unfolds the groups a link names with `open` (KenedoPropertyGroupstart); this
+		 * is for the one field, and for a group the admin had folded on this page since.
+		 */
+		showRequestedField: function() {
+
+			const address = window.location.href;
+			const field = new URLSearchParams(window.location.search).get('focus');
+
+			if (!field || !/^[a-zA-Z0-9_]+$/.test(field) || kenedo.lastPointedAt === address) {
+				return;
+			}
+
+			// The appliesWhen pass decides which rows show on init; point after it, not before.
+			window.setTimeout(function() {
+
+				const row = cbj('.kenedo-view .property-name-' + field).filter(':not(.cb-field-group)').first();
+
+				if (row.length === 0) {
+					return;
+				}
+
+				kenedo.lastPointedAt = address;
+
+				row.parents('.cb-field-group--closed').each(function() {
+					cbj(this).removeClass('cb-field-group--closed').addClass('cb-field-group--open');
+					cbj(this).find('.cb-field-group-state').first().val('opened');
+					cbj(this).children('.cb-field-group-legend').children('.cb-field-group-toggle').attr('aria-expanded', 'true');
+				});
+
+				row.get(0).scrollIntoView({block: 'center', behavior: 'smooth'});
+				row.addClass('cb-field--pointed-at');
+
+				const input = row.find('input:not([type=hidden]), select, textarea').first();
+				if (input.length) {
+					input.get(0).focus({preventScroll: true});
+				}
+
+				window.setTimeout(function() {
+					row.removeClass('cb-field--pointed-at');
+				}, 4000);
+
+			}, 150);
+
+		},
 
 		/**
 		 * Loads a subview into the ajax target div (currently hard-coded as .configbox-ajax-target)
@@ -1091,8 +1211,8 @@ define(['cbj', 'configbox/server', 'bootstrap'], function(cbj, server, bootstrap
 
 			if (this.addedStylesheets.indexOf(url.toLowerCase()) === -1) {
 				this.addedStylesheets.push(url.toLowerCase());
-				const link = '<link rel="stylesheet" type="text/css" href="' + url + '">';
-				cbj('head').append(link);
+				// Before the store's custom.css, which keeps the last word
+				server.insertStylesheet(url);
 			}
 
 		},

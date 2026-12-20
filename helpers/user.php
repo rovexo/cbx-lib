@@ -10,7 +10,6 @@ class ConfigboxUserHelper {
 	public static $assignGroupsOnCreation = true;
 	static $errors = array();
 	static $userFields;
-	static $taxRates;
 	static $memoizedPlatformGroupIds;
 	static $salutations;
 	static protected $userExistsCheckDone = false;
@@ -101,20 +100,22 @@ class ConfigboxUserHelper {
 
 	/**
 	 * @param string $name ID/name of the dropdown
-	 * @param int|null $selected ID of selected salutation (NULL if there is none)
+	 * @param int|null $selected ID of selected salutation (NULL if there is none - then "Please choose" is)
 	 * @param string|string[] CSS classes for the dropdown
+	 * @param string[] $attributes More HTML attributes of the select (autocomplete, aria-*)
 	 * @return string
 	 */
-	static function getSalutationDropdown($name, $selected, $cssClasses) {
+	static function getSalutationDropdown($name, $selected, $cssClasses, $attributes = array()) {
 
 		$salutations = self::getSalutations();
 
-		$options = array();
+		// Nobody is addressed as the first entry of the list just because they did not look at the field.
+		$options = array('' => KText::_('Please choose'));
 		foreach ($salutations as $id=>$item) {
 			$options[$id] = $item->title;
 		}
 
-		$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $cssClasses);
+		$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $cssClasses, NULL, $attributes);
 		return $selectBox;
 	}
 
@@ -134,6 +135,27 @@ class ConfigboxUserHelper {
 
 		return self::$salutations[KText::getLanguageTag()][$salutationId];
 
+	}
+
+	/**
+	 * The first line of a mail. A person without a salutation is greeted with the name alone: the
+	 * salutation's placeholder goes with the space next to it, wherever the language puts it.
+	 *
+	 * @param string $textKey Key of a text with the placeholders %1$s first name, %2$s last name, %3$s salutation
+	 * @param string $firstName
+	 * @param string $lastName
+	 * @param string $salutation '' for none
+	 * @return string Plain text - escape it for HTML
+	 */
+	static function getGreeting($textKey, $firstName, $lastName, $salutation) {
+
+		$text = KText::_($textKey);
+
+		if (trim((string) $salutation) === '') {
+			$text = preg_replace('/%3\$s\s|\s?%3\$s/u', '', $text);
+		}
+
+		return sprintf($text, $firstName, $lastName, $salutation);
 	}
 
 	/**
@@ -390,6 +412,7 @@ class ConfigboxUserHelper {
 		// unguarded, the first guest reaching checkout got a 500 reading
 		// "0 Billing Address is required."
 		try {
+			$model->addStorePropertyValues($orderAddress);
 			$model->validateData($orderAddress, $context);
 		}
 		catch (KenedoValidationException $e) {
@@ -1088,11 +1111,15 @@ class ConfigboxUserHelper {
 	}
 
 	/**
+	 * The mail to somebody the shop made an account for (ConfigboxModelCustomers::registerPlatformUser()): the
+	 * address they sign in with and a link to choose their password (ConfigboxPasswordSetup). The password is
+	 * NOT in it - it was until December 2026; $passwordClear is ignored and kept for callers of before.
+	 *
 	 * @param ConfigboxUserData $user Configbox user record
-	 * @param string $passwordClear
+	 * @param string $passwordClear Ignored (never sent)
 	 * @return bool $success
 	 */
-	static function sendRegistrationEmail($user, $passwordClear) {
+	static function sendRegistrationEmail($user, $passwordClear = '') {
 
 		// Get the store information for email data
 		$shopData = ConfigboxStoreHelper::getStoreRecord();
@@ -1101,7 +1128,20 @@ class ConfigboxUserHelper {
 		$registrationView = KenedoView::getView('ConfigboxViewEmailcustomerregistration');
 		$registrationView->shopData = $shopData;
 		$registrationView->customer = $user;
-		$registrationView->passwordClear = $passwordClear;
+		$registrationView->hostSetsPassword = ConfigboxInvitationHelper::hostSetsPassword();
+		$registrationView->passwordSetupUrl = ConfigboxPasswordSetup::createLink((int) $user->id);
+		$registrationView->loginUrl = ConfigboxInvitationHelper::getStorefrontUrl(ConfigboxPasswordSetup::getLandingLink());
+		// A store's template of before prints this where the password stood: how to get one - with the link
+		// written out, as such a template has no button of its own. Never a gap, never a password.
+		if ($registrationView->passwordSetupUrl !== '') {
+			$registrationView->passwordClear = sprintf(KText::_('EMAIL_CUSTOMER_REGISTRATION_PASSWORD_AT', 'Choose it yourself at %s'), $registrationView->passwordSetupUrl);
+		}
+		elseif ($registrationView->hostSetsPassword) {
+			$registrationView->passwordClear = KText::_('EMAIL_CUSTOMER_REGISTRATION_HOST_MAIL', 'You get a second e-mail with a link to choose your password.');
+		}
+		else {
+			$registrationView->passwordClear = KText::_('EMAIL_CUSTOMER_REGISTRATION_RESET', 'To choose your password, open the sign-in page and ask for a new password with your e-mail address.');
+		}
 
 		$registrationHtml = $registrationView->getViewOutput('default');
 
@@ -1159,8 +1199,13 @@ class ConfigboxUserHelper {
 		if (!$user) {
 			return false;
 		}
-		$response = KenedoPlatform::p()->authenticate($user->billing_email, $password, $secretKey);
-		return $response;
+
+		// The account this customer is linked to, where the host can check one by its ID
+		if (!empty($user->platform_user_id) && method_exists(KenedoPlatform::p(), 'authenticateAccount')) {
+			return KenedoPlatform::p()->authenticateAccount($user->platform_user_id, $password, $secretKey);
+		}
+
+		return KenedoPlatform::p()->authenticate($user->billing_email, $password, $secretKey);
 	}
 
 	/**
@@ -1209,6 +1254,65 @@ class ConfigboxUserHelper {
 			return false;
 		}
 
+	}
+
+	/**
+	 * What a customer form says under a field that is empty though the store asks for it, or that is wrong: what
+	 * to do, in the words of the Commerce checkout's address fields. The form shows it before anything is sent
+	 * (views/customerform), the model when it refuses the data (ConfigboxModelCustomers::validateData()).
+	 *
+	 * @param string $fieldName A customer field, billing or shipping
+	 * @param string $errorCode empty_field or invalid_value
+	 * @return string
+	 */
+	static function getUserFieldMessage($fieldName, $errorCode) {
+
+		$field = preg_replace('/^(billing|shipping)_/', '', $fieldName);
+
+		if ($errorCode == 'invalid_value') {
+			switch ($field) {
+				case 'email':
+					return KText::_('COMMERCE2_FIELD_EMAIL_INVALID', 'Enter a valid e-mail address, like name@example.com.');
+				case 'state_id':
+					return KText::_('CUSTOMER_FIELD_STATE_INVALID', 'Choose a state or province of the country above.');
+				case 'vat_number':
+					return KText::_('CUSTOMER_FIELD_VAT_INVALID', 'Check the VAT number. It is not registered in the billing country.');
+			}
+			return KText::_('CUSTOMER_FIELD_INVALID', 'Please check this field.');
+		}
+
+		switch ($field) {
+			case 'company_name':
+				return KText::_('CUSTOMER_FIELD_COMPANY_MISSING', 'Enter the company name.');
+			case 'salutation_id':
+				return KText::_('CUSTOMER_FIELD_SALUTATION_MISSING', 'Choose the salutation.');
+			case 'first_name':
+				return KText::_('CUSTOMER_FIELD_FIRST_NAME_MISSING', 'Enter the first name.');
+			case 'last_name':
+				return KText::_('CUSTOMER_FIELD_LAST_NAME_MISSING', 'Enter the last name.');
+			case 'address_line_1':
+				return KText::_('COMMERCE2_FIELD_LINE1_MISSING', 'Enter the street and house number.');
+			case 'postal_code':
+				return KText::_('COMMERCE2_FIELD_POSTAL_MISSING', 'Enter the postal code.');
+			case 'city':
+				return KText::_('COMMERCE2_FIELD_CITY_MISSING', 'Enter the city.');
+			case 'city_id':
+				return KText::_('CUSTOMER_FIELD_CITY_CHOICE_MISSING', 'Choose the city.');
+			case 'country_id':
+				return KText::_('COMMERCE2_FIELD_COUNTRY_MISSING', 'Choose the country.');
+			case 'state_id':
+				return KText::_('CUSTOMER_FIELD_STATE_MISSING', 'Choose the state or province.');
+			case 'county_id':
+				return KText::_('CUSTOMER_FIELD_COUNTY_MISSING', 'Choose the county.');
+			case 'email':
+				return KText::_('COMMERCE2_FIELD_EMAIL_MISSING', 'Enter your e-mail address.');
+			case 'phone':
+				return KText::_('CUSTOMER_FIELD_PHONE_MISSING', 'Enter the phone number.');
+			case 'vat_number':
+				return KText::_('CUSTOMER_FIELD_VAT_MISSING', 'Enter the VAT number.');
+		}
+
+		return KText::_('COMMERCE2_FIELD_ISSUE_REQUIRED', 'Fill in this field.');
 	}
 
 	/**
@@ -1439,6 +1543,9 @@ class ConfigboxUserHelper {
 	}
 
 	/**
+	 * The tax rate on a delivery or payment fee at the customer's delivery address - the same rate a product
+	 * of that tax class gets there (ConfigboxPrices::findRateForPlace()).
+	 *
 	 * @param int $taxClassId
 	 * @param ConfigboxDbUserData|ConfigboxDbUserData $orderAddress
 	 * @param bool $checkVatFree
@@ -1459,72 +1566,20 @@ class ConfigboxUserHelper {
 			return 0;
 		}
 
-		$countryId = strval(intval($orderAddress->shipping_country_id));
-		$stateId = strval(intval($orderAddress->shipping_state_id));
-		$countyId = strval(intval($orderAddress->shipping_county_id));
-		$cityId = strval(intval($orderAddress->shipping_city_id));
+		$rate = ConfigboxPrices::findRateForPlace(
+			intval($taxClassId),
+			intval($orderAddress->shipping_country_id),
+			intval($orderAddress->shipping_state_id),
+			intval($orderAddress->shipping_county_id),
+			intval($orderAddress->shipping_city_id)
+		);
 
-		if (!isset(self::$taxRates[$taxClassId][$countryId][$stateId][$countyId][$cityId])) {
-
-			$db = KenedoPlatform::getDb();
-			$query = "
-			SELECT *
-			FROM `#__configbox_tax_classes` AS tcr
-			LEFT JOIN `#__configbox_tax_class_rates` AS tc 
-				ON 
-				tc.tax_class_id = ".(int)$taxClassId." 
-				AND ( 
-					(tc.state_id IS NOT NULL AND tc.state_id = ".intval($stateId).") 
-					OR 
-					(tc.country_id IS NOT NULL AND tc.country_id = ".intval($countryId)."))
-			WHERE tcr.id = ".(int)$taxClassId."
-			ORDER BY tc.state_id DESC LIMIT 1
-			";
-
-			$db->setQuery($query);
-			$taxRate = $db->loadAssoc();
-
-			// If we got one, return it, else continue where we get to the default configbox taxrate
-			if ($taxRate['tax_rate'] !== NULL) {
-				$taxRate = (float)$taxRate['tax_rate'];
-			}
-			else if ($taxRate['tax_rate'] === NULL && $taxRate['default_tax_rate'] !== NULL) {
-				$taxRate = (float)$taxRate['default_tax_rate'];
-			}
-			else {
-				KLog::log('Could not find tax rate for tax class id: '.$taxClassId, 'error', KText::_('Could not find tax rate for tax class id: "'.$taxClassId.'"'));
-				return 0;
-			}
-
-			self::$taxRates[$taxClassId][$countryId][$stateId][$countyId][$cityId] = $taxRate;
-
-			// Add county and city tax
-			$db = KenedoPlatform::getDb();
-			$query = "
-			SELECT tcr.*
-			FROM `#__configbox_tax_classes` AS tc
-			LEFT JOIN `#__configbox_tax_class_rates` AS tcr 
-				ON 
-					tcr.tax_class_id = tc.id 
-					AND ( 
-						(tcr.county_id IS NOT NULL AND tcr.county_id = ".intval($countyId).") 
-						OR 
-						(tcr.city_id IS NOT NULL AND tcr.city_id = ".intval($cityId).") )
-						
-			WHERE tc.id = ".intval($taxClassId)."
-			ORDER BY tcr.county_id DESC, tcr.city_id DESC
-			";
-			$db->setQuery($query);
-			$taxRates = $db->loadAssocList();
-			if ($taxRates) {
-				foreach ($taxRates as $taxRate) {
-					self::$taxRates[$taxClassId][$countryId][$stateId][$countyId][$cityId] += floatval($taxRate['tax_rate']);
-				}
-			}
-
+		if ($rate === null) {
+			KLog::log('Could not find tax rate for tax class id: '.$taxClassId, 'error', KText::_('Could not find tax rate for tax class id: "'.$taxClassId.'"'));
+			return 0;
 		}
 
-		return self::$taxRates[$taxClassId][$countryId][$stateId][$countyId][$cityId];
+		return $rate;
 
 	}
 
@@ -2125,7 +2180,36 @@ class ConfigboxUserHelper {
 
 	}
 
-	static function getSignedInBarHtml() {
+	/**
+	 * What a Log out button needs (configbox/signout reads data-return and data-busy-label of a .cb-sign-out): the
+	 * bar below and the areas' tab menu on a phone.
+	 *
+	 * @return array{label: string, busy: string, return: string} return: where Log out lands - the storefront's home
+	 *         in the visitor's language/store where the platform knows it (optional seam getStorefrontHomeUrl(), e.g.
+	 *         Magento's store-view home), else the site's base
+	 */
+	static function getSignOutTarget() {
+
+		$platform = KenedoPlatform::p();
+		$homeUrl = method_exists($platform, 'getStorefrontHomeUrl') ? (string) $platform->getStorefrontHomeUrl() : '';
+		if ($homeUrl === '') {
+			$homeUrl = $platform->getUrlBase().'/';
+		}
+
+		return array(
+			'label' => KText::_('SIGNED_IN_BAR_LOG_OUT', 'Log out'),
+			'busy' => KText::_('SIGNED_IN_BAR_LOGGING_OUT', 'Logging out...'),
+			'return' => $homeUrl,
+		);
+	}
+
+	/**
+	 * "Signed in as ..." with Log out, for the pages of somebody's account.
+	 *
+	 * @param string $buttonClass The look of Log out; the storefront's pages pass a class of storefront.css
+	 * @return string The HTML, '' where nobody is signed in and in the admin area
+	 */
+	static function getSignedInBarHtml($buttonClass = 'btn btn-outline-secondary btn-sm') {
 
 		$platform = KenedoPlatform::p();
 		if ($platform->isAdminArea() || !$platform->isLoggedIn()) {
@@ -2141,15 +2225,10 @@ class ConfigboxUserHelper {
 			}
 		}
 
-		// Where Log out lands: the storefront's home in the visitor's language/store where the platform
-		// knows it (optional seam getStorefrontHomeUrl(), e.g. Magento's store-view home), else the site's base.
-		$homeUrl = method_exists($platform, 'getStorefrontHomeUrl') ? (string) $platform->getStorefrontHomeUrl() : '';
-		if ($homeUrl === '') {
-			$homeUrl = $platform->getUrlBase().'/';
-		}
-
-		$label = KText::_('SIGNED_IN_BAR_LOG_OUT', 'Log out');
-		$busy = KText::_('SIGNED_IN_BAR_LOGGING_OUT', 'Logging out...');
+		$signOut = self::getSignOutTarget();
+		$homeUrl = $signOut['return'];
+		$label = $signOut['label'];
+		$busy = $signOut['busy'];
 
 		ob_start();
 		?>
@@ -2157,7 +2236,7 @@ class ConfigboxUserHelper {
 			<?php if ($name !== '') { ?>
 				<span class="cb-signed-in-name"><?php echo sprintf(hsc(KText::_('SIGNED_IN_BAR_AS', 'Signed in as %s')), '<strong>'.hsc($name).'</strong>');?></span>
 			<?php } ?>
-			<button type="button" class="btn btn-outline-secondary btn-sm cb-sign-out" data-return="<?php echo hsc($homeUrl);?>" data-busy-label="<?php echo hsc($busy);?>"><?php echo hsc($label);?></button>
+			<button type="button" class="<?php echo hsc($buttonClass);?> cb-sign-out" data-return="<?php echo hsc($homeUrl);?>" data-busy-label="<?php echo hsc($busy);?>"><?php echo hsc($label);?></button>
 		</div>
 		<?php
 		return ob_get_clean();

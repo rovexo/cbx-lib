@@ -474,15 +474,18 @@ class ConfigboxSetupChecks {
 
 		$settings = ConfigboxChatAdvisorHelper::getSettings();
 
-		if ((empty($settings['enabled']) && empty($settings['catalogEnabled'])) || !empty($settings['apiKey'])) {
+		if ((empty($settings['enabled']) && empty($settings['catalogEnabled'])) || ConfigboxAiGateway::isUsable($settings['model'])) {
 			return null;
 		}
 
+		$route = ConfigboxAiModels::resolve($settings['model']);
+		$providerName = $route ? $route['provider']['name'] : $settings['model'];
+
 		$item = self::item('ai-assistant-key', self::LEVEL_IMPORTANT,
-			KText::_('SETUP_CHECK_AI_KEY_TITLE', 'The AI assistant is switched on but has no API key'),
-			KText::_('SETUP_CHECK_AI_KEY_PROBLEM', 'Under AI assistants, Anthropic API key is empty.'),
-			KText::_('SETUP_CHECK_AI_KEY_WHY', 'Without the key the assistant cannot answer, so its panel stays hidden from your visitors. Enter the key of your Anthropic account.'));
-		$item->fixLink = self::settingsLink('ai_start');
+			KText::_('SETUP_CHECK_AI_PROVIDER_KEY_TITLE', 'The AI assistant is switched on but has no API key'),
+			sprintf(KText::_('SETUP_CHECK_AI_PROVIDER_KEY_PROBLEM', 'Under AI providers, the key for %s is empty - the provider of the assistant\'s model.'), $providerName),
+			KText::_('SETUP_CHECK_AI_PROVIDER_KEY_WHY', 'Without the key the assistant cannot answer, so its panel stays hidden from your visitors. Enter the key of your account with that provider, or choose a model of a provider whose key you have entered.'));
+		$item->fixLink = self::settingsLink('ai_providers_start');
 		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
 
 		return $item;

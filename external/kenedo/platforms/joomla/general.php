@@ -45,7 +45,6 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
             KRequest::setVar('format', 'raw');
         }
 
-        $this->setGeneratorTag($this->getGeneratorTag().' and CBX (https://www.cbx-configurator.com)');
         $this->defineLegacyConstants();
     }
 
@@ -243,6 +242,44 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
      */
     public function authenticate($username, $passwordClear, $secretKey = '') {
 
+        $platformUserId = (int) $this->getUserIdByUsername($username);
+
+        // Not a login name: the e-mail address of a ConfigBox account
+        if (!$platformUserId) {
+            $userId = ConfigboxUserHelper::getUserIdByEmail($username);
+            $user = $userId ? ConfigboxUserHelper::getUser($userId, NULL, false) : NULL;
+            $platformUserId = ($user && $user->platform_user_id) ? (int) $user->platform_user_id : 0;
+        }
+
+        return $this->checkPassword($platformUserId, $username, $passwordClear, $secretKey);
+
+    }
+
+    /**
+     * Checks the password of one account. Not part of InterfaceKenedoPlatform: callers ask method_exists()
+     * first and use authenticate() on a host without it (ConfigboxUserHelper::authenticateUser()).
+     *
+     * @param int $platformUserId Joomla user ID
+     * @param string $passwordClear
+     * @param string $secretKey 2FA secret key (optional)
+     * @return bool
+     */
+    public function authenticateAccount($platformUserId, $passwordClear, $secretKey = '') {
+        $username = $this->readAccountForPasswordCheck($platformUserId)->username;
+        return $this->checkPassword((int) $platformUserId, $username, $passwordClear, $secretKey);
+    }
+
+    /**
+     * Checks the password of this account with Joomla's authentication plugins.
+     *
+     * @param int $platformUserId The account the password has to belong to, 0 if there is none
+     * @param string $username The login name to ask Joomla for
+     * @param string $passwordClear
+     * @param string $secretKey
+     * @return bool
+     */
+    protected function checkPassword($platformUserId, $username, $passwordClear, $secretKey = '') {
+
         $credentials = array(
                 'username'=>$username,
                 'password'=>$passwordClear,
@@ -251,13 +288,42 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
 
         $options = array();
         $response = \Joomla\CMS\Authentication\Authentication::getInstance()->authenticate($credentials, $options);
-        if ($response->status === \Joomla\CMS\Authentication\Authentication::STATUS_SUCCESS) {
+
+        $isRight = ($response->status === \Joomla\CMS\Authentication\Authentication::STATUS_SUCCESS);
+
+        if ($isRight && (string) $response->type === 'Cookie') {
+            $hash = (string) $this->readAccountForPasswordCheck($platformUserId)->password;
+            $isRight = ($platformUserId > 0 && (string) $passwordClear !== '' && $hash !== '' && UserHelper::verifyPassword($passwordClear, $hash));
+        }
+        elseif ($isRight) {
+            $isRight = ($platformUserId > 0 && (int) $this->getUserIdByUsername($response->username) === (int) $platformUserId);
+        }
+
+        if ($isRight) {
             return true;
         }
+
+        // The plugins that listen hear about the account that was asked for
+        $response->status = \Joomla\CMS\Authentication\Authentication::STATUS_FAILURE;
+        $response->username = $username;
 
         $this->triggerEvent('onUserLoginFailure', [(array) $response, $options]);
         return false;
 
+    }
+
+    /**
+     * Login name and password hash as stored now - Joomla's user objects stay in memory, and the password may
+     * have been changed in this request.
+     *
+     * @param int $platformUserId
+     * @return object username, password ('' when there is no such account)
+     */
+    protected function readAccountForPasswordCheck($platformUserId) {
+        $db = KenedoPlatform::getDb();
+        $db->setPreparedQuery("SELECT `username`, `password` FROM `#__users` WHERE `id` = :id", array('id' => (int) $platformUserId));
+        $account = $db->loadObject();
+        return $account ?: (object) array('username' => '', 'password' => '');
     }
 
     /**
@@ -518,6 +584,47 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
                 $doc->addStyleSheet($path, $type, $media);
             }
 
+            $this->keepCustomCssLast($path);
+
+        }
+    }
+
+    /**
+     * Moves the store's custom.css behind a stylesheet a later view added (see KenedoPlatform::getUrlsWithCustomCssLast()).
+     * The asset manager orders by when an asset was enabled, so disabling and enabling it again puts it last.
+     *
+     * @param string $addedPath The stylesheet just added
+     */
+    protected function keepCustomCssLast($addedPath) {
+
+        if (KenedoPlatform::isCustomCssUrl($addedPath)) {
+            return;
+        }
+
+        $ordered = array_values(KenedoPlatform::getUrlsWithCustomCssLast($this->styleSheetUrls));
+
+        if ($ordered === $this->styleSheetUrls) {
+            return;
+        }
+
+        $this->styleSheetUrls = $ordered;
+        $doc = $this->getJDocument();
+
+        foreach ($ordered as $url) {
+
+            if (!KenedoPlatform::isCustomCssUrl($url)) {
+                continue;
+            }
+
+            if (method_exists($doc, 'getWebAssetManager')) {
+                /** @noinspection PhpUndefinedMethodInspection */
+                $doc->getWebAssetManager()->disableStyle('cb-'.md5($url))->useStyle('cb-'.md5($url));
+            }
+            elseif (isset($doc->_styleSheets[$url])) {
+                $entry = $doc->_styleSheets[$url];
+                unset($doc->_styleSheets[$url]);
+                $doc->_styleSheets[$url] = $entry;
+            }
         }
     }
 
@@ -701,6 +808,17 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
 
         // At some point Joomla must have introduced that sendMail function. Seems more best-practice-like
         if ($reflect->hasMethod('sendMail')) {
+
+            // Attached by hand with their type: Joomla's addAttachment() calls every file application/octet-stream,
+            // so a mail client offers a PDF as an unknown download instead of showing it
+            if ($attachmentPath !== NULL && $attachmentPath !== '' && $attachmentPath !== array()) {
+                foreach ((array) $attachmentPath as $path) {
+                    $type = (function_exists('mime_content_type') && is_file($path)) ? (string) mime_content_type($path) : '';
+                    $mailer->addAttachment($path, basename($path), 'base64', ($type !== '') ? $type : 'application/octet-stream');
+                }
+                $attachmentPath = NULL;
+            }
+
             $response = $mailer->sendMail($from, $fromName, $recipient, $subject, $body, $isHtml, $cc, $bcc, $attachmentPath, $from, $fromName);
 
             if ($response == false) {
@@ -761,7 +879,11 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
     }
 
     public function setGeneratorTag($string) {
-        return $this->getJDocument()->setGenerator($string);
+        // A tag of its own: Joomla sets its generator after the component has started, and it stays as it is
+        $document = $this->getJDocument();
+        if ($document instanceof \Joomla\CMS\Document\HtmlDocument) {
+            $document->addCustomTag('<meta name="generator" content="'.hsc($string).'">');
+        }
     }
 
     public function getUrlBase() {
@@ -830,6 +952,53 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
 
     public function setDocumentTitle($string) {
         return $this->getJDocument()->setTitle($string);
+    }
+
+    public function addToHostBreadcrumb($title, $url = '') {
+
+        $pathway = Factory::getApplication()->getPathway();
+        $names = $pathway->getPathwayNames();
+
+        // A menu item for the page itself has put it in the trail already.
+        if (end($names) !== $title) {
+            $pathway->addItem($title, $url);
+        }
+
+        return true;
+
+    }
+
+    /** @inheritDoc */
+    public function hasProductListPage($listId) {
+        return (bool) KenedoRouterHelper::getItemIdByLink('index.php?option=com_configbox&view=productlist&list_id='.(int) $listId);
+    }
+
+    /** @inheritDoc */
+    public function isAddressWordTaken($word, $languageTag, $recordType, $recordId) {
+        return false;
+    }
+
+    /** @inheritDoc */
+    public function setCanonicalUrl($url) {
+
+        // A part of the page that a script fetches has no head
+        if ($this->getJDocument()->getType() !== 'html') {
+            return;
+        }
+
+        // A domain in the plugin System - SEF: that plugin looks for the document's canonical link and puts the domain in
+        if (PluginHelper::isEnabled('system', 'sef')) {
+            $params = json_decode((string) PluginHelper::getPlugin('system', 'sef')->params, true);
+            if (!empty($params['domain'])) {
+                $this->getJDocument()->addHeadLink($url, 'canonical');
+                return;
+            }
+        }
+
+        // Not addHeadLink(): the document keeps one link per address, and the language filter's
+        // hreflang link for the same address would replace it
+        $this->getJDocument()->addCustomTag('<link href="'.hsc($url).'" rel="canonical">');
+
     }
 
     public function setMetaTag($tag,$content) {
@@ -994,6 +1163,44 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
         //return KText::_('Your password should contain at least 8 characters and should contain numbers and letters.');
     }
 
+    /**
+     * Smart Search: plg_finder_configbox listens. Importing the plugin is what makes a disabled one cost nothing -
+     * importPlugin() does not load a disabled plugin, so the event has no listener and dispatching it is a no-op.
+     * @param int[] $productIds
+     * @return bool|null
+     */
+    public function updateSearchIndex(array $productIds) {
+
+        \Joomla\CMS\Plugin\PluginHelper::importPlugin('finder', 'configbox');
+
+        if (!\Joomla\CMS\Plugin\PluginHelper::isEnabled('finder', 'configbox')) {
+            return null;
+        }
+
+        $event = new \Joomla\Event\Event('onConfigboxSearchIndexUpdate', array('productIds' => $productIds));
+        \Joomla\CMS\Factory::getApplication()->getDispatcher()->dispatch('onConfigboxSearchIndexUpdate', $event);
+
+        return true;
+
+    }
+
+    public function setUserLanguage($userId, $languageTag) {
+
+        $db = KenedoPlatform::getDb();
+        $db->setPreparedQuery("SELECT `params` FROM `#__users` WHERE `id` = :id", array('id' => (int) $userId));
+        $params = json_decode((string) $db->loadResult(), true);
+        $params = is_array($params) ? $params : array();
+
+        if (isset($params['language']) && $params['language'] === $languageTag) {
+            return false;
+        }
+
+        $params['language'] = (string) $languageTag;
+        $db->setPreparedQuery("UPDATE `#__users` SET `params` = :params WHERE `id` = :id", array('params' => json_encode($params), 'id' => (int) $userId));
+        $db->query();
+        return true;
+    }
+
     public function changeUserPassword($userId, $passwordClear) {
 
         $user = User::getInstance($userId);
@@ -1001,6 +1208,10 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
         $data = $user->getProperties();
         $data['password'] = $passwordClear;
         $data['password2'] = $passwordClear;
+
+        // bind() sets it from the new password; the empty one from the properties would replace that, and Joomla
+        // would keep the account's "remember me" cookies (System - Remember Me, onUserBeforeSave)
+        unset($data['password_clear']);
 
         $data['params'] = json_decode($data['params'], true);
         if (isset($data['params'][0])) {
@@ -1015,10 +1226,27 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
             KLog::log('Could not change user password for user ID "'.$userId.'". Error messages from platform are "'.var_export($user->getErrors(),true),'error');
             return false;
         }
-        else {
-            return true;
-        }
 
+        $this->endOtherSessions((int) $userId);
+        return true;
+
+    }
+
+    /**
+     * Signs the account out on every other device: whoever signed in with the old password is out. Joomla does it
+     * after its own password reset, not when an account is saved; its "remember me" cookies go with the saving.
+     * ConfigBox's own session follows the host's (ConfigboxUserHelper::syncWithPlatformUser()). The session that
+     * changes the password stays. The password is changed by now, so a failure here is logged, not returned.
+     *
+     * @param int $userId
+     */
+    protected function endOtherSessions($userId) {
+        try {
+            UserHelper::destroyUserSessions($userId, true);
+        }
+        catch (\Throwable $e) {
+            KLog::log('The password of user ID "'.$userId.'" is changed, but their other sessions could not be ended: '.$e->getMessage(), 'error');
+        }
     }
 
     public function getRootDirectory() {
@@ -1414,6 +1642,14 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
     }
 
     /**
+     * @see InterfaceKenedoPlatform::hostOwnsProductPages()
+     * @return bool
+     */
+    public function hostOwnsProductPages() {
+        return false;
+    }
+
+    /**
      * A Joomla user in the group Joomla gives new registrations (Users > Options > New User
      * Registration Group; "Registered" unless the site changed it), or in $data['groupIds'] when the
      * caller names groups. The username is the e-mail address - what ConfigBox's own registration
@@ -1618,7 +1854,24 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
      */
     protected function getJUser($userId = NULL) {
 
-        return Factory::getUser($userId);
+        // A named account is loaded as such. Factory::getUser($id) reads the visitor's session first, which
+        // starts it - and that fails once headers are out (mails written at the end of a webhook or an API
+        // request that answered without a session, ConfigboxCommerce2OrderMail).
+        if ($userId) {
+            return User::getInstance($userId);
+        }
+
+        // Work after the answer of a request that never opened a session (the same mails and their PDF):
+        // nobody is signed in there, and Joomla throws instead of saying so.
+        try {
+            return Factory::getUser();
+        }
+        catch (RuntimeException $e) {
+            if (!headers_sent()) {
+                throw $e;
+            }
+            return new User();
+        }
     }
 
     /**
@@ -2447,6 +2700,30 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
     }
 
     /**
+     * Unpublishes (or publishes again) the items ConfigBox made for the page (note configbox-setup);
+     * items an admin made by hand are left as they are.
+     *
+     * @see InterfaceKenedoPlatform::setStorefrontMenuItemsVisible()
+     */
+    public function setStorefrontMenuItemsVisible(array $page, $visible) {
+
+        if (empty($page['link'])) {
+            return 0;
+        }
+
+        $db = Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
+        $db->setQuery($db->getQuery(true)->update($db->quoteName('#__menu'))
+            ->set($db->quoteName('published').' = '.($visible ? 1 : 0))
+            ->where($db->quoteName('client_id').' = 0')
+            ->where($db->quoteName('note').' = '.$db->quote('configbox-setup'))
+            ->where($db->quoteName('link').' = '.$db->quote((string) $page['link']))
+            ->where($db->quoteName('published').' = '.($visible ? 0 : 1)));
+        $db->execute();
+
+        return (int) $db->getAffectedRows();
+    }
+
+    /**
      * Counts only an item in a menu the site shows (a published menu module): the cart's item in a
      * hidden menu gives the cart its address, it does not lead anybody there.
      *
@@ -2978,7 +3255,7 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
             $record->bind(array(
                 'id' => null,
                 'user_id' => $platformUserId,
-                'title' => (trim((string) $title) !== '') ? mb_substr(trim((string) $title), 0, 180) : 'Authenticator app',
+                'title' => (trim((string) $title) !== '') ? mb_substr(trim((string) $title), 0, 180) : (class_exists('ConfigboxAccountSecurity') ? ConfigboxAccountSecurity::getFactorKindLabel('authenticator') : 'Authenticator app'),
                 'method' => 'totp',
                 'default' => 0,
                 'options' => array('key' => $secret),
@@ -3224,8 +3501,14 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
 
             $credentialId = $source->getPublicKeyCredentialId();
 
-            if (trim((string) $title) !== '') {
-                $repository->setLabel($credentialId, mb_substr(trim((string) $title), 0, 180));
+            // Always our label: without one plg_system_webauthn keeps its default, a key of its administrator
+            // language file that the site never loads (PLG_SYSTEM_WEBAUTHN_LBL_DEFAULT_AUTHENTICATOR_LABEL)
+            $label = trim((string) $title);
+            if ($label === '' && class_exists('ConfigboxAccountSecurity')) {
+                $label = ConfigboxAccountSecurity::getDefaultPasskeyName();
+            }
+            if ($label !== '') {
+                $repository->setLabel($credentialId, mb_substr($label, 0, 180));
             }
 
             $answer['ok'] = true;
@@ -3621,6 +3904,28 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
             ->where('LOWER('.$db->quoteName('email').') = '.$db->quote(strtolower(trim((string) $email))))->order($db->quoteName('id')), 0, 1);
 
         return (int) $db->loadResult();
+    }
+
+    /**
+     * For the shared sample data (ConfigboxSampleDataHelper::renameFormerAddresses(); optional, found with
+     * method_exists()): a demo person's account moves from a made-up address to their own. The user name goes
+     * along where it was the address (the seeder's accounts sign in with it).
+     *
+     * @param int    $platformUserId
+     * @param string $oldEmail
+     * @param string $newEmail
+     * @return bool true when the account has the new address now
+     */
+    public function sampleDataChangeUserEmail($platformUserId, $oldEmail, $newEmail) {
+
+        $db = KenedoPlatform::getDb();
+        $db->setPreparedQuery("UPDATE `#__users` SET `username` = IF(`username` = :oldName, :newName, `username`), `email` = :newEmail WHERE `id` = :id AND `email` = :oldEmail",
+            array('oldName' => (string) $oldEmail, 'newName' => (string) $newEmail, 'newEmail' => (string) $newEmail, 'oldEmail' => (string) $oldEmail, 'id' => (int) $platformUserId));
+        $db->query();
+
+        $db->setPreparedQuery("SELECT `email` FROM `#__users` WHERE `id` = :id", array('id' => (int) $platformUserId));
+
+        return (string) $db->loadResult() === (string) $newEmail;
     }
 
     /**

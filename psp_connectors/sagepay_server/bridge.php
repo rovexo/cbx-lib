@@ -69,7 +69,6 @@ curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
 curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, '3' );
 
 $responseString = curl_exec($ch);
-curl_close($ch);
 
 $keyValuePairs = explode("\r\n",$responseString);
 $response = array();

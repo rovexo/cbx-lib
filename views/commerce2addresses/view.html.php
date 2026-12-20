@@ -2,8 +2,8 @@
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * ConfigboxViewCommerce2Addresses — the storefront address book: the current party's addresses plus a simple
- * add-address form. Ownership-scoped; only ever shows the current user's own addresses.
+ * ConfigboxViewCommerce2Addresses — the storefront address book: the addresses the person may order with
+ * (their own, then their company's) plus a simple add-address form for their own.
  */
 class ConfigboxViewCommerce2Addresses extends KenedoView {
 
@@ -12,7 +12,7 @@ class ConfigboxViewCommerce2Addresses extends KenedoView {
 
 	/** @var int */
 	public $partyId;
-	/** @var object[] */
+	/** @var object[] the person's own, then their company's (is_company_address; ConfigboxModelAddress::getUsableAddresses()) */
 	public $addresses = array();
 	/** @var int cart context carried through so a saved address returns to the exit screen */
 	public $cartId = 0;
@@ -48,10 +48,11 @@ class ConfigboxViewCommerce2Addresses extends KenedoView {
 			throw new Exception(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'));
 		}
 
-		$this->partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$this->partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
+		ConfigboxStepAddresses::describePage($this->getPageTitle());
 
 		$addrModel = KenedoModel::getModel('ConfigboxModelAddress');
-		$this->addresses = $addrModel->getAddressesForParty($this->partyId);
+		$this->addresses = $addrModel->getUsableAddresses($this->partyId);
 
 		$this->cartId = KRequest::getInt('cart_id');
 
@@ -62,7 +63,7 @@ class ConfigboxViewCommerce2Addresses extends KenedoView {
 		$this->urlSave = KLink::getRoute($saveUrl, false);
 
 		if ($this->cartId) {
-			$this->urlBack = KLink::getRoute('index.php?option=com_configbox&controller=commerce2exit&cart_id='.(int) $this->cartId, false);
+			$this->urlBack = KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cartId), false);
 		}
 		else {
 			$this->urlBack = KLink::getRoute('index.php?option=com_configbox&view=cart', false);

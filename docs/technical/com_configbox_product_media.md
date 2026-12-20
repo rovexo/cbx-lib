@@ -58,8 +58,8 @@ Two fixes in the Kenedo file property came with it, both general:
 $html = KenedoView::getView('ConfigboxViewProductmedia')->setProduct($product)->getViewOutput();
 ```
 
-`views/product` does exactly that and puts it in a two-column hero (`.product-hero`: gallery left,
-title/price/short description/buttons right; one column below 768 px). Slides come from
+`views/product` does exactly that and puts it in a two-column hero (`.cb-product-hero`: gallery left,
+title/short description/price/buttons/facts right, the right column sticky; one column below 992 px). Slides come from
 `ConfigboxProductMediaHelper::getSlides($product)`: the product's own picture, then the published
 items. The store's "no picture" placeholder is only used when the product has neither its own
 picture nor gallery items.
@@ -71,9 +71,23 @@ Markup and behaviour (`assets/javascript/productmedia.js`, AMD `configbox/produc
   hidden slides `aria-hidden` + `inert`, small pictures with `aria-current`, previous/next with
   `aria-disabled` at the ends, a polite live region.
 - Keyboard: ArrowLeft/Right, Home/End (not inside a `<video>` or form field); focus follows along the
-  small pictures.
-- Large view: the same element becomes a modal dialog (`role="dialog"`, `aria-modal`), focus is
-  trapped, Escape closes and returns focus to the button.
+  small pictures. The small pictures are one tab stop (roving tabindex: the current one has
+  `tabindex="0"`, the others `-1`); on a small picture the arrow keys move on from that one, not from the
+  current slide.
+- Large view (pictures only): a Bootstrap dialog in the storefront's dialog skin, copied from the
+  `<template id="…-dialog">` the view renders. The enlarge button (hidden on video and embed slides)
+  or a click on the picture opens it; its arrows and ArrowLeft/Right move through the pictures and the
+  slideshow behind follows; Escape closes it and the focus returns to the opener. On opening the focus
+  is on the dialog's close button (not on the dialog itself). The picture area keeps one size for
+  every picture, on the dialog's own paper colour (the room beside a picture of another shape is no box
+  of its own), with the caption on its lower left; the picture shows at its own shape, as large as the
+  area allows (not enlarged past its size), with rounded corners (`--cb-radius-popover`), so a picture's
+  own light ground is not a hard rectangle on the dark paper; a spinner stands behind a picture that is
+  still loading. With several pictures a row of small ones follows (buttons labelled "Show picture N of
+  M", the current one `aria-current` and the row's tab stop; ArrowLeft/Right on one of them moves on
+  from that one and takes the focus along), and the dialog ends one body padding (24 px) under them.
+  Below 768 px the dialog is full screen, the stage takes the slideshow's ratio and sits right under the
+  title, its small pictures under it.
 - No autoplay. The first picture loads eagerly with `fetchpriority="high"`, the rest lazily (and the
   neighbours of the current slide are warmed). A fixed aspect ratio (`--cb-gallery-ratio`, default
   4/3) prevents layout shift. `prefers-reduced-motion` turns smooth scrolling off.
@@ -95,7 +109,7 @@ change, and exposes its controller as `root.cbGallery` (`go(i)`, `setExpanded(bo
   that is the product's image URL already.
 - `ConfigboxProductMediaHelper::getImageUrls($product)` — the product picture plus the gallery
   pictures, absolute; the product's JSON-LD `image` becomes this list when it has more than one entry
-  (`ConfigboxModelProduct::getStructuredData`).
+  (`ConfigboxModelProduct::getStructuredData`; the ratings are added on the product page only, which shows them).
 - The shared product builder's long form, `ConfigboxStorefrontCatalogHelper::getProductDetails()`, carries
   it as `product.media` (`type, url, embedUrl, youtubeId, title, alt, thumbnail`, absolute, at most 20) —
   that is what the storefront MCP tool `cbx_shop_get_product` and the chat advisor's

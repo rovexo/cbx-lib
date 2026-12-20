@@ -40,7 +40,7 @@ $renderApprovals = function(array $quotes, $decide) { ?>
 						<td class="num" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_TOTAL_NET'));?>"><?php echo cbdocprice($quote->total_net, $quote);?></td>
 						<td class="num" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LIMIT', 'Limit'));?>"><?php echo cbdocprice($quote->approval_limit_net);?></td>
 						<td class="c2p-actions">
-							<a class="button-commerce2-open-approval<?php echo $decide ? ' btn btn-primary btn-sm' : '';?>" href="<?php echo $this->quoteUrls[$quote->id];?>"><?php echo $decide ? KText::_('COMMERCE2_COMPANY_DECIDE', 'Look at it and decide') : KText::_('COMMERCE2_STORE_QUOTE_VIEW');?></a>
+							<a class="button-commerce2-open-approval<?php echo $decide ? ' cb-btn cb-btn-primary cb-btn-sm' : '';?>" href="<?php echo $this->quoteUrls[$quote->id];?>"><?php echo $decide ? KText::_('COMMERCE2_COMPANY_DECIDE', 'Look at it and decide') : KText::_('COMMERCE2_STORE_QUOTE_VIEW');?></a>
 						</td>
 					</tr>
 				<?php } ?>
@@ -50,10 +50,10 @@ $renderApprovals = function(array $quotes, $decide) { ?>
 <?php };
 ?>
 
-<section class="c2p-card commerce2-company-approvals">
+<section class="cb-card c2p-card commerce2-company-approvals">
 	<div class="c2p-card-head">
 		<h2><?php echo KText::_('COMMERCE2_COMPANY_APPROVALS', 'Waiting for an approval');?></h2>
-		<span class="c2p-badge <?php echo $this->pending ? 'c2p-badge-pending' : '';?> commerce2-company-approvals-count"><?php echo count($this->pending);?></span>
+		<span class="cb-badge c2p-badge <?php echo $this->pending ? '' : 'cb-badge-quiet';?> commerce2-company-approvals-count"><?php echo count($this->pending);?></span>
 	</div>
 
 	<?php if (!$this->pending) { ?>

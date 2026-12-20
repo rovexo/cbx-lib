@@ -230,7 +230,7 @@ class ConfigboxMcpAdminHelper {
 			),
 
 			'set_order_status' => array(
-				'summary'     => 'Set an order\'s status. Goes through the order model, so the status rules and any side effects a status change carries still run. List the "sales-order" entity to find order ids and the status values this store uses.',
+				'summary'     => 'Set the status of an order of the store\'s OLDER checkout (the back office\'s "Orders" under Legacy checkout, or under Shop where Commerce is off). Goes through the order model, so the status rules and any side effects a status change carries still run. NOT for a Commerce order: the "sales-order" entity is a different table with different ids - a Commerce order\'s status changes with cbx_change_commerce_record (type "order", change "update", arguments {"status": ...}).',
 				'parameters'  => array(
 					'order_id' => array('type' => 'integer', 'minimum' => 1, 'description' => 'The order\'s id.'),
 					'status'   => array('type' => 'integer', 'description' => 'The new status id.'),
@@ -382,12 +382,22 @@ class ConfigboxMcpAdminHelper {
 				return array('key' => (string) $params['key'], 'value' => ConfigboxCliHelper::getSystemVar((string) $params['key']));
 
 			case 'set_order_status':
+				// The Orders screen asks for "see orders" (ConfigboxControllerAdminorders::isAuthorized());
+				// the panel acts for a person and asks the same.
+				if (ConfigboxMcpBackOfficeHelper::forCurrentUser() && ConfigboxPermissionHelper::canSeeOrders(ConfigboxMcpBackOfficeHelper::getActingUserId()) !== true) {
+					throw new Exception('Seeing the orders is not among your permissions in the back office, so I cannot change one for you either.');
+				}
 				return self::setOrderStatus((int) $params['order_id'], (int) $params['status']);
 
 			case 'poll_payments':
 				return self::pollPayments($params);
 
 			case 'analyze_conversations':
+				// The panel keeps the conversations area for recommendation people without journal
+				// rights; reading the transcripts is still the journal's.
+				if (!ConfigboxMcpBackOfficeHelper::actingUserMayViewJournal()) {
+					throw new Exception('Analysing the visitors\' conversations is for those who may read the conversation journal, and you may not - so I cannot do it for you either.');
+				}
 				return self::analyzeConversations($params);
 
 			case 'list_punchout_accounts':
@@ -421,7 +431,7 @@ class ConfigboxMcpAdminHelper {
 
 			case 'revoke_api_key':
 				return self::refuseAsMessage(function () use ($params) {
-					return ConfigboxApiTokenHelper::revokeAsStore((int) $params['key_id'], 0, isset($params['reason']) ? (string) $params['reason'] : '');
+					return ConfigboxApiTokenHelper::revokeAsStore((int) $params['key_id'], ConfigboxMcpBackOfficeHelper::getActingUserId(), isset($params['reason']) ? (string) $params['reason'] : '');
 				});
 
 		}
@@ -648,7 +658,7 @@ class ConfigboxMcpAdminHelper {
 		$order = $model->getOrderRecord($orderId);
 
 		if (!$order) {
-			throw new Exception('There is no order with id '.$orderId.'. List the "sales-order" entity to find the ids this store has.');
+			throw new Exception('There is no order with id '.$orderId.' in the older checkout. A Commerce order (entity "sales-order") is not one of these: its status changes with cbx_change_commerce_record, type "order".');
 		}
 
 		try {
@@ -961,7 +971,7 @@ class ConfigboxMcpAdminHelper {
 		/** @var ConfigboxModelQuestions $model */
 		$model = KenedoModel::getModel('ConfigboxModelQuestions');
 
-		$definitions = $model->getPropertyDefinitions();
+		$definitions = $model->getEffectivePropertyDefinitions();
 		$choices     = isset($definitions['question_type']['choices']) ? $definitions['question_type']['choices'] : array();
 		$custom      = $model->getCustomQuestionTypes();
 

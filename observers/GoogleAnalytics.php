@@ -347,7 +347,6 @@ class ObserverGoogleAnalytics {
 
 		$response = curl_exec($request);
 		$info = curl_getinfo($request);
-		curl_close($request);
 
 		KLog::log('Response from GA is '."\n".var_export($response, true), 'payment_tracking');
 

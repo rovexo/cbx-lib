@@ -462,8 +462,8 @@ class ConfigboxChatOutreachHelper {
 
 		$settings = ConfigboxChatAdvisorHelper::getSettings();
 
-		if (empty($settings['apiKey'])) {
-			throw new Exception('The AI assistant has no API key configured, so no email can be written.');
+		if (!ConfigboxAiGateway::isUsable($settings['analysisModel'])) {
+			throw new Exception('The model chosen for the journal analysis has no key for its provider, so no email can be written.');
 		}
 
 		$stakeholders = self::getStakeholders();
@@ -555,7 +555,7 @@ class ConfigboxChatOutreachHelper {
 			'messages' => array(array('role' => 'user', 'content' => $user)),
 		);
 
-		$response = ConfigboxChatAdvisorHelper::callApi($payload, $settings['apiKey']);
+		$response = ConfigboxAiGateway::send($payload, 300);
 
 		$text = '';
 

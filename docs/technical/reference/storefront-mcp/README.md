@@ -2,7 +2,7 @@
 
 # MCP server - storefront
 
-The tools a customer's own AI agent shops with. **48 tools.** Every call acts **as the customer** the connection belongs to, so the prices, products and documents it sees are exactly what that customer sees on the website. Connect at `POST /cbx-api/mcp` with the customer's API key or through OAuth (the customer signs in and approves); how: [the storefront MCP](../../com_configbox_storefront_mcp.md) and, for customers, [connect your AI assistant](../../../customer-guide/connect-your-ai-assistant.md).
+The tools a customer's own AI agent shops with. **51 tools.** Every call acts **as the customer** the connection belongs to, so the prices, products and documents it sees are exactly what that customer sees on the website. Connect at `POST /cbx-api/mcp` with the customer's API key or through OAuth (the customer signs in and approves); how: [the storefront MCP](../../com_configbox_storefront_mcp.md) and, for customers, [connect your AI assistant](../../../customer-guide/connect-your-ai-assistant.md).
 
 ## Who may call what
 
@@ -68,7 +68,7 @@ The store's own switches can withhold tools on top: customers' AI agents off alt
 | [`cbx_shop_amend_quote`](cbx_shop_amend_quote.md) | Configure products and request quotes (`quotes`) | no | AMEND a quote the store RETURNED FOR CHANGES (status "returned"; the store's reason is in `storeMessage` of cbx_shop_get_quote). |
 | [`cbx_shop_list_quotes`](cbx_shop_list_quotes.md) | Configure products and fill the cart (`configure`) | no | The quotes this customer can see - raised by them or their company, or raised for them - newest first, each with its status, whether its prices are released, its total when they are, and until when it can be accepted. 20 at a time unless you ask for more. |
 | [`cbx_shop_get_quote`](cbx_shop_get_quote.md) | Configure products and fill the cart (`configure`) | no | One quote in full: its lines with what was configured on each, who it is for, the addresses, and - once released - unit prices, totals and the date it is valid until. |
-| [`cbx_shop_accept_quote`](cbx_shop_accept_quote.md) | Order - within the limits (`orders`) | no | ACCEPT a quote: it becomes an ORDER at the quote's prices. |
+| [`cbx_shop_accept_quote`](cbx_shop_accept_quote.md) | Order - within the limits (`orders`) | no | ACCEPT a quote at the quote's prices. |
 | [`cbx_shop_place_order`](cbx_shop_place_order.md) | Order - within the limits (`orders`) | no | ORDER the cart directly, without a quote first. |
 | [`cbx_shop_list_orders`](cbx_shop_list_orders.md) | Configure products and fill the cart (`configure`) | no | The orders this customer can see - placed by them or their company, or placed for them - newest first, with status, whether they are paid, and the total. 20 at a time unless you ask for more. |
 | [`cbx_shop_get_order`](cbx_shop_get_order.md) | Configure products and fill the cart (`configure`) | no | One order in full: its lines with what was configured on each, who it is for, the addresses, the totals, its status and whether it is paid, and the `url` where the customer finds it. |
@@ -96,6 +96,14 @@ The store's own switches can withhold tools on top: customers' AI agents off alt
 | [`cbx_shop_list_customers`](cbx_shop_list_customers.md) | Configure products and fill the cart (`configure`) | no | Sales partners only: the customers this company keeps - the people and companies its quotes and orders are for. |
 | [`cbx_shop_save_customer`](cbx_shop_save_customer.md) | Configure products and request quotes (`quotes`) | no | Sales partners only: add a customer, or change one (pass customer_id). |
 | [`cbx_shop_set_customer_prices`](cbx_shop_set_customer_prices.md) | Configure products and request quotes (`quotes`) | no | Sales partners only: say what the partner charges ITS customer for the lines of one of its quotes. |
+
+## Finding a dealer
+
+| Tool | Permission level | Public catalogue | What it does |
+|---|---|---|---|
+| [`cbx_shop_find_dealers`](cbx_shop_find_dealers.md) | See products and prices (`read`) | yes | Find the store's sales partners (dealers, resellers, local partners) nearest to a place - for when the person wants to buy locally, see products in person, get advice or installation near them, or asks "who sells this near me?". |
+| [`cbx_shop_get_dealer`](cbx_shop_get_dealer.md) | See products and prices (`read`) | yes | One sales partner's details, by the id cbx_shop_find_dealers gave: address, phone, website, the countries it sells in, a route planner link, its logo, and `pageUrl` - the store's dealer locator with its details open. |
+| [`cbx_shop_contact_dealer`](cbx_shop_contact_dealer.md) | Configure products and request quotes (`quotes`) | no | Send a sales partner a message from the person you act for - the dealer locator's contact form. |
 
 ## Telling the store
 

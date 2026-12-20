@@ -58,7 +58,7 @@ for example - and is back when you switch it on again.
 | `n` accounts are in no group of your shop | Recommended | Accounts that existed before and could not be placed in a group with certainty (the first 20 are listed). **Open the user list** and put the customers among them into **Direct customers** or **Sales partners**. |
 | User groups for your kinds of account are missing | Recommended | **Create the missing groups** (Super Users only). See below. |
 | Pages of the shop are missing from the menu | Recommended | **Create the missing menu items**. See below. |
-| The AI assistant is switched on but has no API key | Important | **Open the setting** (Settings › AI assistants) and enter the key of your Anthropic account - without it the assistant's panel stays hidden. |
+| The AI assistant is switched on but has no API key | Important | **Open the setting** (Settings › AI assistants › AI providers) and enter the key of the provider the line names - the provider of the assistant's model - or choose a model of a provider whose key you have entered. Without it the assistant's panel stays hidden. See [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md). |
 | Customers cannot pay: no payment method is published | Important | Only when you ticked **Online shop** in the setup assistant and CBX runs your checkout. **Open the payment methods** and publish at least one. |
 
 An item disappears as soon as what it asks for is done.

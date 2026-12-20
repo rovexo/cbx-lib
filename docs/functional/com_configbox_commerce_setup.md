@@ -128,7 +128,9 @@ overrides**. Each level can override any tax class's rate for that place (the **
 section, `tax_class_rates`), giving a resolution chain:
 
 > **Tax rate resolution (most specific wins):** City → County → State → Country → the tax class's
-> default rate.
+> default rate. The first place with a rate is used; the rates are never added (a county or city
+> carries the combined rate). An entered 0 is a rate (no tax there);
+> an empty field is none.
 
 ```mermaid
 flowchart TD
@@ -153,15 +155,17 @@ flowchart TD
 - **Custom Fields** (4 + 2 translatable), **Ordering**, **Active**.
 
 ### State
-- **Name**, **State code** (ISO), **FIPS Number**, parent **Country**.
+- **Name**, **State code** (ISO), parent **Country**.
+- **FIPS Number** (optional) — only for US states and Canadian provinces: with visitor geolocation on, the
+  visitor's state is preselected with it. Empty for all other countries.
 - **Tax Override** (per-tax-class rates at state level), **Custom Fields** (4), **Ordering**, **Active**.
 
 ### County
-- **Name**, parent **State**, **Tax Override** (county-level rates), **Custom Fields** (4),
+- **Name**, parent **State**, **County Tax** (county-level rates), **Custom Fields** (4),
   **Ordering**, **Active**.
 
 ### City
-- **Name**, parent **County**, **Tax Override** (city-level rates), **Custom Fields** (4),
+- **Name**, parent **County**, **City Tax** (city-level rates), **Custom Fields** (4),
   **Ordering**, **Active**.
 
 The address form's country→state→county→city cascade is driven by these records; only the levels you

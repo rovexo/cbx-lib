@@ -84,7 +84,9 @@ subscription and **never passes the store's data on** - it rebuilds the payload 
    `partner` blocks (commission, overage, the price to the partner) only on the partner's own
    documents - a partner's end customer sees the partner's prices (`atPartnerCustomerPrices`).
 4. `changes` keep a field only when its `to` equals the value in that filtered resource (a figure
-   that differs is the store's view - dropped).
+   that differs is the store's view - dropped). A dotted field (`deal.stageId`) is looked up along
+   its path, so `quote.deal_stage_changed` keeps its change for the partner who sees `deal`
+   (before 2026-12-17 every dotted change was dropped).
 5. `context` keeps only `getContextKeys($event)`: `revision`; `orderId`; `message` (decline/return);
    `reason` (approval requested); `approved`, `note`, `orderId` (approval decided); `quoteId`
    (order created). Dropped e.g.: the staff's release `reason`, `limitNet`, `providerKey`,
@@ -97,6 +99,30 @@ The envelope is the store's (`event`, `id` = idempotency key, `occurredAt`, `sit
 `resourceType`, `resourceId`, `resource`, `changes?`, `context?`); `webhook.test` carries the test
 data. Headers and signature: `X-CBX-Event`, `X-CBX-Delivery`, `X-CBX-Webhook`, `X-CBX-Attempt`,
 `X-CBX-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`.
+
+What the filter hides and what only partners get is declared once, as constants of
+`ConfigboxApiRepresentation` (`PARTY_HIDDEN_FIELDS`, `PARTY_HIDDEN_LINE_FIELDS`, `PARTNER_ONLY_FIELDS`,
+`PARTNER_ONLY_LINE_FIELDS`, `UNRELEASED_HIDDEN_FIELDS`, `UNRELEASED_HIDDEN_LINE_FIELDS`): `filterDocument()`
+applies them and the developer reference below builds its schemas from them, so the two cannot drift.
+
+## The developer reference
+
+`/cbx-api/v1/docs/webhooks` (HTML, public, `noindex`, English) and `/cbx-api/v1/docs/webhooks/openapi.json`
+(OpenAPI 3.1) - what a customer's or partner's developers need: each event a customer or partner can
+choose plus `webhook.test` (when, `resource`, `changes`, `context`, a made-up example), the envelope, the
+quote and order as `MyQuote` / `MyOrder` (store-only fields left out; `x-cbx-partner-only` and
+`x-cbx-absent-until-prices-released` mark the conditional ones), the headers, the answer rules, the
+signature check with a PHP and a Node.js receiver (`views/webhookdocs/samples/`, shown in the customer
+area's help fold too), and the `/v1/my` endpoints a receiver uses with their error codes. 404 while
+customer webhooks are off; the licence gate of `/docs` applies.
+
+| | |
+|---|---|
+| Builder | `helpers/customerwebhookdocs.php` - `ConfigboxCustomerWebhookDocs extends ConfigboxOpenApiHelper` (`buildWebhookDocument()`, `getEvents()`, `getEnvelopeSchema()`, `getResourceSchema()`, `getFieldRows()`, `getDeliveryFacts()`, `getHeaders()`, `getSample()`, `renderPage()`) |
+| Page | view `webhookdocs` - one template part per section, see [The webhook reference](../customization/storefront/webhook-reference.md) |
+| Event | `onConfigboxGetCustomerWebhookDocument(&$document)` - change the OpenAPI file (and so the page) before it is served |
+| Links | the customer area's Webhooks panel (head, secret box, help fold), the API reference's "Import into your tools" card, the `/my/webhooks` descriptions in openapi.json |
+| Tests | `tests/e2e-shared/specs/api/customer-webhook-docs.spec.ts` (page and file); cbx-joomla `API-CWH-03` (a real delivery for the end customer and the partner validates against the file and the page's tables; both samples accept it and refuse a forged one) and `API-WHDOCS-CUST-01` (an overridden part) |
 
 ## Where it may send (SSRF)
 
@@ -123,9 +149,21 @@ data. Headers and signature: `X-CBX-Event`, `X-CBX-Delivery`, `X-CBX-Webhook`, `
   admin's colleagues each have their own (the webhook acts as its owner, like a key).
 - **Auto-pause**: 10 failed attempts in a row (`PAUSE_AFTER_FAILURES`, the store's number) pause it;
   `noteOnSubscription()` calls `onAutoPaused()`: `paused_by = auto` and the e-mail
-  `CWH_MAIL_PAUSED_*` to the owner (never throws; from a console run without a site address it names
+  `CWH_MAIL_PAUSED_SUBJECT` / `CWH_MAIL_PAUSED_BODY_HELD` to the owner (placeholders `{name}`, `{url}`,
+  `{failures}`, `{hold_days}`, `{page_url}`, `{shop_name}`) (never throws; from a console run without a site address it names
   the tab in words instead of linking it). Switching it on (owner or store) clears the run;
   the waiting deliveries go with the next pass.
+- **While paused, events are kept**: `getSubscriptionsFor()` / `anyoneListens()` take every
+  customer webhook, paused or not (`listensCondition()`: `is_active = 1 OR owner_cb_user_id IS NOT
+  NULL`; a paused store webhook still gets nothing). The delivery row is made; `deliverDue()` only
+  attempts rows of active webhooks, so it is held. On resume they go oldest delivery id first.
+- **Held too long**: `ConfigboxCustomerWebhooks::expireHeld()` (run by `deliverDue()` and on switching
+  on) sets `expired` on every pending or failed delivery of a customer webhook created more than
+  `getHoldDays()` ago - `HOLD_DAYS = 3`, or the store's `define('CBX_CUSTOMER_WEBHOOK_HOLD_DAYS', n)` in
+  a system override, at least `HOLD_DAYS_MIN = 2` (the retry schedule takes ~1.6 days). Expired rows
+  stay in the log (the panel: `CWH_LOG_EXPIRED`) and are pruned with ok/dead after 30 days.
+- **Order**: `deliverDue()` sends oldest delivery id first, but retries come after newer events; no
+  order of arrival is promised (the reference says so).
 
 ## The API
 
@@ -148,6 +186,7 @@ connections are managed on the page and over `/my`), so webhooks are not one eit
 
 `testautomation` `customerWebhookProbe`: `setup` (arms the receiver, own-host exception on,
 `customer_webhooks` on, `max`), `teardown` (deletes the named accounts' webhooks, exception off),
-`endCustomer` (makes an account one of a partner's customers and freezes a partner quote for it),
+`endCustomer` (makes an account one of a partner's customers and freezes a partner quote for it;
+`type=order`: an order instead),
 `release` (a quote's prices released as the store does), `deliver` (the forced delivery pass with
 the e-mails it sent), `webhooks`, `payload`.

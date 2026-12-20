@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/chat-turn.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/chat-turn.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one chat-turn record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -17,7 +17,7 @@
             "x-configbox-references": {
                 "entity": "chat-conversation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-conversation.json"
             }
         },
         "conversation_id_display_value": {

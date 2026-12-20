@@ -134,6 +134,9 @@ class ConfigboxControllerApprovals extends KenedoController {
 			if ($type === ConfigboxApprovals::TYPE_AGENT_ORDER && $decision === 'approve' && $result['orderId']) {
 				$message = KText::_('AGENT_ORDER_APPROVED_MESSAGE', 'Approved - it is an order now. The customer was told by e-mail.');
 			}
+			elseif ($type === ConfigboxApprovals::TYPE_AGENT_ORDER && $decision === 'approve') {
+				$message = KText::_('AGENT_ORDER_APPROVED_CHECKOUT_MESSAGE', 'Approved. The customer pays first: they got the checkout link by e-mail, and it is ordered once it is paid.');
+			}
 
 			$this->done($message);
 		}

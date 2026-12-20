@@ -37,7 +37,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $organization           Company — Company name on the address, when delivering to a business. [varchar(255) NOT NULL]
  * @property ?int    $party_id               Party — The party this address belongs to. [int unsigned NULL; form-required; references party]
  * @property ?string $party_id_display_value derived; display value of the referenced record, NULL when unset
- * @property string  $phone                  Phone — Contact number for this delivery. [varchar(255) NOT NULL]
+ * @property string  $phone                  Phone — Contact number for this delivery. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. [varchar(255) NOT NULL]
  * @property string  $postal_code            Postal code — Postal or ZIP code. [varchar(255) NOT NULL]
  * @property string  $recipient_name         Recipient — Name the delivery is addressed to. [varchar(255) NOT NULL]
  * @property string  $subdivision_code       State / Province / Region — ISO 3166-2 subdivision code (e.g. US-CA, DE-BY). Required for US and Canadian tax. [varchar(255) NOT NULL]

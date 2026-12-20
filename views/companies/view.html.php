@@ -18,6 +18,12 @@ class ConfigboxViewCompanies extends KenedoView {
 	/** @var object[] Applications waiting for a decision (partner rows, oldest first), each with `people` */
 	public $pending = array();
 
+	/** @var object The request the card being rendered is about (templates companyrequest, agentrequest, machinerequest, changerequest) */
+	public $request;
+
+	/** @var int The company that sounds like the request's, 0 for none */
+	public $requestSuggestedCompanyId = 0;
+
 	/** @var string The task that decides a request to use an AI agent */
 	public $urlDecideAgent = '';
 
@@ -172,6 +178,27 @@ class ConfigboxViewCompanies extends KenedoView {
 	/** @return bool whether the request asks for the account requests instead of the companies */
 	public static function showsRequests() {
 		return (KRequest::getKeyword('show', '') === 'requests');
+	}
+
+	/**
+	 * One of the counts as words, singular or plural: "1 sales partner", "12 direct customers".
+	 *
+	 * @param string $kind sales_partner, direct_customer, suspended or rejected (declined requests)
+	 * @return string
+	 */
+	public function getCountText($kind) {
+		$number = isset($this->counts[$kind]) ? (int) $this->counts[$kind] : 0;
+		switch ($kind) {
+			case 'sales_partner':
+				return ($number === 1) ? KText::_('COMMERCE2_COUNT_PARTNERS_ONE', '1 sales partner') : sprintf(KText::_('COMMERCE2_COUNT_PARTNERS', '%s sales partners'), $number);
+			case 'direct_customer':
+				return ($number === 1) ? KText::_('COMMERCE2_COUNT_DIRECT_ONE', '1 direct customer') : sprintf(KText::_('COMMERCE2_COUNT_DIRECT', '%s direct customers'), $number);
+			case 'suspended':
+				return sprintf(KText::_('COMMERCE2_COUNT_SUSPENDED', '%s suspended'), $number);
+			case 'rejected':
+				return ($number === 1) ? KText::_('COMMERCE2_COUNT_DECLINED_ONE', '1 request declined') : sprintf(KText::_('COMMERCE2_COUNT_DECLINED', '%s requests declined'), $number);
+		}
+		return (string) $number;
 	}
 
 	/** @return string the account requests screen, before routing */

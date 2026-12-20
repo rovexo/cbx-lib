@@ -35,7 +35,7 @@ something changed — or someone copies orders into the ERP by hand.
   five-minute replay window; the secret is stored encrypted. → [Webhooks, technically](../../technical/com_configbox_webhooks.md)
 - **Retries after 1 minute, 5, 30, 2 hours, 12 hours and a day**; a webhook that fails ten times in a
   row switches itself off.
-- **40 event types** plus a test event (since 3.8.145 also the five of a purchasing system's access), each about one record (`resourceType`, `resourceId`,
+- **40 event types** plus a test event (also the five of a purchasing system's access), each about one record (`resourceType`, `resourceId`,
   `resource`), with `changes` listing what changed. → [Commerce REST resources](../../technical/com_configbox_commerce_api.md)
 - **Declared in the OpenAPI document**: its `webhooks` section names every event and points at the
   same schema the REST API uses for the record.
@@ -51,7 +51,6 @@ where CBX's own Commerce runs).
 
 **Visuals:**
 - [The webhook form: URL, events, test button](../../admin-guide/settings/img/webhook-form.jpeg) — dark version too
-- Visual wanted: the delivery log of a webhook with a failed and a retried delivery.
 
 **What it is for.** An ERP, a CRM, a shipping tool, a spreadsheet, an integration platform (Make,
 n8n, Zapier, Synesty) - anything that should react to the store without polling it and without a

@@ -4,14 +4,15 @@ defined('CB_VALID_ENTRY') or die();
 class ConfigboxModelCustomerGroups extends KenedoModel {
 
 	/**
-	 * Opted out of type generation: this model assembles group records with per-group pricing of its own, overriding getRecord() and
-	 * getRecords() instead of using the property-driven ones, so its property definitions do
-	 * not describe the records it returns.
+	 * In the entity API since December 2026 (back-office assistant, MCP, REST): the records ARE the
+	 * property-driven ones - getRecord()/getRecords() below only narrow the return type. Until then
+	 * this opted out, on the 2018 reasoning that the model assembled its records itself, which no
+	 * longer held.
 	 *
 	 * @return string
 	 */
 	function getEntityName() {
-		return '';
+		return 'customer-group';
 	}
 
 	/**
@@ -133,6 +134,22 @@ class ConfigboxModelCustomerGroups extends KenedoModel {
 			'positionForm'=>1100,
 		);
 
+		// How the quotes of this group get their prices - one level of the cascade sales partner > customer
+		// group > store (Commerce2QuoteService::pickPricingMode()).
+		$propDefs['quote_pricing_mode'] = array(
+			'name'=>'quote_pricing_mode', 'dataType'=>'varchar(16)', 'nullable'=>true,
+			'label'=>KText::_('GROUP_QUOTE_PRICING_LABEL', 'Prices in quotes'),
+			'tooltip'=>KText::_('GROUP_QUOTE_PRICING_TOOLTIP', 'Automatic: a quote shows its calculated prices at once, and the customer can accept it. On request: the customer sees no prices in the shop and asks for a quote; you set the prices and release them. A sales partner with a setting of its own keeps that one. A group that may not see prices always gets them on request.'),
+			'type'=>'dropdown',
+			'choices'=>ConfigboxCommerceEnums::groupQuotePricingMode(),
+			'inheritedValue'=>array('ConfigboxInheritedValues', 'groupQuotePricing'),
+			'default'=>'inherit',
+			'required'=>0,
+			'positionForm'=>1150,
+			'apiTitle'=>'Prices in quotes',
+			'apiDescription'=>'How the quotes of this customer group get their prices: `inherit` - the store setting `quote_pricing_mode`; `auto` - calculated and shown at once; `on_request` - the customer sees no prices in the shop and in the quote until staff set and release them, and cannot order straight from the cart. Decided in this order: a group that may not see prices (`enable_see_pricing` off) is always on request; then a sales partner company\'s own `pricing_mode`; then this; then the store setting.',
+		);
+
 		$propDefs['quotation_download'] = array(
 			'name'=>'quotation_download',
 			'label'=>KText::_('Automated quotation download'),
@@ -179,6 +196,19 @@ class ConfigboxModelCustomerGroups extends KenedoModel {
 			'positionForm'=>1360,
 			'apiTitle'=>'Sales partners may change prices',
 			'apiDescription'=>'The customer group\'s level in whether a sales partner (whose company is in this group) may set what it charges its customers: `inherit` - the store setting `partner_line_prices`; `allow`; `deny`. A partner company\'s own `partner_line_prices` can say otherwise; the most specific level that is not `inherit` decides.',
+		);
+
+		// Whether company accounts of this group order without paying first (ConfigboxBuyingOptions::ordersOnAccount()).
+		// Sales partners always do; private customers never do.
+		$propDefs['order_on_account'] = array(
+			'name'=>'order_on_account',
+			'label'=>KText::_('GROUP_ORDER_ON_ACCOUNT_LABEL', 'Company accounts may order without paying first'),
+			'tooltip'=>KText::_('GROUP_ORDER_ON_ACCOUNT_TOOLTIP', 'On: people who order for a company account of this group place the order at once, on account, and get an invoice. Off: they pay online first where the store offers an online payment method. Sales partners always order on account; private customers never do.'),
+			'type'=>'boolean',
+			'default'=>0,
+			'positionForm'=>1370,
+			'apiTitle'=>'Company accounts may order without paying first',
+			'apiDescription'=>'1: people ordering for a company account (a direct-customer company) of this customer group place the Commerce order at once, on account - no payment step; the order is unpaid with an invoice to follow. 0: they pay online first where an online payment method is offered (the order exists once the payment went through). Approved sales partners always order on account; private customers of the group never do. An observer of `onConfigboxCommerceOrderOnAccount` can change the answer per order.',
 		);
 
 		$propDefs['permissions_end'] = array(

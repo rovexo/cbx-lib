@@ -8,14 +8,14 @@ defined('CB_VALID_ENTRY') or die();
  * request body and as saved response examples), the HTML reference (as the sample block under each
  * operation) and, indirectly, anything else generated from the document later. Materialising a
  * schema is the kind of small logic that gets copied rather than shared, and two copies drift - one
- * gains the `<none|composite|shapediver>` treatment for closed sets and the other keeps saying
+ * gains the `<none|composite>` treatment for closed sets and the other keeps saying
  * `<string>`. One class, one answer, and an example in the HTML cannot disagree with the one in
  * Postman.
  *
  * THE `<type>` CONVENTION. An optional field is rendered as `<string>`, `<integer>` and so on - the
  * spelling Postman's own generated collections use, and unambiguous in a way an invented value is
  * not: nobody mistakes `<integer>` for a default. A closed set is spelled out in full,
- * `<none|composite|shapediver>`, because there the placeholder documents more than any single value
+ * `<none|composite>`, because there the placeholder documents more than any single value
  * would.
  *
  * REQUIRED FIELDS ARE DIFFERENT. They get a value that would actually be accepted, so a request body

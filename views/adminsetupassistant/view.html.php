@@ -50,6 +50,12 @@ class ConfigboxViewAdminsetupassistant extends KenedoView {
 	/** @var object|null fields step: the record the fields show */
 	public $record;
 
+	/** @var array[] fields step: fields shown only while another field has one of some values: field => array(other field, values) */
+	public $shownFor = array();
+
+	/** @var string[] fields step: field => the line under it here, instead of the Settings screen's `helpText` */
+	public $fieldHelps = array();
+
 	/** @var array[] fields step: the roles it asks for (ConfigboxSetupAssistant::getRoleView()) */
 	public $roleViews = array();
 
@@ -222,8 +228,9 @@ class ConfigboxViewAdminsetupassistant extends KenedoView {
 			}
 		}
 
-		// The groups step lists the accounts in no group below, the shop step its payment methods.
-		$this->inlineItems = array('groups-backfill', 'payment-methods');
+		// The groups step lists the accounts in no group below, the shop step its payment methods, the AI
+		// assistant step asks for the key.
+		$this->inlineItems = array('groups-backfill', 'payment-methods', 'ai-assistant-key');
 
 		if ($this->currentKey === 'shop') {
 			$this->paymentMethods = $this->getMethods('ConfigboxModelPaymentMethods');
@@ -292,6 +299,10 @@ class ConfigboxViewAdminsetupassistant extends KenedoView {
 				}
 			}
 
+			if ($this->currentKey === 'assistant') {
+				$this->prepareAiFields();
+			}
+
 			$this->youId = ConfigboxBackOfficeAccounts::getCurrentUserId();
 
 			foreach ($this->step['roles'] as $role) {
@@ -299,6 +310,34 @@ class ConfigboxViewAdminsetupassistant extends KenedoView {
 			}
 		}
 
+	}
+
+	/**
+	 * AI assistant step: of the providers' keys only the chosen model's shows, and the model's help
+	 * speaks of this page instead of the Settings screen's groups.
+	 */
+	protected function prepareAiFields() {
+
+		// Never chosen: the model the assistant runs on then (ConfigboxChatAdvisorHelper::getSettings()).
+		if ((string) $this->record->ai_model === '') {
+			$this->record->ai_model = (string) $this->properties['ai_model']->getPropertyDefinition('default');
+		}
+
+		foreach (ConfigboxSetupAssistant::getAiKeyChoices((string) $this->record->ai_model) as $keySetting => $choices) {
+			$this->shownFor[$keySetting] = array('ai_model', $choices);
+		}
+
+		$analysis = ConfigboxSetupAssistant::getSeparateAnalysisModel();
+
+		if ($analysis === '') {
+			$evaluation = KText::_('SETUP_ASSISTANT_AI_EVALUATION_SAME', 'This model also evaluates the conversations.');
+		}
+		else {
+			$choices = ConfigboxAiModels::getChoices(ConfigboxAiModels::USE_ANALYSIS);
+			$evaluation = sprintf(KText::_('SETUP_ASSISTANT_AI_EVALUATION_OTHER', 'The conversations are evaluated by %s, as set in the Settings.'), isset($choices[$analysis]) ? $choices[$analysis] : $analysis);
+		}
+
+		$this->fieldHelps['ai_model'] = KText::_('SETUP_ASSISTANT_AI_MODEL_HELP', 'Enter the key of this model\'s provider below. The provider receives what visitors write - read its note there about where the data is processed.').' '.$evaluation;
 	}
 
 	/**

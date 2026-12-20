@@ -24,6 +24,19 @@
 	flex: 1 1 calc(20 * var(--cbx-rem, 1rem));
 }
 
+/* Narrow screens: the icon keeps the text's first line beside it, and the link goes under the text. */
+@media (max-width: 575.98px) {
+	.cadv-recommendations .cbr-mode {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: baseline;
+	}
+
+	.cadv-recommendations .cbr-mode-link {
+		grid-column: 2;
+	}
+}
+
 /* What waits for you */
 .cadv-recommendations .cbr-callouts {
 	display: flex;
@@ -54,6 +67,107 @@
 
 .cadv-recommendations .cbr-callout .fa {
 	color: var(--cadv-hue, #6a7480);
+}
+
+/* The head (overview.php): one card - what waits for you and the last 30 days side by side, who it goes
+   through and folding in as its footer. Narrow: the blocks stack. */
+.cadv-recommendations .cbr-overview {
+	margin: calc(0.25 * var(--cbx-rem, 1rem)) 0 calc(1 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--bs-border-color);
+	border-radius: var(--bs-border-radius-lg);
+	background: var(--bs-body-bg);
+}
+
+.cadv-recommendations .cbr-overview-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(calc(18 * var(--cbx-rem, 1rem)), 1fr));
+}
+
+.cadv-recommendations .cbr-overview-block {
+	padding: calc(1 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+	min-width: 0;
+}
+
+.cadv-recommendations .cbr-overview-block + .cbr-overview-block {
+	border-left: 1px solid var(--bs-border-color);
+}
+
+.cadv-recommendations .cbr-overview-title {
+	margin: 0 0 calc(0.75 * var(--cbx-rem, 1rem));
+	font-size: 0.75em;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--bs-secondary-color);
+}
+
+.cadv-recommendations .cbr-overview .cadv-band-waiting {
+	display: flex;
+	align-items: baseline;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+	margin-bottom: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cadv-recommendations .cbr-overview .cbr-callouts {
+	flex-direction: column;
+	align-items: stretch;
+	margin-bottom: 0;
+}
+
+.cadv-recommendations .cbr-overview .cbr-callout {
+	justify-content: space-between;
+	border-radius: var(--bs-border-radius);
+}
+
+.cadv-recommendations .cbr-overview-none {
+	margin: 0;
+}
+
+.cadv-recommendations .cbr-overview .cadv-band-movement {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+	margin-bottom: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cadv-recommendations .cbr-overview .cadv-band-more {
+	display: flex;
+	flex-direction: column;
+	gap: calc(0.25 * var(--cbx-rem, 1rem));
+	margin: 0;
+}
+
+.cadv-recommendations .cbr-overview-footer {
+	display: flex;
+	flex-direction: column;
+	gap: calc(0.5 * var(--cbx-rem, 1rem));
+	padding: calc(0.75 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+	border-top: 1px solid var(--bs-border-color);
+	background: var(--bs-tertiary-bg);
+	border-radius: 0 0 var(--bs-border-radius-lg) var(--bs-border-radius-lg);
+}
+
+.cadv-recommendations .cbr-overview .cbr-mode {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.cadv-recommendations .cbr-overview .cadv-reconcile-bar {
+	margin: 0;
+}
+
+/* Where the blocks stack (the grid's minimum width is not there twice): the line goes on top. */
+@media (max-width: 991.98px) {
+	.cadv-recommendations .cbr-overview-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.cadv-recommendations .cbr-overview-block + .cbr-overview-block {
+		border-left: 0;
+		border-top: 1px solid var(--bs-border-color);
+	}
 }
 
 /* Filters */

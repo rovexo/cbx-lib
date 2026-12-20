@@ -3,6 +3,23 @@ defined('CB_VALID_ENTRY') or die();
 
 class ConfigboxViewUser extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
+	/** The heading of each layout: sign in, registering, the account page, its address form. */
+	function getPageTitle() {
+		switch (KRequest::getKeyword('layout')) {
+			case 'login':
+				return KText::_('LOGIN_TITLE', 'Sign in');
+			case 'register':
+				return KText::_('Register');
+			case 'editprofile':
+				return KText::_('Your delivery and billing information');
+			default:
+				return KText::_('Your account');
+		}
+	}
+
 	public $component = 'com_configbox';
 	public $controllerName = 'user';
 
@@ -113,6 +130,9 @@ class ConfigboxViewUser extends KenedoView {
 	/** @var bool Whether "Sign in with a passkey" is offered (the platform has passkeys) */
 	public $offerPasskeySignIn = false;
 
+	/** @var string Which address the part account_address shows: 'billing' or 'shipping' */
+	public $accountAddressKind = 'billing';
+
 	/**
 	 * @return NULL
 	 */
@@ -123,6 +143,9 @@ class ConfigboxViewUser extends KenedoView {
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		// Every page of the view is in the storefront design: sign-in, registering, the account page and its
+		// address form. storefront.css also makes the view follow the store's colour scheme.
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/login.css';
 		return $urls;
 	}
@@ -147,7 +170,7 @@ class ConfigboxViewUser extends KenedoView {
 		$this->signedInName = $this->isLoggedIn ? ConfigboxLoginHelper::getSignedInName() : '';
 		$this->signedInBarHtml = $this->isLoggedIn ? ConfigboxUserHelper::getSignedInBarHtml() : '';
 		$this->loginFormAttributes = ConfigboxFormIssuesHelper::getFormAttributes(array(
-			'required' => KText::_('LOGIN_FIELD_REQUIRED', 'Please fill in this field.'),
+			'required' => KText::_('LOGIN_FIELD_REQUIRED', 'Fill in this field.'),
 			'email' => KText::_('LOGIN_EMAIL_INVALID', 'That e-mail address does not look right.'),
 		));
 

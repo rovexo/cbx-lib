@@ -9,6 +9,1365 @@ shimmed, some need manual edits) · 🔴 manual (must edit your customization).
 
 ---
 
+## 2026-12-20 — A store outside the EU: a VAT ID no longer exempts a delivery at home 🟢
+
+`ConfigboxUserHelper::isVatFree()` exempted a customer with a VAT ID in the store's own country when that country was marked
+**In EU VAT Area**, although the prices were shown with tax. Now the order says what the price says: tax is charged. A home
+country marked **VAT free**, deliveries abroad, stores in the EU and orders already placed are unchanged. See
+[Tax treatment](../technical/com_configbox_tax_treatment.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| Relies on `isVatFree()` being true for a customer with a VAT ID at home (store outside the EU) | false | nothing; mark the country **VAT free** if nobody there pays tax |
+| Calls `ConfigboxTaxTreatment::legacyIsVatFree()` | unchanged, the old rule | ask `forCustomer()` |
+
+## 2026-12-19 — Every form that sets a password checks the password rules 🟡
+
+The registration took any password, a change of password one of six characters (Joomla) or eight (elsewhere). Now the
+registration, the company account request, the sales partner application, the security page and the change with a code by
+e-mail use `ConfigboxPasswordRules`: at least 10 characters (or the host's own minimum when longer, 12 on a default Joomla),
+a letter, a digit, not the e-mail address, not a common password. Passwords in use keep working. On Magento its own rule
+counts, and Magento checks the rest when it makes the account.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A script that posts to `user/registerUser` with a shorter password | 422 `REGISTRATION_INVALID`, issue `WEAK` on `password` | send one that meets the rules |
+| An overridden `register.php`, `loginform.php`, `content.php` (accountsecurity), `companyaccount.php` or partner application | works; the hint at the field is missing | print `ConfigboxPasswordRules::getHint()` at the field |
+| Own code that calls the platform's `passwordMeetsStandards()` | still there, no longer asked by these forms except on Magento | use `ConfigboxPasswordRules::getProblem()` |
+
+## 2026-12-19 — An answer that could not be saved no longer reaches the cart unnoticed 🟢
+
+A failed `makeSelection` is repeated once, then told on the question, and `configurator.prepareToFinish()` answers false until
+the server has the answer. `cbSelectionRequestFailed` now fires for every question type, with the question's id and the
+answer; `serverResponseReceived` no longer fires for an answer that names no question (a lost session). See
+[Configurator questions, 4.5a](../technical/com_configbox_configurator_questions.md).
+
+## 2026-12-19 — The entity API refuses values it cannot store 🟡
+
+A picture's or file's name, a list of child records and (on a create) a value outside a field's fixed choices were
+answered with success and dropped. Now the answer is a 422 that names the field. The same holds for the MCP tools
+`cbx_create_entity` and `cbx_update_entity` and for code that calls `ConfigboxEntityApiHelper::create()` or `update()`.
+See [Entity API](../technical/com_configbox_entity_api.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A script that sends a picture's name, a list of child records or an unknown choice | 422 | leave the field out; upload the file, or store the child records through their own entity |
+| A property type of your own that fills its column itself | still drops the value | override `getUnwritableReason()` with the reason |
+
+## 2026-12-19 — A conversation's review is given up after three failed attempts (3.8.373) 🟡
+
+Each review of a conversation is a paid AI request, and one that failed was sent again every hour without end. Now it is
+tried three times with a growing pause and then given up; the journal shows which and why, with **Try again**. Every
+conversation starts with 0 attempts after the update. See
+[The analysis layers](../technical/com_configbox_chat_advisor.md#9-the-analysis-layers).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `adminchatconversation/lessons.php` or `adminchatconversations/default.php` | works, but shows neither the reason nor the filter | take over the new parts from core |
+| Code that calls `ConfigboxChatAdvisorHelper::analyzeIdleConversations()` | leaves out reviews that wait after a failure or were given up | pass `true` as the fifth argument only when a person asked for the run |
+
+Find hits: `grep -rln "analyzeIdleConversations\|cadv-lessons" data/customization`
+
+## 2026-12-19 — The checkout asks for a required address field a saved address lacks 🟡
+
+A required field of your own on the address (`addressForms` with `checkout`) was not asked for when a customer chose a
+saved address from before the field. Now the checkout of a cart and of a quote asks for it below the address and places no
+order without it. See [Extending stock models](../customization/com_configbox_extending_stock_models.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `commerce2checkout/savedaddresses.php`, with required address fields of your own | without the new part `addressmissing` nothing is asked for, as before | set `$this->addressesToComplete` and load `addressmissing` below each list, as core does |
+
+Find hits: `find data/customization/templates/commerce2checkout -name savedaddresses.php`
+
+## 2026-12-19 — ShapeDiver removed (3.8.372, engine 3.8.30) 🔴
+
+ShapeDiver 3D visualisation is gone - hidden in the back office first (December 2026), now the code and the
+data. Migration 3.8.372 sets every product whose visualisation was `shapediver` to `none` (the product ids
+go to the upgrade log) and drops the columns `#__configbox_products.shapediver_model_data`,
+`#__configbox_questions.is_shapediver_control`, `#__configbox_questions.shapediver_parameter_id` and
+`#__configbox_answers.shapediver_choice_value`. A product's visualisation is `none` or `composite` now.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| Reads or writes the four columns (SQL, `$product->shapediver_model_data`, the entity API, the configurator's `#configurator-data` blob, a webhook consumer) | the column is gone: SQL fails, the property is empty, the API no longer returns it and refuses it as an unknown field (422); so does changing `visualization_type` to `shapediver`, while a product created with it gets an empty visualisation | drop the field |
+| A property customization that put `shapediver` back into `visualization_type` or showed the ShapeDiver fields (the December 2026 docs example) | names a definition core no longer has; the ShapeDiver choice has nothing to render | remove it |
+| Calls `ConfigboxShapediverHelper` or `ConfigboxAddonHelper::hasAddon('shapediver')` | the class is gone; the add-on is no longer one of the base licence's engine add-ons | remove the call |
+| Imports a product package exported before 3.8.372 | the ShapeDiver fields in it are ignored; a product whose visualisation was `shapediver` keeps that value and shows no visualisation (its orders get the product picture) | pick none or composite on the product |
+| Uses the property types `shapedivermodel`, `shapediverparameter`, `shapediverparametervalue`, `shapedivergeometry` | the types are gone | remove the property or give it a type of its own in `properties/` |
+| Overrides `sdvisualization/default.php`, loads `configbox/shapediverV2` / `configbox/adminShapediverV2`, or styles `.view-sdvisualization` / `#sdv-container-canvas` | the view, the modules and the styles are gone | remove it |
+| Reads `question.data('file')` / `'file-contents'` / `'file-url'` on an upload question | the upload script no longer keeps the file in the element's data (it was there for ShapeDiver) | read the selection's file record (`getFileUrl()` / the upload's selection) instead |
+| Translates the `SHAPEDIVER_*` keys and the other ShapeDiver texts in `overrides.ini` | the keys are no longer asked for | remove them |
+
+Find hits: `grep -rniE "shapediver|sdvisualization|file-contents" data/customization/`
+
+## 2026-12-19 — The areas' head is one line; Log out moves to the Account tab 🟡
+
+The customer area and the sales partner area show the title, the company beside it and **Configure a product** on one
+line. The role, "Private customer" and "Sales partner" badges and "Signed in as ... Log out" left the head. See
+[Customer area](../customization/storefront/customer-area.md#the-frame-on-every-tab).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `commerce2customer/portal_head.php` or `commerce2partner/portal_head.php` | works as before, with its badge and its Log out on the same line; the Account tab then has a second Log out | start again from the new part, or override `commerce2customer/signed_in.php` with an empty one |
+| A copy of `commerce2customer/default.php` or `commerce2partner/default.php` that calls `renderView('portal_head')` | has no Log out on a wide screen | add the two lines after the tab's part that render `signed_in` |
+| Styles or scripts on `.c2p-portal-head .cb-signed-in`, `.c2p-portal-head .cb-sign-out` | nothing to find in the head | use `.c2p-area-signed-in` (Account tab), or the phone list's `.c2p-tabs-menu-sign-out` |
+| Styles or scripts on `.c2p-portal-head .commerce2-company-own-role` | the class is on the role in "What you may order" of the Company tab | open `tab=company` |
+| Scripts that read `.commerce2-customer-kind` | only there while a company account is requested ("Company account requested") | nothing, or ask for the company state class on the view's root (`.commerce2-company-state-<state>`) |
+| Code that takes `ConfigboxCommerce2Partner::getProductListUrl()` returning `''` as "no partner list chosen" | it falls back to the shop's list for continue shopping (`continue_list_id`), so the partner area and a partner's order page lead there | ask `getAreaProductListId()` |
+
+## 2026-12-19 — Customization audit: every part can be overridden, custom.css comes last, own address fields, mail and quote events 🟡
+
+| Your code | What happens now | Do |
+|---|---|---|
+| Rules in `custom.css` with `!important` or a raised specificity, because a page's stylesheet came after it | `custom.css` is the last ConfigBox stylesheet on every page, also after a view came by XHR (Joomla, WordPress, Magento, standalone) | nothing; the workaround can go. A rule that lost until now wins: look at the sign-in, account, product list and configurator pages once |
+| Files in `data/customization/templates/` for `adminapitokens/usage`, `invitations/list`, `agentactivity/entries` or `checkmenu`, the licence notices or the help panel's content, that had no effect | they are used | check that they are up to date, or remove them |
+| A copy of `adminapitokens/default.php`, `adminapitoken/default.php` or `adminapitokens/usage.php` | the token just made is `$this->mintedToken` (it was the local variable `$mintedToken`), and the part is loaded with `renderPartOf()` | copy the new lines |
+| A template of the product page that calls `$this->renderView('<part>')` | renders the part; it rendered the whole product page again, without end | nothing |
+| Code that calls `getPropertyDefinitions()` to list fields | unchanged: core's fields only. Core's own lists (settings on the command line, the assistant's map of the back office, inherited values) now include the store's | use `getEffectivePropertyDefinitions()` |
+| The classic quotation's PDF | loads your `custom.css` (the address missed a slash) | look at the PDF once, when your `custom.css` has rules for general elements |
+| Subclasses or overrides of the quote mails (`ConfigboxQuotePricing::send($to, $subject, $html, $text)`) | `send($to, array $mail)`; the HTML comes from the view `commerce2quotemail` | override the templates, or use `onConfigboxCommerceBeforeQuoteMail` |
+| Code that reads an order's or quote's address snapshot | it may hold one more key, `store_fields`, when the store has fields of its own on the address - also those only the staff may read | code that gives the address to customers, partners or other services takes it from `ConfigboxAddressStoreFields::getPublicSnapshot()` |
+| A field of your own on the address (`model_property_customization/address.php`) | stays the back office's until it says `addressForms`; quotes and orders made from now on keep a copy of it, and do not print it | add `addressForms` to ask customers for it, `'onDocuments' => true` to print a staff field |
+| A copy of `commerce2checkout/newaddress.php`, `commerce2customer/tab_addresses.php` or `commerce2partner/tab_customers.php` | keeps working, without own address fields | call `ConfigboxAddressStoreFields::renderFields()` as the stock templates do |
+
+New, nothing to do: `onConfigboxCommerceBeforeQuoteMail`, `onConfigboxCommerceBeforeMail` and six quote events
+([Events](../customization/com_configbox_events_and_observers.md)); `attachments` in `onConfigboxCommerceBeforeOrderMail`.
+
+## 2026-12-18 — Answer layouts, answer prices as a surcharge, the price bar's switches (3.8.368) 🟢
+
+New settings, all off or as before by default: a question's **How the answers are laid out** and **Lines shown**,
+Settings › Configurator › **Answer prices**, **Price bar stays at the bottom of the screen**, **Second amount in the price bar**,
+**View selections link on phones**, Settings › Storefront pages › the sort choices and **Order of the category
+chips**, a product's **Gallery picture shape**, and an **Ordering** for the product lists. Nothing changes until a
+store uses them. See [Configurator](../customization/storefront/configurator.md),
+[Product page](../customization/storefront/product-page.md) and [Product list](../customization/storefront/product-list.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `configuratorpage/pricebar.php` | goes on working and ignores the three new switches | to honour them, read `$this->priceBarSticky`, `$this->showBarSecondLine` and `$this->showSummaryLink` as the stock part does (`.cb-pricebar-inflow`, no `data-cb-obstruction` when not sticky) |
+| A copy of `question/answer_pricing.php` with **Answer prices** set to surcharges | shows full prices on load; after a selection the script writes the surcharge text into its `.answer-price-<id>` | copy the stock part's surcharge branch (`$this->showSurcharges`) |
+| A copy of `question_textarea/default.php` | keeps its fixed `rows="3"` | print `$this->rows` |
+| A copy of `productmedia/default.php` | keeps 4:3 whatever the product says | print `$this->galleryCssClasses` on the `section` |
+| Styles keyed on the `.question` wrapper's class list | every radio-button and picture question has one more class, `cb-answer-layout-<layout>` (`grid` by default) | nothing |
+| Scripts that read the configurator's `#configurator-data` blob | each question carries two more keys, `answer_layout` and `textarea_rows` | nothing |
+| Code that reads `getPricing()` | with surcharges on, each answer has `priceSurchargeText` and friends and each question `priceSurchargeLongest`; the figures are unchanged | nothing |
+
+## 2026-12-18 — The remaining storefront pages follow the store's colour scheme; account page in parts; number fields 🟡
+
+The sign-in page, the classic account page and its profile, and the dealer locator now follow the store's colour scheme
+(Settings › Storefront) like the other storefront pages; the areas fold their head into the tab menu on a phone; the
+account page is split into parts; a number field says when it gets text or a fraction. See
+[Sign-in, classic account](../customization/storefront/classic-quotes-and-account.md#the-classic-account),
+[Customer area](../customization/storefront/customer-area.md#the-frame-on-every-tab) and
+[Pricing, approvals, dealer locator](../customization/storefront/more-commerce-pages.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `user/default.php` (the classic account) | still works, but in the old markup without the new parts | start again from the new `default.php`, or override only the part you need: `account_address`, `account_orders`, `account_links`, `account_connections` |
+| Styles for the account page's `table.table`, `.btn` buttons, `.account-billing-address` / `.account-delivery-address` blocks, the "Your Account" `h1` | the page uses `cb-card`, `.cb-account-table`, `cb-btn` / `cb-link` and `.cb-account-*` classes; `storefront.css` is loaded on every layout of `user` (it was sign-in and register only) | style the new classes, or the storefront tokens |
+| Styles that set the dealer locator's colours through `--cb-locator-*` in `light-dark()` | the tokens are read from the storefront tokens now (`--cb-primary`, `--cb-text`, `--cb-surface`, `--cb-ground`, `--cb-border`); the store's scheme decides, not the host's | set the `--cb-locator-*` token on `.cb-locator-view` as before; it still wins |
+| A copy of `commerce2customer/default.php` or `commerce2partner/default.php` | keeps its own head, which then stays on a phone; the Overview's phone button stays hidden | nothing, or call `$this->renderView('portal_head')` instead of the `header.c2p-portal-head` block |
+| A copy of `commerce2partner/tabs.php` | works; its phone list has no Log out | add the `data-sign-out-*` attributes of the new `tabs.php` to the `nav` |
+| A page title of your own set in a template (`setDocumentTitle`) on the areas, the locator, the account, the quote or order page | the view sets the browser title itself now (`$setsDocumentTitle`, `getDocumentTitleText()`), before the template runs, so a template's own call still wins | nothing |
+| Scripts or tests that send `12.5` or text to a whole-number setting (`configbox:config:set`, the settings form) | refused with "The value for %s must be a whole number." / "… is not a number." (a decimal setting still takes `12.5`); text was stored as 0 before | send a whole number |
+| Styles or scripts that expect reviews strictly newest first | the visitor's language comes first, then the others with a language badge (`.cb-review-language`); each group newest first | override `ConfigboxViewReviews::sortByLanguage()` for another order |
+| Texts with "Rezension" in German overrides | the German pack says "Bewertung" throughout | adapt your `overrides.ini` if it quotes the old word |
+| Scripts or tests that click `.button-commerce2-exit` in the cart of a signed-in buyer who is no sales partner or agent | that buyer's cart has `.button-commerce2-checkout-direct` ("Checkout", straight into the checkout) and `.button-commerce2-quote-direct` ("Request a quote", the exit page with `for=quote`, the quote request only); the exit button stays for guests, sales partners' and agents' people and beside the classic buttons; the exit page itself is unchanged under its address (`.cart-buttons-commerce2-direct[data-exit-url]`) | click the new buttons, or follow `data-exit-url` |
+| Scripts that read the checkout's review (`[data-review="shipping"]`, `[data-review="billing"]`) | a saved address reads "Title · street, postal code city" (the country only where it is not the store's), from the card's `data-review-text`; it was the title only | compare with `toContain`, or read `data-review-text` |
+| CSS that places Joomla's "back to top" (`.back-to-top-link`) or the advisor's button over the cart on a phone | below 768px the cart's phone bar keeps room at its end (`.cb-cart-phonebar .cb-pricebar-inner` padding) and the advisor's button stands in it; "back to top" is hidden while the bar shows; the product actions keep `--cbadv-actions-room` on a phone too | to have the button above the bar again, take the padding of the bar's row away in `custom.css` |
+| Scripts, tests or overrides that fill or read the checkout's `#contact_email` | a signed-in person with an e-mail address gets no field: the shipping section says where the order e-mails go (`.commerce2-order-mails[data-order-mails-to]`; a sales partner ordering a customer's quote: to the partner, not the customer). Only an account without an address gets the field, and placing the order now checks it on the server and keeps it on the person (`#__cbx_party.email`); before, the posted value was ignored. In a partner's checkout of a customer's quote that names no address, the customer's default addresses are chosen first | read `data-order-mails-to`; fill `contact_email` only where the field exists |
+| Scripts or tests that read the checkout's on-account sentence, the review's payment row or its trust line | `COMMERCE2_CHECKOUT_ON_ACCOUNT` reads "On account - you receive an invoice."; the review's payment row says "Choose in step 3" (`COMMERCE2_CHECKOUT_REVIEW_PAYMENT_NONE`, `data-review-none`) until a method is chosen instead of "—"; on account the review has no `.commerce2-trust-note` | read the new texts; an `overrides.ini` that quotes the old sentence keeps working |
+| Scripts or tests that read the review's Ship to / Bill to rows or expect its trust line before a method is chosen | before an address is entered the rows say "Enter in step 1" / "Enter in step 2" (Bill to says step 1 while billed to the delivery address; `COMMERCE2_CHECKOUT_REVIEW_ADDRESS_NONE`, `data-review-none`) instead of "—"; `.commerce2-trust-note` carries `hidden` until a payment method is chosen | read the new texts; wait for a method before reading the trust line |
+| Label texts in title case ("Email Address", "First Name", "Postal Code", "VAT Number" ...) | sentence case ("Email address", "First name" ...). The `KText` keys are the same, so `overrides.ini` entries still apply | nothing; tests that compare the exact English text adapt |
+
+## 2026-12-18 — Order page follow-ups: Selections, the folded form, addresses, the Stripe API's HTTP 🟡
+
+The back office says "Selections" for a line's selections, folds the order's record fields under "Edit the order", prints
+e-mail addresses that break only before `@` and dots, and leaves unknown subdivision codes out of address lines. The Stripe
+provider's API calls go through `Commerce2DelegatedHttp`. A Stripe return whose intent was cancelled leads to the checkout
+with `payment=cancelled`. See [the back office's screens](../customization/com_configbox_back_office_documents.md#a-commerce-order-view-salesorder).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A test or script reading the back-office line toggle "Your Selections" | says "Selections" (`BACKOFFICE_LINE_SELECTIONS`); the customer pages keep "Your Selections" | match the new text, or pass `heading` to `renderLineDetails()` |
+| A copy of `selectionlist/line.php` | still prints "Your Selections" everywhere | print `$this->heading` |
+| A copy of `salesorder/default.php` | still requires the form unfolded | call `$this->renderView('editform')`, or leave it if you want the fields open |
+| A test or script filling the order's record fields | the fields are hidden until "Edit the order" is pressed (`.cb-form-fields-toggle`); the buttons stay in view | press the toggle first |
+| Code reading `ConfigboxCountryHelper::getRegionLine()` for an unknown subdivision code | leaves the code out ("Frankreich", not "FR-33, Frankreich"); a known state is still named | nothing |
+| Code reading the text of a fact in `getFactListHtml()` | an e-mail address comes in `<span class="cb-email">` pieces with `<wbr>` (the text is the same) | read the text, not the HTML |
+| A Stripe return with a cancelled intent | ledger `cancelled`, the checkout says "You cancelled the payment." (`payment=cancelled`, was `failed`) | nothing |
+| A test that arms `agentPaymentMock` for `api.stripe.com` | now also answers the Stripe provider's own API calls (Checkout Sessions, intents) | arm only what the test needs |
+
+## 2026-12-18 — The back office's Commerce order page shows the order; the quote's Raised by moves into Dates (3.8.366) 🟡
+
+The Commerce order page draws the order from its frozen rows in new parts `head`, `facts`, `payment`, `notes` and `lines`
+before the record's form, and links quote and order both ways. Online payments that have not gone through (`P-`) get a page of
+their own. Update 3.8.366 adds `cbx_order.ordered_on_account`. See
+[the back office's screens](../customization/com_configbox_back_office_documents.md#a-commerce-order-view-salesorder).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `salesorder/amounts.php` | still works; the stock part is no longer two cards but one `cb-doc-amounts cb-doc-summary` block inside the order's card, with `cb-order-partner-earnings` and `cb-order-taxes` | re-copy it if you want it to match the new card |
+| A copy of `salesorder/default.php` | your page lacks the order's sections | add `$this->renderView('head')` … `renderView('lines')` as the stock template does |
+| A copy of `quote/notes.php` | it still prints **Raised by** with `cb-quote-sales-partner`; the stock `facts` now prints it in the Dates box too (`cb-quote-raised-by`) | drop the block from your copy |
+| Code or tests reading the partner box's Commission on a quote | shows the rate frozen with the quote, not the partner's current rate | nothing |
+| Code reading the tax-treatment line of a document (`ConfigboxCommerceHelper::getTaxTreatmentHtml()`) | starts with "Tax treatment:" (key `TAX_TREATMENT_HEADING`) instead of "VAT:" | match the new text or the class |
+| A script calling the classic orders' `update_status` with the order's current status | answers `changed: false` with a message and sends no e-mail | read `changed` |
+| A test or script reading the back office's number cells (materials weights, payoff ratios, percentages, amounts) | in the reader's number format, `197,46 kg` in German | match the locale; CSV and machine output keep the dot |
+| `KenedoPropertyPublished` filter labels | a property can name its two choices with `filterChoices` | nothing |
+
+## 2026-12-18 — Your Selections on the quote and order pages 🟡
+
+Each line of the Commerce 2 quote and order pages (customer area and partner area) shows its answers as one summary
+line and **Your Selections**, a disclosure that opens every question with its answer by the product's pages, in the
+reader's language, with the answer's price where it may show and the configuration code at the end (view
+`selectionlist`, template `line` with the parts `line_summary` and `line_details`). "Show all 23 selections" is gone from
+these two pages. See [Quote and order pages](../customization/storefront/quote-and-order.md#a-lines-selections).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `commerce2quote/default.php` or `commerce2order/default.php` | stops with an error: it calls `ConfigboxSelectionList::fromLineConfigs()`, which is gone | replace the line's `.commerce2-line-code` block and the `renderList(...fromLineConfigs(...))` call with `<?php echo $this->getLineSelectionsHtml($line);?>` |
+| Styles or scripts for `.cb-selections-toggle`, `.cb-selection-extra` or "Show fewer" on these two pages | not there any more (the back office's quote and the classic pages keep them) | use `.cb-line-selections-toggle` / `.cb-line-selections-panel`; the event `cbx:disclosure` |
+| Styles for `.commerce2-line-code` under the line's title | printed only for a line without selections; otherwise the code is the last row of the list, `tr.cb-line-selections-code` | style that row |
+| Styles that reach nested cells through `.commerce2-lines-table td` | the stock rules now use child combinators (`.commerce2-lines-table > tbody > tr > td`) so the selections' table keeps its own look; a rule of yours with the old selector also hits the selections' cells | narrow it the same way |
+
+## 2026-12-18 — "Who is this for?", "Show more" in the areas, documents in the customer's language 🟡
+
+The cart exit asks a sales partner's person "Who is this for?" (a customer or themselves) and shows only the chosen
+part; the customer is chosen in one searchable select that applies at once. The quotes and orders lists of both areas
+show 25 and "Show more" adds 25 (the partner area no longer stops at 200), and on a phone their filters fold behind one
+"Filter" button. Quote and order documents are written in the customer's account language, whoever opens them. See
+[Checkout and quotes](../customization/storefront/checkout-and-quotes.md), [Customer area](../customization/storefront/customer-area.md)
+and [Partner area](../customization/storefront/partner-area.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `commerce2exit/default.php` | goes on working, but shows both parts one under the other and never asks | render `whofor` when `$this->asksWhoFor`, as the stock template does |
+| A copy of `commerce2customerpicker/default.php` | its select becomes a searchable Tom Select and choosing a customer sends the bind form at once (`configbox/commerce2exit`); the old "choose, then confirm" marking is gone | nothing; to keep the button, take the class `is-auto` off the form in your own script |
+| A script or test that picks the exit's customer with `selectOption()` on the visible select and presses "Use this customer" | the select is hidden behind the Tom Select, the button hidden while the script runs | set the select's value and send its `change` event, or choose in the Tom Select; wait for the bound name (`.commerce2-exit-bound-name`) |
+| A copy of `commerce2customer/list_paging.php` | `$this->paging` has `total`, `shown` and `urlMore` now; `page`, `pages`, `from`, `to`, `urlPrevious` stay filled for one page, `urlNext` is the "Show more" address | use `urlMore`; the stock part prints "Showing x of y" and "Show more" |
+| Links to `…/quotes?page=3` in either area | show the first 75 (page × 25) | nothing; new links use `show=75` |
+| Code that expected 20 rows a page in the customer area, or at most 200 in the partner area | 25 at first, then as many as "Show more" asked for (at most 1000 in one page) | nothing |
+| Code that reads a quote or order PDF's language from the page | the document is in the customer's account language (when the store has it active); a customer without a shop account still gets the page's | nothing; `Commerce2QuoteDocument::inCustomerLanguage()` is the switch |
+| Scripts that read the staff quote pricing page's amounts (`.cb-quote-pricing-line-total`, `-list-unit`, totals) | formatted with the currency ("€ 7,560.00"), and "Valid until" as a date of the reader's language | read the inputs' `value` (still raw) or the API |
+
+## 2026-12-18 — The customer area and the partner area are split into parts 🟡
+
+Every tab of both areas is a part of its own now, loaded with `renderView()`, and so are the lists, the filter bar and
+the parts the two areas share. A store overrides one tab (`tab_quotes.php`) alone, and a copied `default.php` still
+finds the parts it did not copy. The pages look the same. See [Customer area](../customization/storefront/customer-area.md#parts-and-what-they-read)
+and [Partner area](../customization/storefront/partner-area.md#parts-and-what-they-read).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `commerce2customer/tab_overview.php`, `tab_quotes.php` or `tab_orders.php` that requires `lists.php` and calls `$renderQuotes()`, `$renderOrders()`, `$renderFilters()`, `$renderPaging()`, `$renderEmpty()` | fatal error: `lists.php` is gone | `$this->renderView('list_quotes')`, `list_orders`, `list_paging`; for the filter bar set `$this->listTab` and `$this->listStatuses` and render `list_filters`; for an empty list set `$this->emptyClass` and `$this->emptyText` and render `list_empty` |
+| A copy of `commerce2customer/default.php` | goes on working; it now renders each tab with `$this->renderView('tab_<tab>')` instead of a require with `is_file()` | nothing; a copy that keeps the require still finds only its own copied tabs |
+| A copy of `commerce2customer/tab_company.php`, `tab_addresses.php`, `tab_overview.php` that requires `company_change.php`, `currency_card.php`, `currency_tile.php` or `timezone_card.php` | the require points into the customization folder: fatal error unless copied along | `$this->renderView('currency_card')` and so on; set `$this->changePart` (`button`, `status`, `dialog`) before rendering `company_change` |
+| A copy of `commerce2customer/company_change.php` | reads `$this->changePart`, not a local `$changePart` | read `$this->changePart` |
+| A copy of `commerce2partner/default.php` | goes on working as before, as long as it keeps its own closures; the stock template keeps only the states and the frame and renders `tab_<tab>.php` | for a change to one tab, drop the copy and override that tab's part |
+| A copy of `commerce2partner/default.php` that used `$people` / `$this->people` | the view no longer sets `$people` (nothing in core read it) | `ConfigboxCommerce2Partner::getPeople((int) $this->partner->id)` |
+| A copy of `approvals/adjust.php` | reads `$this->adjustItem` and `$this->adjustEntry`; the decision form sets both before each item | read the two properties instead of the locals `$item` and `$adjust` |
+| A copy of `commerce2quote/default.php` | goes on working; the stock template renders `customerdialog` with `renderView()` | `$this->renderView('customerdialog')` instead of the require, so an override of the dialog alone is used |
+| An override of `rfq/tracking_code.php` or `saveorder/tracking_code.php` | **printed now**, at the end of the page (before, the view rendered it and the page never printed it) | check that its code is what you want on the page |
+| A script that waits on `cbx:view-ready` for the areas | fires a second time for the AI agents and Account tabs' content, with `detail.view` `agentaccess` or `accountsecurity` | filter by `detail.view` |
+
+## 2026-12-18 — Stores on Commerce now send order e-mails; the account mail sends no password (3.8.365) 🟡
+
+**Stores with Commerce (eval or live) now mail their customers and themselves about orders**: order received (at once,
+also for invoice and open payments), payment received (when it comes later), shipped, cancelled - and the store a
+new order and a payment received, to **Email Sales**. **On for new and existing stores**; each mail can be switched
+off or given its own text in **Settings → Order e-mails**. Orders from before the update get no mails afterwards. See
+[E-mails](../technical/com_configbox_emails.md#6-commerce-order-e-mails).
+
+**The account mail no longer contains a password.** When the shop makes an account (checkout, quote request, the
+back office), the mail has a link to choose the password (`controller=passwordsetup`, once, 7 days - setting
+`password_setup_validity_days`).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A store on Commerce that mails its customers itself (an observer on `onConfigboxCommerceOrderPlaced`, a webhook to a mail service) | the customer gets both mails | switch the order e-mails off in Settings → Order e-mails, or drop your own |
+| A notification template (classic Notifications) that a Commerce store relied on | Commerce orders never fired them; nothing changes there | nothing |
+| A copy of `emailcustomerregistration/default.php` that prints `$this->passwordClear` | prints "Choose it yourself at <link>" there (or how to get a password when the host makes it) - never the password, never a gap | take the stock template's button (`$this->passwordSetupUrl`) instead |
+| Code calling `ConfigboxUserHelper::sendRegistrationEmail($user, $password)` | the password is ignored; the mail has the link | nothing |
+| An override of the text `COMMERCE2_APPROVAL_MAIL_INTRO` | the approver's mail uses `COMMERCE2_APPROVAL_MAIL_INTRO_TOTAL` (the amount formatted in the quote's currency) | move your wording to the new key |
+| Specs or tools that read the approval or agent mails' `body` | unchanged; the `html` now has a button and the link once more below it | nothing |
+| A requester whose approver approved, or a customer whose AI agent's order the store accepted, when that made the order | gets the order mail (which names who approved and their note) instead of the approval's "is ordered" mail | nothing |
+
+## 2026-12-18 — Back-office polish: quote filters, request cards, dashboard with Commerce on, agent activity filter 🟡
+
+Several back-office screens were reworked. See [Back-office screens](../customization/com_configbox_back_office_screens.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `quotes/filters.php`, or code/tests that open the quote filter panel (`details.cb-quote-filters`, `.cb-fold-summary`, `.cb-quote-filters-active`) | the panel is a plain `.card.cb-quote-filters` folded behind the list's Filters button (`KenedoView::$listFiltersHtml`); there is no `<details>`, no own head and no "n active" badge - the Filters button is marked `.cb-filters-toggle--in-use` instead | drop the `<details>`/`<summary>` from your copy; open the panel with `.cb-filters-toggle` |
+| A copy of `quotes/default.php` | it rendered the filters part itself; the list template now does | remove the `renderView('filters')` from your copy, or the panel shows twice |
+| A copy of `companies/default.php` | goes on working; the stock template renders the sales partner's card through the part `partnerrequest` | nothing; to change the card, override `companies/partnerrequest.php` |
+| A copy of a request card (`companyrequest.php`, `agentrequest.php`, `machinerequest.php`, `changerequest.php`) or CSS/tests reading its layout | goes on working with the old layout; the stock cards have a `.cb-approval-head` and the sections `.cb-approval-told` / `.cb-approval-decide`, facts as `dl.cb-approval-facts`; a direct customer's "add to a company you have" and a partner's "create the company" fold away unless they are the likely way | nothing; take the new structure over if you want it |
+| Code or tests that expect the dashboard's "Store at a glance" band (`.cb-dash-pulse`) or the classic Latest orders with Commerce on | with Commerce on (eval or live) neither shows - the band holds classic checkout figures, and Customers and Published products go with it; the territory map card (`.cb-dash-territories`) comes first where sales partners are on | read the figures from the Commerce panel; override `admindashboard/pulse.php` / `territories.php` to change the cards |
+| A copy of `admindashboard/default.php` | goes on showing the band; the stock template renders it from the part `pulse` and the map from `territories` | take the two `renderView()` calls over |
+| A copy of `salespartnermap/default.php` | goes on working; the stock template reads `$this->initialMode` for the pressed view and leaves the toolbar and table out with `$this->embedded` | nothing |
+| Links or tests that use Agent activity's "For whom" filter with a person (`actor=u:<id>`) | still filter on that person; the filter is now "Company", searchable: the companies first, the customers without a company in a group of their own - a person who belongs to a company is chosen through their company | nothing |
+| Tests that read the companies toolbar's "Add a company" | the button says "Add", like every list | match "Add" |
+| CSS or tests on the Recommendations head (`.cbr-mode`, `.cbr-callouts`, `.cadv-band`, `.cadv-reconcile-bar`) | all inside one card, part `adminchatrecommendations/overview.php`; `[data-cadv-band]` is on the card, the class `.cadv-band` is gone | target `.cbr-overview` and the data attributes |
+| Tests that read the companies' counts on the Account requests screen (`.cb-sales-partner-counts`), or the fragments `COMMERCE2_COMPANY_COUNT_*` / `COMMERCE2_PARTNER_COUNT_*` in `overrides.ini` | the requests screen shows only the declined requests, in `.cb-requests-declined-count` (absent while none); the companies line reads its words from `ConfigboxViewCompanies::getCountText()` with the whole-phrase keys `COMMERCE2_COUNT_*` (singular and plural), the old fragment keys are no longer read | read `.cb-requests-declined-count`; move overrides to the `COMMERCE2_COUNT_*` keys |
+
+## 2026-12-18 — The AI advisor says a rule as a sentence; its operator keys are gone 🔴
+
+The advisor's `availableWhen` (catalog block, `preview_selection`, the finder's `choiceNotes`) and the sentence that
+replaces a half-said restriction are one finished sentence now ("IP66 is only available with Stainless steel 1.4301,
+brushed or Stainless steel 1.4404 (Material) or with Solid door, … (Door)."), no longer "Material is … OR Door is …".
+See [Language overrides](../customization/com_configbox_language_overrides.md#example-how-the-ai-advisor-words-a-rule).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| `overrides.ini` with `CHATADVISOR_RULE_IS`, `_IS_NOT`, `_IS_BELOW`, `_IS_OR_BELOW`, `_IS_OR_ABOVE`, `_IS_ABOVE`, `_AND`, `_OR`, `_NOT` or `_ONLY_IF` | ignored: the keys are no longer read | word the sentence with `CHATADVISOR_RULE_ONLY_WITH`, `_NOT_WITH`, `_ANSWER_OF`, `_WORD_OR`, `_OR_WITH`, `_AND_WITH`, `_OTHER_THAN`, `_BELOW`, `_UP_TO`, `_FROM`, `_ABOVE` |
+| A prompt of your own (house rules) that quotes the "… OR …" form | the advisor gets the sentence | quote the sentence form, or nothing |
+
+## 2026-12-18 — Save cart opens a dialog over the cart 🟡
+
+"Save cart for later" in the cart no longer leads to the Save cart page: it opens the dialog "Save your cart" over the
+cart (`configbox/saveorder`, rendered by `saveorder/getSaveDialog` from `views/saveorder/tmpl/dialog.php` and its
+parts). The page stays for direct links and without JavaScript. See [Cart](../customization/storefront/cart.md#save-cart-in-a-dialog).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `cart/cartbuttons.php` | its Save cart link goes on leading to the page; it does not open the dialog | give the link `data-cb-save-cart data-cart-id="<?php echo (int) $this->cart->id;?>"` (and `aria-haspopup="dialog"`), as the stock template does |
+| A script that waits for the Save cart page after the cart's link was pressed (tracking, a test) | no page loads; the dialog opens and, once saved, says so in place | listen for the native event `cbCartSaved` (bubbles to `document`, `detail`: `cartId`, `accountUrl`) |
+| A copy of `saveorder/default.php` | goes on working; the stock page now prints one lead line under the title with `$this->renderView('intro')` | add it if you want the line; override `saveorder/intro.php` to change it on the page and in the dialog at once |
+| `configbox/customerformpage.submit()` called from a script of your own | resolves with the answer now (null when nothing was sent); a sixth argument `{onSuccess}` keeps the page in place instead of following `redirectUrl` | nothing, unless you want the answer |
+| Code reading `saveorder/saveOrder`'s answer | `data` carries `cartId`, `loggedIn`, `signedInNow`, `csrfToken` and `refreshUrl` besides `redirectUrl` | nothing |
+
+## 2026-12-18 — The Commerce checkout's steps have readable addresses 🟡
+
+The cart exit, the checkout (also a quote's), the address form on the way and the payment page have addresses in the
+visitor's language: `/en/cart/checkout-or-quote`, `/en/checkout`, `/en/checkout/quote/7`, `/en/checkout/addresses`,
+`/en/checkout/payment/9` (German `/de/warenkorb/kasse-oder-angebot`, `/de/kasse`, …); the classic quote request
+`/en/cart/request-quote`, its thank-you page `/en/cart/quote-requested/9` and saving the cart for later, `/en/cart/save`. See
+[Addresses of the checkout's steps](../customization/storefront/step-addresses.md). Old addresses still work and lead on.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A test, script or tracking rule (a funnel goal) that looks for `commerce2exit`, `commerce2checkout`, `task=bridge`, `quote_id=`, `view=rfq`, `rfqthankyou` or `view=saveorder` in the address bar or in `redirectUrl` of the quote request | the address bar shows the readable address (`/cart/checkout-or-quote`, `/checkout`, `/checkout/payment/9`, `/checkout/quote/7`) | match the new addresses, or the view's root class (`.commerce2-exit-view`, `.commerce2-checkout-view`, `.commerce2-payment-bridge-view`) |
+| Code that reads `checkoutUrl` of the assistants' tools (MCP, agent access) or the approval mail's link for `quote_id=` | it is the quote's checkout's address, `/en/checkout/quote/7.html` | read the id from your own data, not from the link |
+| A link of your own to the cart exit or the checkout (`controller=commerce2exit&cart_id=…`) | still works; built by the router it becomes the readable address, the cart's id only for another cart than the visitor's | build it with `ConfigboxStepAddresses::getExitLink()` / `getCheckoutLink()` |
+| A store with Commerce (eval or live) whose menu item **Checkout** (`view=checkout`) was opened without an order | it showed "No order ID provided"; now it opens the Commerce checkout of the visitor's cart. A classic checkout names its order and stays classic | nothing; to keep the old behaviour override `ConfigboxControllerCheckout::display()` |
+| Code of your own that calls `ConfigboxModelOrderrecord::orderBelongsToUser()` | it is false for an order that does not exist, an order without a user and a visitor without a user id (before, a missing id on both sides counted as a match) | nothing, unless your code relied on that match |
+| The partner and customer areas' save addresses (`act=save`, e.g. a customer form's post) | `save` is a translated word now: `/de/partner-area/…/speichern` and so on (it is the key of the save-cart step, `/de/warenkorb/speichern`); the English `save` is still read in every language | nothing, unless your code builds those addresses by hand: build them with `KLink::getRoute()` |
+| A product or product list stored with the URL segment `kasse` (or the checkout's word in another language) | keeps its page; a new or changed segment with the word gets a number (`kasse-2`) | nothing |
+| A copy of `commerce2checkout`'s view class that built `$base` from `Commerce2QuoteService::checkoutLink()` | that link is a `view=` link now; with `&task=` appended it still works, but its address is the component's | build task links with `controller=commerce2checkout&quote_id=` |
+
+## 2026-12-17 — Classic orders: the tax is calculated on the line's whole quantity (3.8.358) 🟡
+
+**New classic orders can differ by a cent or more from what the same cart gave before - more for articles that cost
+cents.** The tax of an order line is now the tax of its whole quantity, rounded once, as the cart always calculated
+it. Before, the order rounded the tax of one piece and multiplied: 10 x 49.90 at 19 % showed 593.81 in the cart and was
+ordered and paid at 593.80; 1,000 x 0.037 was taxed 10.00 instead of 7.03. Now cart summary, order overview, order,
+payment amount, invoice, quotation, order slip and e-mails agree to the cent, with and without Commerce, with net and
+with gross prices.
+
+**Existing orders and sent quotations keep their amounts**, also when a sent quotation is ordered later. Each order says
+which rule it follows (`cbcheckout_order_records.tax_rounding`: `line` for new ones, NULL for older ones); the migration
+adds the column and changes no data. A checkout that was open during the update takes the new rule as the customer
+goes on. Stores that compare orders with their accounting should **note the date of the update**: that is where the
+calculation changes.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A report or an export that works out an order's tax as `tax of one piece × quantity` | off by the rounding for orders from the update on | tax of the line's net (`ConfigboxDiscountSplit::lineTax($net, $rate)`) when `ConfigboxOrderTaxRounding::isPerLine($orderRecord)`, else as before |
+| Code reading the recurring amounts of an order position (`totalRecurringNet` / `Tax` / `Gross`) | for new orders they count the quantity, and the product's and every selection's recurring price (before: one piece, and the last selection replaced the sum) | do not multiply by the quantity yourself |
+| A reader of the commerce API's or the webhooks' `checkout-order`: `positions[].priceNet`, `positions[].lineNet`, `totalNet` | `priceNet` is the price of one piece, `lineNet` the line, `totalNet` their sum. Before, the line's net stood in `priceNet` and was multiplied by the quantity again: ten at 49.90 were reported as 499.00 each and 4,990.00 in total. Orders with quantity 1 are unchanged | remove a correction of your own; correct what you stored for orders with a quantity over 1 |
+| The dashboard's net order value | the same mistake, the same correction: lower than before where orders had quantities over 1 | nothing |
+| Code calling `ConfigboxModelCart::getDiscountShares()` | returns `key => [net, tax]` instead of `key => net` | take the first entry |
+| The runtime API's price of a configuration with a quantity (`price.total`, MCP too) | the line's tax, not the piece's times the quantity - what the cart shows | nothing |
+| An override of `record/default.php`, `commerce2checkout/summary.php`, `commerce2quote`, `commerce2order`, `commerce2quotepdf/lines.php`, `cart/positions.php` or `blockcart` printing `(int) $position->quantity` | still works; the stock templates write "1,000" / "1.000" | `ConfigboxCurrencyHelper::getFormattedInteger($quantity)` |
+
+## 2026-12-17 — Tax by state: product, delivery and payment fee use the same place, with and without a saved address 🟡
+
+**Amounts change for customers in a state (county, city) with a tax rate of its own.** Placed orders and frozen quotes stay
+as they are. Stores without state, county or city rates are not affected.
+
+| Who | What happens now | Do |
+|---|---|---|
+| With Commerce on: a signed-in customer without a saved address, whose account names a state | product and quote / order lines are taxed at the state's rate. Before, the product took the country's rate and delivery on the same page the state's | nothing |
+| With Commerce on: a customer whose address is in another state or country than their account | delivery and payment fees in the cart are taxed for the address, as the product. Before, for the account | nothing |
+| Code reading a treatment from `Commerce2FreezeService::documentTreatment()` | `deliveryCountryId` and `deliveryStateId` are set without an address, too (`deliveryCountyId`, `deliveryCityId` from an account) | nothing |
+| An override of `ConfigboxViewCart` calling `withoutTax()` | gone | `Commerce2FreezeService::feeFor($fee, $treatment)` |
+
+## 2026-12-17 — Cart and checkouts, follow-ups: "Back to cart", Undo's focus, the phone bar's short label 🟡
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `checkout/default.php` | the stock template has a "Back to cart" link above "Your address" (`a.cb-checkout-back`) | copy the link, inside `if ($this->canGoBackToCart)` |
+| A script that sets `history.state.cbCartCheckout` to open the checkout | it opens on a reload and on Back / Forward only; after a click on a link to the cart the cart shows | `configbox/cart::openCheckout` |
+| CSS or JS relying on `aria-invalid` on a cart line's quantity field | not set any more: the field has its valid quantity back; the message under it stays | select `.cb-cart-quantity-error:not(:empty)` |
+| Text matching "Enter a quantity between 1 and N." (cart page, API `INVALID_QUANTITY`) | "Enter a whole number between 1 and N." | match on the code |
+| A script relying on Undo having the focus after Remove | with the keyboard yes, with a pointer the message has it (`p.cb-cart-line-removed`, `tabindex="-1"`). The 5 s stand still while Undo has the focus or the pointer | - |
+| An override of `cart/phonebar.php` | `$this->primaryExit['barLabel']` is the short label for the bar ("Checkout"); the stock template prints it and gives the full label as `aria-label`. A label that does not fit beside the total goes under it; the total never shrinks | print `barLabel` |
+| CSS for `.commerce2-step-edit` relying on its hidden place | `display: none` until the section is done; where the title leaves no room Edit goes under it | - |
+
+## 2026-12-18 — Prices on request close the classic cart too 🟢
+
+With Commerce on trial and the classic cart buttons on, a customer whose quotes are priced on request (their sales
+partner's *Pricing*, their group's *Prices in quotes* or the store's *Pricing of new quotes*) got "Add to cart" in the
+configurator and "Buy as shown" on the product page, because the classic cart could still be saved. Now the classic cart
+offers such a customer nothing, as it did for hidden prices: the configurator has "Add to a quote" only, the product page
+"Ask for a quote as shown", and the classic checkout is closed (`ConfigboxBuyingOptions::needsStorePrice()` is true for
+them). The same holds for a product that hides its price and a customer who may save carts.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An observer of `onConfigBoxCartNeedsStorePrice` | is asked for such customers' carts with `true` | set `false` to give them the classic checkout back |
+
+---
+
+## 2026-12-18 — Magento: "Add to Cart" only for customers who may order, "Add to a quote" beside it 🟡
+
+## 2026-12-18 — Site search: the hand-over to the host is a platform method; Magento's Catalog Search gets the documents 🟡
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A platform class of your own implementing `InterfaceKenedoPlatform` | the interface has `updateSearchIndex(array $productIds)`; `ConfigboxSearchIndexHelper::flushPendingUpdates()` calls it instead of naming Joomla and WordPress | implement it: hand the products to your host's search and return `true`, or return `NULL` where there is none |
+| A search of your own fed from ConfigBox | there is an event for it now: `onConfigboxSearchIndexUpdate($productIds)`, after the host's search | register an observer for it and read the documents with `ConfigboxSearchIndexHelper::getDocument()` |
+| A Magento store | after `setup:upgrade` the product attribute `cbx_search_text` exists, and Catalog Search finds CBX products by their questions, answers and descriptions | run `bin/magento configbox:search-index` once; Magento's indexer (cron) re-reads the products. Results show only products with Visibility "Search" or "Catalog, Search" |
+
+---
+
+## 2026-12-18 — Magento: "Add to Cart" only for customers who may order, "Add to a quote" under it 🟡
+
+| | |
+|---|---|
+| **What changed** | On a CBX product's page Magento's quantity and **Add to Cart** show only to somebody whose CBX customer group has **Checkout** on (and who may order otherwise: prices that do not come on request, a partner company that may place orders, no reason of the store's own). Somebody who may request quotes gets **Add to a quote**, under Magento's **Add to Cart** or in its place; somebody who may do neither gets the sentence "Please contact us". Both are Magento layout block `cbx.product.buying` (template `Rovexo_Cbx::product/view/buying.phtml`), which a store can move with layout XML. Visitors count as the default customer group. Magento's cart refuses such a product for the others - product page, REST, GraphQL, reorder, a move from the wish list - and a cart that already holds one is not checked out. A product whose own **Show Prices** is off can no longer be carted straight away: it is quoted. Plain Magento products are unchanged. |
+| **Who is affected** | Magento stores whose customer groups have **Checkout** off (they could put configured products in Magento's cart until now and were stopped only for partners on "Prices on request"), and themes that override `configbox-configurator.phtml`. |
+| **What to do** | Check **Checkout** and **Quotation request** of every customer group, the default group first: it decides for visitors. A theme override of `configbox-configurator.phtml` needs no change: the buttons are not in it. To place or change them, see [Moving CBX's buttons on the product page](../platform/magento2/com_configbox_magento2_platform_guide.md#moving-cbxs-buttons-on-the-product-page). |
+
+---
+
+## 2026-12-17 — Small faults before the release 🟡
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A template or view that reads `$this->partyId` in the partner area, the customer area, the quotes, the addresses, or a quote or order page | it is 0 for somebody signed in who has not done anything in the shop yet: opening a page no longer makes their party, the first thing they save does | treat 0 as "has nothing yet". Code of your own that stores something for the person asks `ConfigboxCommerce2Party::resolveOrCreateCurrentParty()`, code that only shows something `getCurrentPartyId()` |
+| A `custom.css` that sizes storefront fields under 16px, or reads `--cb-text-md` for them | on a touch screen (`pointer: coarse`) every field of the component's pages now writes at 16px at least, so iPhone Safari no longer zooms the page in on focus; a desktop is unchanged | set `--cb-field-font-size` instead of sizing the fields; a rule of your own that sizes a field uses `var(--cb-field-text)` (storefront design guide, section 4) |
+| A copy of one of these templates, from before: `accountsecurity/content.php`, `user/loginform.php`, `commerce2partner/quotedialog.php`, `commerce2payment/default.php`, `partnerlocator/default.php`, `chatadvisor/form.php`, `invitations/default.php`, `adminassistant/default.php` | it goes on working, but its form has no method: pressed before the page's script is ready, what is in the fields - a password - goes into the address | add `method="post"` to the form. In the security page the password form also gets `action="<?php echo hsc($this->urlChangePassword);?>"` and `ConfigboxFormTokenHelper::getHiddenField()`, and the passkey button starts `disabled` (the script unlocks it) |
+| A copy of `checkoutdelivery/default.php` or `checkoutpayment/default.php` | the script now compares the checked option with the option rendered `checked` and stores a difference when it starts and after a reload | keep `checked="checked"` on the option the order has, and the `#subview-delivery` / `#subview-payment` ids and `.option-control` on the inputs |
+| `ConfigboxUserHelper::getSalutationDropdown()` in a template of your own | its first option is now "Please choose" with an empty value, nothing is preselected, and an empty salutation is stored as empty | where your store requires the salutation, the Customer Fields settings say so; mails greet through `ConfigboxUserHelper::getGreeting()` |
+| A copy of `emailinvoice/default.php` or `emailcustomerregistration/default.php` | it greets "Dear  Lang" with two spaces when the salutation is empty | print the greeting with `ConfigboxUserHelper::getGreeting($key, $firstName, $lastName, $salutation)` |
+| A copy of `user/register.php` | "Repeat Password" has no mark and an empty one passes until the comparison | give the field `data-required="1"` and `data-message-missing="<?php echo hsc(KText::_('REGISTER_PASSWORD_REPEAT_MISSING', 'Repeat the password.'));?>"` |
+| CSS of your own for the dealer locator that sets colours for a light page | the locator is light and dark now, from `light-dark()` tokens | set the `--cb-locator-*` tokens instead (both schemes in one `light-dark()`), and `--cb-locator-accent` for the store's colour. `--cb-locator-danger` is gone (unused) |
+| A test or script that reads the stage of a partner's deal in the back office's quote as "Name (key)" | it shows the name only | read the key from `data-stage-key` on `.cb-quote-deal` |
+| A platform class of your own implementing `InterfaceKenedoPlatform` | the interface has `setUserLanguage($userId, $languageTag)` (the sample data stores a person's language with it) | implement it: `true` when changed, `false` when it already was that one, `NULL` where the platform keeps no language per account |
+| Tests or scripts that look for the shared test accounts or the direct-customer company by their former names | the accounts and the company have ordinary names now (`docs/testing/accounts.md`) | find them by address, or take the name from the suite's list of accounts |
+
+## 2026-12-17 — Customer webhooks: a developer reference, and the panel's help fold 🟡
+
+The Webhooks panel of the AI agents tab (`agentaccess`) links to the new developer reference
+(`/cbx-api/v1/docs/webhooks`, view `webhookdocs`, see
+[The webhook reference](../customization/storefront/webhook-reference.md)). Its help fold shows the two complete
+receivers of the reference instead of the short snippets, and names the header `X-CBX-Delivery`.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| `CWH_HELP_HEADERS_TEXT` in `overrides.ini` (four `%s`) | not used any more; the fold reads `CWH_HELP_HEADERS_ALL` (five `%s`: event, webhook, delivery, attempt, signature) | move your wording to `CWH_HELP_HEADERS_ALL` and add the third `%s` |
+| An override of `agentaccess/content.php` | keeps working; the stock template now loads `webhooks` with `renderView('webhooks')` | override `agentaccess/webhooks.php` alone instead, if that is the part you changed |
+| A file `agentaccess/webhooks.php` in your customization folder | was never loaded (`content.php` required the core file); now it is used | check it is current, or remove it; the stock part links to the reference with `.webhook-docs-link` and `$this->webhookDocsUrl` (empty while customer webhooks are off) |
+| Code reading `filterDocument()`'s field lists | now the constants `ConfigboxApiRepresentation::PARTY_HIDDEN_FIELDS` and friends; the output is the same | read the constants |
+| `CWH_PAUSED_OWNER` in `overrides.ini` | not used any more: a paused customer webhook now keeps its events (for 3 days, `CBX_CUSTOMER_WEBHOOK_HOLD_DAYS`) and the panel reads `CWH_PAUSED_OWNER_HELD` (one `%s`: the days); a delivery held longer is `expired` (`CWH_LOG_EXPIRED`) | move your wording to `CWH_PAUSED_OWNER_HELD` |
+| `CWH_MAIL_PAUSED_BODY` in `overrides.ini` | not used any more; the auto-pause e-mail reads `CWH_MAIL_PAUSED_BODY_HELD`, which adds `{hold_days}` (events older than that are not sent) | move your wording to `CWH_MAIL_PAUSED_BODY_HELD` and say how long events are kept |
+| Code or a receiver reading delivery `status` from `/v1/my/webhooks/{id}` | a new value `expired` (not sent, held longer than the hold days); a paused customer webhook gets deliveries made (held) instead of none | treat `expired` like `dead` |
+| A receiver relying on `changes` being absent from `quote.deal_stage_changed` | a partner who sees `deal` now gets `changes` with `deal.stageId` and the other dotted fields | nothing, unless your receiver refused unknown keys |
+
+---
+
+## 2026-12-17 — Sales territories map: calmer partner colours 🟢
+
+| Your code | What happens now | Do |
+|---|---|---|
+| Nothing of your own | the partners' colours are blues, greens, teals and violets instead of a full rainbow, ten instead of eight; shared ground is striped in slate instead of amber, its marks are grey instead of yellow | nothing |
+| `custom.css` sets some of `--cbm-series-1` … `--cbm-series-8` | your values still win, now in the dark scheme too (the core sets the tokens with `:where()`); the ones you did not set have the new colours, and 9 and 10 exist | look at the mix, set the missing ones; `docs/customization/com_configbox_sales_territories_map.md` |
+| `custom.css` styles `.cb-map-selected` | the class is still on the selected ground, its outline is drawn above the map by `.cb-map-selection-line` and `.cb-map-selection-edge` | style those, or set `--cbm-select` and `--cbm-select-edge` |
+| `custom.css` relied on `--cbm-series-1` for the light scheme only | it applies to the dark scheme as well | add a `[data-bs-theme="dark"] .cb-partner-map` rule with the dark value |
+
+---
+
+## 2026-12-18 — Accepting a quote leads into the checkout 🟡
+
+**Accept and check out** (the quote page, the quotes lists) no longer turns a quote straight into an
+order: it opens the Commerce checkout for the quote (`controller=commerce2checkout&quote_id=…`) with the quote's lines and
+prices fixed, its addresses chosen and its reference and cost centre carried over. Paying first, the order exists once
+the payment went through, and only then is the quote converted (`converted_order_id`, the order's `origin_quote_id`, the
+webhooks `quote.accepted` and `order.created`). Leaving the checkout leaves the quote open; it can be checked out again
+until its validity date. On account (sales partners, company accounts allowed to) the order is made at once.
+`cbx_shop_accept_quote` answers a customer who pays first with `ordered: false` and `checkoutUrl` (or
+`payment.paymentUrl` with a method that pays online) instead of an order. **Approving** a quote above somebody's limit
+makes the order only on account; where the person who asked pays first, it makes the quote approved and mails them the
+link into its checkout, where they pay (no second approval; `cbx_shop_decide_approval` answers `ordered: false` with
+`checkoutUrl`, the webhook `quote.approval_decided` has `orderId: null`). The **store's approval of an AI agent's
+order** follows the same rule: on account it makes the order, for a customer who pays first it makes the quote
+store-approved - the customer is mailed the checkout link, `cbx_shop_get_quote` carries `checkoutUrl`, and the agent's
+or the customer's next accept is not held again (`ConfigboxAgentAccess::requesterChecksOut()`; the webhook
+`quote.store_approval_decided` has `orderId: null`). A quote that names **no address** is taxed in its
+checkout for the address chosen there - net prices and discount as quoted, only the tax follows. A shop that runs its own
+checkout (Magento, WooCommerce), ACP/UCP and the API's accept stay as they were.
+[Checkout & quotes](../customization/storefront/checkout-and-quotes.md#the-commerce-checkout).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `commerce2quote/default.php` that posts the accept form itself, or a script reading the accept answer | `acceptQuote` answers the page's XHR with `data.redirectUrl` (the checkout) and no `html`; the plain post redirects there | follow `data.redirectUrl`, as `commerce2quotepage.js` does |
+| An observer on `onConfigboxCommerceBeforePlaceOrder` / `onConfigboxCommerceOrderOnAccount` that reads the cart | in the checkout of a quote `$spec->cartId` is 0 and `$spec->quoteId` set; `$cart` is null | read the quote (`$spec->quoteId`) where it matters |
+| An integration calling `cbx_shop_accept_quote` and expecting an order | for a customer who pays first: `ordered: false` with `checkoutUrl` / `payment.paymentUrl` | hand the link to the customer, or pass an offline `payment_method_id` where the store allows it |
+| A webhook consumer waiting for `quote.accepted` right after the customer pressed Accept | sent when the order exists, after the payment | nothing, unless it relied on the press itself |
+| Code that reads the order id from `ConfigboxCommerce2Mandate::decide()` / `quote.approval_decided` | 0 / `null` on approval for somebody who pays first | send them to `Commerce2QuoteService::checkoutLink()`; the order follows the payment |
+| Code that reads the order id from `ConfigboxAgentAccess::decideStoreApproval()` / `quote.store_approval_decided`, or the back office's "it is an order now" | 0 / `null` when the store approves for a customer who pays first | the customer (or their agent) checks the quote out; the order carries the store's note and decision then |
+| Code that reads an address-less quote's tax onto its order | the order's tax is the chosen address's (`tax_treatment`, lines, tax rows, totals) | read the order, not the quote |
+
+---
+
+## 2026-12-18 — No order before an online payment; the Commerce checkout is one page 🔴
+
+With a payment method that pays online (any provider whose `isOffline()` is false) the Commerce checkout makes no order
+until the payment went through. **Pay** freezes the cart into a row of `#__cbx_order` that waits for its payment
+(`awaiting_payment` = 1, a placeholder `order_number` `P-…`, the new column `checkout_state`; migration 3.8.359), hidden
+from every list, count, mail, API and export; the cart stays open. The paid outcome (return, webhook, confirmation or a
+status check) turns it into the order: next order number, `created_at` now, cart closed, mails and webhooks. Invoice and
+bank transfer place the order at once, as before. The assistants' and API payments (MCP, ACP, UCP, agent pay links)
+still create the order first. Sales partners, and company accounts of a customer group with the new **Company
+accounts may order without paying first** (`order_on_account`, off by default), order on account: no payment method,
+the order at once and unpaid (`ConfigboxBuyingOptions::ordersOnAccount()`, event `onConfigboxCommerceOrderOnAccount`).
+The checkout itself is one page: all four sections open, one button at the end.
+[Checkout & quotes](../customization/storefront/checkout-and-quotes.md#the-commerce-checkout).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A query of your own over `#__cbx_order` (a report, an export, a count, a sum) | also sees rows that wait for their payment, which are not orders | add `ConfigboxCommerce2Provisional::sqlVisible('o')` (or `awaiting_payment = 0`) to its WHERE |
+| An observer on `onAfterStoreRecord` for new orders (a mail, an ERP push) | fires for the waiting row too, with the `P-…` number, before anything was paid | listen to the new `onConfigboxCommerceOrderPlaced($orderId, $how)` instead, which fires once the order exists |
+| A payment provider of your own whose `isOffline()` returns false | its orders wait for the paid outcome through `Commerce2PaymentService::applyOutcome()`, which promotes them; its cancel URL is now `commerce2payment&task=cancel` with a nonce, back to the checkout | report `paid` through `applyOutcome()` (as before); a provider that only learns the result by asking should implement `getPaymentStatus()`, which the checkout and the housekeeping use |
+| An override of `commerce2checkout/default.php` | still renders, but without the new parts, the notice and the one button's words; its Continue/Edit buttons do nothing (the script no longer folds) | start again from the new `default.php` and override the part you need (`shipping`, `billing`, `payment`, `review`, `sectionhead`, `newaddress`, `notice`) |
+| CSS or scripts for `.commerce2-step`, `[data-step]`, `.commerce2-step-head`, `-num`, `-title`, `-body`, `-edit`, `-summary`, `-continue`, `-message`, `.is-complete`, `.is-open` | gone | `.commerce2-section[data-section]` (shipping, billing, payment, review), `.commerce2-section-head`, `-title`, `-body`, `.commerce2-payment-message` |
+| `$this->defaultAddressId` in an override of `savedaddresses.php` | still set, but the choice is `selectedShippingId` / `selectedBillingId` (after a cancelled payment those of that payment) | read the new ones |
+| Language overrides of `COMMERCE2_CHECKOUT_CONTINUE`, `COMMERCE2_CHECKOUT_EDIT`, `COMMERCE2_CHECKOUT_SUMMARY_SAME_ADDRESS` | removed | drop them; new keys `COMMERCE2_CHECKOUT_PAY_AMOUNT`, `COMMERCE2_CHECKOUT_PAYING`, `COMMERCE2_CHECKOUT_TRUST_ONLINE`, `COMMERCE2_PAYMENT_CANCELLED_TITLE`, `COMMERCE2_PAYMENT_FAILED_TITLE`, `COMMERCE2_PAYMENT_YOUR_ORDER`, `COMMERCE2_PAYMENT_BACK_TO_CHECKOUT` |
+
+## 2026-12-17 — The product advisor: one floating button in the store's corner (update 3.8.350) 🟡
+
+| Your store or code | What happens now | Do |
+|---|---|---|
+| "Product advisor" in the price bar and in the cart's summary | gone; one button floats bottom right on every page with the advisor | choose another corner in **Corner of the product advisor** |
+| A store with the product finder on | the product page has it too | nothing |
+| A button of your own with the class `chatadvisor-toggle` | still opens the panel; the floating one is not shown while yours is visible | nothing |
+| An override of `configuratorpage/pricebar.php` with `$this->showAdvisor`, or of `cart/default.php` with the advisor's button | `ConfigboxViewConfiguratorpage::$showAdvisor` is gone, so the button is too; the cart's `$showAdvisor` is there, its button keeps working and replaces the floating one | remove the block |
+| `$advisorToggleRendered` on the configurator view; `ConfigboxViewChatadvisor::setToggleInPage()`, `hasToggleInPage()` | gone; the script sees whether the page has a button | remove the calls |
+| A host page that renders the `chatadvisor` view and adds `chatadvisor.css` and the init call itself | the view brings both (`renderView()`, with a wrapper that carries the corner and the colour scheme) | remove yours |
+| An override of `chatadvisor/default.php` | Bootstrap's `card`, `btn`, `form-control` and the Font Awesome icons are gone: `cb-btn`, `cb-field` and `ConfigboxStorefrontIconHelper`. The script no longer swaps icon classes on Expand and Move: Expand has both icons in the markup and the style sheet shows one; Move has one arrow that the style sheet mirrors | copy the stock template, or only the part you change: `toggle.php`, `header.php`, `form.php` |
+| CSS on `.chatadvisor-*` | rewritten on the storefront's tokens; the round phone button is 48px. Bars are measured (`--cbadv-edge`), so an offset of your own for a bar is no longer needed | check your rules |
+| CSS on `.cb-cart-advisor` or `.cb-pricebar .chatadvisor-toggle` | matches nothing | remove it |
+| The language keys of the product finder's switch and its tooltip | new keys; the texts say "product list and product pages" | translate them again if you had changed them |
+| A website page that is not CBX's | a small inline script there opens the advisor after a link from a conversation. Joomla's system plugin prints it | another host: print `ConfigboxChatAdvisorHelper::getPageScript(true)` |
+
+---
+
+## 2026-12-17 — Product lists have addresses of their own; every earlier address word redirects 🟡
+
+A list has a **SEF Segment** (`label`, string type 19; migration 3.8.355 fills it from the title, on WordPress from the post's
+name). The tabs above the cards are links to the lists' pages: `/products/workshop.html` instead of
+`/products.html?cb_cat=12`. Old addresses redirect (301). An override of `productlist/default.php` keeps working; its tabs load the
+page instead of switching in place until it has the new parts.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A link or script with `cb_cat=<id>` | redirects to the list's address; with XHR, POST or `output_mode=view_only` it still answers with that category | link to `KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id=<id>')` |
+| An override of `productlist/default.php` | the tabs are a template part, `filter.php`; the head is a region (`data-cb-plist-region="head"`), the quick-edit buttons too (`edit`); the root has `data-cb-plist-host-parts` | copy the stock template again, to switch in place |
+| CSS or scripts with `data-cb-plist-all` | gone; a tab that opens in place has `data-cb-plist-in-place` | select that, or `.cb-plist-filter` |
+| `ConfigboxViewProductlist`: the current category in `getBrowsingUrl()` | a category is a list of its own: `$this->listId` is the category's, `$this->tabListId` the one whose row is shown, `$this->categoryId` is 0 on that one | compare `$this->listId` with `$this->tabListId` |
+| A featured product, a manual order or a description on a category list | shown on its page (before, the main list's were) | check the lists |
+| A layout file named `filter`, `notfound`, `reviews_modal` or `metadata` in `templates/productlist/` | a part of the page; no longer offered as a list's **Template** | name a template of your own otherwise |
+| Saving a product whose SEF Segment another one has was refused (422 in the API) | it is saved with a number behind the word (`desk-2`); the form shows a message, the API answers with `notices`. Pages are refused as before | read `label` from the answer |
+| `ConfigboxModelProducts::storeOldUrlSegments()`, `ConfigboxModelPages::storeOldUrlSegments()` | gone; `ConfigboxUrlSegmentHelper::keepFormerSegment()` runs where the segment is stored, whoever stores it | remove the override |
+| CSS for `.cb-product-card-actions` below the price, or for `.cb-plist-sort` on one line | Buy stands at the left edge and Configure at the right (`justify-content: space-between`, one action alone left); the sort's label goes above its field where both do not fit | nothing, or set your own `justify-content` / `flex-wrap` |
+| SQL on `#__configbox_oldlabels` that expects one row per record and language | one row per former word (unique key `word_of_record`, was `uniqe_strings`) | order by `created`, newest first |
+
+New and free to use: the event `onConfigboxGetReservedAddressWords`, `KenedoModel::addStoreNotice()` (a message after a
+successful save), `KenedoPlatform::p()->setCanonicalUrl()`, `isAddressWordTaken()`.
+
+## 2026-12-17 — The (i) of an answer stands beside the name, a greyed-out tile is greyer 🟡
+
+A text tile's (i) left the top-right corner: it stands beside the first line of the name, left of the check mark, at
+24px (a 44px tap on touch screens). On picture tiles it is level with the check mark. A tile whose answer cannot be
+chosen gets a surface of its own, its name, price and box at half and its picture grey. Nothing to do without CSS
+of your own for these.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| CSS placing `.answer > .cb-answer-info` (`top`, `right`, 28px size) | one rule for all tiles from the tokens `--cb-info-size` and `--cb-info-inset`; a text tile's `top` comes from `--cb-info-line-middle`, which `configbox/tilelayout` sets | set the tokens on `.answer` instead; drop own `top`/`right` |
+| CSS reserving room with `padding-right` on a tile with an (i) | gone: only the name's first line leaves the button's width free (a float in `.answer-title::before`); where the price stands beside the name `.cb-tile-text` has a `margin-right` | style the name, not the tile's padding |
+| CSS for `.cb-tile:has(input:disabled)` | a background (`--cb-tile-disabled-surface`), name/price/box at `--cb-tile-disabled-opacity`, picture `--cb-tile-disabled-picture-opacity` (.35) and `--cb-tile-disabled-picture-filter` (grey) | tune the tokens |
+| A notification element template of your own (`notifications/elements/*.html.php`) reading `$orderRecord->status` | it reads the NEW status (the one the mail is about); before, it read the one before the change, because the status is written after the mail is built. A sent quotation's mail shows prices now | compare with `$status` if you relied on the old value |
+
+## 2026-12-17 — "Not available with your selection" stands in the answer's tile 🟡
+
+The line under a question's tiles is gone; each greyed-out tile says so itself, below its name and price. Picture
+tiles side by side have the short "Not available". Nothing to do without overrides of question templates.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `question_radiobuttons/default.php` or `question_images/default.php` | keeps its line under the tiles: it still renders `answers_note`, which is there for that only | in each tile render `answer_note` after `answer_pricing` and print `$this->getAnswerInputDescription()` on the `<input>`; drop `answers_note` |
+| An override of `question_checkbox/default.php` | no line, as before | the same; the method takes the ids the input is described by already: `getAnswerInputDescription('question-error-<id>')` |
+| An override of `question/answers_note.php` | has no effect in the stock templates | move it to `question/answer_note.php`, which is printed once per answer |
+| CSS for `.cb-answers-note` | several in a question, inside `.cb-tile-text`, one line each; it always takes its place and is made visible with `visibility`. `.is-short` has the short form | style the text only |
+| CSS for picture tiles side by side | the price stands at the bottom of the tile (`margin-top: auto`), above the line, so a row's prices line up | `margin-top: 0` on `.cb-tile-stacked .cb-tile-aside` for the old place |
+| A question view of your own that puts narrow tiles side by side | the whole sentence | return `true` from `hasNarrowTiles()` for the short form |
+| Texts | new key `ANSWERS_NOT_AVAILABLE_SHORT`; `ANSWERS_NOT_AVAILABLE_WITH_SELECTION` is shorter in nine languages | keep an override short: 31 letters fit two tiles in a row |
+
+---
+
+## 2026-12-17 — Everybody sees the buttons they can use; direct customers get "Add to a quote" 🔴
+
+With Commerce on, everybody sees only the buttons that apply to them - by their customer group's "Enable
+checkout" and "Enable Quotation Request", the pricing of their quotes, and for a sales partner "May place
+orders". One helper decides everywhere: `ConfigboxBuyingOptions`. "Add to a quote" is there for direct
+customers too, for quotes of their own.
+
+**Visitors who are not signed in count as the default customer group.** Where that group has checkout or
+quotation requests off, they see fewer buttons than before: no "Add to cart" and no "Buy", or no "Add to a
+quote", or neither - then a sentence with a sign-in. Nothing to do where the default group may do both. Else
+check it: Customer groups › the default group › Permissions.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `cart/commerce2buttons.php`, or code that expects `.button-commerce2-exit` in every cart | `$this->showCommerce2Exit` is false where the customer may neither order nor request a quote; `$this->commerce2ExitLabel` is "Checkout", "Request a quote" or "Checkout / request a quote" | print `$this->commerce2ExitLabel`; take nothing as always there |
+| An override of `product/default.php` | the stock page says "Ask for a quote as shown" / "Ask for a quote" (keys `PRODUCT_PAGE_QUOTE_AS_SHOWN`, `PRODUCT_PAGE_QUOTE`) where the visitor may ask for quotes but not order (`$this->buyLeadsToQuote`); an override keeps saying "Buy as shown" | print the label by `$this->buyLeadsToQuote` |
+| An override of `cart/cartbuttons.php` | the stock part prints `$this->blockedMessage` where no button is left; without it the customer reads no reason | add the notice `.cb-cart-blocked` |
+| An override of `cart/summary.php` | where a product hides its price the stock part prints why there is no total (the new part `nototal.php`) | add `$this->renderView('nototal')` where `$this->noTotalSentence !== ''` |
+| An override of `cart/default.php` | the heading "Summary" is there only while `$this->showSummaryHeading`; else the box is labelled "Cart actions" | take over both |
+| An override of `cart/phonebar.php` or `cart/refresh.php` | the bar can hold `$this->noTotalSentence`; the answer after a quantity change carries the buttons and the bar too, and `cart.js` swaps them when their words change | copy the stock templates again |
+| An override of `commerce2partner/quotedialog.php` | opens for direct customers as well: `$this->dialogAsksCustomer` is false, `$this->dialogAsksReference` true, and their quotes are told apart by `customer_reference`. Without the new part `quotedialog_reference.php` they cannot give a reference or a note | copy the stock template again |
+| An override of `finishbuttons/default.php` | two new parts, `quotebutton.php` and `cartbutton.php`. A visitor without any button reads `$this->blockedMessage`; after a sign-in on the page the buttons of the person's own group come out of `<template class="cb-finish-after-sign-in">`, and the quote button takes its `data-alone-class` or `data-beside-class` | copy the stock template again |
+| A script that keeps a reference to `.trigger-add-to-cart` or `.trigger-add-to-quote` | a sign-in on the page removes the one that does not apply, or brings one; the new native event `cbFinishButtonsUpdated` (bubbles to `document`) carries in `detail` what applies | look the button up when you need it |
+| `ConfigboxCommerce2Partner::getConfiguratorFinishOptions()` | still there, and asks `ConfigboxBuyingOptions::forConfigurator()`; takes the product id | pass the product, so that its price switches count |
+| A module class of your own extending or calling `Commerce2QuoteService::pickPricingMode()` | a third argument, the customer group, whose "Prices in quotes" stands between the company's and the store's | pass it |
+| The language key `COMMERCE2_PARTNER_QUOTE_ONLY_PARTNERS` | gone; `QUOTE_NOT_AVAILABLE_USE_CART` | move an override of the text |
+
+---
+
+## 2026-12-17 — Hidden prices: no classic checkout, and the classic quotation waits for the store 🔴
+
+A cart is no longer ordered at a price the customer was not shown. It concerns customer groups with "Enable
+price display in configurator and cart" off, and carts with a product whose "Show prices" is No. One check
+decides: `ConfigboxBuyingOptions::needsStorePrice($cart)`.
+
+**Check this if your store hides prices and takes orders all the same** (a shop for dealers with fixed terms,
+samples without a price): the cart has no **Checkout** any more. Either show the prices, or take the old
+behaviour back with the observer below. Accepted quotes, orders placed before, PunchOut and orders from the back
+office are as they were; placed orders keep showing their prices.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| Links or scripts calling `cart/checkoutCart`, `view=checkout`, `checkout/placeOrder` for such a cart | refused with the reason; `isPermittedAction('checkoutOrder')` is false. Saved carts and checkouts that were open fall under it too | lead to the quote request |
+| The classic quote request, **Commerce off** | the order record waits at status 14 "Quotation requested" (was 11) whatever the group's quotation switches say: no PDF, no download, no amount on the thank-you page, in the account or in the customer's mail. Set it to "Quotation sent" and the customer sees the price and can order from the account | watch for status 14; give it a notification to yourself. An observer on status 11 of `onConfigBoxSetStatus` runs when you send it |
+| The classic quote request, **Commerce on trial** with the classic buttons | the cart offers Commerce's **Request a quote** only; `view=rfq` leads there, `rfq/processQuotationRequest` is refused | nothing |
+| An override of `cart/summary.php` or `cart/cartbuttons.php` | a group without prices reads "Prices on request – you receive them with your quote." in `$this->noTotalSentence`; `$this->blockedMessage` is set with Commerce off as well | print both as the stock parts do |
+| An override of `userorder/buttons.php` | `$this->urlCheckoutOrder` of such a sent quotation is the checkout page of its record, not the cart | print the url as it is |
+| A notification element `order_overview` of your own | prints the prices also for a request that waits | ask `ConfigboxConfiguratorApiHelper::mayShowRecordPrices($orderRecord)`, as the stock element does |
+| **You want the old behaviour** | - | an observer: `function onConfigBoxCartNeedsStorePrice(&$needsPrice, $cart) { $needsPrice = false; }`, for all carts or for some |
+
+---
+
+## 2026-12-17 — The name of a payment method is a text per language 🟡
+
+`title` of the Commerce payment methods (`payment-provider`) is translatable (strings of type 142). The
+update copies today's name into every active language, so a store looks as before until it translates it.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| SQL reading `#__cbx_payment_provider.title` | the column is a copy of the **main language's** name, written with every save | `ConfigboxModelPaymentProvider::getEnabledProviders()` gives the rows with the name in the reader's language in `title` |
+| SQL or an import writing the column | shown only while the method has no text in `#__configbox_strings` (type 142) | store through the model with `title_en_GB`, `title_de_DE`, …; a plain `title` without them counts for all languages |
+| API clients reading or writing `payment-provider` | `title_en_GB`, `title_de_DE`, … beside `title` | write the language's own field |
+
+---
+
+## 2026-12-17 — Hidden question prices take the page subtotals along; the classic quotation ends with its button 🟡
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A store with "Show question prices" off that relied on the subtotal per configurator page in the overview | gone from the overview and from `pricing.pages` / `pricing.tree.pages` of the makeSelection answer: the subtotal of a page with one priced question is that question's price. Base price and totals stay | switch question prices on if the subtotals shall show |
+| An override of `blockpricing/default.php` printing `$page[$this->priceKey]` | still prints it, as the view has the whole pricing | print it only while `$this->showQuestionPrices` |
+| Links to `view=rfq`, `view=quotation&from_cart=1` or `&from_configurator=1`, or code posting `rfq/processQuotationRequest` | refused where the cart does not offer the classic buttons: Commerce live, or on trial with them switched off. `ConfigboxPermissionHelper::isPermittedAction('requestQuote')` says so. Quotations requested before stay available, saved carts stay as they are | lead to the cart exit (`controller=commerce2exit`) |
+
+---
+
+## 2026-12-17 — A calculation that is a price is not evaluated where prices are hidden 🟡
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A question type or script calling `server.getCalculationResult()` (task `configuratorpage/getCalculationResult`) for a calculation that is a question's or an answer's price, reads a price, or is used by price calculations only (a rate per square metre) | refused with 403 `PRICE_HIDDEN` where the product or the customer group hides question prices; the promise rejects with a sentence. Elsewhere, and for every other calculation (limits, weights, quantities, texts, calculations nothing uses), nothing changes | handle the rejection as any other failure. For a part of a price formula that is no price itself (an area), empty `$kinds` in an observer of `onConfigBoxGetCalculationPriceKinds` |
+
+---
+
+## 2026-12-17 — Payment follow-ups: Stripe's fields, the result pages, the address book, the cart with Commerce on, passkey names 🟡
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A script that calls `stripeElements.getFonts()` (`configbox/payments/stripeelements`) | the method is gone; Stripe gets `fonts: []` and a system font stack (`fontFamily`). Our font file was refused by the browser (CORS) on every page | hand your font over in `cbx:stripe-options` from a host that allows it - example in [checkout-and-quotes.md](../customization/storefront/checkout-and-quotes.md#technical-details) |
+| A listener of `cbx:stripe-options` that sets `payment` from scratch | `event.detail.payment` now starts with `defaultValues.billingDetails` (the order's billing address) | add to it instead of replacing it |
+| A script that reads the box `.commerce2-bridge-error` / `.cbx-onsite-message-error` for a declined card | a declined card (`card_error`) is said only at Stripe's field; the box stays closed. `commerce2payment`'s `showDeclined()` takes no argument and shows our texts | read Stripe's field, or listen for the element's `change` event |
+| Overrides of `paymentresult` / `psp_connectors/banktransfer/result.php`, an `overrides.ini` with `THANK YOU FOR YOUR ORDER.` | the result page's heading is `PAYMENTS_RESULT_THANKS_TITLE` ("Thank you for your order", no full stop); the old key is still used by the Authorize.net SIM connector | move the override to the new key |
+| An override of `paymentresult/transfer.php` | the core shows the IBAN in groups of four (`ConfigboxPaymentUrls::formatIban()`) and copies it without spaces (`ibanCompact()`); the amount is `cbdocprice()`; `$transferRow` takes a fourth argument, what is copied | do the same, or keep yours |
+| CSS for `.payment-result-card` with its `max-width` | the result card spans the payment page's width; the card with the provider's form is as wide as the payment page's form column | adjust your rule |
+| An override of `commerce2order/default.php` | the core prints the payment instructions through the part `payment` (instructions or the method's sentence, `$this->paymentNote`); a copied `default.php` keeps the old block and shows no sentence for the invoice | call `$this->renderView('payment')` there |
+| Links to `view=commerce2addresses` / `controller=commerce2addresses` | a customer is sent to the customer area's Addresses tab (with `cart_id`: its form, and back to Checkout & quotes after saving). Only a sales partner's people still see the old page, on the way through Checkout & quotes. `task=save` is unchanged | link to `ConfigboxCommerce2CustomerArea::getAddAddressLink($cartId)` |
+| An override of `commerce2exit/addressfields.php` or `referencefields.php` | the links carry `.commerce2-add-address-link`, the reference and the note `data-keep-typed` - without them the typing is lost on the way to the address book | add both |
+| The cart with Commerce on | no classic delivery or payment method is named, preselected or added to the total, and the hint that they were preselected is gone: the Commerce checkout asks for the payment itself. The classic checkout's summary (eval mode with the classic buttons) is unchanged | nothing - a cart override that prints `$this->cart->payment` finds `null` there |
+| An override of `commerce2customer/tab_addresses.php` | after saving, the tab is loaded with `address_saved` (and `address_added` for a new one) or `address_removed`; the core marks that card `.is-added` / `.is-saved` and puts `data-xhr-focus` on it (or on the list after a removal), and configbox/xhrforms scrolls to and focuses what carries it | print `$this->savedAddressId` / `savedAddressIsNew` / `addressRemoved` the same way |
+| A script or listener that names a passkey, or reads its name | a passkey saved without a name is named "Passkey added on <date>" (`ACCOUNT_SECURITY_PASSKEY_DEFAULT_NAME`, in the customer's language) on every platform - on Joomla it was `PLG_SYSTEM_WEBAUTHN_LBL_DEFAULT_AUTHENTICATOR_LABEL`, on WordPress and Magento "Passkey". A name that is still an untranslated language key is listed as that default | nothing |
+
+---
+
+## 2026-12-17 — Product reviews are a section of the product page; the list's dialog is gone 🟡
+
+The stars in the product list and under the product's name lead to the reviews at the end of the product's page. Reviews
+show only where the product shows them (its **Enable Reviews**, else **Reviews for Products**).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `productlist` | the rating line is a plain link; `reviews_modal` renders nothing, `#reviews-modal` is gone. `$urlsReviewsPage` is the address of the reviews, '' where the product shows none | remove the call |
+| An override of `product` | no rating line and no reviews | print `$this->ratingLine` under the title and `$this->reviews` as the last section |
+| An override of `reviews` or `reviewform` | works; the answer stands in `.feedback-message`. It also appears at the end of the product page, where a page heading of its own (`<h1>`) is a second one | start from the new templates; `$this->isPartOfProductPage` says where it is |
+| CSS for `.rating-star` with `.full-star`, `.half-star`, `.empty-star` (icon font) | the stars are SVG: `.cb-stars` > `.cb-star`, filled by the true fraction | the colour is the token `--cb-rating` |
+| `view=reviews` of a product that shows no reviews | 404 | switch reviews on |
+| A script that posts to `reviews/storeReview` and reads `feedback` | success is `data.stored` with `meta.feedback`; a refusal is 404, 422 (`validationIssues` per field), 429 or 500 - it used to say `success: true` even when nothing was saved. The rating has to be a whole number from 1 to 5 | use `server.request()`: `response.ok`, `messages`, `validationIssues` |
+| `getStructuredData($productId)` | without ratings; on the configurator page search engines are no longer told of reviews that page does not show | pass `true` as the second argument where your page shows them |
+
+New and free to use: the reviews and the form are made of parts that can be overridden alone, the review model can carry fields of
+your own into the form and the list, and there are events before and after storing and for the notification mail. See *Customize the
+reviews* in [the page's guide](../customization/storefront/product-page.md#customize-the-reviews).
+
+
+---
+
+## 2026-12-17 — Payment pages and the classic order page in the storefront design 🟡
+
+The Commerce payment page (`commerce2payment`), the payment result page (`paymentresult`) and the classic order
+page (`userorder`). Tasks, `data-*` attributes, `#commerce2-stripe-element`, `#commerce2-3ds-container`,
+`#cbx-purchase-data` and the polling are the same. The payment page was styled by `commerce2-exit.css`; its rules are gone
+from there.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| CSS for `.commerce2-payment-bridge-view` / `.commerce2-bridge-*`, `.payment-result-*`, `.view-userorder` | the pages load `storefront.css` and `payment.css` (`userorder.css`), use the `cb-*` components and follow the store's colour scheme | drop rules that only restyled the old pages; set `--cb-*` tokens |
+| An override of `commerce2payment/default.php` | old markup without styles; the script expects `.cb-payment-message-title` / `-text` in the error box, `input[data-card]` fields and `texts` in the page's JSON | start again from the stock template |
+| An override of `paymentresult/payments.php` or `default.php`, or `userorder/default.php` | keeps rendering, in the new styles | start again from the stock template |
+| A connector's own `result.php` with `<div id="com_configbox" class="cb-content">` as wrapper | works, without the store's colour scheme | `<div <?php echo $this->getViewAttributes();?>>` |
+| A payment client module of your own (`configbox/custom/...`) | `mount()` gets `hooks.texts` as well; nothing else changed | use them for labels and messages |
+| An override of `commerce2exit/default.php` | keeps rendering; the stock template now loads `self`, `agent`, `cart`, `addressfields` and `referencefields` as parts | override the one part you changed instead |
+| Code setting a provider's test line by the provider row's test mode | `isTestMode($settings)` of the provider decides it; the base class says no | override the method in your own provider |
+| JS that pressed "Pay" right after the page loaded | the button is disabled until the form is ready | wait for `:not([disabled])` |
+
+---
+
+## 2026-12-17 — The customer form: labels above, messages under the fields, sign-in in the dialog 🟡
+
+The address form of the classic checkout, the quotation request, Save cart, the account page and the back
+office (`views/customerform`), and the registration, in the storefront's components (component diary 2026-12-17
+"customer form", job SD-F1). Field names, ids, `.customer-field-<name>`, the state classes (`unused-field`,
+`has-no-data`, `uses-*-instead`, `required-field`) and `configbox/customerform`'s functions are unchanged.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `customerform/address_fields.php` | still renders, without the new look: the stock template has `.customer-form-row`s from `address_rows.php` (one partial for billing and delivery), built with the view's `getTextFieldHtml()` / `getPhoneFieldHtml()` / `getFieldHtml()`. Messages reach it in `.invalid-feedback`; the check before sending reads `data-required` / `data-message-missing`, which an old override does not have, so there only the server checks | rebuild it from the stock template, adding your fields with those two methods |
+| An override of `customerform/login.php` (`#show-login`, `.login-box`, `.recover-box`, `.change-password-box`, `.trigger-login`, `.trigger-recover-password`, `.trigger-request-verification-code`, `.trigger-change-password`, `.trigger-cancel-recovery`) | nothing handles those buttons any more: "Sign in" (`.trigger-customer-sign-in`) opens the store's sign-in card in a dialog (`configbox/loginModal`) - with the second step, passkeys and forgotten passwords, which the old box did not know - and the form loads again with the customer's address | delete the override, or put a `.trigger-customer-sign-in` button in it |
+| CSS for `.view-customerform .form-floating`, `.form-control`, `.form-select`, the Bootstrap columns | on the storefront the fields are `.cb-label`, `.cb-field`, `.cb-error-text` (storefront.css), above each other in `.form-field`; only the back office still has Bootstrap's fields, with the label above | style the `--cb-*` tokens |
+| CSS that sets `--cb-border` to change the fields' border | fields, searchable selects, steppers and the configurator's dropdowns take `--cb-field-border` (at least 3:1, light and dark), 1 px. Cards, lines and answer tiles keep `--cb-border` | set `--cb-field-border` too |
+| A page of your own around the form | `customerform.validate()` is new: call it before sending; it marks what is missing and takes the focus there. `displayValidationIssues()` takes `field` and `fieldName` and focuses the first field itself | `if (!customerform.validate()) return;`, and drop your own focus line |
+| Code or texts matching "Billing City is required." and its like (form answers, entity API, MCP) | the message says what to do: "Enter the city.", "Choose the country." (`CUSTOMER_FIELD_*`, `COMMERCE2_FIELD_*`). `field` still names the field. A state or county is no longer reported missing on top of a missing country or state above it, nor a city from the list without a county | match on `field` and the status, not the sentence |
+| An override of `user/register.php` | keeps working without messages under the fields: the stock template has `.cb-form-field` boxes with `<id>_error` lines; `REGISTRATION_INVALID` now carries `validationIssues` for `email`, `password`, `passwordconf` | copy the stock template |
+| An override of `user/editprofile.php` | keeps working; the stock template puts the form in a `.cb-card` with `.cb-btn`s, which show "Saving…" while the request runs (`is-busy`; was `processing`) | copy the stock template |
+| An override of `partnerlocator/default.php` (the dealer locator) | still works, but its contact dialog keeps Bootstrap's look and says nothing under the fields. The fields are `.cb-form-field` / `.cb-field` with an `<id>_error` line (were `.cb-locator-input`, `.form-control`, `.cb-locator-issue[data-issue-for]`), the buttons `.cb-btn`. Ids, `.cb-dealer-contact-*`, `data-cb-track` and the events are unchanged | copy the dialog from the stock template |
+| CSS for `.cb-locator-modal .form-control`, `.modal-header`, `.btn` and the like | the dialog has the storefront's look | style the `--cb-*` tokens |
+| A dialog of your own moved to the end of `<body>` | has no Bootstrap and no storefront styles there, its `.btn-close` no icon: both apply inside `.cb-content` only. `configbox/dialogHost` is new and what every storefront dialog uses; `kenedo.getModalParent()` gives such a host on the storefront, too (was `<body>`) | `dialogHost.add(modalElement)`: puts it at the end of the page, in a `.cb-content` with the store's colour scheme |
+| A field of your own on the customer (`model_property_customization/customers.php`) | a form or request without it keeps the stored value; it was emptied before. New: with `'customerForms' => array('checkout', …)` the form has the field itself, and the server checks it; a form that does not have it cannot change it | drop an override that only added the field, and set `customerForms`; set it to `false` for a field only the staff may change (`docs/customization/storefront/classic-checkout.md`, "Your own fields in the form") |
+| PHP calling `ConfigboxCountryHelper::createStateSelect()` / `createCountySelect()` / `getCitySelect()`, `ConfigboxUserHelper::getSalutationDropdown()` or the time zone selects | one more, optional parameter at the end: `$attributes` for the `<select>` | nothing |
+
+---
+
+## 2026-12-17 — Back office: quotes, orders and the classic orders in one design 🟡
+
+The quotes list, the quote and order views, the classic orders list and the classic order view were built
+anew on the admin's own look (component diary 2026-12-17 "back-office quotes and orders", job SD-B1).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A link to the quotes list with Kenedo filters (`filter_quote$status=…`, `filter_quote$customer_reference=…`) | the list has one filter panel; Kenedo's filter row shows only the filters of fields you added yourself, and those parameters do nothing for the quote's own fields | `ConfigboxQuotePricing::getListLink(array('status' => 'sent', 'partner' => $id, 'reference' => '…'))` (`qp_apply=1&qp[…]`); without filters it resets |
+| `ConfigboxCommerce2Dashboard::getListLink()` | gone | `getQuotesLink()` / `getOrdersLink()` |
+| An override of `quote/default.php` or `salesorder/default.php` | keeps rendering, in the old layout with bare decimals; the busy state of the quote's buttons comes from `configbox/quoteRecord` now, on the same classes | copy the stock template. New helpers: `ConfigboxCommerceHelper::getFactListHtml()`, `getAmountRowsHtml()`, `getTotalsRows()`, `getEarningsRows()`, `getTaxTreatmentHtml()` |
+| CSS or scripts reading the quote's or order's amounts (`.cb-quote-line-list-price`, `.cb-quote-line-total`, `.cb-quote-totals`, `.cb-order-taxes`) as bare decimals | they are formatted with their currency; totals and earnings are tables (`table.cb-amounts`). `.cb-quote-unit-price` and its `data-list-price` stay bare decimals | read the API, or the input |
+| The text `LINE_PRICES_BELOW_LIST_LINE` (six values, the currency its own) | replaced by `LINE_PRICES_BELOW_LIST_ITEM`: five values, every amount formatted with its currency | translate the new key if you had overridden the old one |
+| An override of `adminorder/default.php` or `adminorder/materials.php` | keeps rendering, but its styles (`fieldset`, `table.cb-order-info`) are gone, and the status and invoice buttons show no spinner without a `<button>` holding a `.spinner-border` | copy the stock template; the facts are `$this->billingFacts`, `$this->shippingFacts`, `$this->otherFacts`, `$this->customFacts` |
+| The order's materials were loaded by path, so they could not be overridden alone | `templates/adminorder/materials.php` in the customization folder replaces the Materials section of the classic order AND of Commerce › Orders | in it, use `$this->materialsOrderId` and `$this->materialsReadOnly` (true on a Commerce order) |
+| An override of `salesorder/default.php` that includes `adminorder/tmpl/materials.php` by path | the part reads its order from the classic order's view and fails there | `echo $this->getMaterialsHtml();` |
+| An override of `adminorders/default.php` | keeps working without the quick row; `$this->kindLinks`, `$this->hasActiveFilter` are new | copy the row and the one `.cb-filter--fields` block |
+| Scripts calling `configbox/adminOrders` `initOrdersListOnce()` or `initOrderEach()` | gone, they were empty; `initOrdersListEach()` and `initOrderOnce()` stay | remove the call |
+| The texts `QUOTE_FILTER_FROM_BOTH`, `QUOTE_FILTER_PRICING_BOTH` and "Search for Customer" | gone from the language packs: the pickers say "All", the field is labelled "Customer" | nothing, or drop your overrides |
+| `ConfigboxModelOrders::getOrders()` / `getTotalRecords()` with a filters array | an optional `filter_kind` (`quotations`, `saved`, `orders`); without it nothing changes | nothing |
+| CSS on `.cb-api-usage`'s folding (`.cb-api-usage-chevron`, `.cb-api-usage > summary`) | it is the admin's common folding card: `details.card.cb-fold > summary.cb-fold-summary > .cb-fold-chevron` | select those |
+| A copy of `quote`, `salesorder`, `adminorder`, `adminorders` or `quotes` `/default.php` | still replaces the whole screen | override only the part you changed (`quote/prices.php`, `adminorder/status.php` …): `docs/customization/com_configbox_back_office_documents.md` |
+| A copy of `company/default.php`, `companies/default.php` that requires a card or the summary by path | the cards read the request from `$this->request` now | `$this->request = $employee; $this->renderView($typeDefinition['card']);`, `$this->renderView('summary');` - or override the card alone |
+| A customization's list that printed its own "nothing found" below an empty generated list | every generated list says it itself (`.cb-list-empty`, `KenedoViewHelper::getEmptyListHtml()`) | remove yours |
+
+---
+
+## 2026-12-17 — Magento: CBX's back office screens are in the admin's language 🟢
+
+Until now they were always in the store's main language, whatever the admin had chosen for Magento's own screens.
+
+| What | What changes | What to do |
+|---|---|---|
+| An admin whose *Interface Locale* differs from the store's main language | CBX's screens, product and customer names included, are in the admin's language, like Magento's. A language that is not active in CBX gives the store's main language; another country's version of an active one (de-AT when de-DE is active) gives that one | nothing; to keep the store's language, choose it under *Account Setting → Interface Locale* |
+| `admin.css`: sizes in `rem` | all go through `--cbx-rem` now; same sizes on Joomla and WordPress, readable ones in Magento's admin | nothing |
+
+## 2026-12-17 — The store's country on PDFs and mails is named in their language 🟢
+
+| Your code | What happens now | Do |
+|---|---|---|
+| `ConfigboxCountryHelper::getCountryName($id)`, `$this->shopCountryName` in the PDF and e-mail templates | the name in the language of the page or document ("Österreich"), before always the store's name from the country table ("Austria") | nothing for display. Code that stores the name or compares with it: use the country's id or `getCountry2Code($id)` |
+
+---
+
+## 2026-12-17 — The price switches and the permissions hold everywhere 🟡
+
+A product's "Show Prices" / "Show question prices" (regular and recurring, with the store's defaults) were
+asked only by the overview, the price bar, the product pages and the API. The answers, the pages' own data,
+the cart and the customer's saved carts ask them now, together with the customer group's "Enable price
+display". A price the store hides is in no payload either. Stores that show prices see no difference.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A store that set "Show question prices" to No only to shorten the overview | the prices beside the answers and per selection in the cart are gone as well; the totals stay. "Show Prices" off hides question prices too, whatever their own switch says | set "Show question prices" back to Yes if the answers shall name their prices |
+| A question template printing `$answerPresentation->price` / `wasPrice` / `priceRecurring` / `wasPriceRecurring` | a hidden price is 0 there; `$this->showPricing` is true when the answers show a regular or a recurring price, `$this->showRegularPrices` / `$this->showRecurringPrices` say which | print the regular and the recurring part each under its own flag |
+| Scripts reading prices from `#configurator-data`, the makeSelection answer (`pricing`) or the Magento price answer (`m2configurator/getPricing`) | hidden figures are missing; with no price to show at all `pricing` is missing and `cbPricingChange` does not fire. The containers (`total`, `pages`, `questions`, `answers`, `totalPlusExtras`) stay | do not expect a figure |
+| An override of `cart/positions.php` asking `$this->displayPricing` per line | `$displayPricing` is about the cart's TOTAL and false as soon as one line hides its price, so such an override shows no line price in that cart | ask `$this->shownPrices[$position->id]` (`regular`, `recurring`, `questions`, `questionsRecurring`) per line |
+| An override of `cart/summary.php` printing recurring totals on `$this->cart->usesRecurring` | still prints them where they are hidden | add `&& $this->displayRecurringPricing` |
+| An override of `blockcart/default.php` | `$showPricing` is about the block's total, too | ask `$this->shownPrices[$positionid]` per line and `$this->showRecurringPricing` for the recurring total |
+| An override of `blockcart/default.php` printing a line's price by `$position->{$this->totalKey}` | prints nothing, and never did: a line has no such total | use `$position->{$this->lineKey}` and `$position->{$this->lineKeyRecurring}` |
+| An override of `record/default.php` relied on for the customer's order page | a cart that is saved, in checkout or waiting for its quotation is rendered with `record/withoutprices.php` where the customer may not see its prices; quotations and placed orders still use `default.php` | override `withoutprices.php` as well |
+| An override of `user/default.php` printing each record's total | still prints it | ask `ConfigboxConfiguratorApiHelper::mayShowRecordPrices($orderRecord)` |
+| Code posting to `rfq/processQuotationRequest` or `saveorder/saveOrder`, or linking to the two forms | refused where the cart's button is missing: the customer group's permission, the cart's status, or prices on request. Nothing is stored and no account is made; the forms lead back to the cart with the reason | link only where `ConfigboxPermissionHelper::isPermittedAction()` says so |
+| Links to the classic checkout (`view=checkout&order_id=…`, `cart/checkoutCart`, `checkout/placeOrder`) | refused once Commerce is live, for a customer group without checkout and for a sales partner with "May place orders" off - `isPermittedAction('checkoutOrder')` answers for all of them. A record that was placed still opens for its payment | use the Commerce checkout |
+| A sales partner with "May place orders" off ordering for itself through the cart exit or the Commerce checkout | refused (`ConfigboxCommerce2DirectOrder::getBlocker()`), as accepting a quote and the AI assistants' `place_order` did before | switch "May place orders" on, or let it request a quote |
+
+---
+
+## 2026-12-17 — "Add to a quote": rows, a searchable customer select; one look for radios and check boxes 🟡
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `commerce2partner/quotedialog.php` using `$this->dialogCustomers`, `$this->dialogCustomerOptional` | both are gone: the customer part is a template of its own, `quotedialog_customer.php`, shown while `$this->dialogAsksCustomer`, with the select from `$this->dialogCustomerSelectHtml` | copy the stock templates again |
+| `.form-check`, `.form-check-input`, `.commerce2-quote-dialog-spinner` in the dialog | each choice is a row, `label.cb-option.commerce2-quote-dialog-choice`; the button gets `is-busy` with its two labels | select the new classes |
+| An override of `commerce2quote/customerdialog.php` reading `$this->customerChoices`, or the form's `data-customers` | gone: `$this->customerSelectHtml`, `$this->currentCustomer`; the details are on the option (`data-customer`) | copy the stock template again |
+| CSS that styled the browser's or Bootstrap's radio buttons and check boxes in `.form-check`, `.cb-option`, `.cb-check` on a page with `storefront.css` (also `accent-color`) | they are drawn by `storefront.css`: border `--cb-text-muted`, the chosen one filled with `--cb-primary`. Switches stay Bootstrap's | change the tokens, or override the section "Radio buttons and check boxes" |
+| A test or script filling `customer_phone` in the customer dialogs of the quote page and the partner area | the named input is hidden (`ConfigboxPhoneHelper::renderField()`) | type into `.cb-phone-number` |
+| `.commerce2-quote-accept-total` below 1100 px | hidden, the items' table ends with the same total right above | nothing |
+| The language keys `COMMERCE2_QUOTE_COPY_DONE`, `COMMERCE2_QUOTE_AMEND_DONE` | gone; `COMMERCE2_QUOTE_COPIED` and `COMMERCE2_QUOTE_AMENDING` (the quote number only) and, when an item is missing, `COMMERCE2_QUOTE_COPIED_COUNT` | move an override of the text to the new key |
+
+New and free to use: `ConfigboxCustomerSelectHelper::getSelectHtml()` prints a select for a partner's customers that
+`configbox/tomselect` makes searchable, on the server where there are more than 50.
+
+---
+
+## 2026-12-17 — Mails and store PDFs in the storefront's colours 🟡
+
+Colours and type only; no template or placeholder changed.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| `ConfigboxMailHelper::ACCENT` was blue (`#1d4ed8`) | the storefront's default primary, `#0E5A5E`: mail buttons and links, the line under the logo, the bar beside a quoted message, and the line under the letterhead of every store PDF | an overridden `emailtemplate` or `pdfdocument` template keeps your colours; compare it with the stock one if both should match |
+| Table headings and box labels of the quote, order and quotation PDFs were in capitals | as written | set `text-transform` in an override of `commerce2quotepdf/head.php` or `pdfdocument/styles.php` |
+
+---
+
+## 2026-12-17 — The classic quotation request, its thank-you page and Save cart in the storefront design 🟡
+
+The views `rfq`, `rfqthankyou` and `saveorder` use `storefront.css` and the customer form's look of the checkout
+(`checkout.css`). An override of their templates keeps working.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| `.trigger-request-quotation`, `.trigger-save-order` as links with `btn` | `<button>`s with `cb-btn`; while the request runs they have `is-busy` (before: `processing`) | select the new classes |
+| A problem that belongs to no field opened a browser dialog | it stands above the buttons in `.cb-request-failure` | add that node to an overridden template, else the visitor sees nothing |
+| `configbox/rfq`, `configbox/saveorder` sent the form themselves | both use `configbox/customerformpage` (`submit(button, view, controller, task, extraData)`); their entry points stayed | nothing |
+| The e-mail variant of the thank-you page had the class `quotation-download` like the download one | `quotation-email` | select the new class |
+| `.wrapper-buttons`, `.form-control` rules for `.view-rfq` in `general.css` | gone | nothing |
+
+---
+
+## 2026-12-17 — The customer area, partner area and approval pages in the storefront design 🔴
+
+The views `commerce2customer`, `commerce2partner`, `commerce2company`, `agentaccess`, `accountsecurity`,
+`quotepricing`, `approvals`, `invitation` and `commerce2unavailable` use the storefront's design system. An
+override of one of their templates keeps working (every `data-*` attribute, `c2p-*` hook and form field is
+unchanged), but its Bootstrap classes get no styling of the areas any more; copy the stock template again.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| CSS or scripts selecting `.btn…` inside `.commerce2-partner-view` | buttons are `cb-btn` with `cb-btn-primary` / `-outline` / `-danger` / `-sm`; actions in a table row and secondary actions are `cb-link` | select the new classes, or the button's own class (`.button-commerce2-…`), which stayed |
+| `.form-control`, `.form-select`, `.form-label`, `.alert…` in these views | `.cb-field` (a short select stands in `<span class="cb-select">` with its icon), `.cb-label`, `.cb-notice` (`cb-notice-danger`) | select the new classes |
+| `.c2p-badge-<status>` (`-open`, `-pending`, `-completed`, `-cancelled`, …) | gone; a badge is `cb-badge c2p-badge`, with `cb-badge-strong` for what needs the reader and `cb-badge-quiet` for what is over. The row keeps `status-<status>` / `data-status` | select the row |
+| `commerce2-partner.css` defined light-only `--cb-*` colours of its own on `.commerce2-partner-view`, among them `--cb-surface-2`, `--cb-surface-3`, `--cb-success`, `--cb-warning`, `--cb-danger-soft`, `--cb-shadow-sm` | gone; the sheet uses the tokens of `storefront.css`, which these views load in front of it, in light and dark | set the tokens of `storefront.css`; replace the names that are gone |
+| `.c2p-portal-head` held the title, the badge and the company in one line | `.c2p-portal-title` in it: the title with the badge beside it, `.c2p-portal-company` below | nothing, unless your CSS positioned them |
+| The tables of colleagues and of quotes waiting for prices scrolled sideways on a phone | they are cards (`cb-line-cards`, each cell names itself with `data-label`) | add `data-label` to the cells of an overridden table |
+| `.cb-invitation-spinner`, `.cb-invitation-submit-idle`, `.cb-invitation-submit-busy` | gone; the button gets `is-busy` and holds `cb-btn-label-idle` / `cb-btn-label-busy` | copy the stock template |
+| `ConfigboxViewCommerce2quote::$statusLabels`, `ConfigboxViewQuotepricing::getStatusClass()` | gone | `ConfigboxStorefrontCommerceHelper::getQuoteState($quote, $partyId)` gives the label and the badge class |
+
+What the **customer and the sales partner** read for a quote's status changed (texts only, the status values in
+the database, the API and the webhooks are the same; the back office keeps its names):
+
+| Status | Before | Now |
+|---|---|---|
+| `draft`, `sent` | Draft / Awaiting acceptance | "Ready to accept" where the reader can accept it now; "Open" where not (waiting for an approval, above the reader's own limit, a sales partner's own draft, a partner who may not order) |
+| `converted` | Converted | Ordered |
+| `declined` (by the store) | Declined | Declined by us |
+
+The keys are `COMMERCE2_QUOTE_STATE_READY`, `_OPEN`, `_ORDERED` and `_DECLINED` (frontend, all 20 languages). The
+status filter of both areas has one entry "Open" (`filter_status=draft`) for `draft` and `sent`;
+`filter_status=sent` is no longer offered.
+
+---
+
+## 2026-12-17 — The quote page in the storefront design 🔴
+
+The Commerce 2 quote page (`commerce2quote/default.php`, `customerdialog.php`) is rebuilt on the storefront's
+design system (component diary 2026-12-17 "storefront design: quotes"). An override of either template keeps
+rendering, but in the old look and without the page's new styling; copy the stock template again.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `commerce2quote/default.php` | the page loads `storefront.css` + `commerce2-quote.css`, no longer `commerce2-partner.css`; the old Bootstrap classes (`btn`, `form-control`, `c2p-*`) of your copy get no quote-page styling | copy the stock template; keep the `data-quote-part` / `data-quote-form` attributes and the `commerce2-save-state` / `commerce2-accept-control` nodes, `configbox/commerce2quotepage` relies on them |
+| CSS selecting `.commerce2-quote-detail-view …` in `commerce2-partner.css` (or overriding it) | gone from that sheet; the page's rules live in `assets/css/commerce2-quote.css` on `--cb-*` tokens (light and dark) | move your overrides to the new class names below |
+| `.commerce2-quote-topbar .btn`, `.commerce2-doc-buttons .btn` | the buttons are `cb-btn` (`cb-btn-primary` / `cb-btn-outline`); Back above the title is a text link `a.cb-link.button-commerce2-quote-back-top`, Back under the page a `cb-btn` | select `.cb-btn` |
+| The layout: status, validity and the accept form in the facts bar / under the lines | three parts: `.commerce2-quote-offer` (lines, totals, earnings, deal), `.commerce2-quote-decision` (status panel, approval, accept) and `.commerce2-quote-details` (parties, addresses, notes). From 1100 px the decision stands beside the other two; below that they follow each other in this order, also in the document | nothing, unless your CSS positioned these blocks |
+| Inputs `.form-control` on the page and in the customer dialog | `.cb-field`; labels `.cb-label`; the dialog's error summary `.cb-error-text` | select the new classes |
+| The `c2p-spinner` spans in the earnings and dialog buttons | removed; a busy button gets `.is-busy` (spinner from `storefront.css`) | nothing |
+| The inline `<script>` that marked Amend / Copy busy | moved into `configbox/commerce2quotepage` (forms with `commerce2-busy-form`) | keep the class on an overridden Amend / Copy form |
+| `.commerce2-card*`, `.commerce2-lines-table`, `.commerce2-doc-buttons` rules in `commerce2-checkout.css` | moved to `storefront.css` ("Documents" section), shared by the order and the quote page | nothing |
+| The order of the page's head: Back and the buttons, then `.commerce2-quote-head` | `.commerce2-quote-head` (title, badges) stands inside `.commerce2-quote-topbar`, between Back and the buttons; Amend is inside `.commerce2-quote-store-message` where the store wrote one | nothing, unless your CSS or script relied on the order |
+| `.commerce2-accept-blocker` on a requested, declined or returned quote | gone there - the notice, the status or the store's message says it; an expired quote and one that cannot be ordered online keep it | nothing |
+| An override of `commerce2quote/default.php` without `.commerce2-line-unit-price` | a line of more than one piece does not name its unit price ("€ 100.00 each", `RECORD_PRICE_EACH`); the selections are one comma-separated line without a template change | add the line under the title |
+| `.commerce2-quote-reference`, `.commerce2-quote-cost-center` in the status panel | only while the reader cannot accept the quote; with the accept form on the page both stand in its fields | nothing |
+| `.commerce2-btn-danger` (Decline) | `cb-btn-danger` of `storefront.css` | select the new class |
+| A full-width `cb-btn-block` with one label only | keeps its spinner while busy (before: none); one with `cb-btn-label-busy` is unchanged | nothing |
+
+---
+
+## 2026-12-17 — The cart exit ("Checkout & quotes") in the storefront design 🟡
+
+Component diary 2026-12-17 "cart exit in the storefront design". Form field names, tasks, form tokens and the
+`button-commerce2-*` classes are the same.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| CSS for `.commerce2-exit-view` / `.commerce2-exit-*` | the page loads `storefront.css` and `commerce2-checkout.css`, uses the `cb-*` components and follows the store's colour scheme (`cb-scheme-*` on the wrapper). `commerce2-exit.css` no longer defines `--cb-*` tokens for this page | drop rules that only restyled the old page; set `--cb-*` tokens instead |
+| CSS or JS taking `.commerce2-exit-self` / `.commerce2-exit-agent` for a card | they are the groups; the cards in them are `.commerce2-exit-card` (one to check out, one to request a quote) | select `.commerce2-exit-card` |
+| An override of `commerce2exit/default.php` | it still posts, but has the old markup in the new styles, and shows prices' figures without the cart | start again from the stock template; new view variables `$blockedMessage`, `$boundCustomerName`, `$totalText`, `$linesHtml` |
+| An override of `commerce2customerpicker/default.php` | `configbox/commerce2exit` expects `data-bound-customer-id` on the bind form and the fields' `<id>_error` lines | start again from the stock template |
+| JS relying on a second form for "Create order for customer" | quote and order are one form; the pressed button sends `target_type` (`quote` / `order`), so the reference and the note reach the order too | read `target_type` from the button |
+| An override of `commerce2checkout/summary.php` | keeps rendering; the lines are now in `summarylines.php`. `$showLineDetails` (or `line_details=1` on `commerce2checkout::summary()`) adds picture and selections - off in the checkout | `$this->renderView('summarylines')` if you want them |
+
+---
+
+## 2026-12-17 — Phone numbers: one field with the country code, one way of writing them 🟡
+
+Every phone number is one text with its country code first, "+43 1 555 0116"; the form field shows the code
+(a searchable list) and the number in one frame. Migration 3.8.335 rewrites what is stored. Reference:
+[Phone numbers](../technical/com_configbox_phone_numbers.md). Columns, field names and API fields are the same.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override that prints its own `<input name="…phone…">` | still works: what is typed is put into the common form when it is saved, where it can be read | `echo ConfigboxPhoneHelper::renderField($name, $value, …)` for the new field |
+| An override of `commerce2partner/default.php`, `commerce2customer/companyaccount.php`, `commerce2customer/company_change.php`, `customerform/address_rows.php` | keeps its plain phone input, which still works | take the phone field's lines from the stock template |
+| A script or test that fills or reads the field by its `name` | the named input is hidden and has the whole number; setting it (`.value`, `.val()`) updates what is shown. The visible number input has the old `id` and no `name` | type into `#<id>`; read by `name` |
+| Code comparing or parsing stored numbers ("0664/123 45 67") | they read "+43 664 123 45 67" after the migration. One without a country code got the code of the customer's country; the old text is kept for 90 days. With no country known it is as it was (the upgrade log has the counts) | `ConfigboxPhoneHelper::parse()` |
+| A customization property for a phone number | unchanged | `'type' => 'phone'`, `'countryField' => '<country field>'` ([`phone`](../technical/property-types/phone.md)) |
+| Your own look for the field | - | override `templates/phonefield/default.php` ([Customizing](../technical/com_configbox_phone_numbers.md#customizing)) |
+| Code or an API client storing a company's `company_phone` (60 characters), a regional sales manager's `phone` (60) or the store's numbers (100) | a text longer than the column is refused with a message. `company_phone` is a `phone` property now, its number gets the company's country code | shorten it |
+| `cbx_shop_save_address` | takes `phone` and `email` (they were dropped); the address list has `phone` | nothing |
+
+Lands with it, for Magento:
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of the `m2configurator` view class | on Magento too, answers chosen before the questions are bound are kept: `prepareTemplateVars()` prints `ConfigboxViewConfiguratorpage::getEarlyEntriesJs()` into the product page | call `parent::prepareTemplateVars()` |
+| A purchasing system (cXML) whose addresses carry a `<Phone>` | the number is kept with the address and reaches the Magento order; an address without one takes the order's or the customer's | nothing |
+
+---
+
+## 2026-12-17 — Buying by plain link is closed: `addProductToCart` takes a POST with the form token 🟡
+
+A link could put something in a visitor's cart; now only the shop's own forms can.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A "Buy" link in a template override or your own markup (`href="…task=addProductToCart…"`) on the product list, product page or cart | works with JavaScript on: `configbox/cart` sends it as a POST. Without it the visitor gets "This can only be done with a button on the page. Nothing was changed." | use the stock `<form class="cb-buy-form" method="post" action="…">` with `ConfigboxFormTokenHelper::getHiddenField()` and a `<button type="submit">` |
+| Such a link on any other page (an article, a module, a landing page, an e-mail) or opened from a bookmark | refused with that message | link to the product page or the configurator. On a ConfigBox view of your own, add `configbox/cart::initLinkTasks` to `getJsInitCallsOnce()` |
+| `{linkbuy}` / `#linkbuy` in a product's long description, as `<a href="{linkbuy}">` | becomes a button with the link's text, classes and attributes; it looks like a text link where your classes say nothing else | CSS selecting `a` there: select your class |
+| `{linkbuy}` anywhere else (an `onclick`, a form's `action`) | still the address; opening it is refused | write it as a link |
+| The title and picture of a list product with neither a page nor a configurator | no link any more (it put the product in the cart); its Buy button does that. `$urlsProductLink` keeps the address for overrides | in an override: link only if `$this->hasProductLink($product)` |
+| A script or API client posting to `cart/addProductToCart` without the form token | 403 `FORM_TOKEN_INVALID` | `server.request()` sends the token; API clients use `configuratorpage/startConfiguration` and `cart/finishConfiguration` |
+| `ConfigboxChatAdvisorHelper::getCatalogIndex()`: `addToCartUrl` | gone | `buyable` |
+| A chat panel of your own reading `uiCommands` | adding a product comes as `{command: 'buyProduct', productId}` instead of `openUrl` | `chatadvisor.buyProduct(productId)` |
+
+---
+
+## 2026-12-17 — An entered 0 % on a state, county or city is a tax rate (update 3.8.330) 🔴
+
+Until now a 0 below the country was ignored and the broader rate applied. It is a rate now: the place is
+tax-free for that tax class. An empty field means "no rate of its own". The update turns every 0 stored on a
+state, county or city into an empty field, so **no place becomes tax-free by updating**; a country's 0 keeps
+its meaning.
+
+Delivery and payment fees and classic orders looked the rate up on their own and differed from the cart: they
+did take a state's 0, and they **added** county and city rates to the state's. Every reader follows one rule
+now - the most specific place's rate replaces the others.
+
+| Your store or code | What happens now | Do |
+|---|---|---|
+| A state, county or city with a 0 entered on purpose | an empty field after the update - the broader rate applies, as it did for products before | enter 0 again |
+| A state with a tax code but no rate, or a stored 0 | delivery and payment fees and new classic orders there were taxed 0 %; they get the country's or default rate now, like the products | enter 0 if that was intended |
+| County or city rates entered as a share, to be added to the state's | the cart already took them alone; fees and new classic orders do too | enter the full rate (state + county + city) on the most specific place |
+| Classic orders already placed | unchanged: they keep the rule they were placed with (`most_specific_wins` = 0 on `#__cbcheckout_order_tax_class_rates`) | nothing |
+| Code reading `#__configbox_tax_class_rates.tax_rate` or `#__cbcheckout_order_tax_class_rates.tax_rate` | can be NULL: no rate of its own | skip NULL; better, call `ConfigboxPrices::getTaxRateForPlace()` |
+| Code writing 0 into these columns for "no rate" | makes the place tax-free | write NULL, or no row |
+| A state, county, city or country created through the entity API or MCP, which take no tax rates | no rate is stored (before: a 0 for every tax class - which made a new country tax-free) | nothing |
+| `ConfigboxUserHelper::$taxRates` | gone | `ConfigboxPrices::findRateForPlace()` |
+
+---
+
+## 2026-12-17 — Magento: ConfigBox's own product list and product page are gone 🟡
+
+| Your store or code | What happens now | Do |
+|---|---|---|
+| Magento: an address with `view=productlist` or `view=product` | Magento's "page not found" page. Magento's catalogue has those pages; the configurator is not affected | link to the Magento category or product |
+| Magento: "Continue shopping" and "Configure a product" | lead to the shop's start page | nothing |
+| Magento: the `url` of a product no Magento product sells (product feed, API, AI assistants) | its configurator instead of ConfigBox's product page; the shop's start page for one without configurator pages | nothing |
+| A platform class of your own (`InterfaceKenedoPlatform`) | needs `hostOwnsProductPages()` | return `false` to keep ConfigBox's pages |
+| Joomla, WordPress | unchanged | nothing |
+
+---
+
+## 2026-12-17 — The default product picture is a neutral box, as a PNG (update 3.8.331) 🟢
+
+| Your store or code | What happens now | Do |
+|---|---|---|
+| A store showing the shipped crossed-out camera | shows the new picture; the setting names `default_prod_image.png`. The old file stays in `data/store/public/default_images/` | nothing |
+| A store with a default picture of its own | unchanged | nothing |
+| Code using `assets/images/default_prod_image.jpg` | the file is gone | `default_prod_image.png` (source beside it as `.svg`) |
+
+---
+
+## 2026-12-17 — Storefront settings: colour scheme, featured product, page size; the overview's cart button settings are gone 🟡
+
+Four new settings (updates 3.8.326 and 3.8.327; component diary 2026-12-17 "storefront part C"). Every
+default keeps what the store does today.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| Reads or writes `pm_regular_show_cart_button` / `pm_recurring_show_cart_button` (product or settings record, entity API, `CONFIGBOX_PM_…_SHOW_CART_BUTTON`) | the fields and their columns are gone - the overview has had no cart button of its own since the storefront design, so nothing read them. An API write naming one is refused as an unknown field; a product package that carries them imports as before | delete the lines |
+| CSS that restates `--cb-*` tokens per `data-bs-theme` | the store can choose Light or Dark against the website: every storefront view then carries `cb-scheme-light` or `cb-scheme-dark` | restate the values for those classes too - [admin theming §6](../technical/com_configbox_admin_theming.md#6-the-storefronts-colour-scheme) |
+| A script of yours that appends a dialog with its own `.cb-content` wrapper to `<body>` | it follows the website's scheme, not the store's choice | append it with `configbox/dialogHost::add(wrapper)` |
+| Reads `ConfigboxViewProductlist::DEFAULT_PAGE_SIZE` | the constant is gone | `ConfigboxModelProductList::getPageSize()`, or the view's `$pageSize` |
+| An override of `productlist/default.php` without the featured product's block | a list's **Featured product** is taken out of the cards and shown nowhere | copy the `cb-plist-featured` block from the stock template |
+| A platform class of your own implementing `InterfaceKenedoPlatform` | `hasProductListPage($listId)` is new | implement it |
+
+---
+
+## 2026-12-17 — Configurator, third polish round: long names, early answers, the price bar 🟡
+
+Component diary 2026-12-17 "configurator: German names and early clicks". Nothing to do for a store that
+does not style the configurator or add a question type.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A custom question type reading its fields' `input` / `change` events | it also gets the events of what the visitor chose or typed before its handlers were bound, dispatched again right after `.questions-init-done` (`configurator.replayEarlyEntries()`) | nothing - handle them as any other |
+| Your own click handler on `.trigger-switch-page`, `.trigger-add-to-cart` or `.trigger-add-to-quote` | a click before the view has `.view-init-done` and `.questions-init-done` does not reach it; the control shows `.is-busy` and is clicked again once the page is ready (after ten seconds without the scripts its link is followed) | nothing |
+| A question's `<input>`s meant to be filled in by the browser (autofill, Back) | they get `autocomplete="off"`, and after Back every field shows what the server sent | nothing |
+| CSS or JS counting on `.is-stacked` only where a title takes a second line beside its price | also where a single word does not fit beside its price or check mark, priced or not, and where a title without a price takes two lines (a rule can set a price later) | nothing |
+| CSS relying on answer names never breaking inside a word | a word is hyphenated (from twelve letters) or broken only where it is wider than a tile as wide as the question (`.cb-answers.is-hyphenated`), and in a check box's tile; the view carries `lang` | `hyphens: manual; overflow-wrap: normal` in your stylesheet to keep the old behaviour |
+| CSS for `.cb-answers-note` as a line of its own under the tiles | it shares the line of the question's error (negative margin) and gives way to an error | style the text only |
+| CSS counting on every text tile of a question keeping the (i)'s corner free when one of them has an (i) | only the tile with the (i) does | nothing |
+| CSS for the price bar's buttons from 768 to 1199 px | less padding, a finish button at least 12 rem and as wide as its name (the busy label wraps inside); where the buttons have a row of their own the finish buttons fill it | restate your own padding |
+| CSS placing things in a question by its spacing | heading, description, control and error line are 8 px apart (`.question { gap }`, was 14); the next heading follows 42 px below the control (was 56), error line included | restate `gap` on `.question`, `row-gap` on `.configurator-page-questions` |
+| CSS for the stacked text tile's grid (`.cb-answers.is-stacked .cb-tile`, its title and check mark) | no grid any more: the check mark is centred at the right of every text tile, the name and price stack in `.cb-tile-text` beside it | style `.cb-tile-text` |
+| CSS or JS counting on two or three text tiles in a row | a question with a word wider than its tile has one in a row (`.cb-answers.has-long-words`), picture tiles too | nothing |
+| CSS for `.cb-product-card-picture img` with a `transform` of its own | it is scaled to 1.12 while a card with a link is hovered or has the keyboard focus (not with reduced motion, no hover on touch) | `transform: none` on the same selectors to switch it off |
+| CSS selecting `.cb-summary` | its last rules are gone; the overview is `.cb-configurator-summary` | select that |
+| A template or script checking `$a->pickerImageSrc` (or `pickerImageSrc` in the page's data) for `''` to tell a picture that loads later | it holds a blank picture (`data:image/…`) instead; an answer that shows greyed out has its real picture from the start | check `pickerPreloadAttributes` |
+
+## 2026-12-17 — Cart, checkouts and order page, polish: Copy/Remove are POST forms, Undo, the checkout in the history, wording 🟡
+
+Polish round on the cart, the classic checkout, the Commerce checkout and the order page (component diary
+2026-12-17 "storefront cart and checkout polish", job SD-C3). Overrides of the templates below keep rendering;
+these are the points where they fall behind.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| Copy / Remove in an override of `cart/positions.php` as links (`<a class="button-copy-product" href="…task=copyCartPosition…">`, `button-remove-product`) | with the page's script they still work (`configbox/cart` still takes such a link over). Without it they never did: both tasks are `GUARD_FORM` by the verb in their name, so a GET is refused (an XHR GET answers 405, a navigation is sent back with a message). The stock template has a `<form class="cb-line-action-form" method="post">` with the form token and a `<button type="submit">` - a form of its own, `display: contents` | render the form (`ConfigboxFormTokenHelper::getHiddenField()`), keep the `button-*` classes on the button |
+| CSS or JS selecting `a.button-copy-product` / `a.button-remove-product` | they are `<button>`s now | select the class without the tag |
+| A script that expects Remove to take the line away at once (`.cb-cart-line.is-removing`, a reload) | the line gives way to "<Product> removed. Undo" (`.cb-cart-line.is-removed` + `p.cb-cart-line-removed`); the removal is sent after 5 s, or before anything that reads the cart (a quantity, Checkout, Copy, a link out of the cart, leaving the page). GA's remove tracking still fires on the click, Undo or not | wait for the `removePosition` answer, not the click |
+| Code calling `ConfigboxControllerCart::MAX_CART_QUANTITY` | gone. A cart line takes a whole number from 1 to its quantity question's maximum, else 99,999 (`ConfigboxCartQuantity::DEFAULT_MAX`; a line that already carries more keeps that as its maximum) - for the cart page, the runtime API, MCP and the advisor alike; out of range answers 400 `INVALID_QUANTITY` "Enter a quantity between 1 and N." | `ConfigboxCartQuantity::getMaximum($position)` |
+| An override of `cart/positions.php` without the quantity box (`.cb-cart-quantity-box`, `p.cb-cart-quantity-error#cart-quantity-<id>-error`, `data-max` / `data-range-message` on the field) | a refused quantity still goes back to the stored one and nothing is sent, but the message has nowhere to show | copy the stepper block from the stock template |
+| An override of `cart/default.php` / `emptycart.php` relying on `$showPageHeading` | gone: the cart always has its visible H1 (the menu item's page title, else "Cart"). The classic checkout makes the tab say "Checkout" and adds a history entry (Back: the cart, Forward: the checkout) | print `$this->pageHeading` in an `<h1>` |
+| An override of `cart/default.php` without `phonebar.php` | no bottom bar on phones | `$this->renderView('phonebar')` after the layout when `$this->primaryExit` |
+| The floating "Product advisor" button on the cart page | was in the summary card for a while; floating again since 2026-12-17 (entry above) | nothing |
+| CSS or text matching the summary's hints ("The tax rate may change…", "This method is automatically chosen…", "Subtotal Products") | one hint under the total (`.cart-summary-hint`, inside `.commerce2-tax-basis` with Commerce); "Subtotal" | the new keys `CART_HINT_*`, `CART_SUBTOTAL` |
+| An override of `record/default.php` (the order overview in the classic checkout, quotation PDF, e-mails, the admin and customer order views), or text matching it | "Item" (was "Position"), "2 × Title", "€ 100.00 each" (was "(Price per item …)"), the tax as a muted line "excl. 19 % tax" (no brackets); those notes (`.position-unit-price`, `.position-tax-rate`, `.delivery-tax`, `.payment-tax`) are `<div>`s now, so each has its own line in PDFs, e-mails and the admin too, "Subtotal" (was "Subtotal Products") | the `RECORD_*` keys; nothing if you do not match on the text |
+| The order button's label | `TEXT_ORDER_BUTTON` is "Order and pay" / "Zahlungspflichtig bestellen" (was "Buy now" / "Jetzt kaufen") in the shipped packs; a store's own label still wins (language overrides). From 768 px the button sits right-aligned, as wide as its text, at least 240 px | nothing |
+| The Commerce checkout's order button in German | `COMMERCE2_CHECKOUT_PLACE_ORDER` is "Zahlungspflichtig bestellen" (was "Bestellung aufgeben"); the other languages keep their text ("Place order") | nothing |
+| An override of `commerce2checkout/default.php` | a done section folds to `p.commerce2-step-summary` lines and Edit is a disclosure (`aria-expanded`, `aria-controls="commerce2-step-body-N"`); each address field has its message line `#<prefix>_<field>_error` and `data-message-missing`; the e-mail `data-message-invalid`; the form's `data-text-address` / `data-text-email` are gone (`data-text-same-as-shipping` is new); `$urlBackToExit` is gone - "Back to cart" leads to the cart | copy the step head, the field blocks and the back link from the stock template |
+| `COMMERCE2_CHECKOUT_PAYMENT_INVOICE`, or an override of `commerce2checkout/default.php` printing it in the review | the key is gone: the review's payment row is "—" until a method is chosen. Where the store offers none (`.commerce2-no-payment`) the payment section no longer passes as done | print `—` in `[data-review="payment"]` and give the notice `tabindex="-1"` |
+| An override of `cart/summary.php` looping over `$commerce->taxesByRate` | those are the lines' taxes alone; with a paid delivery or payment method the rows do not add up to the payable amount. The stock template loops over `$this->commerceTaxRows` (the fees' tax included, per rate). For a customer who pays no VAT delivery and payment are net, in the total too | loop over `$this->commerceTaxRows` |
+| The "Check out" exit on an eval store | labelled "New checkout (preview)" (`COMMERCE2_STORE_EXIT_PREVIEW`) where the classic exits show beside it | nothing |
+| CSS for the order page's selections as a bulleted list | one muted comma-separated line (`.commerce2-line-config` in `storefront.css`, the quote page has the same); the folding is unchanged | style the line |
+
+---
+
+## 2026-12-17 — Product list and product page: "Buy" is a POST form; tab title, focus, small pictures 🟡
+
+Second review round on the storefront's product list and product page (component diary 2026-12-17
+"storefront design part B3"). Overrides of `productlist/default.php`, `product/default.php` and
+`productmedia/default.php` keep working; these are the points where they fall behind.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| "Buy" / "Buy as shown" in an override of `productlist/default.php` or `product/default.php` as a link (`<a class="link-buy" href="…task=addProductToCart…">`) | still works where JavaScript is on: `configbox/cart` sends such a link (a plain GET is refused, see "Buying by plain link is closed"). The stock templates now render a POST form instead - something that changes the cart is not a link | copy the stock `<form class="cb-buy-form" method="post" action="…">` with `ConfigboxFormTokenHelper::getHiddenField()` and a `<button type="submit" class="… link-buy">`; `configbox/cart` sends any form whose action names `task=addProductToCart`, and without JavaScript the task redirects (to the cart, or the configurator when a choice is missing) instead of answering JSON |
+| CSS or JS selecting `a.link-buy` / `a.cb-product-card-buy` | the stock Buy is a `<button>` inside `form.cb-buy-form` (`display: contents`, so the button lays out as before) | select `.link-buy` without the tag |
+| GA Enhanced Ecommerce's add-to-cart tracking on a Buy button | after the hit it submits the button's form (before: followed its `href`) | nothing |
+| An override of `productlist/default.php` without `data-cb-plist-title` on the `[data-cb-plist]` root | the browser tab keeps the server's title when the filter changes in place (the server titles a filtered list "<Category> - <list>" either way) | add `data-cb-plist-title="<?php echo hsc($this->documentTitle);?>"` |
+| CSS giving `.cb-product-card` a border, or reading its box as the picture's | the card has a 2 px border in `--cb-border` that turns `--cb-text-muted` on hover (as a tile); the picture sits inside it | take the card's border into account |
+| A script counting on every small picture being in the tab order (`.cb-gallery-thumb`, `.cb-gallery-dialog-thumb`) | one tab stop per row: the current picture `tabindex="0"`, the others `-1`; the arrow keys move along the row | arrow keys |
+| CSS for `.cb-gallery-dialog-image` as a box filling the stage (`object-fit: contain`) | the picture's own box, centred in the stage, as large as it allows, rounded; on a phone the stage sits under the title instead of the middle of the screen | style the stage, or the picture as a picture |
+
+## 2026-12-17 — Storefront polish, second round: the colour picker's hex field, sentence-case labels 🟡
+
+Second polish round on the configurator storefront (component diary 2026-12-17 "storefront design part A
+polish 2"). Nothing to do for a store that does not override the colour picker's template or call the
+texts below.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `question_colorpicker/tmpl/default.php` | a hex field left (or Enter) with something that is not a colour is refused: nothing is sent, the question shows the field's `data-hex-error` text and the field is `aria-invalid`. Without the attribute the field takes the stored colour back instead | add `data-hex-error="<?php echo hsc(KText::_('COLORPICKER_HEX_ERROR', 'Enter a colour like #0E5A5E.'));?>"` to `.color-picker-hex`, as the stock template does |
+| `KText::_('Change Color')` / `KText::_('Change Date')` in an override | the stock templates say `'Change colour'` / `'Change date'`; the packs' key `CHANGE COLOR` is now `CHANGE COLOUR` (`CHANGE DATE` is unchanged), so `'Change Color'` prints English in every language | use `'Change colour'` |
+
+---
+
+## 2026-12-16 — Storefront polish: light by default, the quote button on a phone's last step, RAL names 🟡
+
+Follow-up round to the storefront design below (component diary 2026-12-16 "storefront design part A
+polish"). Nothing to do for a store that does not override the configurator's templates or style it.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A host page without `data-bs-theme` relied on the storefront following the visitor's dark system setting | the storefront renders **light** when the host declares no scheme; an explicit `data-bs-theme` on `<html>` or an ancestor is followed as before | stamp `data-bs-theme` from your theme's own switch, or put the class `cb-scheme-auto` on `<body>` (or the view) to follow the system setting - [admin theming §6](../technical/com_configbox_admin_theming.md#6-the-storefronts-colour-scheme) |
+| An override of `configuratorpage/tmpl/navigation.php` | on a phone's last step the stock navigation carries "Add to a quote" beside Back (`.cb-page-nav-phone-finish`, rendered by `getFinishButtonsHtml(…, 'quote')`) and the price bar hides its own then; without that copy the bar keeps both buttons on a row above the price, as before | to get the one-row bar, add the block from the stock `navigation.php` |
+| `getFinishButtonsHtml()` / `ConfigboxViewFinishbuttons` | a fourth argument / `setOnly('cart'\|'quote')` renders one button alone; the quote button keeps its secondary classes wherever the cart is offered | nothing - the defaults are unchanged |
+| Code reading a RAL colour question's output value (overview, cart, quote, order line, `outputValue` in the APIs) as the bare code "5010" | it is "RAL 5010 Gentian blue", in the reader's language - what the field shows. The selection itself stays the bare code | read the selection for the code |
+| CSS styling the stacked tiles' `.cb-tile-text` as a flex column (a question whose prices go under the titles, `.cb-answers.is-stacked`) | a stacked text tile is a grid: title over the tile's width, price under it, the check mark at the end of the price's line (`.cb-tile-text` is `display: contents`) | style `.answer-title` / `.cb-tile-aside` |
+
+## 2026-12-16 — Product list and product page review fixes: empty state, Buy, the large view 🟡
+
+Review round on the storefront's product list and product page (component diary 2026-12-16 "storefront
+design part B review fixes"). Overrides of `productlist/default.php` and `productmedia/default.php` keep
+working; these are the points where they can fall behind.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| `KText::_('PRODUCTLIST_EMPTY')` in a product list override | the key is gone from the language packs; the override prints its English fallback in every language | `PRODUCTLIST_EMPTY_CATEGORY` ("No products in this category yet.") |
+| A link in `.cb-plist-empty` that the page's script loaded in place | only `.cb-plist-empty-link[data-cb-plist-all]` (the unfiltered list of the same page) is loaded in place; any other link is a normal link | add `data-cb-plist-all` where the link is the same page's "All" |
+| The empty state's link from `$this->urlAllCategories`, shown only for a chosen category | `$this->urlShowAllProducts`: the unfiltered list for a chosen category, else the store's continue-shopping list (`continue_list_id`) when that is another list, else '' | use `urlShowAllProducts` |
+| CSS for `.cb-product-card-buy` as a text link | it is `cb-btn cb-btn-outline` (the card's size set in productlist.css), and hidden on the phone's compact card (below 576 px) | style the button classes |
+| CSS reading the large view's caption below the picture, or its `min-height` | `.cb-gallery-dialog-caption` lies on the picture's stage (lower left), `hidden` when the picture has no title | position your own caption if you moved it |
+| A productmedia override without the large view's small pictures | works as before; the large view then has none (`.cb-gallery-dialog-thumb[data-index]` buttons in the `<template>` are what the script binds) | copy the `.cb-gallery-dialog-thumbs` block from the stock template to get them |
+
+---
+
+## 2026-12-17 — Configurator page layout: reading order, the host's header, the standard tablet 🟡
+
+The page layout's polish round (component diary 2026-12-17 "page layout polish"). The customization
+guide's *The page layout: what a configurator page template must keep* has the contract.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| CSS or JS that relies on the blocks' DOM order (`.cb-layout-area-left` before `-right`, the overview before the questions) | the side area holding the questions comes first in the DOM (the standard preset: questions, then picture and overview); `order-md-N` / `order-lg-N` put the areas back in their places | select by class, not by position (`:first-child`, `+`); an own `default.php` renders the areas in the order `getAreas()` returns |
+| CSS that sets `--cb-sticky-top` on `.cb-content.view-configuratorpage` or `.view-product` | still works; the component no longer declares it there, and reads it (anywhere up the tree) before its own measurement of the host's header | nothing - or set it on `:root`; the variable the rules use is now `--cb-sticky-at` |
+| Selectors on the phone's `order-N` or `order-md-0` / `order-lg-0` of the block columns | emitted only where the order differs from the DOM's | key on `.cb-layout-block-<name>` |
+| A product on the standard preset, seen on a tablet (768-991 px) | the picture across the top, the questions left (7 of 12), the overview right (sticky) - was picture and overview left of a 5-of-12 questions' column | nothing (the preset is stored by name); a product that wants the old arrangement picks Custom |
+| The page layout field's `PAGE_LAYOUT_MOVE_UP` / `_DOWN` in a language override | two `%s` now: the block, then the screen size ("Move %s up, %s") | add the second `%s` |
+
+## 2026-12-16 — Configurator page layout per product, rendered in Bootstrap 5 columns (3.8.325) 🔴
+
+A product picks its page layout (product form › *Page layout*; store default in *Settings ›
+Configurator*). `views/configuratorpage/tmpl/default.php` now renders it as a Bootstrap 5 row
+(`ConfigboxPageLayout`, `helpers/pagelayout.php`); the playbook is the customization guide's *The page
+layout: what a configurator page template must keep*.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An override of `configuratorpage/default.php` from before 3.8.325 (picture and overview in `.cb-configurator-aside`, questions in `.cb-configurator-main`) | still renders the old arrangement (configurator.css keeps it for `.cb-configurator:not(.cb-layout)`), ignoring the product's layout | copy the stock `default.php` and re-apply your change, or override one block only (`block_visualization.php`, `block_overview.php`, `block_configurator.php`) |
+| CSS that places the blocks with its own grid on `.cb-configurator` | `.cb-configurator` is a `.row`; areas (`.cb-layout-area-top/-left/-right`) are columns (`col-12 col-md-N col-lg-N`), each block sits in a column div of its own (`.cb-layout-block-<name>`) | arrange through the layout, or style by the `.cb-layout-*` classes; don't set `display`/`grid` on the row |
+| CSS/JS for the layout's first-draft classes (never released): `.cb-layout-<size>-left-N`, `-single`, `-has-top`, `.cb-layout-hide-<size>`, `.cb-layout-phone-order-N`, `--cb-layout-tablet-areas` / `-rows` | not rendered | Bootstrap's `col-md-N` / `col-lg-N`, `d-*-none`, `order-*` on the block columns; `.cb-layout-wide-<size>` for a full-width block |
+| A question template override for radio-button or picture answers | still works; without the frame its tiles stand one per row (pictures two) since 2026-12-17 - the counts come from the frame's container queries | wrap `.cb-answers` in `<div class="cb-answers-frame">` (the stock templates do): the tiles then follow the questions' column (container query) |
+| The page layout field's text `PAGE_LAYOUT_WIDTHS_VALUE` in a language override | gone; the slider shows percentages | `PAGE_LAYOUT_WIDTHS_PERCENT` ("Left %s % · right %s %", the two `%s` replaced in order, not sprintf) |
+
+## 2026-12-16 — Cart, checkouts and order page in the storefront design: markup and hooks 🔴
+
+The cart, the classic checkout, the Commerce checkout and the Commerce order page moved onto the storefront
+design (`storefront.css`, `cart.css`, `checkout.css`, `commerce2-checkout.css`; component diary 2026-12-16
+"storefront design part C1"). The behaviour hooks stayed on the new elements (`.position-row[data-position-id]`,
+`.button-checkout` / `-get-quotation` / `-save-order` / `-commerce2-exit` / `-remove-product` / `-edit-product` /
+`-copy-product`, `.cart-buttons`, `.wrapper-cart-summary`, `.wrapper-checkout-view`, `tr.grand-total .item-price`,
+`.sub-total-tax`, `.trigger-place-order`, `#payment-option-N`, `input[name=delivery_id]`, `.commerce2-step[data-step]`
+and its Continue/Edit, `.commerce2-place-order`, the order page's `commerce2-*` classes). Overrides of the stock
+templates keep working only as far as they use them.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A cart template override renders `positioncontrols`, or reads `$this->position` | the template and the property are gone | the line's controls are in `positions.php` (`.cb-cart-line-foot`) |
+| CSS/JS for the cart's position modal (`.trigger-show-position-details`, `#cart-position-N .modal`, `.trigger-close-modal`) or the quantity pencil (`.trigger-edit-quantity`, `.quantity-edit-box`, `.trigger-store-quantity`) | no modal, no pencil: selections are a `configbox/disclosure` panel (`.cb-cart-details-toggle`), the quantity a stepper (`.cb-cart-stepper`, `.cb-cart-quantity`, `.trigger-step-up` / `-down`) | target the new elements; the stepper stores by itself once the clicks settle |
+| The cart summary listing the lines (`tr.position-row` in `table.cart-summary`) | the summary has the figures only; the lines are cards (`.cb-cart-line.position-row`) | read prices from `.cb-cart-line .item-price` |
+| JS waiting for the classic checkout's `slideUp()` of `.cart-buttons`, or for `.processing` on its buttons | the cart view gets `is-checking-out` (exits hidden at once); buttons and methods toggle `.is-busy` | wait for the view's class or the button's `is-busy` |
+| `alert()` from the cart or the classic checkout | the page's dialog (`configbox/dialog`, template `#cb-dialog-error` rendered by the cart view) | click `.cb-dialog-confirm` |
+| A Commerce checkout override with the text field `*_subdivision_code` | a select of ISO 3166-2 codes per country, from the form's `data-subdivisions` (`ConfigboxCountryHelper::getSubdivisionLists()`) | post the same field name; the value is still the code |
+| A Commerce checkout override with "Add a new address" (`ship_*` / `bill_*` fields) | the fields are now read: `placeOrder` uses a group's new address when the form posts `shipping_address_new=1` / `billing_address_new=1` (hidden fields the stock template renders, kept in step by `configbox/commerce2checkout`), checks it and stores it in the buyer's address book. Before, the typed fields were ignored | render the two hidden fields (`$newAddress` in `views/commerce2checkout/tmpl/default.php`) and set them to 1 while the new address is the choice |
+| PHP calling `ConfigboxControllerCommerce2Checkout::resolveAddressIds()` | renamed `getAddressChoice()`; each of the two answers is a saved address id, or a new address's fields (array, not stored yet) | treat an array as an unsaved address; `ConfigboxViewCommerce2Checkout::prepareSummaryVars()` takes either |
+| A Commerce checkout, cart-exit or address book override that lists `$this->addresses` | the list has the company's addresses too (`is_company_address`), so an old override shows them among the person's own; the checkout's rows moved into the part `savedaddresses.php` (`$this->addressGroup`) | group them by `is_company_address`, or drop the override of the rows and override the part |
+| PHP calling `ConfigboxCommerce2Party::partyMayUseAddress()` | removed, nothing called it | `ConfigboxModelAddress::mayUseAddress($addressId, $partyId)`; who may change an address is still `addressBelongsToParty()` |
+| PHP calling the protected `ConfigboxControllerCommerce2Exit::defaultValidUntil()` | removed: an order has no validity | `Commerce2QuoteService::defaultValidUntil()` |
+| PHP calling `ConfigboxControllerCommerce2Checkout::getAddressChoice()` | throws `KenedoValidationException` for a chosen address the person may not use, where it answered 0 | catch it and show the message |
+| CSS for the cart-exit screen or the payment bridge in `commerce2-checkout.css` | they load `commerce2-exit.css`; the bridge no longer carries `.commerce2-checkout-view` | move the rules to `commerce2-exit.css`'s scope (`.commerce2-exit-view`, `.commerce2-payment-bridge-view`) |
+| An override of `views/checkout/tmpl/default_orderbuttons.php` or of the Commerce checkout's place-order button | full width (and the busy spinner beside the label) come from the class `cb-btn-block` now, no longer from `.wrapper-order-buttons .cb-btn` / `.commerce2-place-order` | add `cb-btn-block` to the button |
+| Language overrides of `COMMERCE2_STORE_ORDER_THANK_YOU` / `COMMERCE2_STORE_ORDER_CONFIRMED_INTRO` / `COMMERCE2_CHECKOUT_ORDER_PLACED` (the system message after the Commerce checkout) | not read any more | `COMMERCE2_STORE_ORDER_RECEIVED` / `COMMERCE2_STORE_ORDER_RECEIVED_INTRO` |
+
+Behaviour: which exits the cart offers per Commerce mode is `ConfigboxCommerce2Settings::showsClassicCartButtons()`
+(the template's `$this->showClassicCartButtons`): **live** - the Commerce exit only (no classic Checkout,
+quotation request or Save cart); **eval** - the Commerce exit plus the classic ones unless the store's
+`classic_cart_buttons` setting is off; **off** - the classic ones. An override of `cartbuttons.php` that
+tests `canCheckout` / `canRequestQuote` / `canSaveOrder` alone shows them in live too - test
+`$this->showClassicCartButtons` as well.
+
+## 2026-12-16 — The configurator storefront's new design: markup, partials and hooks 🔴
+
+The configurator page and every stock question type were redesigned (`assets/css/storefront.css`,
+`configurator.css`; component diary 2026-12-16 "storefront design part A"). Template overrides of the
+stock templates keep working only as far as they use the hooks below.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A template override calls `getViewOutput('question_desc_modal')`, `'question_pricing'`, `'loading_symbol'`, `'answer_edit_buttons'` or the slider's `'descriptions'` | renders nothing - the partials are gone | `question_heading` (title + description), `answer_pricing` / `answer_extras` with `$this->currentAnswer` |
+| CSS or JS for `.sticky-block`, `.view-picker`, `.trigger-show-selections`, `.top-part` / `.bottom-part`, `.nav-tabs` / `.tab-style` / `.cb-tabs-scroll` on the configurator page | no such markup; `configurator.initStickyBlock`, `initTabBarScroll`, `initSelectionImageSwitcher` and `blockPricing.toggleSelectionsVisibility` are gone | page layout `.cb-configurator` / `-aside` / `-main` (the aside is `position: sticky`, top `--cb-sticky-top`); steps `.cb-steps` / `.cb-step[aria-current=step]`; overview groups are `configbox/disclosure` buttons |
+| Selectors `.answers > .form-group`, `.radio`, `.checkbox`, `.configbox-image-button-wrapper`, `.wrapper-input`, `.form-range`, `.help-block`, `.trigger-show-file-browser` | not rendered | `.cb-answers`, `.cb-tile`, `.cb-tile-picture`, `.cb-slider-input`, `.cb-slider`, `.validation-message-target`, the drop zone `<label>` |
+| Popover content read from `data-content` / `data-toggle` | Bootstrap 5 attributes: `data-bs-content`, `data-bs-toggle` | read the `data-bs-*` ones |
+| `configurator.setBtnState()` swapping a button's HTML (`data-btn-text-state-processing`) | toggles `.is-busy` and `aria-busy`; the button's HTML stays | render an idle and a busy label (`.cb-btn-label-idle` / `.cb-btn-label-busy`) |
+| A script waits for `window.confirm` on a rule conflict, or for `alert()` after a failed add to cart | the page's own dialogs (`configbox/dialog`, templates `#cb-dialog-rule-change`, `#cb-dialog-error`) | click `.cb-dialog-confirm` / the dismiss button |
+| CSS/JS reading the recurring overview as `.price-recurring` | it is `.pricing-recurring` (what configurator.js always looked for) | use `.pricing-recurring` |
+| A script that drives the dropdown question's list with arrow keys and expects each key to choose (review round, same day) | the list is a `role="listbox"`: arrows move a highlight (`.is-active`, `aria-activedescendant`), Enter or Space chooses, Escape closes without choosing; the radio inputs stay (out of the tab order) | choose with Enter, or check `#answer-input-<id>` as before |
+| A popover opened by focusing its (i) button (`data-bs-trigger="focus"`) | opens and closes on click/tap (iOS Safari never focused it); Escape and a click elsewhere close it; `aria-expanded` follows | click the button |
+| The `.cb-btn-strong` button style | removed: Next is the accent primary (one primary colour per page) | `.cb-btn-primary` |
+| A host's own bottom-corner button under the price bar | the bar publishes its height as `--cb-pricebar-height` on `<html>`; Cassiopeia's `.back-to-top-link` is lifted by it | `bottom: calc(var(--cb-pricebar-height, 0px) + 1rem)` on yours |
+
+---
+
+## 2026-12-16 — Commerce 2 live: the cart offers only the Commerce 2 button (4.0.x) 🟡
+
+In Commerce 2 **live** the cart no longer shows the classic flow's *Save cart*, *Request quote* and
+*Checkout* next to "Checkout / request a quote": live means switched over. In **eval** the store chooses
+on the Commerce 2 switch screen (setting `classic_cart_buttons` in the Commerce settings store, default
+on - stores evaluating see no change). Off is unchanged. The rule is
+`ConfigboxCommerce2Settings::showsClassicCartButtons()`; the cart view carries it as
+`$showClassicCartButtons`, which `cart/tmpl/cartbuttons.php` checks before each of the three.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A store in live whose people used the classic buttons | they see only the Commerce 2 button | nothing - or go back to eval if the classic flow is still wanted |
+| An override of `cart/tmpl/cartbuttons.php` | it keeps showing the three buttons in live | add `$this->showClassicCartButtons &&` to their conditions |
+
+Also fixed the same day, without a fix needed: the cart's tax summary showed a rate twice ("Plus 19% tax"
+and again at 0.00) for a product with a recurring tax rate - the recurring rate was keyed "19", the
+one-time one "19.00" (`ConfigboxModelCart::addGroupedTaxes()`); and a 0 % product no longer adds a 0.00 row.
+
+---
+
+## 2026-12-16 — A customer group without checkout no longer accepts quotes into orders (4.0.x) 🔴
+
+The rule: "customer groups without checkout cannot order, just getting quotes. The rest is handled
+off the application." `Commerce2QuoteService::getAcceptBlocker()` now answers "To order, please contact
+us." (`COMMERCE2_QUOTE_BLOCKER_NO_CHECKOUT`) for a quote whose ordering group has *Enable checkout* off -
+the END customer's group for a sales partner's quote for a customer that has one, else the group of the
+person who raised it (`Commerce2QuoteService::buyerGroupMayNotOrder()`). Every way to accept goes
+through it: the quote page (the note stands where Accept was), `acceptQuote`, the partner's "place the
+order", company approvers, PunchOut purchase orders, the storefront MCP / agent tools and the API's
+`acceptable` flag. The store's own approval of an agent's order is not asked. Viewing the quote and its
+PDF is unchanged. There is no back-office "convert to order" to fall back on - the order is made outside
+the shop.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A group with *Enable checkout* off whose people accepted quotes online | the quote shows "To order, please contact us."; `accept` throws `KenedoValidationException` with that sentence; `acceptable` is false | switch the group's checkout on, or take the order outside the shop |
+| Code that calls `Commerce2QuoteService::accept()` for such a quote | refused as above | the same |
+
+Also in 4.0.x, without a fix needed: a cart that became an order or a quote is never the session's
+cart again (`ConfigboxModelCart::getSessionCartId()` lets go of it) - a second checkout in one session
+used to order the first order's lines again; and county and city tax rates replace the state's rate as
+numbers (`ConfigboxPrices::getTaxRateForPlace()` ran them together as text).
+
+## 2026-12-16 — Entity schema identifiers move from rovexo.com to cbx-configurator.com (4.0.x) 🔴
+
+The 2026-12-15 move (below) covered the resource schemas only. The entity schemas now follow: every
+record's read and write JSON Schema under `generated/schemas/read/` and `generated/schemas/write/` had an
+`$id` of `https://rovexo.com/configbox/schemas/{read,write}/<entity>.json`, and so did the references
+inside them - a write schema's `x-configbox.readSchema` and a foreign key's `x-configbox-references.schema`.
+They now sit next to the resource schemas: `https://www.cbx-configurator.com/schemas/cbx/read/<entity>.json`
+and `…/schemas/cbx/write/<entity>.json`. All three schema families are built on one constant,
+`ConfigboxApiResourceSchemas::SCHEMA_ROOT_ID`. The ids are names, not addresses anyone fetches; a client
+that compares or resolves them as strings breaks.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A schema registry or an Ajv `addSchema()` / `getSchema()` keyed by the old `$id` (`https://rovexo.com/configbox/schemas/read/product.json`) | the schema registers under `https://www.cbx-configurator.com/schemas/cbx/read/product.json`; a lookup by the old key finds nothing | key and look up by the new `$id` |
+| A `$ref` to the old URL, in your own schema or a customization's | it no longer resolves against the served schemas (Ajv: `can't resolve reference`) | point the `$ref` at the new `$id` |
+| Code that follows `x-configbox.readSchema` or a foreign key's `schema` by matching the old prefix | the values carry the new prefix | match `…/schemas/cbx/read/` (or take the entity name from `x-configbox.entity`) |
+| A cached or committed copy of `generated/schemas/{read,write}/*.json`, `openapi.json` or the Postman collection | the copy names the old identifiers | regenerate or download it (`configbox:generate-types`, `configbox:api:export`) |
+
+Not affected: the schemas' contents, the record classes and TypeScript declarations (they never carried
+the ids), and the REST paths that serve the schemas (`/cbx-api/v1/schemas/{read,write}/<entity>.json`).
+
+## 2026-12-16 — Commerce applies the customer group's switches; only sales partners act for customers (4.0.x) 🔴
+
+Two access rules of the Commerce cart exit, checkout and storefront MCP were looser than the classic
+cart's and are now the same. Both close a gap; a store that relied on the gap notices.
+
+**Customer group and product price switches** (`ConfigboxCommerce2DirectOrder`). Ordering a cart straight
+away - "Check out now", the exit's order paths, `cbx_shop_place_order` - now needs what the classic
+checkout needs: the group's *Enable price display* and *Enable checkout*, no product in the cart whose
+*Show prices* resolves to no, and prices that do not come on request. A quote is priced by the store
+(`requested`) when the group may not see prices or a product in the cart hides its prices - also a quote
+started with "Add to a quote" - and such a product is not added to a quote with calculated prices. A
+group without *Enable Quotation Request* gets no Commerce quote from the cart exit, "Add to a quote" or
+`cbx_shop_request_quote`. Accepting a quote: see the entry above (a group without checkout does not).
+
+**Acting for customers** (`ConfigboxCommerce2Party::isAgent()`, `Commerce2QuoteService::assertMayActFor()`).
+Only the people of an approved sales partner, and staff (*Decide approvals* or *Price quotes*), add,
+pick or raise documents for customers. The rule from before sales partners existed - "owns at least one
+customer" - no longer makes anybody an agent, and the cart exit's `addCustomer` checks it too.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A customer group with *Enable checkout* off (or *Enable price display* off) whose people used "Check out now" | the exit offers "Request a quote" only; the checkout sends them back with the reason; `cbx_shop_place_order` is refused | switch the group's checkout on, or let them order by accepting a quote |
+| A product with *Show prices* = no that customers order through Commerce | no direct order; its quote is a request the store prices | show its prices, or price its quotes |
+| A customization or script that calls `controller=commerce2exit&task=addCustomer` / `bindCustomer` / `agentQuote` for a customer outside any sales partner | refused ("Only sales agents can create documents for other customers."), nothing is written | make the account a sales partner's person |
+| Code that reads `ConfigboxCommerce2Party::isAgent()` for a party that merely owns customers | `false` | keep the customers with a sales partner, or ask `agentOwnsCustomer()` |
+
+Also changed, without a fix needed: a buyer with a company limit who checks out goes through a quote
+that is accepted at once - above the limit it waits for an approval, as an accepted quote does
+(`ConfigboxCommerce2DirectOrder::place()`); and a tax class's state rates now apply - to classic orders
+(`ConfigboxPrices::getTaxRateForPlace()` never found them) and to Commerce orders, by the state of the
+delivery address.
+
 ## 2026-12-15 — Release packages leave out the sample data and the test-automation controller (4.0.1) 🔴
 
 From 4.0.1 on, the Joomla, WordPress and Magento packages no longer carry the component's
@@ -26,17 +1385,18 @@ only what `helpers/retired_files.txt` names, and neither path is on it.
 
 ## 2026-12-15 — Magento: the packages are rovexo/cbx-lib and rovexo/cbx-magento, the module is Rovexo_Cbx 🔴
 
-CBX 4 starts over on Magento under its own names (Martin's decision). Nothing changes for Joomla or WordPress.
+CBX 4 starts over on Magento under its own names. Nothing changes for Joomla or WordPress.
 The URL route (`/configbox/…`), the custom option type `configbox`, the product attribute
 `configbox_product_id`, the shared `Configbox*` classes and the database tables keep their names.
 `bin/magento setup:upgrade` carries a database over: the data patches carry their old names as aliases (none
 runs twice), and the patch `Rovexo\Cbx\Setup\Patch\Data\MoveFromRovexoConfigbox` renames the admin roles'
 ACL rules, the `cbx_permissions` attribute's source model and drops the old `setup_module` rows. (4.0.0 named the engine package `rovexo/cbx`; from 4.0.1 it is
-`rovexo/cbx-lib`, the name of its public repo. Require `rovexo/cbx-magento ^4.0.1`.)
+`rovexo/cbx-lib`, the name of its public repo. Require `rovexo/cbx-magento:^4.0`, which installs the latest
+4.x; 4.0.0 itself cannot be installed.)
 
 | Your code | What happens now | Do |
 |---|---|---|
-| `composer.json` requires `rovexo/configbox-magento2` / `rovexo/configbox-php` | those names get no CBX 4 release | require `rovexo/cbx-magento` (it pulls `rovexo/cbx-lib ^4.0`) |
+| `composer.json` requires `rovexo/configbox-magento2` / `rovexo/configbox-php` | those packages are gone from Packagist (removed 2026-12-15) - `composer update` fails | require `rovexo/cbx-magento:^4.0` (it pulls `rovexo/cbx-lib`) |
 | PHP or XML naming `Rovexo\Configbox\…` (a plugin, a preference, a `type` in di.xml, an observer) | the class does not exist | `Rovexo\Cbx\…` - same class names after the namespace |
 | A module that declares `<sequence><module name="Rovexo_Configbox"/></sequence>`, or a template / asset id `Rovexo_Configbox::…` | the module does not exist; the file is not found | `Rovexo_Cbx`, `Rovexo_Cbx::…` |
 | The customization module `Rovexo_ConfigboxCustomizations` in `app/code/Rovexo/ConfigboxCustomizations/` | the lib no longer looks there: custom CLI commands, observers, properties, overrides and the release number are not found | rename it `Rovexo_CbxCustomizations` in `app/code/Rovexo/CbxCustomizations/` (registration.php, module.xml with `<sequence>Rovexo_Cbx</sequence>`, its namespace) |
@@ -98,7 +1458,8 @@ whose name starts with a verb like `remove`, `save`, `set`, `accept`, `decide`, 
 | A custom callback another system calls (PSP, ERP) with a verb name | refused | declare `GUARD_NONE` and check the caller yourself (signature, secret, key) |
 | Runtime API clients (cookie jar, no browser) calling `startConfiguration`, `setSelection`, `finishConfiguration`, cart `removePosition`/`copyPosition`/`editPosition`/`setCartPositionQuantity`, `loginUser`, `logoutUser`, `registerUser`, `user/store` | unchanged by POST; a GET is refused (405); a browser posting from another site is refused | send them by POST (the documented way) |
 | `configuratorpage/makeSelection` or `addConfigurationToCart` by GET | **405** | POST |
-| `cart/addProductToCart`, `cart/editCartPosition` links | unchanged on the shop; refused when opened from another site | - |
+| `cart/editCartPosition` links | unchanged on the shop; refused when opened from another site | - |
+| `cart/addProductToCart` links | closed since 2026-12-17, see "Buying by plain link is closed" | a POST form |
 | A customization posting `id`, `platform_user_id` or `group_id` with the storefront customer form (`user/store`, `rfq/processQuotationRequest`, `saveorder/saveOrder`) | ignored: the visitor's own record, host account link and customer group are kept (`ConfigboxUserHelper::pinCustomerDataToCurrentUser()`) - a posted id overwrote another customer's record and a posted host account id led to a password-less sign-in as that account | set the customer group in the back office or in an observer, never from the form |
 | E2E specs posting to tasks with `page.request` | **403** `FORM_TOKEN_INVALID` | `headers: await formTokenHeaders(page.request)` (`tests/support/form-token.ts`), or `CbEndpoint.useFormToken()` |
 
@@ -417,6 +1778,7 @@ Migration 3.8.170 adds `invoice_payment_days` (Settings → Invoicing → Paymen
 receipt) to the settings.
 
 ---
+
 ## 2026-12-13 — Secrets are write-only and some are stored encrypted (property type `secret`) 🔴
 
 A new property type, [`secret`](../technical/property-types/secret.md), holds credentials. A stored
@@ -818,7 +2180,7 @@ those are manual edits, and nothing warns you.
 grep -rnE "getStickyHeaderHeight|stickyHeaderHeight|scrollTo\(|behavior: *['\"]auto['\"]|innerHeight" data/customization/assets/javascript/
 ```
 
-> **EFKA specifically:** `accordionflow.js` is mounted as
+> **One store's layout, as an example:** `accordionflow.js` is mounted as
 > `Rovexo_ConfigboxCustomizations/view/base/web/javascript/accordionflow.js`. cbx-joomla's copy has
 > been updated (new names + both fixes above); the Magento copy has **not** — it keeps working on the
 > alias, but still corrects with `'auto'` and still ignores the bottom bar. Port the two edits.

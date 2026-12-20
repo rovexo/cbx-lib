@@ -59,6 +59,9 @@ class ConfigboxViewAgentactivity extends KenedoView {
 	/** @var string[] actor key => name */
 	public $actorChoices = array();
 
+	/** @var string[] actor key => a second line (a company's partner code and town) */
+	public $actorDetails = array();
+
 	/** @var string[] connection key => name - the "Agents" menu's choices */
 	public $connectionChoices = array();
 
@@ -194,7 +197,11 @@ class ConfigboxViewAgentactivity extends KenedoView {
 		$this->recordedLevelText = $recorded[$this->recordedLevel];
 
 		$this->outcomeChoices = array('problems' => KText::_('AGENTLOG_OUTCOME_PROBLEMS', 'Refused or failed')) + ConfigboxAgentLogHelper::getOutcomeLabels();
-		$this->actorChoices = ConfigboxAgentLogHelper::getActors($this->filters['actor']);
+		// The Company filter: the companies only. A link about one person (u:<id>) still filters by them -
+		// they get a choice of their own below.
+		$this->actorChoices = ConfigboxAgentLogHelper::getActors($this->filters['actor'], true);
+		// Each company's partner code and town under its name (Tom Select's data-detail line).
+		$this->actorDetails = ConfigboxAgentLogHelper::getActorDetails(array_keys($this->actorChoices));
 		$this->connectionChoices = ConfigboxAgentLogHelper::getConnections(0, (array) $this->filters['agents']);
 
 		// An agent a link names that has done nothing yet still gets its checkbox.

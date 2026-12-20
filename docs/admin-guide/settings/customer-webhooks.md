@@ -19,6 +19,12 @@ or expired, an order placed, shipped or paid, an approval waiting - instead of a
 minutes. What customers see is described in the customer guide:
 [Receive webhooks in your own software](../../customer-guide/receive-webhooks.md).
 
+Their developers find everything about the messages - every event and field, the headers, the
+signature check with sample code, what their receiver answers - in a reference your shop serves
+itself at `/cbx-api/v1/docs/webhooks` (no sign-in needed; it names your shop and leaves out
+everything that only you see). The customer's panel links to it as **Documentation for
+developers**. To change it, see [The webhook reference](../../customization/storefront/webhook-reference.md).
+
 What a customer's webhook carries is decided by the store, not by the customer:
 
 - **Only their own business.** A delivery carries the quote or order exactly as that account sees
@@ -56,7 +62,11 @@ and the last delivery.
 
 - **Pause** stops its deliveries. A webhook **you** paused cannot be switched on again by the
   customer - their panel says "We paused this webhook. Please contact us".
-- **Switch on again** resumes it; the events that waited are sent with the next delivery run.
+- **Switch on again** resumes it. Its events were kept while it was paused and go out with the next
+  delivery run, oldest first. A delivery that could not go out within 3 days is dropped and shows
+  as not sent in the customer's log. To keep them longer (or shorter, at least 2 days), define
+  `CBX_CUSTOMER_WEBHOOK_HOLD_DAYS` in a system override - see
+  [The webhook reference](../../customization/storefront/webhook-reference.md).
 - **Delete** removes it with its delivery log.
 
 **Expected result:** the row shows its new state at once; a deleted one is gone, and the customer's

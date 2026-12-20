@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/payment-method.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/payment-method.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one payment-method record. `required` applies to creation; an update may send any subset.",
@@ -28,7 +28,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "customer_group_ids": {
@@ -39,9 +39,9 @@
             "type": "array",
             "x-configbox-property-type": "multiselect",
             "x-configbox-references": {
-                "entity": null,
+                "entity": "customer-group",
                 "property": "id",
-                "schema": null
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
             }
         },
         "desc": {
@@ -140,7 +140,7 @@
             "x-configbox-references": {
                 "entity": "tax-class",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/tax-class.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/tax-class.json"
             }
         },
         "title": {
@@ -173,7 +173,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/payment-method.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/payment-method.json",
         "readOnly": [
             "id"
         ]

@@ -92,7 +92,7 @@
  * every "why" ran one word per line and a row grew a screen tall. */
 @media (max-width: 767.98px) {
 	.cb-bom-scroll > .cb-bom-table {
-		min-width: 44rem;
+		min-width: calc(44 * var(--cbx-rem, 1rem));
 	}
 }
 
@@ -134,13 +134,17 @@
 	color: var(--cb-text-muted);
 }
 
+.cb-order-materials .cb-bom-empty:last-child {
+	margin-bottom: 0;
+}
+
 .cb-bom-save-reference {
 	max-width: calc(40 * var(--cbx-rem, 1rem));
 	margin: calc(1.5 * var(--cbx-rem, 1rem)) 0 0;
 }
 
 .cb-bom-references {
-	margin-top: 2rem;
+	margin-top: calc(2 * var(--cbx-rem, 1rem));
 }
 
 .cb-bom-references-head {

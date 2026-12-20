@@ -1,86 +1,45 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/**
- * @var ConfigboxViewPaymentresult $this
- */
-?>
-<div id="com_configbox" class="cb-content">
-	<div class="view-paymentresult">
-	
-		<h2><?php echo KText::_('Payment via bank transaction');?></h2>
-		<p><?php echo KText::sprintf('To pay via bank transaction, please transfer the amount of %s to following bank account:',cbprice($this->orderRecord->payableAmount));?></p>
+/** @var ConfigboxViewPaymentresult $this */
 
-		<table>
-			<?php if (!empty($this->shopdata->shopbankname)) { ?>
-				<tr>
-					<td><?php echo KText::_('Bank Name');?></td>
-					<td><?php echo hsc($this->shopdata->shopbankname);?></td>
-				</tr>
-			<?php } ?>
-			
-			<?php if (!empty($this->shopdata->shopbankaccountholder)) { ?>
-				<tr>
-					<td><?php echo KText::_('Bank Account Name');?></td>
-					<td><?php echo hsc($this->shopdata->shopbankaccountholder);?></td>
-				</tr>
-			<?php } ?>
-			
-			<?php if (!empty($this->shopdata->shopbankaccount)) { ?>
-				<tr>
-					<td><?php echo KText::_('Bank Account Number');?></td>
-					<td><?php echo hsc($this->shopdata->shopbankaccount);?></td>
-				</tr>
-			<?php } ?>
-			
-			<?php if (!empty($this->shopdata->shopbankcode)) { ?>
-				<tr>
-					<td><?php echo KText::_('Bank Code');?></td>
-					<td><?php echo hsc($this->shopdata->shopbankcode);?></td>
-				</tr>
-			<?php } ?>
-			
-			<?php if (!empty($this->shopdata->shopbic)) { ?>
-				<tr>
-					<td><?php echo KText::_('BIC');?></td>
-					<td><?php echo hsc($this->shopdata->shopbic);?></td>
-				</tr>
-			<?php } ?>
-			
-			<?php if (!empty($this->shopdata->shopiban)) { ?>
-				<tr>
-					<td><?php echo KText::_('IBAN');?></td>
-					<td><?php echo hsc($this->shopdata->shopiban);?></td>
-				</tr>
-			<?php } ?>
-			
-			<tr>
-				<td><?php echo KText::_('Purpose');?></td>
-				<td><?php echo KText::sprintf('Order Number %s',$this->orderRecord->id);?></td>
-			</tr>
-		</table>
-		<p><?php echo KText::_('Thank you for your order.');?>
-		<?php  
-		if (!empty($this->shopdata->shopemailsales)) {
-			echo KText::_('If you have any further questions please send an email to'). ' ';
-			?>
-			<a href="mailto:<?php echo $this->shopdata->shopemailsales;?>"><?php echo $this->shopdata->shopemailsales;?></a>
-			<?php
-			
-			if (!empty($this->shopdata->shopphonesales)) {
-				echo KText::sprintf('or call us at %s',$this->shopdata->shopphonesales);
-			}
-			?>.
-			
-			<?php
-		}
-		?>
-		</p>
-		
-		<ul class="continue-links">		
-			<li class="link-order"><a href="<?php echo $this->linkToOrder;?>"><?php echo KText::_('See order details');?></a></li>
-			<li class="link-account"><a href="<?php echo $this->linkToCustomerProfile;?>"><?php echo KText::_('Go to customer account');?></a></li>
-			<li class="link-continue-shopping"><a href="<?php echo $this->linkToDefaultProductList;?>"><?php echo KText::_('Continue shopping');?></a></li>
-		</ul>
-		
-	</div>
+$rows = array(
+	array(KText::_('Bank Name'), $this->shopdata->shopbankname ?? ''),
+	array(KText::_('Bank Account Name'), $this->shopdata->shopbankaccountholder ?? ''),
+	array(KText::_('Bank Account Number'), $this->shopdata->shopbankaccount ?? ''),
+	array(KText::_('Bank Code'), $this->shopdata->shopbankcode ?? ''),
+	array(KText::_('BIC'), $this->shopdata->shopbic ?? ''),
+	array(KText::_('IBAN'), ConfigboxPaymentUrls::formatIban($this->shopdata->shopiban ?? '')),
+	array(KText::_('Purpose'), KText::sprintf('Order Number %s', $this->orderRecord->id)),
+);
+?>
+<div <?php echo $this->getViewAttributes();?>>
+
+	<section class="cb-card cb-payment-state payment-result-card">
+
+		<span class="cb-payment-state-icon is-done"><?php echo ConfigboxStorefrontIconHelper::get('check');?></span>
+		<h1 class="cb-payment-state-title payment-result-title"><?php echo KText::_('PAYMENTS_RESULT_THANKS_TITLE', 'Thank you for your order');?></h1>
+
+		<p><?php echo KText::sprintf('To pay via bank transaction, please transfer the amount of %s to following bank account:', cbprice($this->orderRecord->payableAmount));?></p>
+
+		<div class="cbx-transfer-instructions">
+			<div class="cbx-transfer-details">
+				<h2 class="cbx-transfer-headline"><?php echo KText::_('Payment via bank transaction');?></h2>
+				<table class="cbx-transfer-table">
+					<?php foreach ($rows as list($label, $value)) {
+						if ((string) $value === '') { continue; }
+						?>
+						<tr>
+							<th scope="row"><?php echo hsc($label);?></th>
+							<td><?php echo hsc($value);?></td>
+						</tr>
+					<?php } ?>
+				</table>
+			</div>
+		</div>
+
+		<?php $this->renderView('contact');?>
+		<?php $this->renderView('links');?>
+
+	</section>
+
 </div>

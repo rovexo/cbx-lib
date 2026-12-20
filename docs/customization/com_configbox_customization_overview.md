@@ -7,7 +7,8 @@ extension point** CBX exposes and where each resolves in code, and a **decision 
 dives into the individual mechanisms listed here.
 
 All paths below are relative to the component root `docroot/components/com_configbox/` unless stated
-otherwise. Source references are point-in-time (component **3.4.1**) — verify against the code.
+otherwise. File and line references can move between versions:
+check them against the code of your installation.
 
 ---
 
@@ -141,6 +142,8 @@ Every supported extension point, the directory it lives in, how it resolves, and
 | Add a **materials row kind** — an algorithm deciding which parts a row needs (a run in segments, a stair per step) | `bom_row_kinds/<key>.php` | New kinds only: the component's `classes/bom_row_kinds/` resolves first, a shipped key cannot be shadowed (`ConfigboxBomRowKindRegistry.php`) | class `CustomBomRowKind<Key>` | `com_configbox_custom_bom_row_kinds.md` |
 | React to a domain event | `custom_observers/<File>.php` (+ DB connector) | Registration, before/after core (`KenedoObserver.php:29-62`) | class `Observer<File>` | `com_configbox_events_and_observers.md` |
 | Add your screens to the back-office menu, or remove / reorder core entries | `custom_observers/<File>.php` (+ DB connector) | By-reference event on the menu definition (`helpers/adminmenu.php`) | method `onConfigboxGetAdminMenu(&$sections)` | `com_configbox_admin_menu.md` |
+| Change a section, or add a line, on the back office's quote, order and company screens | `templates/<view>/<part>.php`, or `custom_observers/<File>.php` | Fallback chain per part; by-reference event | file named like the core part; method `onConfigboxGetDocumentFacts(&$facts, $document, $box, $record)` | `com_configbox_back_office_documents.md` |
+| Change the colours of the sales territories map | `assets/css/custom.css` | CSS cascade (core tokens have no specificity) | `.cb-partner-map { --cbm-series-1: … }` | `com_configbox_sales_territories_map.md` |
 | Add/replace a payment method | `psp_connectors/<name>/` | First-match shadow (`helpers/psp.php:9`) | connector file layout | `com_configbox_payment_connectors.md` |
 | Change an **existing** core class' behavior (controller / model / view / framework / helper) | `system_overrides/<Class>.php` | Eager pre-emption at boot (`helpers/overrides.php:24-39`) | same class name as core | `com_configbox_system_overrides_and_boot_hooks.md` |
 | Run code/SQL at boot or DB-connect | `system_overrides/` (incl. `getInitQueries.php`) | Eager include (`KenedoDatabase.php:83-90`) | fn `getPostDbConnectQueries()` etc. | `com_configbox_system_overrides_and_boot_hooks.md` |
@@ -189,8 +192,9 @@ updates.
    `../technical/property-types/`. One of the ~28 shipped types usually fits, and a `string` with
    `USE_TEXTAREA`, a `dropdown` fed by a `modelMethod`, or a `json` column covers most of what people
    write a new class for.
-5. **Behavior of one controller action or model method?** → **override the class via `system_overrides/`**,
-   subclassing the core class and overriding only the method you need (the per-type `controllers/`/`models/`
+5. **Behavior of one controller action or model method?** → first look for an observer or a hook (7.). If
+   none fits, **replace the class via `system_overrides/`**: a copy of the core class under the same name
+   with your change in it (the per-type `controllers/`/`models/`
    folders can't shadow an existing core class — they're core-first).
 6. **Conditional-logic vocabulary (rules)?** → if the condition is about a **question**, declare a
    field on the question type (`getRuleFields()`); a **custom rule condition type** only for a source

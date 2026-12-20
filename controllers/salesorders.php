@@ -38,6 +38,37 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 	}
 
 	/**
+	 * Request guards that differ from what the task names say (KenedoController::getRequestGuard()).
+	 *
+	 * @return string[]
+	 */
+	protected function getTaskGuards() {
+		return array(
+			'resendOrderMail' => KenedoController::GUARD_FORM,
+		);
+	}
+
+	/**
+	 * "Send again" on an order's e-mails (ConfigboxCommerce2OrderMail::resend()): the mail as it would be written
+	 * now, to whom it goes now - also when the store switched that mail off.
+	 */
+	function resendOrderMail() {
+
+		$orderId = KRequest::getInt('id');
+
+		if (KenedoPlatform::p()->isAdminArea() == false || KenedoPlatform::p()->isAuthorized('com_configbox.core.manage', NULL, 20) == false) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You are not permitted to do this.'));
+		}
+		else {
+			$result = ConfigboxCommerce2OrderMail::resend($orderId, KRequest::getString('kind', ''));
+			KenedoPlatform::p()->sendSystemMessage($result['message'], $result['ok'] ? 'notice' : 'error');
+		}
+
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=salesorders&task=edit&id='.(int) $orderId, false));
+		$this->redirect();
+	}
+
+	/**
 	 * Approve or decline an order an AI agent placed, from "Agent orders waiting for approval".
 	 * Approving turns the parked quote into the order; declining orders nothing. The customer is
 	 * told by e-mail either way.
@@ -65,7 +96,7 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 			$orderId = $result['orderId'];
 
 			KenedoPlatform::p()->sendSystemMessage(($decision === 'approve')
-				? KText::_('AGENT_ORDER_APPROVED_MESSAGE', 'Approved - it is an order now. The customer was told by e-mail.')
+				? ($orderId ? KText::_('AGENT_ORDER_APPROVED_MESSAGE', 'Approved - it is an order now. The customer was told by e-mail.') : KText::_('AGENT_ORDER_APPROVED_CHECKOUT_MESSAGE', 'Approved. The customer pays first: they got the checkout link by e-mail, and it is ordered once it is paid.'))
 				: KText::_('AGENT_ORDER_DECLINED_MESSAGE', 'Declined - nothing was ordered. The customer was told by e-mail.'), 'notice');
 
 			if ($orderId) {
@@ -96,19 +127,39 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 		}
 
 		$orderId = KRequest::getInt('id');
-		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__cbx_order` WHERE `id` = ".(int) $orderId);
-		$order = $db->loadObject();
 
-		if ($order) {
-			$providerKey = $order->payment_provider_key ? $order->payment_provider_key : 'manual';
-			$outcome = Commerce2PaymentOutcome::paid('manual-'.(int) $orderId, (float) $order->total_gross, (string) $order->currency, array('manual' => true));
-			Commerce2PaymentService::applyOutcome((int) $orderId, $outcome, $providerKey);
+		if (Commerce2PaymentService::markPaidByHand($orderId)) {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_PAYMENT_MARKED_PAID'), 'notice');
+		}
+		else {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_PAYMENT_MARK_PAID_FAILED', 'The order could not be marked paid. The payment log says why.'), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=salesorders&task=edit&id='.(int) $orderId));
 		$this->redirect();
+	}
+
+	/**
+	 * The order confirmation as the customer gets it, from the back office's order page: PDF, or
+	 * `document_format=html`. `copy=customer`: a sales partner's order at the partner's prices to its customer.
+	 * The order is read through the model, so a regional sales manager gets only the orders of their partners, and an
+	 * order that waits for its online payment has none.
+	 */
+	function downloadPdf() {
+
+		$orderId = KRequest::getInt('id');
+		$record = $orderId ? $this->getDefaultModel()->getRecord($orderId) : null;
+
+		if (!$record) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_NOT_FOUND', 'There is no such order.'));
+			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=salesorders', false));
+			$this->redirect();
+			return;
+		}
+
+		$copy = (KRequest::getKeyword('copy', '') === 'customer') ? 'customer' : 'store';
+
+		Commerce2QuoteDocument::sendOrder((int) $record->id, $copy);
 	}
 
 }

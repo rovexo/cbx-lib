@@ -312,7 +312,7 @@ settings, the three storage kinds, a "which type do I want" table, and one artic
 - **Domain-specific composites:** `calculation` & `calculationoverride` (assign/override a pricing
   calculation), `rule` (the conditional-logic JSON; see the rule-engine doc), `childentries`
   (one-to-many child grids), `taxclassrates`, `groupprice`, `paymentmethodparams`,
-  `countryselect`/`stateselect`/`countyselect`, and the `shapediver*` family.
+  `countryselect`/`stateselect`/`countyselect`.
 - **Form layout:** `groupstart` / `groupend` wrap fields into visual fieldsets, and `note` places
   static text. These are storage kind `layout` — they never reach a record at all.
 

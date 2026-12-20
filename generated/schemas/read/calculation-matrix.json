@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/calculation-matrix.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/calculation-matrix.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one calculation-matrix record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -17,7 +17,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_id_multi_display_value": {
@@ -44,7 +44,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "column_calc_id_display_value": {
@@ -71,7 +71,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "column_question_id_display_value": {
@@ -140,7 +140,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "multiquestionid_display_value": {
@@ -178,7 +178,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "row_calc_id_display_value": {
@@ -205,7 +205,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "row_question_id_display_value": {

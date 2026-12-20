@@ -7,29 +7,32 @@ description: Every setting in the AI Configurator Assistant group, from the API 
 # Set up the assistant
 
 > **Audience:** store owners and shop managers · **Scope:** the settings that switch the
-> assistant on and shape its behaviour · **Last reviewed:** 2026-08-11
+> assistant on and shape its behaviour · **Last reviewed:** 2026-12-16
 
 All settings live in **Settings → AI Configurator Assistant**. The assistant appears on your
-configurator pages as soon as an API key is saved and the feature is enabled; no other setup is
-required.
+configurator pages as soon as the key of the chosen model's provider is saved and the feature is
+enabled; no other setup is required.
 
 ## The API key
 
-Create a key in the Anthropic Console (console.anthropic.com) and paste it into the **API key**
-field. The key stays on your server and is only used for the assistant's own calls. Costs are
-billed by Anthropic per message — typically single-digit cents per visitor message, depending on
-the model.
+The assistant runs on the AI provider of the model you choose. Paste that provider's API key under
+**Settings → AI providers** and click **Check key** to confirm it works. Keys for eight providers
+are available there, among them Anthropic (Claude), OpenAI, Google Gemini and Mistral AI. The key stays on your server and is only used for the
+assistant's own calls. The provider bills you per message, typically single-digit cents per
+visitor message, depending on the model. [Choose your AI provider](choose-your-ai-provider.md)
+explains where to get each key and where each provider processes your data.
 
 ## Choosing the models
 
-Two model choices, two different jobs:
+Two model choices, two different jobs. Each picker lists the models as *Provider · Model*, and the
+two may use different providers:
 
-- **Chat model** — answers visitors live. Latency and cost matter most here. Claude Sonnet is the
+- **Model**: answers visitors live. Latency and cost matter most here. Claude Sonnet is the
   recommended balance; Claude Haiku is the fastest and cheapest; Claude Opus is the most capable
-  and most expensive.
-- **Model for the journal analysis** — writes the per-conversation reviews and maintains the
-  recommendations. These run rarely and their quality decides what your team works on, so a bigger model
-  than the chat one usually pays off.
+  and most expensive. The other providers' models are listed alongside.
+- **Model for the journal analysis**: writes the per-conversation reviews and maintains the
+  recommendations. These run rarely and their quality decides what your team works on, so a bigger
+  model than the chat one usually pays off.
 
 ## Persona, greeting, house rules
 

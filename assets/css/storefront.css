@@ -1,0 +1,2467 @@
+/* ConfigBox storefront: design tokens and base components.
+ *
+ * Loaded on every storefront view that uses the components below: the configurator page (and the
+ * Magento/WordPress configurator views), the cart with the classic checkout, the Commerce checkout, the
+ * Commerce order page and the Commerce quote page, the customer and the partner area with the pages that
+ * belong to them. The page-specific layouts live in their own files (configurator.css, cart.css,
+ * checkout.css, commerce2-checkout.css, commerce2-quote.css, commerce2-partner.css).
+ *
+ * TOKENS. One set, light and dark in the same declaration: light-dark() picks the value for the
+ * element's colour scheme. color-scheme follows the host's data-bs-theme (on <html> or any ancestor)
+ * where it sets one, and is LIGHT where it does not: a light-only shop theme (Magento Luma, most
+ * WordPress themes) declares nothing, and following the visitor's system there put a dark
+ * configurator into a light page. The store setting "Colour scheme of the storefront" puts a class on
+ * the view (or a template on an ancestor): cb-scheme-light and cb-scheme-dark win over the host,
+ * cb-scheme-auto follows the system setting where the host sets nothing. The tokens are declared with zero specificity
+ * (:where), so a store changes the accent, the ground or the radius in one place: any rule of its
+ * own for .cb-content wins. The colour names are the ones the component has always read
+ * (--cb-primary, --cb-surface, --cb-text ...), so a host that already supplies them keeps working.
+ *
+ * COMPONENTS have class names of their own (cb-btn, cb-field, cb-tile ...) instead of restyling
+ * Bootstrap's .btn or .form-control: host templates restyle those globally (Joomla's Cassiopeia at
+ * up to 0,6,0), and a storefront has to look the same whatever template it sits in. Component rules
+ * are scoped .cb-content .cb-x (0,2,0) so they outrank the namespaced Bootstrap's element rules
+ * (.cb-content button, .cb-content label - 0,1,1). Bootstrap's own variables are pointed at the
+ * tokens, so its modals, popovers and tabs (product detail panes) follow them, dark mode included. */
+
+@font-face {
+	font-family: 'CB Inter';
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'CB Inter';
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url('../fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+	font-family: 'CB Inter';
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url('../fonts/inter-cyrillic-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+	font-family: 'CB Space Grotesk';
+	font-style: normal;
+	font-weight: 300 700;
+	font-display: swap;
+	src: url('../fonts/space-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'CB Space Grotesk';
+	font-style: normal;
+	font-weight: 300 700;
+	font-display: swap;
+	src: url('../fonts/space-grotesk-latin-ext-wght-normal.woff2') format('woff2-variations');
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---- Tokens ------------------------------------------------------------------------------- */
+
+:where(.cb-content) {
+	/* Colour: ground (the page), surface (paper: cards, tiles, fields), text (ink), muted, border (line) */
+	--cb-ground: light-dark(#F3F4EF, #0F1317);
+	--cb-surface: light-dark(#FFFFFF, #181D24);
+	--cb-text: light-dark(#12161C, #E8EBF0);
+	--cb-text-muted: light-dark(#454C57, #A3ABB7);
+	--cb-border: light-dark(#D5D8CF, #323A46);
+	/* The edge of what one types or picks in (fields, selects, steppers): at least 3:1 against the field and
+	 * the ground around it, so a field is seen without its text (WCAG 1.4.11). Lines, cards and tiles keep
+	 * the quiet --cb-border. The line is thin (1px): the darker colour says enough. */
+	--cb-field-border: light-dark(#868B83, #6B7686);
+	--cb-danger: light-dark(#B3261E, #FF8A80);
+	--cb-primary: light-dark(#0E5A5E, #6FC7CB);
+	--cb-text-inverse: light-dark(#FFFFFF, #0F1317);
+	/* An answer's (i): its size (a 44px tap around it on touch screens) and its distance from the tile's edge */
+	--cb-info-size: 24px;
+	--cb-info-inset: var(--cb-gap-lg);
+	/* An answer that cannot be chosen: its tile a step off the paper, name, price and box dimmed, picture grey.
+	 * Its line why (.cb-answers-note) is not dimmed: muted text on this surface measures 4.9:1 light, 7.4:1 dark. */
+	--cb-tile-disabled-surface: light-dark(#ECEDE7, #13171C);
+	--cb-tile-disabled-opacity: .5;
+	--cb-tile-disabled-picture-opacity: .35;
+	--cb-tile-disabled-picture-filter: grayscale(1);
+
+	/* Type */
+	--cb-font-text: 'CB Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--cb-font-display: 'CB Space Grotesk', 'CB Inter', system-ui, sans-serif;
+	--cb-text-xs: calc(0.8125 * var(--cbx-rem, 1rem));
+	--cb-text-sm: calc(0.875 * var(--cbx-rem, 1rem));
+	--cb-text-md: calc(0.9375 * var(--cbx-rem, 1rem));
+	/* The text in a field. A store changes --cb-field-font-size; what is drawn is --cb-field-text, which a touch
+	 * screen keeps at 16px at least - a phone zooms the page into a field with smaller text when it gets the focus,
+	 * and does not zoom out again (dialogs are then wider than the screen) */
+	--cb-field-font-size: var(--cb-text-md);
+	--cb-field-text: var(--cb-field-font-size);
+	--cb-text-base: var(--cbx-rem, 1rem);
+	--cb-title-sm: calc(1.1875 * var(--cbx-rem, 1rem));
+	--cb-title-md: calc(1.375 * var(--cbx-rem, 1rem));
+	--cb-title-lg: calc(1.625 * var(--cbx-rem, 1rem));
+	--cb-title-xl: calc(2.5 * var(--cbx-rem, 1rem));
+
+	/* Space */
+	--cb-gap-2xs: calc(0.25 * var(--cbx-rem, 1rem));
+	--cb-gap-xs: calc(0.5 * var(--cbx-rem, 1rem));
+	--cb-gap-sm: calc(0.625 * var(--cbx-rem, 1rem));
+	--cb-gap-md: calc(0.875 * var(--cbx-rem, 1rem));
+	--cb-gap-lg: var(--cbx-rem, 1rem);
+	--cb-gap-xl: calc(1.5 * var(--cbx-rem, 1rem));
+	--cb-gap-2xl: calc(2 * var(--cbx-rem, 1rem));
+	--cb-gap-3xl: calc(3.5 * var(--cbx-rem, 1rem));
+
+	/* Shape and size */
+	--cb-radius-control: 14px;
+	--cb-radius-inner: 8px;
+	--cb-radius-popover: 12px;
+	--cb-radius-panel: 20px;
+	--cb-radius-pill: 999px;
+	--cb-line-width: 2px;
+	--cb-target: 44px;
+	--cb-control-height: 52px;
+	--cb-button-height: 48px;
+	--cb-icon: 20px;
+	/* The arrow of a select whose list can be searched - the drawing of the icon chevron-down */
+	--cb-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7.5l6 6 6-6'/%3E%3C/svg%3E");
+	--cb-spinner: 14px;
+	/* The (i) button in a tile's corner: big enough to hit, small enough to share the tile's height
+	 * with the check mark */
+	--cb-corner-btn: 28px;
+	--cb-focus-ring: 3px solid var(--cb-text);
+}
+
+/* Light unless the host says otherwise; an explicit data-bs-theme comes after the opt-in, so it wins */
+.cb-content {
+	color-scheme: light;
+}
+
+.cb-scheme-auto .cb-content,
+.cb-content.cb-scheme-auto {
+	color-scheme: light dark;
+}
+
+[data-bs-theme="light"] .cb-content {
+	color-scheme: light;
+}
+
+[data-bs-theme="dark"] .cb-content {
+	color-scheme: dark;
+}
+
+/* The store's own choice of light or dark comes last, so it wins over the host */
+.cb-scheme-light .cb-content,
+.cb-content.cb-scheme-light {
+	color-scheme: light;
+}
+
+.cb-scheme-dark .cb-content,
+.cb-content.cb-scheme-dark {
+	color-scheme: dark;
+}
+
+/* Bootstrap's own components inside a storefront view take their colours from the tokens. */
+.cb-content {
+	--bs-body-color: var(--cb-text);
+	--bs-body-bg: var(--cb-surface);
+	--bs-emphasis-color: var(--cb-text);
+	--bs-secondary-color: var(--cb-text-muted);
+	--bs-tertiary-bg: var(--cb-ground);
+	--bs-border-color: var(--cb-border);
+	--bs-border-color-translucent: var(--cb-border);
+	--bs-link-color: var(--cb-text);
+	--bs-link-hover-color: var(--cb-primary);
+	/* Bootstrap draws a link from the -rgb pair (rgba(var(--bs-link-color-rgb), ...)), which cannot be worked out of
+	 * a light-dark() colour: the two are kept as triples of their own, per scheme, below. A store that changes
+	 * --cb-text or --cb-primary in custom.css sets --cb-text-rgb or --cb-primary-rgb along. */
+	--bs-link-color-rgb: var(--cb-text-rgb);
+	--bs-link-hover-color-rgb: var(--cb-primary-rgb);
+	--bs-form-invalid-color: var(--cb-danger);
+	--bs-form-invalid-border-color: var(--cb-danger);
+}
+
+/* --cb-text and --cb-primary as r, g, b - light, then dark wherever the scheme is dark */
+:where(.cb-content) {
+	--cb-text-rgb: 18, 22, 28;
+	--cb-primary-rgb: 14, 90, 94;
+}
+
+@media (prefers-color-scheme: dark) {
+	:where(.cb-scheme-auto .cb-content, .cb-content.cb-scheme-auto) {
+		--cb-text-rgb: 232, 235, 240;
+		--cb-primary-rgb: 111, 199, 203;
+	}
+}
+
+:where([data-bs-theme="light"] .cb-content) {
+	--cb-text-rgb: 18, 22, 28;
+	--cb-primary-rgb: 14, 90, 94;
+}
+
+:where([data-bs-theme="dark"] .cb-content) {
+	--cb-text-rgb: 232, 235, 240;
+	--cb-primary-rgb: 111, 199, 203;
+}
+
+:where(.cb-scheme-light .cb-content, .cb-content.cb-scheme-light) {
+	--cb-text-rgb: 18, 22, 28;
+	--cb-primary-rgb: 14, 90, 94;
+}
+
+:where(.cb-scheme-dark .cb-content, .cb-content.cb-scheme-dark) {
+	--cb-text-rgb: 232, 235, 240;
+	--cb-primary-rgb: 111, 199, 203;
+}
+
+/* A Bootstrap select's arrow is a picture, so it cannot read a token: one grey that stands out from the
+ * light and the dark surface alike (3:1 and more), whoever decides the scheme. */
+.cb-content .form-select {
+	--bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%237d878d' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+/* Popovers (an answer's or a question's description). Bootstrap declares its variables on
+ * .popover itself, so they are set there, one class deeper - under both names in use: --bs-popover-*
+ * (the component's Bootstrap) and --popover-* (Joomla 5's, whose template.css styles every .popover
+ * on the page). The arrow is drawn from the same variables, so it follows. */
+.cb-content .popover {
+	--bs-popover-bg: var(--cb-surface);
+	--bs-popover-body-color: var(--cb-text);
+	--bs-popover-border-width: var(--cb-line-width);
+	--bs-popover-border-color: var(--cb-text);
+	--bs-popover-arrow-border: var(--cb-text);
+	--bs-popover-border-radius: var(--cb-radius-popover);
+	--bs-popover-inner-border-radius: calc(var(--cb-radius-popover) - var(--cb-line-width));
+	--bs-popover-font-size: var(--cb-text-sm);
+	--bs-popover-body-padding-x: var(--cb-gap-lg);
+	--bs-popover-body-padding-y: var(--cb-gap-md);
+	--bs-popover-box-shadow: none;
+	--popover-bg: var(--cb-surface);
+	--popover-body-color: var(--cb-text);
+	--popover-border-width: var(--cb-line-width);
+	--popover-border-color: var(--cb-text);
+	--popover-arrow-border: var(--cb-text);
+	--popover-border-radius: var(--cb-radius-popover);
+	--popover-inner-border-radius: calc(var(--cb-radius-popover) - var(--cb-line-width));
+	--popover-font-size: var(--cb-text-sm);
+	--popover-body-padding-x: var(--cb-gap-lg);
+	--popover-body-padding-y: var(--cb-gap-md);
+	--popover-box-shadow: none;
+	font-family: var(--cb-font-text);
+}
+
+/* ---- Type ------------------------------------------------------------------------------- */
+
+.cb-content .cb-title {
+	margin: 0;
+	font-family: var(--cb-font-display);
+	font-weight: 600;
+	font-size: var(--cb-title-sm);
+	line-height: 1.2;
+	color: var(--cb-text);
+}
+
+.cb-content .cb-eyebrow {
+	margin: 0;
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-hint {
+	margin: 0;
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-error-text {
+	margin: 0;
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+	line-height: 1.4;
+	min-height: 1.4em;
+	color: var(--cb-danger);
+}
+
+/* ---- Icons ------------------------------------------------------------------------------ */
+
+.cb-content .cb-icon {
+	flex: none;
+	width: var(--cb-icon);
+	height: var(--cb-icon);
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* ---- Buttons ---------------------------------------------------------------------------- */
+
+.cb-content .cb-btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--cb-gap-sm);
+	min-height: var(--cb-button-height);
+	margin: 0;
+	padding: 0 var(--cb-gap-xl);
+	border: var(--cb-line-width) solid transparent;
+	border-radius: var(--cb-radius-control);
+	background: transparent;
+	color: var(--cb-text);
+	font: 600 var(--cb-text-base)/1.2 var(--cb-font-text);
+	text-align: center;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.cb-content .cb-btn:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-btn-lg {
+	min-height: var(--cb-control-height);
+}
+
+.cb-content .cb-btn-primary {
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+}
+
+.cb-content .cb-btn-primary:hover {
+	background: color-mix(in srgb, var(--cb-primary) 85%, var(--cb-text));
+	color: var(--cb-text-inverse);
+}
+
+.cb-content .cb-btn-outline {
+	border-color: var(--cb-text);
+}
+
+/* A tint of the ink, not the ground colour: the same fill on paper (the price bar) and on the
+ * ground (Back under the questions) */
+.cb-content .cb-btn-outline:hover,
+.cb-content .cb-btn-ghost:hover {
+	background: color-mix(in srgb, var(--cb-text) 7%, transparent);
+	color: var(--cb-text);
+}
+
+.cb-content .cb-btn-ghost {
+	padding: 0 var(--cb-gap-lg);
+}
+
+/* Compact: in a list row, a card's head, under a list (the target a finger needs stays) */
+.cb-content .cb-btn-sm {
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-lg);
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .cb-btn-sm.is-busy::before {
+	left: calc(var(--cb-gap-lg) / 2 - var(--cb-spinner) / 2);
+}
+
+/* Takes something away for good, or says no: Remove, Decline, Close as lost */
+.cb-content .cb-btn-danger {
+	border-color: var(--cb-danger);
+	color: var(--cb-danger);
+}
+
+.cb-content .cb-btn-danger:hover {
+	background: color-mix(in srgb, var(--cb-danger) 10%, transparent);
+	color: var(--cb-danger);
+}
+
+/* A button that is a form of its own (a POST with the form token: "Buy", a cart line's Copy and Remove) lays
+ * out as the button alone. */
+.cb-content .cb-buy-form,
+.cb-content .cb-line-action-form {
+	display: contents;
+}
+
+.cb-content .cb-btn:disabled,
+.cb-content .cb-btn[aria-disabled="true"] {
+	opacity: .45;
+	cursor: not-allowed;
+}
+
+/* Busy: the button says what it is doing and cannot be pressed twice. The server renders both
+ * labels (.cb-btn-label-idle / -busy), so nothing needs translating in JavaScript; a button with
+ * one label only keeps it and gets the spinner in front. */
+.cb-content .cb-btn.is-busy {
+	opacity: .7;
+	pointer-events: none;
+}
+
+/* Never changes the button's size: the spinner sits in the left padding, and the two labels share
+ * one grid cell, so the button is as wide as the longer one in both states. */
+.cb-content .cb-btn.is-busy::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: calc(var(--cb-gap-xl) / 2 - var(--cb-spinner) / 2);
+	width: var(--cb-spinner);
+	height: var(--cb-spinner);
+	margin-top: calc(var(--cb-spinner) / -2);
+	border: var(--cb-line-width) solid currentColor;
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: cb-spin .8s linear infinite;
+}
+
+.cb-content .cb-btn:has(> .cb-btn-label-busy) {
+	display: inline-grid;
+	grid-auto-flow: column;
+	place-items: center;
+}
+
+/* Not tied to .cb-btn: a custom template places the finish buttons in classes of its own */
+.cb-content .cb-btn-label-idle,
+.cb-content .cb-btn-label-busy {
+	grid-area: 1 / 1;
+}
+
+.cb-content .cb-btn-label-busy::before {
+	content: attr(data-label);
+}
+
+.cb-content .cb-btn-label-busy,
+.cb-content .is-busy > .cb-btn-label-idle {
+	visibility: hidden;
+}
+
+.cb-content .is-busy > .cb-btn-label-busy {
+	visibility: visible;
+}
+
+/* A full-width button (cb-btn-block): the spinner goes beside its label, not into the far left
+ * padding. It is always there, unseen while idle, so the label never moves when it turns busy. */
+.cb-content .cb-btn-block {
+	width: 100%;
+}
+
+/* (A full-width button with one label only keeps the spinner in its left padding.) */
+.cb-content .cb-btn-block.is-busy:has(> .cb-btn-label-busy)::before {
+	content: none;
+}
+
+.cb-content .cb-btn-block > .cb-btn-label-busy {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .cb-btn-block > .cb-btn-label-busy::after {
+	content: "";
+	order: -1;
+	width: var(--cb-spinner);
+	height: var(--cb-spinner);
+	border: var(--cb-line-width) solid currentColor;
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: cb-spin .8s linear infinite;
+}
+
+@keyframes cb-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .cb-btn.is-busy::before,
+	.cb-content .cb-btn-block > .cb-btn-label-busy::after {
+		animation-duration: 2.4s;
+	}
+}
+
+/* A 44px icon-only button (information, remove, previous/next month) */
+.cb-content .cb-icon-btn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--cb-target);
+	height: var(--cb-target);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: var(--cb-text-muted);
+	cursor: pointer;
+}
+
+.cb-content .cb-icon-btn:hover {
+	color: var(--cb-text);
+	background: var(--cb-ground);
+}
+
+.cb-content .cb-icon-btn:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: -3px;
+}
+
+/* ---- Fields ------------------------------------------------------------------------------ */
+
+.cb-content .cb-label {
+	display: block;
+	margin: 0;
+	font-size: var(--cb-text-md);
+	font-weight: 500;
+	color: var(--cb-text);
+}
+
+@media (pointer: coarse) {
+	:where(.cb-content) {
+		--cb-field-text: max(16px, var(--cb-field-font-size));
+	}
+
+	/* Every field of the component's pages that no rule of its own sizes (no specificity: a rule that sizes a field,
+	 * larger ones included, wins; those that size fields read the token) */
+	:where(.cb-content) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="submit"], [type="button"], [type="reset"], [type="file"], [type="color"], [type="image"], [type="hidden"]), select, textarea) {
+		font-size: var(--cb-field-text);
+	}
+}
+
+.cb-content .cb-field {
+	display: block;
+	width: 100%;
+	min-height: var(--cb-control-height);
+	margin: 0;
+	padding: 0 var(--cb-gap-lg);
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font: 400 var(--cb-field-text)/1.4 var(--cb-font-text);
+	box-shadow: none;
+}
+
+/* A short select keeps the browser's own arrow (it follows the colour scheme) */
+.cb-content select.cb-field {
+	padding-right: var(--cb-gap-sm);
+	cursor: pointer;
+}
+
+/* "optional" after a label */
+.cb-content .cb-optional {
+	font-weight: 400;
+	color: var(--cb-text-muted);
+}
+
+.cb-content textarea.cb-field {
+	padding: var(--cb-gap-md) var(--cb-gap-lg);
+	resize: vertical;
+}
+
+.cb-content .cb-field:hover {
+	border-color: var(--cb-text-muted);
+}
+
+.cb-content .cb-field:focus {
+	border-color: var(--cb-text);
+	outline: none;
+}
+
+.cb-content .cb-field:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-field:disabled {
+	border-style: dashed;
+	border-color: var(--cb-border);
+	color: var(--cb-text-muted);
+	cursor: not-allowed;
+}
+
+.cb-content .cb-field[aria-invalid="true"],
+.cb-content .has-error .cb-field:not(.ts-wrapper) {
+	border-color: var(--cb-danger);
+	box-shadow: inset 0 0 0 1px var(--cb-danger);
+}
+
+.cb-content .cb-field-mono {
+	font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+.cb-content .cb-field-number {
+	width: calc(5.5 * var(--cbx-rem, 1rem));
+	text-align: right;
+}
+
+/* A long select made searchable (Tom Select, configbox/tomselect): its wrapper takes the select's classes, so
+ * the field's look moves from the wrapper to the control, and the list opens as an overlay in the tokens. */
+.cb-content .ts-wrapper.cb-field {
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.cb-content .ts-wrapper.cb-field .ts-control {
+	display: flex;
+	align-items: center;
+	min-height: var(--cb-control-height);
+	padding: 0 calc(2.5 * var(--cbx-rem, 1rem)) 0 var(--cb-gap-lg);
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background-color: var(--cb-surface);
+	color: var(--cb-text);
+	font: 400 var(--cb-field-text)/1.4 var(--cb-font-text);
+	box-shadow: none;
+}
+
+/* Its caret is the storefront's chevron, the one a plain select has (.cb-select): the one that comes with Tom
+ * Select is a dark picture, unseen on dark paper */
+.cb-content .ts-wrapper.cb-field.single .ts-control {
+	background-image: none;
+}
+
+.cb-content .ts-wrapper.cb-field.single {
+	position: relative;
+}
+
+.cb-content .ts-wrapper.cb-field.single::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: var(--cb-gap-lg);
+	z-index: 2;
+	width: var(--cb-icon);
+	height: var(--cb-icon);
+	background: currentColor;
+	-webkit-mask: var(--cb-select-chevron) center / contain no-repeat;
+	mask: var(--cb-select-chevron) center / contain no-repeat;
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+.cb-content .ts-wrapper.cb-field.focus .ts-control {
+	border-color: var(--cb-text);
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+	box-shadow: none;
+}
+
+.cb-content .is-invalid .ts-wrapper.cb-field .ts-control {
+	border-color: var(--cb-danger);
+	box-shadow: inset 0 0 0 1px var(--cb-danger);
+}
+
+.cb-content :is(.ts-wrapper.cb-field .ts-dropdown, .modal > .ts-dropdown) {
+	margin-top: var(--cb-gap-2xs);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	box-shadow: none;
+	overflow: hidden;
+}
+
+/* Tall enough for a short list in full; Tom Select's 200px cut one off between two entries, unnoticed */
+.cb-content :is(.ts-wrapper, .modal) > .ts-dropdown .ts-dropdown-content {
+	max-height: calc(20 * var(--cbx-rem, 1rem));
+}
+
+.cb-content :is(.ts-wrapper.cb-field .ts-dropdown, .modal > .ts-dropdown) .option {
+	padding: var(--cb-gap-xs) var(--cb-gap-lg);
+}
+
+.cb-content :is(.ts-wrapper.cb-field .ts-dropdown, .modal > .ts-dropdown) .active {
+	background: var(--cb-ground);
+	color: var(--cb-text);
+}
+
+/* A search field, on its own or at the top of a list: a magnifier in a grey that reads on light and dark paper */
+.cb-content {
+	--cb-search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23808b94' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.6 10.6 14 14' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.cb-content .cb-field-search {
+	padding-left: calc(2.5 * var(--cbx-rem, 1rem));
+	background: var(--cb-surface) var(--cb-search-icon) no-repeat left calc(0.85 * var(--cbx-rem, 1rem)) center / 14px 14px;
+}
+
+.cb-content :is(.ts-wrapper.cb-field .ts-dropdown, .modal > .ts-dropdown) .dropdown-input {
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-lg) 0 calc(2.25 * var(--cbx-rem, 1rem));
+	border: 0;
+	border-bottom: 1px solid var(--cb-border);
+	background: var(--cb-surface) var(--cb-search-icon) no-repeat left calc(0.7 * var(--cbx-rem, 1rem)) center / 14px 14px;
+	color: var(--cb-text);
+	box-shadow: none;
+}
+
+/* The field around it shows the focus already */
+.cb-content :is(.ts-wrapper.cb-field .ts-dropdown, .modal > .ts-dropdown) .dropdown-input:focus {
+	outline: none;
+}
+
+/* A list over a dialog (configbox/tomselect, data-over-dialog) is placed by the script and gets the room there is
+ * on the screen. Below its field, or above it: the search field is next to the field then, at the bottom. */
+.cb-content .modal > .ts-dropdown {
+	position: fixed;
+	z-index: 10;
+	margin: 0;
+	font: 400 var(--cb-text-md)/1.4 var(--cb-font-text);
+}
+
+.cb-content .modal > .ts-dropdown .ts-dropdown-content {
+	max-height: min(calc(20 * var(--cbx-rem, 1rem)), var(--cb-list-room, 100vh));
+}
+
+.cb-content .modal > .ts-dropdown.is-above {
+	display: flex !important;
+	flex-direction: column;
+}
+
+.cb-content .modal > .ts-dropdown.is-above .dropdown-input-wrap {
+	order: 1;
+}
+
+.cb-content .modal > .ts-dropdown.is-above .dropdown-input {
+	border-top: 1px solid var(--cb-border);
+	border-bottom: 0;
+}
+
+/* What was typed, in the entries found. Tom Select's own is a yellow ground, unreadable in dark. */
+.cb-content .ts-dropdown .highlight {
+	background: none;
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+/* The second line of an entry (data-detail), a sentence in the list, and the choices that stay below it while
+ * somebody searches (data-keep) */
+.cb-content .ts-dropdown .ts-dropdown-detail {
+	display: block;
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+	overflow-wrap: anywhere;
+}
+
+.cb-content .ts-dropdown .ts-dropdown-note {
+	padding: var(--cb-gap-sm) var(--cb-gap-lg);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .ts-dropdown .ts-dropdown-kept {
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-content .ts-dropdown .ts-dropdown-kept .option {
+	display: flex;
+	align-items: center;
+	min-height: var(--cb-target);
+	font-weight: 500;
+}
+
+.cb-content .ts-dropdown .ts-dropdown-kept .highlight {
+	font-weight: inherit;
+}
+
+/* A field with its label above and its message under it (configbox/fielderrors). The message's line is there while it
+ * is empty, so nothing moves when it shows. */
+.cb-content .cb-form-field {
+	display: flex;
+	flex-direction: column;
+	gap: calc(0.375 * var(--cbx-rem, 1rem));
+	min-width: 0;
+}
+
+.cb-content .cb-form-field.is-invalid .cb-label {
+	color: var(--cb-danger);
+}
+
+/* The star of a field that has to be filled in. Screen readers are told by the field (required). */
+.cb-content .cb-form-field:has(> [required], > .cb-select [required], > .cb-rating-row [required]) > .cb-label::after {
+	content: "*" / "";
+	padding-left: .2em;
+	color: var(--cb-text-muted);
+}
+
+/* Field plus what belongs right beside it: a unit, a button, a swatch */
+.cb-content .cb-field-row {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .cb-field-row > .cb-field {
+	flex: 1;
+	min-width: 0;
+}
+
+.cb-content .cb-field-row > .cb-field-number {
+	flex: none;
+}
+
+.cb-content .cb-field-unit {
+	flex: none;
+	font-size: var(--cb-text-md);
+	color: var(--cb-text);
+}
+
+/* A square control the height of a field: calendar button, eyedropper, stepper buttons */
+.cb-content .cb-field-btn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--cb-control-height);
+	height: var(--cb-control-height);
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font: 500 var(--cb-title-sm)/1 var(--cb-font-text);
+	cursor: pointer;
+}
+
+.cb-content .cb-field-btn:hover {
+	border-color: var(--cb-text-muted);
+}
+
+.cb-content .cb-field-btn:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-field-btn:disabled {
+	border-style: dashed;
+	border-color: var(--cb-border);
+	color: var(--cb-text-muted);
+	cursor: not-allowed;
+}
+
+.cb-content .cb-field-btn[aria-expanded="true"] {
+	border-color: var(--cb-text);
+}
+
+/* A native select in the field's look: the browser's own arrow gives way to the storefront's
+ * chevron (an icon after the select, see ConfigboxStorefrontIconHelper), which lets clicks through. */
+.cb-content .cb-select {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+}
+
+.cb-content .cb-select > select.cb-field {
+	padding-right: calc(var(--cb-gap-lg) + var(--cb-icon) + var(--cb-gap-xs));
+	appearance: none;
+	cursor: pointer;
+}
+
+.cb-content .cb-select > .cb-icon {
+	position: absolute;
+	right: var(--cb-gap-lg);
+	pointer-events: none;
+}
+
+/* Quantity: − field + */
+.cb-content .cb-stepper {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .cb-stepper > .cb-field {
+	flex: none;
+	width: calc(5.5 * var(--cbx-rem, 1rem));
+	text-align: center;
+}
+
+/* ---- Tiles: a choice that is a box (answers, checkbox, list rows) -------------------------- *
+ * The real input stays in the tile (keyboard, form semantics, the configurator's change events);
+ * the tile shows its state: 2px accent border and a check when selected, a dashed border and muted
+ * text when it cannot be chosen. */
+
+.cb-content .cb-tile {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-md);
+	min-height: var(--cb-control-height);
+	margin: 0;
+	padding: var(--cb-gap-sm) var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font-size: var(--cb-text-md);
+	font-weight: 500;
+	line-height: 1.35;
+	text-align: left;
+	cursor: pointer;
+}
+
+.cb-content .cb-tile:hover {
+	border-color: var(--cb-text-muted);
+}
+
+.cb-content .cb-tile:has(input:checked) {
+	border-color: var(--cb-primary);
+}
+
+.cb-content .cb-tile:has(input:focus-visible) {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-tile:has(input:disabled) {
+	border-style: dashed;
+	border-color: var(--cb-border);
+	background: var(--cb-tile-disabled-surface);
+	color: var(--cb-text-muted);
+	cursor: not-allowed;
+}
+
+/* The parts, not the tile: the line that says why stays fully readable */
+.cb-content .cb-tile:has(input:disabled) :is(.answer-title, .cb-tile-aside, .cb-tile-box) {
+	opacity: var(--cb-tile-disabled-opacity);
+}
+
+/* Still chosen while it cannot be (a selection the store keeps): the border says so */
+.cb-content .cb-tile:has(input:disabled:checked) {
+	border-color: var(--cb-primary);
+}
+
+/* The input of a tile that shows its state itself: out of sight, still focusable and announced */
+.cb-content .cb-tile-input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	opacity: 0;
+}
+
+/* A visible box (checkbox tiles) */
+.cb-content .cb-tile-box {
+	flex: none;
+	width: calc(var(--cb-icon) + 2px);
+	height: calc(var(--cb-icon) + 2px);
+	margin: 0;
+	accent-color: var(--cb-primary);
+	cursor: inherit;
+}
+
+.cb-content .cb-tile-text {
+	display: flex;
+	flex: 1;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--cb-gap-2xs) var(--cb-gap-md);
+	min-width: 0;
+}
+
+.cb-content .cb-tile-aside {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+	font-weight: 400;
+	color: var(--cb-text-muted);
+	white-space: nowrap;
+	text-align: right;
+}
+
+/* Always in the tile, visible only when the answer is chosen: choosing never changes the tile's
+ * size or how its title wraps. */
+.cb-content .cb-tile-check {
+	display: block;
+	flex: none;
+	width: var(--cb-icon);
+	height: var(--cb-icon);
+	visibility: hidden;
+}
+
+.cb-content .cb-tile:has(input:checked) .cb-tile-check {
+	visibility: visible;
+}
+
+.cb-content .cb-tile-check circle {
+	fill: var(--cb-primary);
+}
+
+.cb-content .cb-tile-check path {
+	fill: none;
+	stroke: var(--cb-text-inverse);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* A tile with a picture on top (image answers, colour swatches) */
+.cb-content .cb-tile-stacked {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--cb-gap-xs);
+	padding: var(--cb-gap-xs) var(--cb-gap-xs) var(--cb-gap-sm);
+}
+
+.cb-content .cb-tile-stacked .cb-tile-text {
+	flex-direction: column;
+	gap: 0;
+	padding: 0 var(--cb-gap-2xs);
+}
+
+.cb-content .cb-tile-stacked .cb-tile-aside {
+	text-align: left;
+}
+
+/* The check mark over the picture's top-left corner (an (i) takes the top-right one), so the
+ * title has the tile's whole width */
+.cb-content .cb-tile-stacked .cb-tile-check {
+	position: absolute;
+	top: calc(var(--cb-gap-xs) + var(--cb-gap-2xs) + (var(--cb-corner-btn) - var(--cb-icon)) / 2);
+	left: calc(var(--cb-gap-xs) + var(--cb-gap-2xs) + (var(--cb-corner-btn) - var(--cb-icon)) / 2);
+	border-radius: 50%;
+	box-shadow: 0 0 0 var(--cb-line-width) var(--cb-surface);
+}
+
+.cb-content .cb-tile-picture {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	border-radius: var(--cb-radius-inner);
+	background: var(--cb-ground);
+}
+
+.cb-content .cb-tile-picture img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.cb-content .cb-tile:has(input:disabled) .cb-tile-picture {
+	opacity: var(--cb-tile-disabled-picture-opacity);
+	filter: var(--cb-tile-disabled-picture-filter);
+}
+
+/* ---- Chips ------------------------------------------------------------------------------- */
+
+.cb-content .cb-chip {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: calc(4.5 * var(--cbx-rem, 1rem));
+	min-height: var(--cb-target);
+	margin: 0;
+	padding: 0 var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-pill);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font: 500 var(--cb-text-md)/1.2 var(--cb-font-text);
+	cursor: pointer;
+}
+
+.cb-content .cb-chip:hover {
+	border-color: var(--cb-text-muted);
+	color: var(--cb-text);
+}
+
+/* A chip that is a link (a filter): no underline, and aria-current marks the chosen one */
+.cb-content a.cb-chip {
+	text-decoration: none;
+}
+
+.cb-content .cb-chip:has(input:checked),
+.cb-content .cb-chip[aria-pressed="true"],
+.cb-content .cb-chip[aria-current="true"] {
+	border-color: var(--cb-primary);
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+}
+
+.cb-content .cb-chip:has(input:focus-visible),
+.cb-content .cb-chip:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-chip:has(input:disabled) {
+	border-style: dashed;
+	color: var(--cb-text-muted);
+	cursor: not-allowed;
+}
+
+.cb-content .cb-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-xs);
+}
+
+/* ---- Swatches: a colour to pick ------------------------------------------------------------ */
+
+.cb-content .cb-swatch {
+	display: block;
+	width: 100%;
+	height: var(--cb-target);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--cb-radius-inner);
+	outline: 1px solid var(--cb-border);
+	outline-offset: 2px;
+	cursor: pointer;
+}
+
+/* Pointed at: the chosen one's 2px ring in the tiles' hover colour (an outline: nothing moves) */
+.cb-content .cb-swatch:hover {
+	outline: var(--cb-line-width) solid var(--cb-text-muted);
+}
+
+.cb-content .cb-swatch[aria-pressed="true"] {
+	outline: var(--cb-line-width) solid var(--cb-primary);
+}
+
+.cb-content .cb-swatch:focus-visible {
+	outline: var(--cb-focus-ring);
+}
+
+.cb-content .cb-swatch-preview {
+	flex: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	cursor: pointer;
+	width: var(--cb-control-height);
+	height: var(--cb-control-height);
+	border-radius: var(--cb-radius-control);
+	box-shadow: inset 0 0 0 1px var(--cb-border);
+}
+
+.cb-content .cb-swatch-preview:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+/* ---- Panels ------------------------------------------------------------------------------ */
+
+.cb-content .cb-card {
+	padding: calc(1.75 * var(--cbx-rem, 1rem)) var(--cb-gap-2xl);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+}
+
+/* A note on the ground colour: prices on request, availability */
+.cb-content .cb-notice {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	margin: 0;
+	padding: var(--cb-gap-lg) var(--cb-gap-xl);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .cb-notice strong {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+/* Something went wrong, or needs the reader's attention before they go on */
+.cb-content .cb-notice-danger {
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-danger);
+	color: var(--cb-danger);
+}
+
+.cb-content .cb-notice[hidden] {
+	display: none;
+}
+
+/* ---- Summary tables: label, value, price -------------------------------------------------- */
+
+.cb-content .cb-summary-table {
+	width: 100%;
+	margin: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .cb-summary-table th,
+.cb-content .cb-summary-table td {
+	padding: calc(0.4375 * var(--cbx-rem, 1rem)) 0;
+	border: 0;
+	background: none;
+	font-weight: 400;
+	text-align: left;
+	vertical-align: top;
+}
+
+.cb-content .cb-summary-table th {
+	padding-right: var(--cb-gap-lg);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-summary-table .cb-summary-price {
+	width: 1%; /* as wide as its figure: the labels get the rest instead of wrapping word by word on a phone */
+	padding-left: var(--cb-gap-lg);
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .cb-summary-table tfoot th,
+.cb-content .cb-summary-table tfoot td {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+/* ---- A product's price (ConfigboxStorefrontCatalogHelper::getPriceHtml) ------------------- *
+ * The figure in the text's weight, "from" and the note ("net") quieter beside it, the was price
+ * struck through before it, a recurring price on a line of its own. Tabular figures: prices never
+ * change width while they change value. */
+
+.cb-content .cb-price {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 var(--cb-gap-xs);
+	margin: 0;
+	color: var(--cb-text);
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .cb-price-main {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .cb-price-figure {
+	color: var(--cb-text);
+	font-size: var(--cb-text-base);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.cb-content .cb-price-text {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+.cb-content .cb-price-was,
+.cb-content .cb-price-note {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+	white-space: nowrap;
+}
+
+.cb-content .cb-price-recurring {
+	flex-basis: 100%;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .cb-price-recurring .cb-price-figure {
+	font-size: inherit;
+}
+
+/* Large: the featured product, the product page */
+.cb-content .cb-price-lg .cb-price-figure {
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-md);
+}
+
+.cb-content .cb-price-xl .cb-price-figure {
+	font-family: var(--cb-font-display);
+	font-size: calc(2.125 * var(--cbx-rem, 1rem));
+	line-height: 1.15;
+}
+
+/* ---- Stars: a rating (ConfigboxRatingsHelper) ---------------------------------------------- *
+ * Every star is an outline; the filled part lies over it, as wide as the rating says. --cb-rating is their
+ * colour: the accent, unless a store sets its own. */
+
+:where(.cb-content) {
+	--cb-rating: var(--cb-primary);
+}
+
+.cb-content .cb-stars {
+	display: inline-flex;
+	flex: none;
+	gap: 3px;
+	color: var(--cb-rating);
+}
+
+.cb-content .cb-star {
+	display: block;
+	flex: none;
+	width: var(--cb-icon);
+	height: var(--cb-icon);
+}
+
+.cb-content .cb-star path {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linejoin: round;
+}
+
+.cb-content .cb-star .cb-star-fill {
+	fill: currentColor;
+}
+
+/* Stars, average and the link to the reviews in one line */
+.cb-content .cb-rating-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--cb-gap-sm);
+	font-size: var(--cb-text-base);
+}
+
+.cb-content .cb-rating-average {
+	font-weight: 600;
+}
+
+.cb-content .cb-rating-link {
+	font-weight: 500;
+	color: var(--cb-text);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.cb-content .cb-rating-link:hover {
+	color: var(--cb-primary);
+}
+
+.cb-content .cb-rating-link:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+/* ---- Numbered steps ---------------------------------------------------------------------- */
+
+/* Up to four steps: one row of equal steps, a long name takes a second line but never splits a
+ * word bare - a step is wide enough for a usual word, a longer one is hyphenated in the page's
+ * language, and a row that does not fit scrolls sideways. More than four: one row of steps as wide
+ * as their names that scrolls sideways. A row that scrolls has its far edge faded while there is
+ * more to see (where the browser has scroll-driven animations; elsewhere the scroll bar says it). */
+.cb-content .cb-steps {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(calc(7.5 * var(--cbx-rem, 1rem)), 1fr);
+	gap: var(--cb-gap-xs);
+	/* Room for the focus ring inside the scroller, which clips what sticks out */
+	margin: calc(-1 * var(--cb-gap-xs));
+	padding: var(--cb-gap-xs);
+	list-style: none;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: thin;
+}
+
+.cb-content .cb-steps > li {
+	margin: 0;
+	padding: 0;
+}
+
+/* Four in a row leave a name little room beside its number: the number goes above it */
+.cb-content .cb-steps:has(> li:nth-child(4)):not(:has(> li:nth-child(5))) .cb-step {
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: flex-start;
+	gap: var(--cb-gap-2xs);
+}
+
+.cb-content .cb-step-title {
+	overflow-wrap: normal;
+	hyphens: auto;
+}
+
+.cb-content .cb-steps:has(> li:nth-child(5)) {
+	grid-auto-columns: max-content;
+}
+
+@supports (animation-timeline: scroll()) {
+	.cb-content .cb-steps {
+		animation: cb-steps-edge linear both;
+		animation-timeline: scroll(self inline);
+	}
+}
+
+@keyframes cb-steps-edge {
+	from {
+		mask-image: linear-gradient(to right, #000 calc(100% - var(--cb-gap-3xl)), transparent);
+	}
+	99% {
+		mask-image: linear-gradient(to right, #000 calc(100% - var(--cb-gap-3xl)), transparent);
+	}
+	to {
+		mask-image: none;
+	}
+}
+
+.cb-content .cb-step {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-sm);
+	min-height: var(--cb-target);
+	height: 100%;
+	padding: var(--cb-gap-sm) var(--cb-gap-md);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font-size: var(--cb-text-md);
+	font-weight: 500;
+	line-height: 1.3;
+	text-decoration: none;
+}
+
+.cb-content .cb-step:hover {
+	color: var(--cb-text);
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-border);
+}
+
+.cb-content .cb-step:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-step[aria-current="step"] {
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+	font-weight: 600;
+	box-shadow: none;
+}
+
+.cb-content .cb-step-number {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: calc(var(--cb-icon) + 4px);
+	height: calc(var(--cb-icon) + 4px);
+	border-radius: 50%;
+	background: var(--cb-border);
+	color: var(--cb-text);
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
+}
+
+.cb-content .cb-step[aria-current="step"] .cb-step-number {
+	background: var(--cb-surface);
+	color: var(--cb-primary);
+}
+
+/* The same steps in a phone's width: "Step 1 of 4" and a segmented bar */
+.cb-content .cb-progress {
+	display: flex;
+	gap: calc(0.375 * var(--cbx-rem, 1rem));
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .cb-progress > li {
+	flex: 1;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--cb-border);
+}
+
+.cb-content .cb-progress > .is-done {
+	background: var(--cb-primary);
+}
+
+/* ---- Radio buttons and check boxes -------------------------------------------------------- *
+ * One look for all of them - in rows, in forms, in dialogs: a border in the muted ink, which stands out from
+ * paper in light and dark, and the chosen one filled in the accent with a dot or a check mark in it. Drawn
+ * here, not by the browser or Bootstrap: their border is all but gone on dark paper. Type by attribute: a host
+ * theme that lists types (WordPress' Ollie) gives them its text fields' height, padding and border. The size
+ * and the place belong to the row or form around it. */
+
+.cb-content .form-check:not(.form-switch) > .form-check-input:is([type="radio"], [type="checkbox"]),
+.cb-content :is(.cb-option, .cb-check, .c2p-agent-level-choice) > input:is([type="radio"], [type="checkbox"]) {
+	appearance: none;
+	display: inline-grid;
+	flex: none;
+	place-content: center;
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: 0;
+	padding: 0;
+	border: var(--cb-line-width) solid var(--cb-text-muted);
+	background: var(--cb-surface);
+	color: var(--cb-text-inverse);
+	box-shadow: none;
+}
+
+.cb-content :is(.form-check, .cb-option, .cb-check, .c2p-agent-level-choice) > input[type="radio"] {
+	border-radius: 50%;
+}
+
+.cb-content :is(.form-check, .cb-option, .cb-check, .c2p-agent-level-choice) > input[type="checkbox"] {
+	border-radius: 4px;
+}
+
+.cb-content .form-check:not(.form-switch) > .form-check-input:is([type="radio"], [type="checkbox"]):checked,
+.cb-content :is(.cb-option, .cb-check, .c2p-agent-level-choice) > input:is([type="radio"], [type="checkbox"]):checked {
+	border-color: var(--cb-primary);
+	background: var(--cb-primary);
+}
+
+.cb-content :is(.form-check:not(.form-switch), .cb-option, .cb-check, .c2p-agent-level-choice) > input:checked::before {
+	content: "";
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.cb-content :is(.form-check:not(.form-switch), .cb-option, .cb-check, .c2p-agent-level-choice) > input[type="checkbox"]:checked::before {
+	width: 11px;
+	height: 11px;
+	border-radius: 0;
+	clip-path: polygon(14% 44%, 0 62%, 40% 96%, 100% 22%, 83% 8%, 38% 64%);
+}
+
+.cb-content :is(.form-check:not(.form-switch), .cb-option, .cb-check, .c2p-agent-level-choice) > input:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content :is(.form-check:not(.form-switch), .cb-option, .cb-check, .c2p-agent-level-choice) > input:disabled {
+	opacity: .5;
+	cursor: not-allowed;
+}
+
+/* Windows' high contrast drops backgrounds: the system draws its own there */
+@media (forced-colors: active) {
+	.cb-content :is(.form-check:not(.form-switch), .cb-option, .cb-check, .c2p-agent-level-choice) > input:is([type="radio"], [type="checkbox"]) {
+		appearance: auto;
+	}
+}
+
+/* ---- Options: a choice that is a row (delivery and payment methods, saved addresses) ------- *
+ * The radio stays visible at the row's start; the row shows the choice with its border. Title and
+ * hint stack, a price or fee sits at the end. */
+
+.cb-content .cb-options {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .cb-option {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-md);
+	min-height: calc(4 * var(--cbx-rem, 1rem));
+	margin: 0;
+	padding: var(--cb-gap-sm) var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font-size: var(--cb-text-md);
+	font-weight: 400;
+	cursor: pointer;
+}
+
+.cb-content .cb-option:hover {
+	border-color: var(--cb-text-muted);
+}
+
+.cb-content .cb-option:has(input:checked) {
+	border-color: var(--cb-primary);
+}
+
+.cb-content .cb-option:has(input:focus-visible) {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-option > input {
+	width: calc(var(--cb-icon) + 2px);
+	height: calc(var(--cb-icon) + 2px);
+	margin: 0;
+	cursor: inherit;
+}
+
+.cb-content .cb-option[hidden] {
+	display: none;
+}
+
+.cb-content .cb-option > input:focus-visible {
+	outline: none;
+}
+
+.cb-content .cb-option-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cb-content .cb-option-title {
+	font-weight: 500;
+}
+
+.cb-content .cb-option-hint {
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-option-aside {
+	flex: none;
+	color: var(--cb-text-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* A row being stored: the choice stays where it is, a spinner in the aside's place says it is saved */
+.cb-content .cb-option.is-busy {
+	pointer-events: none;
+}
+
+.cb-content .cb-option.is-busy .cb-option-aside {
+	position: relative;
+	color: transparent;
+}
+
+.cb-content .cb-option.is-busy .cb-option-aside::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 0;
+	width: var(--cb-spinner);
+	height: var(--cb-spinner);
+	margin-top: calc(var(--cb-spinner) / -2);
+	border: var(--cb-line-width) solid var(--cb-text-muted);
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: cb-spin .8s linear infinite;
+}
+
+/* ---- Check rows: a check box with its sentence (terms, "same as shipping") ------------------ */
+
+.cb-content .cb-check {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--cb-gap-md);
+	min-height: var(--cb-target);
+	margin: 0;
+	padding: var(--cb-gap-xs) 0;
+	color: var(--cb-text);
+	font-size: var(--cb-text-md);
+	font-weight: 400;
+	line-height: 1.4;
+	cursor: pointer;
+}
+
+.cb-content .cb-check > input {
+	width: calc(var(--cb-icon) + 2px);
+	height: calc(var(--cb-icon) + 2px);
+	margin: 0;
+	cursor: inherit;
+}
+
+/* ---- Text buttons and links: Change, Edit, Remove ---------------------------------------------- */
+
+.cb-content .cb-link {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+	min-height: var(--cb-target);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--cb-text);
+	font: 500 var(--cb-text-md)/1.2 var(--cb-font-text);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.cb-content .cb-link:hover {
+	color: var(--cb-primary);
+}
+
+.cb-content .cb-link:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-link-quiet {
+	color: var(--cb-text-muted);
+}
+
+/* ---- Badges: a status ------------------------------------------------------------------------ */
+
+.cb-content .cb-badge {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	padding: 0 var(--cb-gap-md);
+	border: var(--cb-line-width) solid var(--cb-text);
+	border-radius: var(--cb-radius-pill);
+	color: var(--cb-text);
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+/* A whole sentence ("orders below your limit") wraps on a phone instead of widening the page. */
+.cb-content .cb-badge.c2p-agent-level {
+	max-width: 100%;
+	white-space: normal;
+}
+
+.cb-content .cb-badge-strong {
+	border-color: var(--cb-primary);
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+}
+
+.cb-content .cb-badge-quiet {
+	border-color: var(--cb-border);
+	color: var(--cb-text-muted);
+}
+
+/* ---- Facts: label over value, in a row that wraps (order number, date, status ...) --------- */
+
+.cb-content .cb-facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(calc(11.25 * var(--cbx-rem, 1rem)), 100%), 1fr));
+	gap: var(--cb-gap-xl);
+	margin: 0;
+}
+
+.cb-content .cb-fact {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--cb-gap-2xs);
+	min-width: 0;
+	margin: 0;
+}
+
+.cb-content .cb-fact > dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* ---- Numbered sections (checkout): a card with a numbered heading ------------------------------ */
+
+.cb-content .cb-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xl);
+}
+
+.cb-content .cb-section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-md);
+	min-height: var(--cb-target);
+}
+
+.cb-content .cb-section-title {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-md);
+	margin: 0;
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-md);
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--cb-text);
+}
+
+.cb-content .cb-section-number {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-md);
+	font-weight: 600;
+}
+
+/* ---- Summary card: the figures of a cart or an order, with its actions --------------------- */
+
+.cb-content .cb-summary-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .cb-summary-table .cb-summary-total th,
+.cb-content .cb-summary-table .cb-summary-total td {
+	padding-top: var(--cb-gap-md);
+	border-top: 1px solid var(--cb-border);
+	color: var(--cb-text);
+	font-size: calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	vertical-align: baseline;
+}
+
+.cb-content .cb-summary-table .cb-summary-total .cb-summary-price {
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-lg);
+	line-height: 1.1;
+}
+
+/* Figures being priced again: they stay in place, dimmed, until the new ones arrive */
+.cb-content [aria-busy="true"] > .cb-summary-table,
+.cb-content .cb-summary-table[aria-busy="true"] {
+	opacity: .5;
+	transition: opacity .15s ease-in;
+}
+
+/* ---- Bottom bar: an amount and the way on, at the foot of the viewport ------------------------ *
+ * The configurator's price bar (configurator.css places it) and the cart's phone bar (cart.css). */
+
+.cb-content .cb-pricebar-inner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-md) var(--cb-gap-xl);
+	padding: var(--cb-gap-md) var(--cb-gap-2xl);
+}
+
+.cb-content .cb-pricebar-price {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--cb-gap-2xs) var(--cb-gap-md);
+	color: inherit;
+	text-decoration: none;
+}
+
+.cb-content .cb-pricebar-amount {
+	color: var(--cb-text); /* the brightest text in the bar, in both schemes (it does not inherit a host's colour) */
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-lg);
+	font-weight: 600;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+	transition: color .15s;
+}
+
+.cb-content .cb-pricebar-meta,
+.cb-content .cb-pricebar-busy {
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-pricebar-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-sm);
+}
+
+/* ---- Skeletons: the shape of what is loading --------------------------------------------------- */
+
+.cb-content .cb-skeleton {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .cb-skeleton > span {
+	display: block;
+	height: calc(9 * var(--cbx-rem, 1rem));
+	border-radius: var(--cb-radius-panel);
+	background-color: var(--cb-surface);
+	background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--cb-border) 60%, transparent) 50%, transparent 100%);
+	background-size: 200% 100%;
+	background-repeat: no-repeat;
+	animation: cb-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes cb-shimmer {
+	from {
+		background-position: 150% 0;
+	}
+	to {
+		background-position: -50% 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .cb-skeleton > span {
+		animation: none;
+	}
+}
+
+/* ---- Disclosure (general.css draws the toggle; here: its storefront row) ----------------- */
+
+.cb-content .cb-disclosure.cb-disclosure-row {
+	min-height: var(--cb-target);
+	padding: 0;
+	border-top: 1px solid var(--cb-border);
+	border-radius: 0;
+	font-weight: 600;
+	flex-wrap: nowrap;
+}
+
+.cb-content .cb-disclosure.cb-disclosure-row::before {
+	border-color: var(--cb-text);
+}
+
+.cb-content .cb-disclosure.cb-disclosure-row:hover {
+	background: none;
+	color: var(--cb-primary);
+}
+
+/* ---- Dialogs (Bootstrap 5 modals) -------------------------------------------------------- *
+ * Stated property by property, not through Bootstrap's --bs-modal-* variables: host templates
+ * (Joomla's Cassiopeia) restyle .modal-content and .modal-header with fixed values of their own.
+ * .cb-content .modal .x is 0,3,0, above general.css' .cb-content .modal-body as well. */
+
+.cb-content .modal .modal-content {
+	padding: 0;
+	border: 0;
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	box-shadow: none;
+}
+
+.cb-content .modal .modal-header {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--cb-gap-md);
+	padding: var(--cb-gap-xl) var(--cb-gap-xl) 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+
+.cb-content .modal .modal-title {
+	margin: 0;
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-md);
+	font-weight: 600;
+	line-height: 1.25;
+	color: var(--cb-text);
+}
+
+.cb-content .modal .modal-header .cb-icon-btn {
+	margin: calc(-1 * var(--cb-gap-sm)) calc(-1 * var(--cb-gap-sm)) 0 auto;
+}
+
+.cb-content .modal .modal-body {
+	padding: var(--cb-gap-md) var(--cb-gap-xl) var(--cb-gap-xl);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .modal .modal-body > :last-child {
+	margin-bottom: 0;
+}
+
+.cb-content .modal .modal-footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--cb-gap-sm);
+	padding: 0 var(--cb-gap-xl) var(--cb-gap-xl);
+	border: 0;
+}
+
+.cb-content .modal .modal-footer > * {
+	margin: 0;
+}
+
+.cb-content .cb-dialog-alert .modal-content {
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-danger);
+}
+
+/* "Add to a quote" on the configurator (views/commerce2partner/tmpl/quotedialog.php). It starts at the top of
+ * the window: fields that appear and a refusal make it longer at the bottom, and no row moves. */
+@media (max-width: 575.98px) {
+	.cb-content .commerce2-quote-dialog .modal-footer > * {
+		flex: 1 1 auto;
+	}
+}
+
+/* The room between the content and the buttons is the buttons': on a small screen the content scrolls, and its
+ * own room with it. What is left of that is for a focus ring. */
+.cb-content .modal:is(.commerce2-quote-dialog, .commerce2-quote-customer-dialog) .modal-body {
+	padding-bottom: var(--cb-gap-xs);
+}
+
+.cb-content .modal:is(.commerce2-quote-dialog, .commerce2-quote-customer-dialog) .modal-footer {
+	padding-top: calc(var(--cb-gap-xl) - var(--cb-gap-xs));
+}
+
+.cb-content .commerce2-quote-dialog .modal-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-quote-dialog .modal-body > * {
+	flex: none;
+	margin: 0;
+}
+
+.cb-content .commerce2-quote-dialog-quotes {
+	min-width: 0;
+	padding: 0;
+	border: 0;
+}
+
+.cb-content .commerce2-quote-dialog-quotes > .cb-label {
+	float: none;
+	width: auto;
+	padding: 0 0 var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-quote-dialog-search {
+	margin-bottom: var(--cb-gap-xs);
+}
+
+/* Longer than ten: a list of its own, cut through a row so it shows there is more, and as high with few
+ * matches. The room around the rows is for the focus ring. */
+.cb-content .commerce2-quote-dialog-list {
+	height: calc(16.5 * var(--cbx-rem, 1rem));
+	margin: 0 -5px;
+	padding: 5px;
+	overflow-y: auto;
+}
+
+.cb-content .commerce2-quote-dialog-list > * {
+	flex: none;
+}
+
+/* A search is on and the quote chosen is no match: it stays in sight at the top, under "Selected" and apart from the
+ * matches */
+.cb-content .commerce2-quote-dialog-selected-label {
+	order: -2;
+	margin: 0;
+}
+
+.cb-content .commerce2-quote-dialog-choice.is-kept-selected {
+	order: -1;
+	margin-bottom: var(--cb-gap-sm);
+}
+
+/* The customer field is a searchable dropdown with the arrow of every other one (.cb-select's icon) */
+.cb-content .commerce2-quote-dialog-customer-select {
+	display: flex;
+}
+
+.cb-content .commerce2-quote-dialog-customer-select > :is(select, .ts-wrapper) {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.cb-content .commerce2-quote-dialog-customer-select > .cb-icon {
+	z-index: 3;
+}
+
+.cb-content .commerce2-quote-dialog-customer-select > .ts-wrapper.cb-field.single::after {
+	display: none;
+}
+
+.cb-content .commerce2-quote-dialog-title {
+	overflow-wrap: anywhere;
+}
+
+.cb-content .commerce2-quote-dialog-new-fields {
+	padding-top: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-quote-dialog-field + .commerce2-quote-dialog-field {
+	margin-top: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-quote-dialog-field > .cb-label {
+	margin-bottom: var(--cb-gap-2xs);
+}
+
+.cb-content .commerce2-quote-dialog-field > .cb-hint {
+	margin: var(--cb-gap-2xs) 0 0;
+}
+
+/* ---- Documents: an order's or a quote's cards, lines and totals (commerce2order, commerce2quote) --- */
+
+.cb-content .commerce2-card-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(calc(18.75 * var(--cbx-rem, 1rem)), 100%), 1fr));
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-card-title {
+	margin: 0;
+}
+
+.cb-content .commerce2-address-block {
+	margin: 0;
+	font-style: normal;
+}
+
+/* How the unpaid order is paid: the bank transfer's details (label above its value), or the method's sentence */
+.cb-content .commerce2-bank-details {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-bank-intro,
+.cb-content .commerce2-payment-note {
+	margin: 0;
+}
+
+.cb-content .commerce2-bank-row {
+	display: flex;
+	flex-direction: column;
+}
+
+.cb-content .commerce2-bank-label {
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .commerce2-bank-value {
+	overflow-wrap: anywhere;
+}
+
+/* The lines, their totals in the table's foot under the last columns */
+.cb-content .commerce2-lines-card {
+	overflow-x: auto;
+}
+
+.cb-content .commerce2-lines-table {
+	width: 100%;
+	min-width: calc(35 * var(--cbx-rem, 1rem));
+	margin: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--cb-text-md);
+}
+
+/* Child combinators: a table inside a line (the selections, views/selectionlist) keeps its own look */
+.cb-content .commerce2-lines-table > * > tr > th,
+.cb-content .commerce2-lines-table > * > tr > td {
+	padding: var(--cb-gap-md) var(--cb-gap-md) var(--cb-gap-md) 0;
+	border: 0;
+	background: none;
+	color: var(--cb-text);
+	font-weight: 400;
+	text-align: left;
+	vertical-align: top;
+}
+
+.cb-content .commerce2-lines-table > thead > tr > th {
+	padding-top: 0;
+	border-bottom: 1px solid var(--cb-border);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
+}
+
+.cb-content .commerce2-lines-table > tbody > tr > td {
+	border-bottom: 1px solid var(--cb-border);
+}
+
+.cb-content .commerce2-lines-table .col-qty,
+.cb-content .commerce2-lines-table .col-num {
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .commerce2-lines-table > * > tr > :last-child {
+	padding-right: 0;
+}
+
+.cb-content .commerce2-line-title {
+	font-weight: 600;
+}
+
+.cb-content .commerce2-line-config {
+	margin: var(--cb-gap-2xs) 0 0;
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+/* A line's selections as one quiet line, comma after comma, as the cart's chips list them -
+ * the folded rest (cb-selection-extra) joins it when "Show all" is pressed */
+.cb-content ul.commerce2-line-config {
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .commerce2-line-config > .cb-selection {
+	display: inline;
+	margin: 0;
+}
+
+.cb-content .commerce2-line-config > .cb-selection:not(:last-child)::after {
+	content: ",";
+}
+
+/* No comma after the last one shown while the rest is folded */
+.cb-content .commerce2-line-config.cb-selections-collapsed > .cb-selection:has(+ .cb-selection-extra)::after {
+	content: none;
+}
+
+.cb-content .commerce2-line-config.cb-selections-collapsed > .cb-selection-extra {
+	display: none;
+}
+
+.cb-content .commerce2-line-config > .cb-selection-more {
+	display: inline;
+	margin: 0;
+}
+
+/* ---- A line's selections (views/selectionlist, template line): the summary above, then "Your Selections",
+ * a disclosure (configbox/disclosure) that opens every question and answer by the product's pages ---- */
+
+.cb-content .cb-disclosure.cb-line-selections-toggle {
+	width: auto;
+	margin-top: var(--cb-gap-2xs);
+	padding: var(--cb-gap-2xs) var(--cb-gap-xs) var(--cb-gap-2xs) 0;
+	border-radius: var(--cb-radius-inner);
+	color: var(--cb-text);
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+}
+
+.cb-content .cb-disclosure.cb-line-selections-toggle:hover {
+	background: none;
+	color: var(--cb-primary);
+}
+
+@media (pointer: coarse) {
+	.cb-content .cb-disclosure.cb-line-selections-toggle {
+		min-height: var(--cb-target);
+	}
+}
+
+.cb-content .cb-line-selections-panel {
+	margin-top: var(--cb-gap-xs);
+	padding: var(--cb-gap-xs) var(--cb-gap-md);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
+}
+
+.cb-content .cb-line-selections-table {
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .cb-line-selections-table .cb-line-selection-question {
+	width: 40%;
+}
+
+.cb-content .cb-line-selections-table .cb-line-selection-answer {
+	color: var(--cb-text);
+}
+
+.cb-content .cb-line-selections-table .cb-line-selections-page > th {
+	padding-top: var(--cb-gap-md);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+}
+
+.cb-content .cb-line-selections-table > tbody:first-child > .cb-line-selections-page > th {
+	padding-top: var(--cb-gap-2xs);
+}
+
+.cb-content .cb-line-selections-table tfoot th,
+.cb-content .cb-line-selections-table tfoot td {
+	border-top: 1px solid var(--cb-border);
+	font-weight: 400;
+}
+
+.cb-content .cb-line-selections-table tfoot td {
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
+/* A phone: the question above its answer, the price beside the answer */
+@media (max-width: 575.98px) {
+	.cb-content .cb-line-selections-table tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		padding: calc(0.4375 * var(--cbx-rem, 1rem)) 0;
+	}
+
+	.cb-content .cb-line-selections-table th,
+	.cb-content .cb-line-selections-table td,
+	.cb-content .cb-line-selections-table .cb-line-selection-question {
+		width: auto;
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	.cb-content .cb-line-selections-table .cb-line-selection-question,
+	.cb-content .cb-line-selections-table tfoot th,
+	.cb-content .cb-line-selections-page > th {
+		grid-column: 1 / -1;
+		padding-right: 0;
+	}
+
+	.cb-content .cb-line-selections-table tfoot tr {
+		border-top: 1px solid var(--cb-border);
+	}
+
+	.cb-content .cb-line-selections-table tfoot th,
+	.cb-content .cb-line-selections-table tfoot td {
+		border-top: 0;
+	}
+}
+
+/* "Show all 12 selections" as small as the selections it opens and the "each" price above them */
+.cb-content .commerce2-line-config ~ .cb-selections-toggle {
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .commerce2-lines-table > tfoot > tr > th,
+.cb-content .commerce2-lines-table > tfoot > tr > td {
+	padding-top: calc(0.4375 * var(--cbx-rem, 1rem));
+	padding-bottom: calc(0.4375 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .commerce2-lines-table > tfoot > tr:first-child > * {
+	padding-top: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-lines-table .commerce2-total-label {
+	color: var(--cb-text-muted);
+	text-align: left;
+	white-space: nowrap;
+}
+
+.cb-content .commerce2-lines-table .commerce2-grand > :not(.commerce2-total-spacer) {
+	padding-top: var(--cb-gap-md);
+	border-top: 1px solid var(--cb-border);
+	color: var(--cb-text);
+	font-weight: 600;
+	vertical-align: baseline;
+}
+
+.cb-content .commerce2-lines-table .commerce2-grand .commerce2-total-value {
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-lg);
+}
+
+/* The buttons under an order: one size for all of them - equal columns, each as wide as the longest label */
+.cb-content .commerce2-doc-buttons {
+	display: grid;
+	grid-auto-columns: 1fr;
+	grid-auto-flow: column;
+	gap: var(--cb-gap-sm);
+	width: max-content;
+	max-width: 100%;
+}
+
+@media (max-width: 575.98px) {
+	/* Five columns do not fit: each line becomes a block - the product and its configuration, then
+	 * quantity, net, rate and tax as label and value; the totals as label and value under them */
+	.cb-content .commerce2-lines-card {
+		overflow: visible;
+	}
+
+	.cb-content .commerce2-lines-table {
+		min-width: 0;
+	}
+
+	.cb-content .commerce2-lines-table > thead {
+		display: none;
+	}
+
+	.cb-content .commerce2-lines-table > tbody > tr {
+		display: block;
+		padding: var(--cb-gap-md) 0;
+		border-bottom: 1px solid var(--cb-border);
+	}
+
+	.cb-content .commerce2-lines-table > tbody > tr > td {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--cb-gap-lg);
+		padding: var(--cb-gap-2xs) 0;
+		border: 0;
+		text-align: right;
+	}
+
+	.cb-content .commerce2-lines-table > tbody > tr > td.col-item {
+		display: block;
+		padding-bottom: var(--cb-gap-xs);
+		text-align: left;
+	}
+
+	.cb-content .commerce2-lines-table > tbody > tr > td[data-label]::before {
+		content: attr(data-label);
+		color: var(--cb-text-muted);
+	}
+
+	.cb-content .commerce2-lines-table > tfoot > tr {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: var(--cb-gap-lg);
+	}
+
+	.cb-content .commerce2-lines-table tfoot .commerce2-total-spacer {
+		display: none;
+	}
+
+	.cb-content .commerce2-lines-table .commerce2-grand {
+		margin-top: var(--cb-gap-xs);
+		border-top: 1px solid var(--cb-border);
+	}
+
+	.cb-content .commerce2-lines-table .commerce2-grand > :not(.commerce2-total-spacer) {
+		border-top: 0;
+	}
+
+	.cb-content .commerce2-doc-buttons {
+		grid-auto-flow: row;
+		width: 100%;
+	}
+}

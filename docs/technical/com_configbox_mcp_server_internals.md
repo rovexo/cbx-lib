@@ -29,7 +29,8 @@ A `tools/call` for `cbx_update_entity`, end to end:
   $dispatcher(name, args)   ── usually a FRESH CHILD PROCESS ──┐
                                                                │
   ConfigboxMcpHelper::executeTool()                       ← the EDGE
-      │   assertWritable()        --read-only            → error
+      │   assertToolScope()       the granted scopes (token, --scope, --read-only) → error
+      │   getUnlicensedToolRefusal()  an add-on the licence lacks             → error
       │   getModelForEntity($e, $forWrite = true)  policy → error
       │   flattenForTool()        typed exception → prose
       │
@@ -54,6 +55,20 @@ same code, not merely the same behaviour.** Above it they share nothing, and sho
 | `ConfigboxCalculationAuthoringHelper` | `helpers/calculationauthoring.php` | Calculation bodies — formula, matrix with cells, code. Shared with the REST `calculation.body` field; `ConfigboxMcpCalculationsHelper` (`helpers/mcpcalculations.php`) is a deprecated alias |
 | `ConfigboxEntityApiHelper` | `helpers/entityapi.php` | **The shared layer.** Registry + CRUD + the write pipeline |
 | `ConfigboxTypeGenerator` | `helpers/typegen/` | The field schemas the tools advertise |
+| `ConfigboxMcpAdminHelper` | `helpers/mcpadmin.php` | Install operations: migrations, charset, system variables, order status, payments polling, API keys and PunchOut accounts |
+| `ConfigboxMcpBackOfficeHelper` | `helpers/mcpbackoffice.php` | The back-office map, links, documentation and Commerce actions; the acting user of the back-office assistant (`setActingUser()`, `forCurrentUser()`) and its per-person gates. Merges the three catalogues below into its own |
+| `ConfigboxMcpInsightsHelper` | `helpers/mcpinsights.php` | Conversation insights and the recommendations workflow |
+| `ConfigboxMcpStoreSetupHelper` | `helpers/mcpstoresetup.php` | The dashboard's warnings and their fixes (`ConfigboxStoreHealth`), the setup assistant, customer fields, customers' webhooks, part sources |
+| `ConfigboxMcpOperationsHelper` | `helpers/mcpoperations.php` | The agent activity log and the checkout's payments |
+| `ConfigboxMcpOutputSchemas` | `helpers/mcpoutputschemas.php` | What each tool answers (`outputSchema`) |
+| `ConfigboxStorefrontMcpHelper` | `helpers/storefrontmcp.php` | The `cbx_shop_*` tools a customer's own agent shops with |
+
+**Callers.** The transports (stdio, `POST /cbx-api/mcp`) go through `callTool()`, which adds the agent
+activity log and the structured add-on refusal around `executeTool()`. Two callers use
+`executeTool()` directly and get the same scope and add-on gates: the back-office assistant panel
+(`ConfigboxAdminAssistantHelper`, `setCaller('admin-assistant')`, with the administrator as acting
+user — it records its calls in the agent activity log itself, on the surface `assistant`) and the
+agent commerce protocols (`runToolForAgent()`, which logs like a transport).
 
 `ConfigboxMcpHelper` is the **platform-agnostic core**, exactly like `ConfigboxCliHelper`: no Joomla,
 WordPress or Magento code. Each host ships a thin wrapper (`configbox:mcp`, `wp configbox mcp`,
@@ -65,7 +80,8 @@ WordPress or Magento code. Each host ships a thin wrapper (`configbox:mcp`, `wp 
 
 MCP stdio: newline-delimited JSON-RPC 2.0. Hand-rolled because the component has **no composer and no
 PSR-4 autoloading**, and pulling in an SDK would break its packaging. The surface needed is small:
-`initialize`, `notifications/*`, `tools/list`, `tools/call`, `ping`.
+`initialize`, `notifications/*`, `tools/list`, `tools/call`, `ping`, and `server/discover` for the
+stateless revision (`STATELESS_VERSIONS`, `2026-07-28`), which a client uses without the handshake.
 
 **stdout is the protocol channel.** Nothing else may write to it while the loop runs, or the client's
 JSON parser desynchronises. Diagnostics go to stderr through `logStderr()`. This is the single
@@ -118,24 +134,26 @@ request-ending controllers still would.
 `getEntities()` is the one place that decides both, and the split is the point:
 
 ```php
-// Hand-listed, writable — catalog authoring
-'product', 'page', 'question', 'answer', 'product-list',
-'product-list-assignment', 'calculation', 'product-detail-pane'
+// Hand-listed, writable - grouped by area: catalog authoring, store configuration and geography,
+// customers, materials lists, webhooks ...
+'product' => array(..., 'writable' => true), 'settings' => array(..., 'writable' => true), ...
 
-// Everything else the type system knows — readable, not writable
+// Everything else the type system knows - readable, not writable
 foreach (ConfigboxEntityApiHelper::getEntityModels() as $entityName => $model) { … 'writable' => false }
 ```
 
-(The hand-listed set is the excerpt's weak point — when it drifts from `getEntities()`, the code
-wins. Today it is the eight names above.)
+The hand-listed set is read from `getEntities()` itself, not from here — `cbx_describe_entity` says
+of every entity whether it is writable, and the generated reference lists them.
 
 **The entity list comes from the shared registry**, not from a second discovery. This helper decides
 only *policy*: which entities it may write, and what to label them. Two discoveries would eventually
 disagree, and the disagreement shows up as an entity the tools list and the schemas do not describe.
 
-Why writes are curated: most of the other entities are store configuration — payment methods,
-connectors, tax — where a misunderstood instruction does real damage across every product at once.
-`getModelForEntity($entity, $forWrite = true)` is where that is enforced, so the check sits next to
+Why writes are curated: the entities left read-only are frozen snapshots (order and quote lines, tax
+rates), records a provider reported (`payment`), bodies with their own writer (calculation code and
+matrices) and advisor telemetry (`chat-*`). Which AREA may write a writable entity is decided by the
+scopes (`ConfigboxApiTokenHelper::getEntityAreas()`), so a catalog token cannot touch a tax class even
+though both are writable. `getModelForEntity($entity, $forWrite = true)` enforces writability next to
 the work rather than in the tool listing.
 
 `--read-only` is enforced **twice**: `getToolDefinitions()` stops advertising the write tools, *and*
@@ -144,6 +162,9 @@ the work rather than in the tool listing.
 ---
 
 ## 6. The tools
+
+The full list, with arguments, scopes and answers, is generated: [reference/mcp/README.md](reference/mcp/README.md)
+(`configbox:docs:reference`). The generic entity tools are the core; the table below is them.
 
 | Tool | Reads or writes | Notes |
 |---|---|---|

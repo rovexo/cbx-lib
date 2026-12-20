@@ -71,8 +71,6 @@ endpoint ships; the account-page controls belong to CBX's own customer account, 
 - [The consent screen: what the assistant may do](../../admin-guide/ai-assistant/img/agent-consent.jpeg)
 - [Connected assistants on the customer's account page](../../admin-guide/ai-assistant/img/connected-assistants.jpeg)
 - [Agent activity, in plain words](../../admin-guide/ai-assistant/img/agent-activity.jpeg)
-- Visual wanted: a real conversation in a customer's assistant (for example Claude) configuring a
-  product and handing over the cart link.
 
 ---
 
@@ -110,6 +108,8 @@ can call. The shopping set:
   editing, remove, save the cart for later — and hand the customer a **URL** to open it in your shop.
 - **Answer a file question** (a logo, a drawing) with the file's web address: the store downloads it
   inside its own network rules and checks it like an upload.
+- **Find a dealer** (while the store runs its dealer locator): the sales partners nearest to a place,
+  their details, and - for an agent signed in for a customer - a message passed to the partner's team.
 - **Take a quote back to change it** (`revise_quote`, in a store that runs Commerce): its lines
   return to the cart, the quote is not edited behind anybody's back.
 

@@ -1059,7 +1059,7 @@ if (ConfigboxUpdateHelper::tableExists('#__configbox_calculations') == true) {
 	// Making sure that in case the script accidently runs twice the new 'formula' types (from 'editor') won't become 'code'
 	$query = "SELECT `id` FROM `#__configbox_calculations` WHERE `type` = 'code' LIMIT 1";
 	$db->setQuery($query);
-	$codeTypeExists = (boolean) $db->loadResult();
+	$codeTypeExists = (bool) $db->loadResult();
 
 	if ($codeTypeExists == false) {
 		$query = "UPDATE `#__configbox_calculations` SET `type` = 'code' WHERE `type` = 'formula'";

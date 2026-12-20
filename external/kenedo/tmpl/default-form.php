@@ -25,6 +25,15 @@ $readOnly = !empty($this->readOnlyRecord);
 		<div class="cb-messages-notice alert alert-success"></div>
 	</div>
 	
+	<?php
+	// The fields folded under a toggle ($this->fieldsFoldLabel, e.g. a record whose summary the page shows above): the
+	// title, the buttons and the messages stay outside. configbox/disclosure opens it on an invalid field or a refused save.
+	$foldFields = !$readOnly && (string) $this->fieldsFoldLabel !== '';
+	$foldId = 'cb-form-fields-'.$this->view.'-'.intval($this->record->id);
+	if ($foldFields) { ?>
+		<button type="button" class="cb-disclosure cb-form-fields-toggle" aria-expanded="false" aria-controls="<?php echo hsc($foldId);?>"><?php echo hsc($this->fieldsFoldLabel);?></button>
+		<div class="cb-form-fields-panel" id="<?php echo hsc($foldId);?>" hidden="hidden">
+	<?php } ?>
 	<div class="cb-fields">
 		<?php
 		foreach($this->properties as $property) {
@@ -86,6 +95,9 @@ $readOnly = !empty($this->readOnlyRecord);
 		}
 		?>
 	</div>
+	<?php if ($foldFields) { ?>
+		</div>
+	<?php } ?>
 	
 	<?php if (!empty($this->recordUsage)) { ?>
 		<div class="cb-item-usage">

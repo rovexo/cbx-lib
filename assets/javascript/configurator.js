@@ -1,9 +1,9 @@
-/* global alert, confirm, alert, console, define, cbrequire: false */
+/* global console, define, cbrequire: false */
 /* jshint -W116 */
 /**
  * @module configbox/configurator
  */
-define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function(cbj, server, store) {
+define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, store) {
 
 	"use strict";
 
@@ -66,6 +66,7 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	configurator.isSettled = function() {
 		return (
 			configurator.requestsInFlight === 0 &&
+			queuedSelectionRequests === 0 &&
 			Date.now() >= configurator.settleWindowUntil &&
 			configurator.hasScheduledSelectionSends() === false
 		);
@@ -128,35 +129,43 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 		// Handler to update pricing data in configurator page data
 		cbj(document).on('cbPricingChange', this.updatePricingInConfiguratorData);
 
-		// Handler to toggle page selection display when the user clicks on a page title in the selections block
-		cbj(document).on('click', '.configurator-page-title', this.blockPricing.toggleSelectionsVisibility);
-		// The titles are role="button" (views/blockpricing): Enter and Space open them as a click does.
-		cbj(document).on('keydown', '.configurator-page-title[role="button"]', function(event) {
-			if (event.key === 'Enter' || event.key === ' ') {
-				event.preventDefault();
-				configurator.blockPricing.toggleSelectionsVisibility.call(this);
-			}
-		});
-
 		// Handler for add to cart - validates selections etc
 		cbj(document).on('click', '.trigger-add-to-cart', this.onAddToCart);
 
-		// Handles clicks on nav tabs and next/prev buttons
-		cbj(document).on('click', '.trigger-switch-page', this.onPageNavClick);
-
-		// An answer's info icon can sit inside its label (image answers put it at the end of the
-		// title). The label would turn a click on it into a selection: cancel that default. The
-		// popover opens on focus and the modal on Bootstrap's own click handler, so both still work.
-		cbj(document).on('click', '.view-configuratorpage label .answer-info-icon', function(event) {
-			event.preventDefault();
+		// A switched-in page shows what is stored - entries the server refused on the page before are gone.
+		cbj(document).on('cbPageSwitchEnd', function() {
+			Object.keys(rejectedEntries).forEach(function(key) {
+				delete rejectedEntries[key];
+			});
+			// The same for answers that could not be saved. One of another page stays on the list: it is
+			// sent again, and finishing waits for it.
+			Object.keys(unsavedSelections).forEach(function(key) {
+				if (configurator.getQuestionDiv(key).length !== 0) {
+					delete unsavedSelections[key];
+				}
+			});
 		});
-		// The modal variant is an anchor without href: Enter and Space open it as a click does.
-		cbj(document).on('keydown', '.view-configuratorpage .answer-info-icon[data-bs-toggle="modal"]', function(event) {
-			if (event.key === 'Enter' || event.key === ' ') {
-				event.preventDefault();
-				this.click();
+
+		// The server chose another answer, or the question no longer applies: nothing is left to save
+		cbj(document).on('cbSystemSelectionChange cbQuestionDeactivation', function(event, questionId) {
+			if (configurator.hasUnsavedSelections(questionId)) {
+				delete unsavedSelections[String(questionId)];
+				configurator.clearValidationError(questionId);
 			}
 		});
+
+		// A finish button stays busy while the next page loads (see onAddToCart). Coming back to this page
+		// with the browser's Back button can show it from the back/forward cache, still busy: give it back.
+		window.addEventListener('pageshow', function(event) {
+			if (event.persisted) {
+				cbj('.trigger-add-to-cart.is-busy, .trigger-add-to-quote.is-busy').each(function() {
+					configurator.setBtnState(cbj(this), 'normal');
+				});
+			}
+		});
+
+		// Handles clicks on nav tabs and next/prev buttons
+		cbj(document).on('click', '.trigger-switch-page', this.onPageNavClick);
 
 		// Handlers for configurator page edit popover
 		cbj(document).on('click', '.trigger-show-page-edit-buttons', this.showPageEditButtons);
@@ -187,92 +196,416 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 			configurator.requestInProgress = (configurator.requestsInFlight > 0);
 		});
 
-		// Deals with History back/forward and setting the right page
+		// History back/forward: the page the entry was made for. The entry the visitor arrived on
+		// gets its page as well, or going back to it would change the URL and leave the page as it is.
+		if (configurator.getConfiguratorData('changeUrlsOnNav') === true && !(window.history.state && window.history.state.cbPageId)) {
+			window.history.replaceState({cbPageId: configurator.getPageId()}, '');
+		}
 		window.addEventListener('popstate', function(event) {
-			if (event && event.state && event.state.cbPageId) {
-				configurator.switchPage(event.state.cbPageId);
+			const pageId = (event.state && event.state.cbPageId) ? parseInt(event.state.cbPageId) : 0;
+			if (!pageId || pageId === parseInt(configurator.getPageId())) {
+				return;
 			}
+			const step = document.querySelector('.view-configuratorpage .cb-step[data-page-id="' + pageId + '"]');
+			cbrequire(['configbox/pageloader'], function(pageloader) {
+				pageloader.start(step || document.body);
+			});
+			configurator.queueRequest(function() {
+				configurator.switchPage(pageId);
+			});
 		});
 
-		this.initDeferredPageNav();
-		this.initSelectionImageSwitcher();
+		this.openPageFromHash();
 
+		this.initDeferredPageNav();
+		this.initPriceBar();
+
+	};
+
+	/**
+	 * Where a platform's page links differ only by their hash (Magento: the product URL plus
+	 * #page-N), the server never sees which page was asked for and renders the first. A fresh load,
+	 * a reload or a shared link with such a hash then switches to the step whose link carries it.
+	 */
+	configurator.openPageFromHash = function() {
+		const hash = window.location.hash;
+		if (!hash || hash.length < 2) {
+			return;
+		}
+		const step = Array.from(document.querySelectorAll('.view-configuratorpage .cb-step[data-page-id]')).find(function(link) {
+			return link.hash === hash;
+		});
+		if (!step || step.getAttribute('aria-current') === 'step') {
+			return;
+		}
+		const pageId = parseInt(step.getAttribute('data-page-id'));
+		// The entry the visitor arrived on is this step's, so back and forward find it again
+		window.history.replaceState({cbPageId: pageId}, '');
+		cbrequire(['configbox/pageloader'], function(pageloader) {
+			pageloader.start(step);
+		});
+		configurator.queueRequest(function() {
+			configurator.switchPage(pageId);
+		});
 	};
 
 	configurator.requestInProgress = false;
 
 	configurator.initConfiguratorPageEach = function() {
 		this.initQuestions();
+		cbrequire(['configbox/tilelayout'], function(tileLayout) {
+			tileLayout.init();
+		});
+		this.observePriceBar();
 		this.initImagePreloading();
-		this.initStickyBlock();
 		this.initBsPopovers();
 		this.initBsModals();
-		this.initTabBarScroll();
+		this.revealCurrentStep();
 	};
 
 	/**
-	 * On a narrow screen the page tabs scroll sideways (configurator.css). Scrolls the bar so the
-	 * current page's tab is in view - on page 4 of 4 it would otherwise sit off-screen. Moves the
-	 * bar only (scrollLeft), never the window.
+	 * A step row that scrolls sideways (a phone, many steps) shows the current step whole, clear of
+	 * the faded far edge - on arrival and after every page switch, deep links included. Only the row
+	 * scrolls, never the page.
 	 */
-	configurator.initTabBarScroll = function() {
-		document.querySelectorAll('.view-configuratorpage .block-navigation.tab-style .nav-tabs').forEach(function(bar) {
-			// Shows a chevron at the edge that has more tabs behind it (configurator.css), so the bar
-			// reads as scrollable - a tap on it scrolls the bar a step.
-			const wrapper = bar.parentElement;
-			const markEdges = function() {
-				const max = bar.scrollWidth - bar.clientWidth;
-				wrapper.classList.toggle('cb-tabs-more-start', max > 1 && bar.scrollLeft > 1);
-				wrapper.classList.toggle('cb-tabs-more-end', max > 1 && bar.scrollLeft < max - 1);
-			};
-			if (!bar.dataset.cbTabsScroll) {
-				bar.dataset.cbTabsScroll = '1';
-				bar.addEventListener('scroll', markEdges, {passive: true});
-				['start', 'end'].forEach(function(side) {
-					const button = document.createElement('button');
-					button.type = 'button';
-					button.className = 'cb-tabs-scroll cb-tabs-scroll-' + side;
-					button.tabIndex = -1;
-					button.setAttribute('aria-hidden', 'true');
-					button.addEventListener('click', function() {
-						const step = Math.max(bar.clientWidth * 0.7, 80);
-						bar.scrollBy({left: (side === 'start') ? -step : step, behavior: 'smooth'});
-					});
-					wrapper.appendChild(button);
-				});
-				// The web font can widen the tabs after this ran
-				document.fonts?.ready.then(markEdges);
-			}
+	configurator.revealCurrentStep = function() {
+		const step = document.querySelector('.view-configuratorpage .cb-steps .cb-step[aria-current="step"]');
+		const row = step?.closest('.cb-steps');
+		if (!row || row.scrollWidth <= row.clientWidth) {
+			return;
+		}
+		// Centred in the row it is clear of the faded far edge (storefront.css, cb-steps-edge); the
+		// browser clamps the scroll at either end, so the first and last steps sit at their edge
+		const rowBox = row.getBoundingClientRect();
+		const stepBox = step.getBoundingClientRect();
+		row.scrollLeft += (stepBox.left + stepBox.width / 2) - (rowBox.left + rowBox.width / 2);
+	};
 
-			const active = bar.querySelector('.nav-link.active');
-			if (active && bar.scrollWidth > bar.clientWidth) {
-				const barBox = bar.getBoundingClientRect();
-				const tabBox = active.getBoundingClientRect();
-				if (tabBox.left < barBox.left || tabBox.right > barBox.right) {
-					bar.scrollLeft += (tabBox.left - barBox.left) - (barBox.width - tabBox.width) / 2;
-				}
+	/**
+	 * The price bar (views/configuratorpage/tmpl/pricebar.php) shows that a price is on its way:
+	 * the last price stays and dims, "Updating price…" stands where the details were. Bound once
+	 * per page load on the document, so it also serves the bar of a page switched to.
+	 */
+	configurator.initPriceBar = function() {
+		// Every way a round-trip ends: an answer, jQuery going idle after a failure or an abort, and
+		// an upload (a plain XHR jQuery does not see) that got no usable answer
+		cbj(document).on('serverRequestSent serverResponseReceived ajaxStop cbSelectionRequestFailed', configurator.updateBusyState);
+
+		// A phone's "View selections": the overview is on the page, so it is scrolled to (clear of a
+		// pinned host header and the bar, scrollToIfNeeded) and its heading focused, not navigated to
+		cbj(document).on('click', '.cb-pricebar-summary-link', function(event) {
+			const summary = document.getElementById('cb-configurator-summary');
+			if (!summary) {
+				return;
 			}
-			markEdges();
+			event.preventDefault();
+			configurator.scrollToIfNeeded('#cb-configurator-summary');
+			const heading = summary.querySelector('.selections-title');
+			if (heading) {
+				heading.setAttribute('tabindex', '-1');
+				heading.focus({preventScroll: true});
+			}
+		});
+	};
+
+	/**
+	 * The price bar owns the bottom of the viewport: its height is published on the root element as
+	 * --cb-pricebar-height, so a host's own corner buttons (back to top, a chat bubble) can stand
+	 * above it; configurator.css lifts Joomla Cassiopeia's back-to-top button by it. Again after a
+	 * page switch, which brings a new bar.
+	 */
+	configurator.observePriceBar = function() {
+		// A bar in the page flow (.cb-pricebar-inflow) owns nothing of the viewport
+		const bar = document.querySelector('.view-configuratorpage .cb-pricebar:not(.cb-pricebar-inflow)');
+		if (configurator.priceBarObserver) {
+			configurator.priceBarObserver.disconnect();
+		}
+		if (!bar || typeof window.ResizeObserver !== 'function') {
+			document.documentElement.style.removeProperty('--cb-pricebar-height');
+			return;
+		}
+		configurator.priceBarObserver = new window.ResizeObserver(function() {
+			document.documentElement.style.setProperty('--cb-pricebar-height', bar.offsetHeight + 'px');
+		});
+		configurator.priceBarObserver.observe(bar);
+	};
+
+	/**
+	 * Marks the price bar busy while a selection round-trip is open.
+	 */
+	configurator.updateBusyState = function() {
+		const busy = configurator.requestsInFlight > 0;
+		cbj('.cb-pricebar').toggleClass('is-busy', busy).find('.cb-pricebar-price').attr('aria-busy', String(busy));
+	};
+
+	/**
+	 * Entries the server refused (a width past the maximum, a fraction where a whole number is
+	 * needed), by question id. The refused entry was not stored - the configuration still holds the
+	 * one before it - so finishing now would order something other than what the screen shows.
+	 * @type {Object<string, boolean>}
+	 */
+	const rejectedEntries = {};
+
+	/**
+	 * Answers on the screen the server does not have for certain, by question id: the request failed, so
+	 * it may or may not have stored them. `rounds` counts the failed attempts; with `final` nothing is
+	 * sent by itself any more and the customer is asked to reload the page.
+	 * @type {Object<string, {selection: *, confirmed: boolean, rounds: number, final: boolean}>}
+	 */
+	const unsavedSelections = {};
+
+	/** How many rounds an answer gets before the customer is asked to reload the page. */
+	const UNSAVED_ROUNDS = 3;
+
+	/** How long the one immediate repeat of a failed request waits. */
+	const RESEND_DELAY_MS = 1000;
+
+	/**
+	 * Number of the newest send per question. An older request that fails is not repeated and not
+	 * reported: the newer answer is what the customer chose.
+	 * @type {Object<string, number>}
+	 */
+	const newestSend = {};
+
+	/**
+	 * @param {number|string=} questionId Only this question
+	 * @returns {boolean} Whether an answer on the screen is not (for certain) stored
+	 */
+	configurator.hasUnsavedSelections = function(questionId) {
+		if (typeof(questionId) !== 'undefined') {
+			return Object.prototype.hasOwnProperty.call(unsavedSelections, String(questionId));
+		}
+		return Object.keys(unsavedSelections).length !== 0;
+	};
+
+	/**
+	 * Sends the answers that could not be saved once more, through the selection queue. Runs after the
+	 * next request that works and before anything that needs the stored configuration (queueRequest).
+	 */
+	configurator.resendUnsavedSelections = function() {
+		Object.keys(unsavedSelections).forEach(function(key) {
+			const entry = unsavedSelections[key];
+			if (!entry.final) {
+				configurator.sendSelectionToServer(key, entry.selection, entry.confirmed, true);
+			}
+		});
+	};
+
+	/**
+	 * Says what stops the customer from finishing: on the question, brought into view, or in a dialog
+	 * when the question is on another page.
+	 */
+	configurator.reportUnsavedSelections = function() {
+
+		const keys = Object.keys(unsavedSelections);
+		const onPage = keys.find((key) => configurator.getQuestionDiv(key).length !== 0);
+
+		if (onPage) {
+			configurator.showUnsavedMessage(onPage);
+			configurator.revealQuestion(onPage);
+			return;
+		}
+
+		cbrequire(['configbox/dialog'], function(dialog) {
+			dialog.open('cb-dialog-error', configurator.getUnsavedText({final: true}));
 		});
 
-		// Once per page load: a resize (phone turned) can start or end the overflow.
-		if (!configurator.tabBarResizeBound) {
-			configurator.tabBarResizeBound = true;
-			window.addEventListener('resize', function() {
-				document.querySelectorAll('.view-configuratorpage .block-navigation.tab-style .nav-tabs').forEach(function(bar) {
-					bar.dispatchEvent(new Event('scroll'));
-				});
+	};
+
+	/**
+	 * @param {{final: boolean}} entry
+	 * @returns {string} The sentence for the customer (ConfigboxViewConfiguratorpage::getViewAttributes())
+	 */
+	configurator.getUnsavedText = function(entry) {
+		// By the attribute: Joomla gives the body the class .view-configuratorpage as well
+		const view = document.querySelector('[data-text-not-saved]');
+		return (entry?.final ? view?.dataset.textReloadNeeded : view?.dataset.textNotSaved) ?? '';
+	};
+
+	/**
+	 * @param {number|string} questionId
+	 * @fires cbValidationMessageShown
+	 */
+	configurator.showUnsavedMessage = function(questionId) {
+		const text = configurator.getUnsavedText(unsavedSelections[String(questionId)]);
+		configurator.getQuestionDiv(questionId).trigger('cbValidationMessageShown', [questionId, text]);
+	};
+
+	/**
+	 * A selection request failed for good (its repeat included): the answer stays on the screen, the
+	 * question says that it is not saved, and finishing waits for it.
+	 *
+	 * @param {number|string} questionId
+	 * @param {*} selection
+	 * @param {boolean} confirmed
+	 * @param {boolean} final Trying again cannot help (the configuration or the session is gone)
+	 * @fires cbSelectionRequestFailed
+	 */
+	configurator.onSelectionNotSaved = function(questionId, selection, confirmed, final) {
+
+		const key = String(questionId);
+		const rounds = (unsavedSelections[key]?.rounds ?? 0) + 1;
+
+		unsavedSelections[key] = {
+			selection: selection,
+			confirmed: confirmed,
+			rounds: rounds,
+			final: final || rounds >= UNSAVED_ROUNDS
+		};
+
+		configurator.showUnsavedMessage(key);
+
+	};
+
+	/**
+	 * Whether the configuration can be finished - put into the cart or into a quote. Every finish
+	 * button runs this first (configurator.onAddToCart, configbox/commerce2quotedialog), so a custom
+	 * template only places buttons with the trigger classes (ConfigboxViewFinishbuttons) and gets all
+	 * of it:
+	 *
+	 *   - answers still inside their typing delay are sent, and the selection queue is waited for
+	 *     (queueRequest) - a quickly typed entry is never left behind;
+	 *   - a missing answer is reported on its question, on its page;
+	 *   - an entry the server refused, still on screen, stops it as well;
+	 *   - an answer that could not be saved is sent again, and stops it when that fails too;
+	 *   - either way the question is brought into view through the reveal contract
+	 *     (requestQuestionReveal), so a template that collapses its questions opens the right one.
+	 *
+	 * @returns {Promise<boolean>} true when nothing stands in the way
+	 */
+	configurator.prepareToFinish = function() {
+
+		return new Promise(function(resolve) {
+
+			configurator.queueRequest(async function() {
+
+				try {
+
+					// The server does not have what the screen shows: the cart would get another
+					// configuration, at another price
+					if (configurator.hasUnsavedSelections()) {
+						configurator.reportUnsavedSelections();
+						resolve(false);
+						return;
+					}
+
+					const missingSelections = await server.makeRequest('configuratorpage', 'getMissingSelectionsProduct', {cartPositionId: configurator.getCartPositionId()});
+
+					if (missingSelections.length !== 0) {
+						configurator.reportMissingSelections(missingSelections);
+						resolve(false);
+						return;
+					}
+
+					const rejectedId = configurator.getFirstRejectedQuestionId();
+
+					if (rejectedId !== null) {
+						configurator.revealQuestion(rejectedId);
+						resolve(false);
+						return;
+					}
+
+					resolve(true);
+
+				}
+				catch (error) {
+					resolve(false);
+				}
+
 			});
+
+		});
+
+	};
+
+	/**
+	 * Shows what is missing on the questions concerned - on the page of the first one, switching
+	 * to it if needed - and brings the first one into view.
+	 *
+	 * @param {Object[]} missingSelections As getMissingSelectionsProduct answers (id, pageId, message)
+	 */
+	configurator.reportMissingSelections = function(missingSelections) {
+
+		const first = missingSelections[0];
+
+		const report = function() {
+			configurator.addValidationErrors(missingSelections);
+			configurator.revealQuestion(first.id);
+		};
+
+		const pageId = parseInt(first.pageId);
+
+		if (pageId && pageId !== parseInt(configurator.getPageId())) {
+			configurator.noScroll = true;
+			configurator.switchPage(pageId, function() {
+				delete configurator.noScroll;
+				report();
+			});
+			return;
+		}
+
+		report();
+
+	};
+
+	/**
+	 * The first question on the page, in page order, whose entry the server refused.
+	 *
+	 * Only questions on the page count: they are the ones the customer can see and correct (and
+	 * the list is emptied on a page switch anyway).
+	 *
+	 * @returns {string|null}
+	 */
+	/**
+	 * For a question type that refuses an entry itself, before it reaches the server (a slider's
+	 * number out of its limits): finishing stops on it like on one the server refused.
+	 * @param {number|string} questionId
+	 * @param {boolean} rejected
+	 */
+	configurator.setEntryRejected = function(questionId, rejected) {
+		if (rejected) {
+			rejectedEntries[String(questionId)] = true;
+		}
+		else {
+			delete rejectedEntries[String(questionId)];
 		}
 	};
 
-	configurator.onAddToCart = function(event) {
+	configurator.getFirstRejectedQuestionId = function() {
+
+		let firstId = null;
+
+		cbj('.view-configuratorpage .question[id^="question-"]').each(function() {
+			const id = this.id.substring('question-'.length);
+			if (rejectedEntries[id]) {
+				firstId = id;
+				return false;
+			}
+		});
+
+		return firstId;
+
+	};
+
+	/**
+	 * Brings a question into view: the page's own flow when it claims the reveal
+	 * (requestQuestionReveal), a plain scroll otherwise.
+	 *
+	 * @param {number|string} questionId
+	 */
+	configurator.revealQuestion = function(questionId) {
+		if (configurator.requestQuestionReveal(questionId, {source: 'finish'}) === false) {
+			configurator.scrollToIfNeeded('#question-' + questionId);
+		}
+	};
+
+	configurator.onAddToCart = async function(event) {
 
 		// For backwards compatibility, add-to-cart buttons were regular links before
 		event.preventDefault();
 		event.stopPropagation();
 
-		let btn = cbj(this);
+		const btn = cbj(this);
 
 		if (configurator.getBtnState(btn) === 'processing') {
 			return;
@@ -280,53 +613,33 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 
 		configurator.setBtnState(btn, 'processing');
 
-		configurator.queueRequest(function() {
+		const ready = await configurator.prepareToFinish();
 
-			var data = {
-				cartPositionId: configurator.getCartPositionId()
-			};
+		if (ready === false) {
+			configurator.setBtnState(btn, 'normal');
+			return;
+		}
 
-			server.makeRequest('configuratorpage', 'getMissingSelectionsProduct', data)
+		try {
 
-				.done(function(missingSelections) {
+			const response = await server.makeRequest('configuratorpage', 'addConfigurationToCart', {cartPositionId: configurator.getCartPositionId()});
 
-					if (missingSelections.length !== 0) {
+			if (response.success === true) {
+				// The button stays busy while the cart loads: a second click in that moment would add
+				// the configuration twice.
+				window.location.href = response.redirectUrl;
+				return;
+			}
 
-						configurator.noScroll = true;
+			configurator.setBtnState(btn, 'normal');
+			cbrequire(['configbox/dialog'], function(dialog) {
+				dialog.open('cb-dialog-error', response.feedback);
+			});
 
-						configurator.switchPage(missingSelections[0].pageId, function() {
-							delete configurator.noScroll;
-							configurator.addValidationErrors(missingSelections);
-							configurator.setBtnState(btn, 'normal');
-							configurator.scrollToIfNeeded('#question-' + missingSelections[0].id);
-						});
-
-						configurator.setBtnState(btn, 'normal');
-						return;
-
-					}
-
-					server.makeRequest('configuratorpage', 'addConfigurationToCart', data)
-
-						.always(function() {
-							configurator.setBtnState(btn, 'normal');
-						})
-
-						.done(function(response) {
-
-							if (response.success === true) {
-								window.location.href = response.redirectUrl;
-							}
-							else {
-								configurator.setBtnState(btn, 'normal');
-								alert(response.feedback);
-							}
-
-						});
-
-				});
-
-		});
+		}
+		catch (error) {
+			configurator.setBtnState(btn, 'normal');
+		}
 
 	};
 
@@ -349,6 +662,11 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 		}
 
 		configurator.setBtnState(btn, 'processing');
+
+		// Feedback at once: the pressed step shows busy, the skeleton follows if the switch takes a while
+		cbrequire(['configbox/pageloader'], function(pageloader) {
+			pageloader.start(btn.get(0));
+		});
 
 		configurator.queueRequest(function() {
 
@@ -385,6 +703,9 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 				.done(function(missingSelections) {
 
 					if (missingSelections.length !== 0) {
+						cbrequire(['configbox/pageloader'], function(pageloader) {
+							pageloader.cancel();
+						});
 						configurator.addValidationErrors(missingSelections);
 						configurator.setBtnState(btn, 'normal');
 						configurator.scrollToIfNeeded('#question-' + missingSelections[0].id);
@@ -493,7 +814,7 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	 * exempt - a site that says a 40%-wide panel covers its questions knows its own layout better
 	 * than this function does.
 	 *
-	 * @returns {Array<{position: string, top: number, bottom: number, declared: boolean, edge: string}>}
+	 * @returns {Array<{position: string, top: number, bottom: number, left: number, right: number, declared: boolean, edge: string}>}
 	 *          Viewport coordinates; `edge` is 'top', 'bottom', or '' when undeclared
 	 */
 	configurator.getPinnedBars = function() {
@@ -543,6 +864,8 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 				position: style.position,
 				top: rect.top,
 				bottom: rect.bottom,
+				left: rect.left,
+				right: rect.right,
 				declared: declared,
 				edge: declared ? edge : '',
 			});
@@ -756,7 +1079,8 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	/**
 	 * Runs fn once every selection the customer made has reached the server: answers still waiting
 	 * for their typing delay are sent now, and fn waits for the whole selection queue (uploads
-	 * included). Runs fn immediately when nothing is pending.
+	 * included). Answers that could not be saved get another try first. Runs fn immediately when
+	 * nothing is pending.
 	 *
 	 * It used to wait for the NEXT serverResponseReceived only - with two selections queued, add to
 	 * cart ran after the first; an upload never counted at all; and a text answer still inside its
@@ -767,6 +1091,7 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	configurator.queueRequest = function(fn) {
 
 		configurator.flushScheduledSelectionSends();
+		configurator.resendUnsavedSelections();
 
 		if (queuedSelectionRequests === 0) {
 			fn();
@@ -790,33 +1115,16 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	};
 
 	/**
+	 * Shows a button busy while its round-trip runs: a spinner, the busy wording where the button
+	 * has one (.cb-btn-label-busy, rendered by the server), and no second press (storefront.css,
+	 * .cb-btn.is-busy).
 	 *
 	 * @param {jQuery} btn
 	 * @param {string} state - 'normal', 'processing'
 	 */
 	configurator.setBtnState = function(btn, state) {
-
-		btn.data('state', state);
-
-		switch (state) {
-			case 'normal':
-
-				if (btn.data('btn-text-state-normal') !== undefined) {
-					btn.html(btn.data('btn-text-state-normal'));
-				}
-				btn.removeClass('processing');
-				btn.width('auto');
-				break;
-
-			case 'processing':
-				btn.width(btn.width());
-				btn.data('btn-text-state-normal', btn.html());
-				btn.addClass('processing');
-				btn.html( btn.data('btn-text-state-processing') || '<i class="fas fa-spin fa-spinner"></i>');
-				break;
-
-		}
-
+		const busy = (state === 'processing');
+		btn.data('state', state).toggleClass('is-busy', busy).attr('aria-busy', String(busy));
 	};
 
 	/**
@@ -905,6 +1213,18 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 
 		cbj(document).trigger('cbPageSwitchStart', [pageId]);
 
+		// The server titles a page "<product> - <page>" (ConfigboxViewConfiguratorpage); the host may
+		// add its site name around it, so only that part is exchanged
+		// WordPress prints the separator as an en dash (wptexturize), so the part is looked for with the
+		// separator the tab actually shows.
+		const separator = (document.title.indexOf(' \u2013 ') !== -1) ? ' \u2013 ' : ' - ';
+		const pageTitlePart = function() {
+			const product = configurator.getConfiguratorData('product');
+			const page = configurator.getConfiguratorData('page');
+			return (product && page) ? product.title + separator + page.title : '';
+		};
+		const oldTitlePart = pageTitlePart();
+
 		server.injectHtml(
 			'.configurator-page-wrapper',
 			'configuratorpage',
@@ -915,10 +1235,17 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 				// store to it before anything downstream reads pageId (page switch handlers, and every
 				// subsequent makeSelection call that sends pageId to the server).
 				configurator.reseedStoreFromDom();
-				cbj(document).trigger('cbPageSwitchEnd', [pageId]);
-				if (!configurator.noScroll) {
-					configurator.scrollToIfNeeded('.kenedo-view.view-configuratorpage');
+				const newTitlePart = pageTitlePart();
+				if (oldTitlePart && newTitlePart && document.title.indexOf(oldTitlePart) !== -1) {
+					document.title = document.title.replace(oldTitlePart, newTitlePart);
 				}
+				cbj(document).trigger('cbPageSwitchEnd', [pageId]);
+
+				// The new page fades in, is brought into view, announced and focused
+				const scroll = !configurator.noScroll;
+				cbrequire(['configbox/pageloader'], function(pageloader) {
+					pageloader.finish(scroll);
+				});
 
 				// Waits for the new page's init calls to have RUN, not merely for main.js to have
 				// picked the view up. This polled `view-processed`, which is set before the init
@@ -972,7 +1299,11 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	 * @param {Number} 	questionId
 	 */
 	configurator.onQuestionDeactivation = function(event, questionId) {
-		configurator.getQuestionDiv(questionId).addClass('non-applying-question').removeClass('applying-question');
+		const question = configurator.getQuestionDiv(questionId);
+		question.addClass('non-applying-question').removeClass('applying-question');
+		question.find('.answer').each(function() {
+			configurator.describeAnswerInput(this.id.replace('answer-', ''), false);
+		});
 	};
 
 	/**
@@ -983,6 +1314,7 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	 */
 	configurator.onAnswerActivation = function(event, questionId, answerId) {
 		cbj('#answer-' + answerId).removeClass('non-applying-answer').addClass('applying-answer');
+		configurator.describeAnswerInput(answerId, false);
 	};
 
 	/**
@@ -993,6 +1325,32 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	 */
 	configurator.onAnswerDeactivation = function(event, questionId, answerId) {
 		cbj('#answer-' + answerId).addClass('non-applying-answer').removeClass('applying-answer');
+		configurator.describeAnswerInput(answerId, true);
+	};
+
+	/**
+	 * Adds the sentence on why an answer cannot be chosen (views/question/tmpl/answer_note.php) to what describes
+	 * its input, or takes it away.
+	 * @param {Number} 	answerId
+	 * @param {Boolean} isUnavailable
+	 */
+	configurator.describeAnswerInput = function(answerId, isUnavailable) {
+		const noteId = 'answer-note-' + answerId;
+		const input = document.getElementById('answer-input-' + answerId);
+		if (!input || !document.getElementById(noteId)) {
+			return;
+		}
+		const ids = (input.getAttribute('aria-describedby') ?? '').split(' ').filter((id) => id !== '' && id !== noteId);
+		// In a question that is switched off no tile says anything
+		if (isUnavailable && input.closest('.applying-question')) {
+			ids.push(noteId);
+		}
+		if (ids.length > 0) {
+			input.setAttribute('aria-describedby', ids.join(' '));
+		}
+		else {
+			input.removeAttribute('aria-describedby');
+		}
 	};
 
 
@@ -1129,20 +1487,14 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 			onSystemSelectionChange: noop,
 			onValidationChange: noop,
 			onValidationMessageShown: function(event, questionId, message) {
-				const question = cbj('#question-' + questionId);
-				if (question.length === 0 || question.is('.type-' + type) === false) {
-					return;
+				if (cbj('#question-' + questionId).is('.type-' + type)) {
+					configurator.showQuestionError(questionId, message);
 				}
-				question.find('.form-group').addClass('has-error');
-				question.find('.validation-message-target').html(message).show();
 			},
 			onValidationMessageCleared: function(event, questionId) {
-				const question = cbj('#question-' + questionId);
-				if (question.length === 0 || question.is('.type-' + type) === false) {
-					return;
+				if (cbj('#question-' + questionId).is('.type-' + type)) {
+					configurator.clearQuestionError(questionId);
 				}
-				question.find('.form-group').removeClass('has-error');
-				question.find('.validation-message-target').html('').hide();
 			}
 		};
 
@@ -1152,6 +1504,28 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 
 		return questionObject;
 
+	};
+
+	/**
+	 * Shows a question's error: the message under it (views/question/tmpl/validation_feedback.php),
+	 * the question marked .has-error and its fields aria-invalid.
+	 * @param {number|string} questionId
+	 * @param {string} message
+	 */
+	configurator.showQuestionError = function(questionId, message) {
+		const question = cbj('#question-' + questionId);
+		question.addClass('has-error').find('.validation-message-target').html(message);
+		question.find('[aria-describedby~="question-error-' + questionId + '"]').attr('aria-invalid', 'true');
+	};
+
+	/**
+	 * @param {number|string} questionId
+	 * @see showQuestionError
+	 */
+	configurator.clearQuestionError = function(questionId) {
+		const question = cbj('#question-' + questionId);
+		question.removeClass('has-error').find('.validation-message-target').empty();
+		question.find('[aria-invalid]').removeAttr('aria-invalid');
 	};
 
 	/**
@@ -1184,6 +1558,8 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 			}
 
 			cbrequire(dependencies, function() {
+
+				const boundTypes = [];
 
 				cbj('.kenedo-view.view-configuratorpage .question').each(function() {
 
@@ -1220,6 +1596,7 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 					configurator.initializedQuestionTypes.push(type);
 
 					questionType.init();
+					boundTypes.push(type);
 
 				});
 
@@ -1231,8 +1608,40 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 				// customization JS wait for this class instead of guessing.
 				cbj('.kenedo-view.view-configuratorpage').addClass('questions-init-done');
 
+				configurator.replayEarlyEntries(boundTypes);
+
 			});
 
+		});
+
+	};
+
+	/**
+	 * Hands the question types what the visitor chose or typed before they had bound their handlers
+	 * (noted by the page itself, ConfigboxViewConfiguratorpage::getEarlyEntriesJs()): the events are
+	 * dispatched again on their fields, in the order the visitor left them, once per field and kind.
+	 * @param {string[]} types The question types just bound; the others handled their events themselves
+	 */
+	configurator.replayEarlyEntries = function(types) {
+
+		const entries = (window.cbEarlyEntries || []).splice(0);
+
+		const last = entries.filter(function(entry, index) {
+			return !entries.slice(index + 1).some(function(later) {
+				return later.field === entry.field && later.type === entry.type;
+			});
+		});
+
+		last.forEach(function(entry) {
+			const field = entry.field;
+			const question = field.closest('.question');
+			// Switched away from, withdrawn by a rule, or another radio button chosen since
+			if (!field.isConnected || field.disabled || (field.type === 'radio' && !field.checked)) {
+				return;
+			}
+			if (question && types.includes(question.dataset.questionType)) {
+				field.dispatchEvent(new Event(entry.type, {bubbles: true}));
+			}
 		});
 
 	};
@@ -1246,207 +1655,86 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	};
 
 	/**
-	 * This inits Bootstrap pop-overs.
+	 * Descriptions in popovers (views/question/tmpl/description_button.php): Bootstrap 5's, toggled
+	 * by a click (or tap - iOS Safari gives a button no focus on tap, so a focus trigger never
+	 * opens there) and closed by a click elsewhere or Escape, which gives the focus back to the
+	 * button. aria-expanded follows. A popover whose description has pictures is placed again once
+	 * they have loaded.
 	 */
 	configurator.initBsPopovers = function() {
-		if (cbj('.cb-popover').length === 0) {
+
+		const buttons = document.querySelectorAll('.view-configuratorpage .cb-popover');
+
+		if (buttons.length === 0) {
 			return;
 		}
 
-		cbj(document).on('hidden.bs.modal', function () {
-			cbj('.modal-backdrop').blur().remove();
-		});
+		cbrequire(['bootstrap'], function(bootstrap) {
 
-		cbrequire(['cbj', 'cbj.bootstrap'], function(cbj) {
-
-			cbj('.cb-popover').each(function () {
-
-				const customPopover = cbj(this);
-
-				let customClass = cbj(this).data('customClass');
-				if (typeof(customClass) !== 'undefined') {
-					customClass += ' cb-popover-actual';
-					cbj(this).data('customClass', customClass);
-				}
-				else {
-					cbj(this).data('customClass', 'cb-popover-actual');
-				}
-
-				if (customPopover.data('trigger') === 'hover') {
-
-					customPopover.popover({
-						html: true,
-						trigger: 'manual',
-						sanitize: true,
-						container: 'body',
-						boundary: 'window',
-						animation: false,
-						delay: {show: 100, hide: 100}
-					}).on('mouseenter', function () {
-						const self = this;
-						cbj(self).popover('show');
-						cbj('.popover').off('.hoverfix')
-							.on('mouseenter.hoverfix', () => clearTimeout(cbj(self).data('hideTimer')))
-							.on('mouseleave.hoverfix', () => cbj(self).popover('hide'));
-					}).on('mouseleave', function () {
-						const self = this;
-						const t = setTimeout(() => {
-							if (!cbj('.popover:hover').length) cbj(self).popover('hide');
-						}, 120);
-						cbj(self).data('hideTimer', t);
-					})
-
-				}
-				else {
-					customPopover.popover({
-						html: true,
-						sanitize: true,
-						container: 'body',
-						boundary: 'window',
-						animation: false,
-						delay: {show: 100, hide: 100}
-					});
-				}
-
-				customPopover.get(0).addEventListener('shown.bs.popover', function() {
-					const $t = cbj(this);
-					let content = $t.data('content');
-					let isHtml = false;
-					try {
-						const tpl = document.createElement("template");
-						tpl.innerHTML = content.trim();
-						isHtml = (tpl.content.children.length > 0);
+			buttons.forEach(function(button) {
+				const popover = bootstrap.Popover.getOrCreateInstance(button, {
+					container: button.closest('.cb-content'),
+					sanitize: true,
+				});
+				button.addEventListener('click', function() {
+					popover.toggle();
+				});
+				// A tile with the short note: its description starts with the whole sentence while it applies
+				button.addEventListener('inserted.bs.popover', function() {
+					const note = button.closest('.applying-question .answer.non-applying-answer:has(.cb-answers-note.is-short)')?.querySelector('[id^="answer-note-"]');
+					const body = popover.tip.querySelector('.popover-body');
+					if (note && body && !body.querySelector('.cb-answer-unavailable-note')) {
+						const sentence = document.createElement('p');
+						sentence.className = 'cb-hint cb-answer-unavailable-note';
+						sentence.textContent = note.textContent;
+						body.prepend(sentence);
 					}
-					catch {
-
-					}
-					if (!isHtml) {
-						cbj('.cb-popover-actual').css('visibility', 'visible');
-						return;
-					}
-
-					const $pop = cbj($t.data('content'));
-
-					if ($pop.find('img').length === 0) {
-						cbj('.cb-popover-actual').css('visibility', 'visible');
-						return;
-					}
-
-					$pop.find('img').one('load', function () {
-						const inst = $t.data('bs.popover');
-						if (inst && inst._popper && inst._popper.forceUpdate) {
-							inst._popper.forceUpdate();
-							cbj('.cb-popover-actual').css('visibility', 'visible');
-						}
-					}).each(function () {
-						if (this.complete) cbj(this).trigger('load');
+				});
+				button.addEventListener('shown.bs.popover', function() {
+					button.setAttribute('aria-expanded', 'true');
+					popover.tip.querySelectorAll('img').forEach(function(img) {
+						img.addEventListener('load', function() {
+							popover.update();
+						}, {once: true});
 					});
 				});
-
-				customPopover.on('shown.bs.popover', function () {
-					const $t = cbj(this);
-					const $pop = cbj($t.data('content'));
-
-					if ($pop.find('img').length === 0) {
-						cbj('.cb-popover-actual').css('visibility', 'visible');
-						return;
-					}
-
-					$pop.find('img').one('load', function () {
-						const inst = $t.data('bs.popover');
-						if (inst && inst._popper && inst._popper.scheduleUpdate) {
-							inst._popper.scheduleUpdate();
-							cbj('.cb-popover-actual').css('visibility', 'visible');
-						}
-					}).each(function () {
-						if (this.complete) cbj(this).trigger('load');
-					});
+				// A quick close and reopen ends the first hide after the second show: ask the tip
+				button.addEventListener('hidden.bs.popover', function() {
+					button.setAttribute('aria-expanded', (popover.tip && popover.tip.classList.contains('show')) ? 'true' : 'false');
 				});
-
 			});
-		});
-	};
 
-	configurator.initSelectionImageSwitcher = function() {
-		cbj(document).on('click', '.trigger-show-visualization', function() {
-			cbj('.overviews').addClass('show-visualization').removeClass('show-selections');
-		});
+			// Once per page load: the handlers look the open popovers up when they fire
+			if (configurator.popoverClosersBound) {
+				return;
+			}
+			configurator.popoverClosersBound = true;
 
-		cbj(document).on('click', '.trigger-show-selections', function() {
-			cbj('.overviews').addClass('show-selections').removeClass('show-visualization');
-		});
-	};
+			const openPopovers = function() {
+				return Array.from(document.querySelectorAll('.view-configuratorpage .cb-popover')).map(function(button) {
+					return {button: button, popover: bootstrap.Popover.getInstance(button)};
+				}).filter(function(item) {
+					return item.popover && item.popover.tip && item.popover.tip.classList.contains('show');
+				});
+			};
 
-	configurator.initStickyBlock = function() {
-
-		// No sticky block, no initialization.. :)
-		if (cbj('.sticky-block').length === 0) {
-			return;
-		}
-
-		configurator.floater = cbj('.sticky-block');
-
-		let floaterOffset	= configurator.floater.offset();
-		let floaterHeight 	= configurator.floater.height();
-		let highestCol		= 0;
-		let topPadding		= 20;
-		let colsHaveCollapsed = false;
-
-		if (configurator.stickyBlockHandlersAttached === true) {
-			return;
-		}
-
-		configurator.stickyBlockHandlersAttached = true;
-
-		// This checks regularly if the columns have collapsed and which is the higher one
-		window.setInterval(function(){
-
-			floaterHeight = configurator.floater.height();
-			floaterOffset = configurator.floater.offset();
-
-			let lastTopOffset = null;
-
-			configurator.floater.closest('.row').children().each(function(){
-
-				if (lastTopOffset !== null && lastTopOffset !== cbj(this).offset().top) {
-					colsHaveCollapsed = true;
-				}
-
-				lastTopOffset = cbj(this).offset().top;
-
-				if (cbj(this).innerHeight() > highestCol) {
-					if (cbj(this).find('.overviews').length) {
-						return;
+			document.addEventListener('click', function(event) {
+				openPopovers().forEach(function(item) {
+					if (!item.button.contains(event.target) && !item.popover.tip.contains(event.target)) {
+						item.popover.hide();
 					}
-					highestCol = cbj(this).innerHeight();
-				}
+				});
 			});
 
-		}, 200);
-
-		// This applies padding to the sticky block so it stays in sight
-		cbj(window).scroll(function() {
-
-			if (configurator.floater.length === 0) {
-				return;
-			}
-
-			if (colsHaveCollapsed === true) {
-				configurator.floater.css('padding-top', 0);
-				return;
-			}
-
-			let windowTop = cbj(window).scrollTop();
-
-			if (windowTop + topPadding  > floaterOffset.top) {
-				let delta = windowTop - floaterOffset.top + topPadding;
-				if (delta + floaterHeight < highestCol - topPadding) {
-					configurator.floater.css('padding-top', delta);
+			document.addEventListener('keydown', function(event) {
+				if (event.key !== 'Escape') {
+					return;
 				}
-
-			} else {
-				configurator.floater.css('padding-top', 0);
-			}
+				openPopovers().forEach(function(item) {
+					item.popover.hide();
+					item.button.focus();
+				});
+			});
 
 		});
 
@@ -1685,13 +1973,44 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	};
 
 	/**
+	 * Drops a scheduled store that is no longer wanted (the entry became invalid while typing).
+	 * @param {string|number} key
+	 */
+	configurator.cancelScheduledSelectionSend = function(key) {
+		if (scheduledSelectionSends[key]) {
+			window.clearTimeout(scheduledSelectionSends[key].timer);
+			delete scheduledSelectionSends[key];
+		}
+	};
+
+	/**
 	 * @returns {boolean} true while a scheduled store waits for its delay
 	 */
 	configurator.hasScheduledSelectionSends = function() {
 		return Object.keys(scheduledSelectionSends).length !== 0;
 	};
 
-	configurator.sendSelectionToServer = function(questionId, selection, confirmed) {
+	/**
+	 * Stores an answer. A request that fails is repeated once by itself; when that fails too the answer
+	 * stays on the screen as not saved (onSelectionNotSaved).
+	 *
+	 * @param {number|string} questionId
+	 * @param {*} selection
+	 * @param {boolean=} confirmed The customer agreed to changes of other answers
+	 * @param {boolean=} isResend Another try for an answer that could not be saved
+	 */
+	configurator.sendSelectionToServer = function(questionId, selection, confirmed, isResend) {
+
+		const key = String(questionId);
+		const resentEntry = isResend ? unsavedSelections[key] : null;
+
+		if (!isResend) {
+			// A new answer starts anew, whatever happened to the one before
+			delete unsavedSelections[key];
+		}
+
+		newestSend[key] = (newestSend[key] ?? 0) + 1;
+		const sendNumber = newestSend[key];
 
 		cbj(document).trigger('serverRequestSent');
 
@@ -1700,46 +2019,116 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 
 		configurator.enqueueSelectionRequest(function(finish) {
 
+			/** The round-trip ends without an answer to process: it failed, or a newer answer took its place. */
+			const end = function() {
+				finish();
+				configurator.requestsInFlight = Math.max(0, configurator.requestsInFlight - 1);
+				configurator.requestInProgress = (configurator.requestsInFlight > 0);
+				/**
+				 * @event cbSelectionRequestFailed
+				 * @property {number|string} questionId
+				 * @property {*} selection
+				 */
+				cbj(document).trigger('cbSelectionRequestFailed', [questionId, selection]);
+			};
+
+			// Settled in the meantime (a new answer, a file uploaded, another answer by the server)
+			if (isResend && unsavedSelections[key] !== resentEntry) {
+				end();
+				return;
+			}
+
 			cbrequire(['configbox/server'], function(server) {
+
+				const positionId = configurator.getCartPositionId();
 
 				const data = {
 					languageTag:		server.config.languageTag,
 					questionId: 		questionId,
 					selection: 			selection,
 					confirmed: 			(confirmed) ? '1':'0',
-					cart_position_id: 	configurator.getCartPositionId(),
+					cart_position_id: 	positionId,
 					productId: 			configurator.getProductId(),
 					pageId: 			configurator.getPageId()
 				};
 
-				server.makeRequest('configuratorpage', 'makeSelection', data)
+				const isNewest = () => newestSend[key] === sendNumber && !scheduledSelectionSends[key];
 
-					// Release the queue on success AND failure - a failed request must not
-					// wedge every later selection. Registered BEFORE the handler below on
-					// purpose: jQuery runs a deferred's callbacks in the order they were added
-					// and stops at the first one that throws, so with the order reversed a
-					// handler exception left the queue stuck for the rest of the page's life -
-					// radios checked, nothing sent.
-					.always(function() {
-						finish();
-					})
+				/**
+				 * @param {boolean} canRepeat Whether the same request may work another time
+				 * @param {boolean} isRepeat Whether this was the immediate repeat
+				 */
+				const failed = function(canRepeat, isRepeat) {
 
-					.done(function(response) {
-						/**
-						 * @event serverResponseReceived
-						 * @property {JsonResponses.configuratorUpdates} response
-						 */
-						try {
-							cbj(document).trigger('serverResponseReceived', [response]);
-						}
-						catch (e) {
-							// One handler's bug must not take the others, the in-flight
-							// counter or the next selection with it.
-							if (window.console && window.console.error) {
-								window.console.error('ConfigBox: a serverResponseReceived handler threw', e);
+					if (canRepeat && !isRepeat && !isResend && isNewest()) {
+						window.setTimeout(function() {
+							// The customer may have chosen again meanwhile; that answer follows in the queue
+							if (isNewest()) {
+								send(true);
 							}
-						}
-					});
+							else {
+								end();
+							}
+						}, RESEND_DELAY_MS);
+						return;
+					}
+
+					if (isNewest()) {
+						configurator.onSelectionNotSaved(questionId, selection, Boolean(confirmed), !canRepeat);
+					}
+
+					end();
+
+				};
+
+				const send = function(isRepeat) {
+
+					server.makeRequest('configuratorpage', 'makeSelection', data)
+
+						.fail(function(xhr) {
+							// Refused (401, 403, 404...): the same request is refused again. 408 and 429 pass.
+							const refused = xhr.status >= 400 && xhr.status < 500 && xhr.status !== 408 && xhr.status !== 429;
+							failed(!refused, isRepeat);
+						})
+
+						.done(function(response) {
+
+							// The configuration is gone, usually with the session: the server answers with an
+							// error about no question, or for another configuration than the page's.
+							if (!response?.requestedChange || (response.cart_position_id && parseInt(response.cart_position_id) !== parseInt(positionId))) {
+								failed(false, isRepeat);
+								return;
+							}
+
+							// Release the queue BEFORE the handlers run: one that throws must not leave
+							// it stuck for the rest of the page's life - radios checked, nothing sent.
+							finish();
+
+							/**
+							 * @event serverResponseReceived
+							 * @property {JsonResponses.configuratorUpdates} response
+							 */
+							try {
+								cbj(document).trigger('serverResponseReceived', [response]);
+							}
+							catch (e) {
+								// One handler's bug must not take the others, the in-flight
+								// counter or the next selection with it.
+								if (window.console && window.console.error) {
+									window.console.error('ConfigBox: a serverResponseReceived handler threw', e);
+								}
+							}
+
+							// The connection works again: what is still unsaved goes out now
+							if (!isResend) {
+								configurator.resendUnsavedSelections();
+							}
+
+						});
+
+				};
+
+				send(false);
 
 			});
 
@@ -1765,27 +2154,41 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	 */
 	configurator.processServerResponse = function(event, data) {
 
+		// The server has answered for this question, whatever it says (a file upload comes here as well)
+		if (data.requestedChange) {
+			delete unsavedSelections[String(data.requestedChange.questionId)];
+		}
+
 		if (typeof(data.error) !== 'undefined') {
+			rejectedEntries[String(data.requestedChange.questionId)] = true;
 			configurator.showValidationError(data.requestedChange.questionId, data.error);
 			return;
 		}
 		else {
+			delete rejectedEntries[String(data.requestedChange.questionId)];
 			configurator.clearValidationError(data.requestedChange.questionId);
 		}
 
-		// In case the server asks for confirmation for conflict resolution, ask the user
+		// The change would undo other selections: the customer decides (configbox/dialog). The dialog
+		// holds a place in the selection queue until answered, so add to cart (queueRequest) and
+		// isSettled() wait for the decision instead of acting on the unconfirmed state.
 		if (data.confirmationText) {
-
-			// Get confirmation from the user
-			var confirmed = window.confirm(data.confirmationText);
-
-			// Either do another run with 'confirmed' on or restore to the original selection
-			if (confirmed) {
-				configurator.sendSelectionToServer(data.requestedChange.questionId, data.requestedChange.selection, true);
-			}
-			else {
-				configurator.updateSelection(data.originalValue.questionId, data.originalValue.selection, data.originalValue.outputValue, 'system');
-			}
+			configurator.enqueueSelectionRequest(function(finish) {
+				cbrequire(['configbox/dialog'], function(dialog) {
+					const keepOriginal = function() {
+						configurator.updateSelection(data.originalValue.questionId, data.originalValue.selection, data.originalValue.outputValue, 'system');
+						finish();
+					};
+					dialog.open('cb-dialog-rule-change', data.confirmationText).then(function(confirmed) {
+						if (!confirmed) {
+							keepOriginal();
+							return;
+						}
+						configurator.sendSelectionToServer(data.requestedChange.questionId, data.requestedChange.selection, true);
+						finish();
+					}, keepOriginal);
+				});
+			});
 			return;
 		}
 
@@ -2093,49 +2496,35 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	 */
 	configurator.updateAnswerPrices = function(event, pricing) {
 
-		cbj.each(pricing.questions, function(questionId, question){
+		cbj.each(pricing.answers, function(answerId, answer) {
 
-			cbj('.question-price-' + questionId).html(question.priceFormatted);
-
-			if (question.price === 0) {
-				cbj('.question-price-' + questionId).closest('.question-price-wrapper').hide();
+			// Answer prices as surcharges (ConfigboxAnswerSurchargeHelper): every text of the question
+			// changes with the choice, so all are rewritten together. Not announced: the total is.
+			if (typeof answer.priceSurchargeText === 'string') {
+				cbj('.answer-price-' + answerId).text(answer.priceSurchargeText)
+					.closest('.answer-price-wrapper').prop('hidden', answer.priceSurchargeText === '');
+				cbj('.answer-surcharge-spoken-' + answerId).text(answer.priceSurchargeSpoken ?? '');
+				if (typeof answer.priceRecurringSurchargeText === 'string') {
+					cbj('.answer-price-recurring-' + answerId).text(answer.priceRecurringSurchargeText)
+						.closest('.answer-price-recurring-wrapper').prop('hidden', answer.priceRecurringSurchargeText === '');
+					cbj('.answer-surcharge-spoken-recurring-' + answerId).text(answer.priceRecurringSurchargeSpoken ?? '');
+				}
+				return;
 			}
-			else {
-				cbj('.question-price-' + questionId).closest('.question-price-wrapper').show();
-			}
 
+			cbj('.answer-price-' + answerId).html(answer.priceFormatted)
+				.closest('.answer-price-wrapper').prop('hidden', answer.price === 0);
 
-			cbj('.question-price-recurring-' + questionId).html(question.priceRecurringFormatted);
-
-			if (question.priceRecurring === 0) {
-				cbj('.question-price-recurring-' + questionId).closest('.question-price-recurring-wrapper').hide();
-			}
-			else {
-				cbj('.question-price-recurring-' + questionId).closest('.question-price-recurring-wrapper').show();
-			}
+			cbj('.answer-price-recurring-' + answerId).html(answer.priceRecurringFormatted)
+				.closest('.answer-price-recurring-wrapper').prop('hidden', answer.priceRecurring === 0);
 
 		});
 
-		cbj.each(pricing.answers, function(answerId, answer) {
-
-			cbj('.answer-price-' + answerId).html(answer.priceFormatted);
-
-			if (answer.price === 0) {
-				cbj('.answer-price-' + answerId).closest('.answer-price-wrapper').hide();
+		// The room a compact answer keeps for its surcharge: the question's longest text
+		cbj.each(pricing.questions ?? {}, function(questionId, question) {
+			if (typeof question.priceSurchargeLongest === 'string') {
+				configurator.getQuestionDiv(questionId).find('.answer-surcharge-sizer').text(question.priceSurchargeLongest);
 			}
-			else {
-				cbj('.answer-price-' + answerId).closest('.answer-price-wrapper').show();
-			}
-
-			cbj('.answer-price-recurring-' + answerId).html(answer.priceRecurringFormatted);
-
-			if (answer.priceRecurring === 0) {
-				cbj('.answer-price-recurring-' + answerId).closest('.answer-price-recurring-wrapper-recurring').hide();
-			}
-			else {
-				cbj('.answer-price-recurring-' + answerId).closest('.answer-price-recurring-wrapper').show();
-			}
-
 		});
 
 	};
@@ -2272,29 +2661,8 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 	configurator.blockPricing = {
 
 		/**
-		 * Toggles visibility of the list of selections.
-		 * @listens click on configurator pages
-		 */
-		toggleSelectionsVisibility : function() {
-
-			// If page is empty don't proceed
-			if (cbj(this).closest('.no-questions').length) {
-				return;
-			}
-
-			// Toggle the page pricing
-			cbj(this).find('.pricing-configurator-page').slideToggle(100);
-
-			// Toggle the question list
-			const title = this;
-			cbj(this).closest('.configurator-page').find('.question-list').slideToggle(100,function(){
-				const expanded = cbj(this).closest('.configurator-page').toggleClass('configurator-page-expanded').hasClass('configurator-page-expanded');
-				title.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-			});
-		},
-
-		/**
-		 * Handler to update prices in the overview block.
+		 * Puts new prices into the selections overview and the price bar, by the classes on their
+		 * cells (views/blockpricing/tmpl/default.php, views/configuratorpage/tmpl/pricebar.php).
 		 * @listens Event:cbPricingChange
 		 * @param {object} event - jQuery event object
 		 * @param {object} pricing
@@ -2302,163 +2670,68 @@ define(['cbj', 'configbox/server', 'configbox/store', 'cbj.bootstrap'], function
 		 */
 		updatePricing: function (event, pricing) {
 
-			cbj('.pricing-regular .item-quantity').html(pricing.quantity);
-			cbj('.pricing-recurring .item-quantity').html(pricing.quantity);
+			const total = pricing.total;
 
-			// A question that is the quantity ordered changes the quantity while the customer configures:
-			// the totals switch between "Net price" and "Net price for 10 items" (the per-item rows
-			// follow further down).
+			// A question that is the quantity ordered changes the quantity while the customer
+			// configures: the totals switch between "Net price" and "Net price for 10 items", and the
+			// per-item rows show.
 			const several = (parseInt(pricing.quantity, 10) || 1) !== 1;
-			cbj('.pricing-regular .pricing-label-one, .pricing-recurring .pricing-label-one').toggle(!several);
-			cbj('.pricing-regular .pricing-label-many, .pricing-recurring .pricing-label-many').toggle(several);
+			cbj('.pricing .item-quantity').text(pricing.quantity);
+			cbj('.pricing .pricing-label-one').prop('hidden', several);
+			cbj('.pricing .pricing-label-many').prop('hidden', !several);
+			cbj('.pricing .total-per-item').prop('hidden', !several);
 
-			cbj('.pricing-regular .pricing-per-item-total').html(pricing.total.pricePerItemFormatted);
-			cbj('.pricing-recurring .pricing-per-item-total').html(pricing.total.pricePerItemRecurringFormatted);
-
-			cbj('.pricing-regular .pricing-total').html(pricing.total.priceFormatted);
-			cbj('.pricing-recurring .pricing-total').html(pricing.total.priceRecurringFormatted);
-
-			// Deal with pricing updates in pages
 			cbj.each(pricing.pages, function(pageId, page) {
-				var pagePrice = (page.price !== 0) ? page.priceFormatted : '';
-				cbj('.pricing-regular .pricing-configurator-page-' + pageId).html(pagePrice);
-				var pagePriceRecurring = (page.priceRecurring) ? page.priceRecurringFormatted : '';
-				cbj('.pricing-recurring .pricing-configurator-page-' + pageId).html(pagePriceRecurring);
+				cbj('.pricing-regular .pricing-configurator-page-' + pageId).html(page.price !== 0 ? page.priceFormatted : '');
+				cbj('.pricing-recurring .pricing-configurator-page-' + pageId).html(page.priceRecurring !== 0 ? page.priceRecurringFormatted : '');
 			});
 
-			// Deal with pricing updates in questions
 			cbj.each(pricing.questions, function(questionId, question) {
-				var questionPrice = (question.price !== 0) ? question.priceFormatted : '';
-				cbj('.pricing-regular .pricing-question-' + questionId).html(questionPrice);
-				var questionPriceRecurring = (question.priceRecurring !== 0) ? question.priceRecurringFormatted : '';
-				cbj('.pricing-recurring .pricing-question-' + questionId).html(questionPriceRecurring);
+				cbj('.pricing-regular .pricing-question-' + questionId).html(question.price !== 0 ? question.priceFormatted : '');
+				cbj('.pricing-recurring .pricing-question-' + questionId).html(question.priceRecurring !== 0 ? question.priceRecurringFormatted : '');
 			});
 
-			// Update price per item regular
-			cbj('.pricing-regular .pricing-per-item-net').html(pricing.total.pricePerItemNetFormatted);
-			cbj('.pricing-regular .pricing-per-item-tax').html(pricing.total.pricePerItemTaxFormatted);
-			cbj('.pricing-regular .pricing-per-item-gross').html(pricing.total.pricePerItemGrossFormatted);
+			cbj('.pricing-regular .pricing-per-item-net').html(total.pricePerItemNetFormatted);
+			cbj('.pricing-regular .pricing-per-item-gross').html(total.pricePerItemGrossFormatted);
+			cbj('.pricing-recurring .pricing-per-item-net').html(total.pricePerItemRecurringNetFormatted);
+			cbj('.pricing-recurring .pricing-per-item-gross').html(total.pricePerItemRecurringGrossFormatted);
 
-			// Update price per item recurring
-			cbj('.pricing-recurring .pricing-per-item-net').html(pricing.total.pricePerItemRecurringNetFormatted);
-			cbj('.pricing-recurring .pricing-per-item-tax').html(pricing.total.pricePerItemRecurringTaxFormatted);
-			cbj('.pricing-recurring .pricing-per-item-gross').html(pricing.total.pricePerItemRecurringGrossFormatted);
+			cbj('.pricing-regular .pricing-total-net').html(total.priceNetFormatted);
+			cbj('.pricing-regular .pricing-total-tax').html(total.priceTaxFormatted);
+			cbj('.pricing-regular .pricing-total-gross').html(total.priceGrossFormatted);
+			cbj('.pricing-recurring .pricing-total-net').html(total.priceRecurringNetFormatted);
+			cbj('.pricing-recurring .pricing-total-tax').html(total.priceRecurringTaxFormatted);
+			cbj('.pricing-recurring .pricing-total-gross').html(total.priceRecurringGrossFormatted);
 
-			// Update regular product totals
-			cbj('.pricing-regular .pricing-total-net').html(pricing.total.priceNetFormatted);
-			cbj('.pricing-regular .pricing-total-tax').html(pricing.total.priceTaxFormatted);
-			cbj('.pricing-regular .pricing-total-gross').html(pricing.total.priceGrossFormatted);
-
-			// Update recurring product totals
-			cbj('.pricing-recurring .pricing-total-net').html(pricing.total.priceRecurringNetFormatted);
-			cbj('.pricing-recurring .pricing-total-tax').html(pricing.total.priceRecurringTaxFormatted);
-			cbj('.pricing-recurring .pricing-total-gross').html(pricing.total.priceRecurringGrossFormatted);
-
-			// Update total plus shipping and delivery
-			cbj('.pricing-total-plus-extras-net').html(pricing.totalPlusExtras.priceTaxFormatted);
-			cbj('.pricing-total-plus-extras-tax').html(pricing.totalPlusExtras.priceNetFormatted);
 			cbj('.pricing-total-plus-extras-gross').html(pricing.totalPlusExtras.priceGrossFormatted);
 
-			// Update taxes
 			if (pricing.taxesFormatted) {
-				cbj.each(pricing.taxesFormatted,function(taxRate,taxAmount){
-					var strTaxRate = String(taxRate);
-					cbj('.pricing-regular .pricing-taxrate-' + strTaxRate.replace('.','-')).html(taxAmount);
+				cbj.each(pricing.taxesFormatted, function(taxRate, taxAmount) {
+					cbj('.pricing-regular .pricing-taxrate-' + String(taxRate).replace('.', '-')).html(taxAmount);
 				});
 			}
 
-			// Update delivery data
-			if (pricing.delivery) {
-				cbj('.best-delivery-title').text(pricing.delivery.title);
-				cbj('.pricing-total-delivery-net').html(pricing.delivery.priceNetFormatted);
-				cbj('.pricing-total-delivery-tax').html(pricing.delivery.priceTaxFormatted);
-				cbj('.pricing-total-delivery-gross').html(pricing.delivery.priceGrossFormatted);
-				cbj('.delivery-cost').each(function(){
-					if (pricing.delivery.priceGross === 0) {
-						cbj(this).slideUp();
-					}
-					else {
-						cbj(this).slideDown();
-					}
-				});
-			}
-
-			// Update payment option data
-			if (pricing.payment) {
-				cbj('.best-payment-title').text(pricing.payment.title);
-				cbj('.pricing-total-payment-net').html(pricing.payment.priceNetFormatted);
-				cbj('.pricing-total-payment-tax').html(pricing.payment.priceTaxFormatted);
-				cbj('.pricing-total-payment-gross').html(pricing.payment.priceGrossFormatted);
-				cbj('.payment-cost').each(function(){
-					if (pricing.payment.priceGross === 0) {
-						cbj(this).slideUp();
-					}
-					else {
-						cbj(this).slideDown();
-					}
-				});
-			}
-
-			cbj('.pricing-quantity').text(pricing.quantity);
-
-			// Show/hide the total per item lines
-			if (pricing.quantity > 1) {
-
-				cbj('.total-per-item').each(function(){
-					if (cbj(this).css('display') === 'none') {
-						cbj(this).slideDown(100);
-					}
-				});
-
-				cbj('.quantity-display').each(function(){
-					if (cbj(this).css('display') === 'none') {
-						cbj(this).slideDown(100);
-					}
-				});
-
-			}
-			else {
-
-				cbj('.total-per-item').each(function(){
-					if (cbj(this).css('display') !== 'none') {
-						cbj(this).slideUp(100);
-					}
-				});
-
-				cbj('.quantity-display').each(function(){
-					if (cbj(this).css('display') !== 'none') {
-						cbj(this).slideUp(100);
-					}
-				});
-
-			}
+			['delivery', 'payment'].forEach(function(extra) {
+				const option = pricing[extra];
+				if (!option) {
+					return;
+				}
+				cbj('.best-' + extra + '-title').text(option.title);
+				cbj('.pricing-total-' + extra + '-net').html(option.priceNetFormatted);
+				cbj('.pricing-total-' + extra + '-gross').html(option.priceGrossFormatted);
+				cbj('.' + extra + '-cost').prop('hidden', option.priceGross === 0);
+			});
 
 		},
 
 		/**
-		 * Handler for the event below. Changes the price module content when the system changed a question.
+		 * Shows a question's new answer in the overview, or hides its row when it has none.
 		 * @listens Event:cbSelectionChange
 		 */
 		updateSelection: function (event, questionId, selection, outputValue) {
-
-			// Removal
-			if (!selection) {
-				// Hide the item
-				cbj('.question-item-' + questionId ).slideUp(100, function(){
-					cbj(this).addClass('hidden-item');
-				});
-			}
-			// Change
-			else {
-				// Change the output value. It is plain text (a text answer is what the visitor typed), so
-				// it goes in as text, never as markup.
-				cbj('.question-item-outputvalue-' + questionId ).text(outputValue);
-				// Show in case item is hidden
-				cbj('.hidden-item.question-item-' + questionId ).slideDown(100, function(){
-					cbj(this).removeClass('hidden-item');
-				});
-			}
-
+			// Plain text: a text answer is what the visitor typed
+			cbj('.question-item-outputvalue-' + questionId).text(selection ? outputValue : '');
+			cbj('.question-item-' + questionId).toggleClass('hidden-item', !selection);
 		}
 
 	};

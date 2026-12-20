@@ -122,7 +122,7 @@ class KenedoPropertyGroupPrice extends KenedoProperty {
 	protected function getOverrideLabel() {
 
 		$propName = $this->getPropertyDefinition('overridePropertyName');
-		$props = $this->model->getPropertyDefinitions();
+		$props = $this->model->getEffectivePropertyDefinitions();
 		if (!empty($props[$propName]['label'])) {
 			return $props[$propName]['label'];
 		}

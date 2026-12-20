@@ -20,9 +20,13 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxCommerce2Party {
 
+	/** What a list of an agent's customers carries of each */
+	const CUSTOMER_COLUMNS = '`id`, `kind`, `display_name`, `first_name`, `last_name`, `email`, `phone`, `tax_id`, `is_anonymous`, `preferred_currency_id`, `default_billing_address_id`, `default_shipping_address_id`';
+
 	/**
 	 * The cbx_party id for the currently logged-in CMS user, or null if nobody is logged in / no party exists
-	 * yet. Does NOT create a party — use resolveOrCreateCurrentParty() for that.
+	 * yet. Does NOT create a party — use resolveOrCreateCurrentParty() for that. This is the one for a page
+	 * that only shows something: every helper that takes a party id answers "nothing" for none.
 	 *
 	 * @return int|null
 	 */
@@ -38,7 +42,8 @@ class ConfigboxCommerce2Party {
 	}
 
 	/**
-	 * The cbx_party id for the currently logged-in CMS user, creating a bare person-party on first use.
+	 * The cbx_party id for the currently logged-in CMS user, creating a bare person-party on first use: for a
+	 * task that stores something for the person, and for the checkout. Not for a page that only reads.
 	 * Throws if nobody is logged in (the storefront must gate on isLoggedIn() before calling this).
 	 *
 	 * @return int
@@ -273,8 +278,12 @@ class ConfigboxCommerce2Party {
 	}
 
 	/**
-	 * Whether a party acts as a sales agent: it belongs to an APPROVED sales partner, or (the rule from
-	 * before sales partners existed, kept so nobody loses their customers) it already owns one.
+	 * Whether a party acts as a sales agent - adds, picks and raises documents for customers: it belongs to
+	 * an APPROVED sales partner, or it is staff (isStaffParty()).
+	 *
+	 * Until 4.0.x a party that merely owned a customer counted too (the rule from before sales partners
+	 * existed). As the cart exit let any signed-in customer create one, that made every customer an agent
+	 * at will - so owning customers no longer decides it. The customers stay where they are.
 	 *
 	 * @param int $partyId
 	 * @return bool
@@ -290,34 +299,77 @@ class ConfigboxCommerce2Party {
 			return true;
 		}
 
-		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_party` WHERE `owner_agent_party_id` IN (".implode(',', self::getActingPartyIds($partyId)).")");
+		return self::isStaffParty($partyId);
+	}
 
-		return ((int) $db->loadResult()) > 0;
+	/**
+	 * Whether a party is one of the store's staff on the storefront: its account decides the store's
+	 * approvals (ConfigboxApprovals::mayDecideStore()) or prices quotes (ConfigboxQuotePricing::mayPrice()).
+	 * Staff may raise documents for customers they keep, like a sales partner's people.
+	 *
+	 * @param int $partyId
+	 * @return bool
+	 */
+	public static function isStaffParty($partyId) {
+
+		$platformUserId = self::getPlatformUserIdOfParty((int) $partyId);
+
+		if ($platformUserId === '') {
+			return false;
+		}
+
+		return ConfigboxApprovals::mayDecideStore($platformUserId) || ConfigboxQuotePricing::mayPrice($platformUserId);
 	}
 
 	/**
 	 * The customers an agent may work for: its own and its company's.
 	 *
-	 * @param int $agentPartyId
+	 * @param int    $agentPartyId
+	 * @param string $term  Only those whose name (the company's, or the person's) or e-mail address has every
+	 *                      word of it; '' for all
+	 * @param int    $limit The most to return; 0 for all
 	 * @return object[]
 	 */
-	public static function listCustomersForAgent($agentPartyId) {
+	public static function listCustomersForAgent($agentPartyId, $term = '', $limit = 0) {
 
 		$acting = self::getActingPartyIds($agentPartyId);
 		if (!$acting) {
 			return array();
 		}
 
+		$conditions = '';
+		$params = array('acting' => $acting);
+
+		foreach (preg_split('/\s+/u', trim((string) $term), -1, PREG_SPLIT_NO_EMPTY) as $n => $word) {
+			$conditions .= " AND CONCAT_WS(' ', `display_name`, `first_name`, `last_name`, `email`) LIKE :word".$n;
+			$params['word'.$n] = '%'.addcslashes($word, '%_\\').'%';
+		}
+
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `kind`, `display_name`, `first_name`, `last_name`, `email`, `phone`, `tax_id`, `is_anonymous`, `preferred_currency_id`,
-				`default_billing_address_id`, `default_shipping_address_id`
+		$db->setPreparedQuery("SELECT ".self::CUSTOMER_COLUMNS."
 			FROM `#__cbx_party`
-			WHERE `owner_agent_party_id` IN (".implode(',', $acting).")
-			ORDER BY `display_name`, `id`");
+			WHERE `owner_agent_party_id` IN (:acting)".$conditions."
+			ORDER BY `display_name`, `id`", $params, 0, (int) $limit);
 		$rows = $db->loadObjectList();
 
 		return $rows ? $rows : array();
+	}
+
+	/**
+	 * @param int $customerPartyId
+	 * @param int $agentPartyId
+	 * @return object|null The customer as listCustomersForAgent() has it - null when it is not the agent's
+	 */
+	public static function getCustomerOfAgent($customerPartyId, $agentPartyId) {
+
+		if (self::agentOwnsCustomer($customerPartyId, $agentPartyId) == false) {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT ".self::CUSTOMER_COLUMNS." FROM `#__cbx_party` WHERE `id` = :id", array('id' => (int) $customerPartyId));
+
+		return $db->loadObject();
 	}
 
 	/**
@@ -466,26 +518,6 @@ class ConfigboxCommerce2Party {
 			WHERE `id` = ".$customerPartyId." AND `owner_agent_party_id` IN (".implode(',', $acting).")");
 
 		return ((int) $db->loadResult()) > 0;
-	}
-
-	/**
-	 * Whether a party may use an address: its own, its company's, or one of a customer it keeps.
-	 *
-	 * @param int $addressId
-	 * @param int $partyId   The acting person.
-	 * @return bool
-	 */
-	public static function partyMayUseAddress($addressId, $partyId) {
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `party_id` FROM `#__cbx_address` WHERE `id` = ".(int) $addressId);
-		$ownerId = (int) $db->loadResult();
-
-		if ($ownerId === 0) {
-			return false;
-		}
-
-		return in_array($ownerId, self::getActingPartyIds($partyId), true) || self::agentOwnsCustomer($ownerId, $partyId);
 	}
 
 	/**

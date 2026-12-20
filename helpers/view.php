@@ -5,6 +5,8 @@ class ConfigboxViewHelper {
 	protected static $memoCacheBusterValue = NULL;
 	protected static $memoMinifiedJsIsStale = NULL;
 
+	protected static $memoMinifiedCssIsComplete = NULL;
+
 	/**
 	 * Gives you a string to be used as cache buster value for static assets.
 	 * @return string
@@ -52,6 +54,39 @@ class ConfigboxViewHelper {
 	 *
 	 * @return bool true if minified JS must not be served
 	 */
+	/**
+	 * Whether every stylesheet in assets/css has a fresh .min.css sibling. For the scripts that load a
+	 * stylesheet themselves (loginModal.js reads config.useMinifiedCss): KenedoView swaps to a .min.css
+	 * per file on the server, a script cannot look - on a dev checkout without a build it asked for
+	 * login.min.css, got a 404, and the sign-in modal showed unstyled.
+	 *
+	 * Memoized per request.
+	 *
+	 * @return bool
+	 */
+	static function minifiedCssBuildIsComplete() {
+
+		if (self::$memoMinifiedCssIsComplete !== NULL) {
+			return self::$memoMinifiedCssIsComplete;
+		}
+
+		$complete = true;
+
+		foreach ((array) glob(KenedoPlatform::p()->getDirAssets().'/css/*.css') as $source) {
+			if (substr($source, -8) === '.min.css') {
+				continue;
+			}
+			$min = substr($source, 0, -4).'.min.css';
+			if (is_file($min) == false || filemtime($min) < filemtime($source)) {
+				$complete = false;
+				break;
+			}
+		}
+
+		self::$memoMinifiedCssIsComplete = $complete;
+		return $complete;
+	}
+
 	static function minifiedJsBuildIsStale() {
 
 		if (self::$memoMinifiedJsIsStale !== NULL) {
@@ -193,7 +228,11 @@ class ConfigboxViewHelper {
 		return method_exists($platform, 'isPageSharedByCache') && $platform->isPageSharedByCache();
 	}
 
-	static function getAmdLoaderJs() {
+	/**
+	 * @param bool $pageHasLoaded The script runs on a page that has finished loading: it must not wait for the
+	 *                            load event (setting add_requirejs_onload), which is over
+	 */
+	static function getAmdLoaderJs($pageHasLoaded = false) {
 
 		// Prepare a value that we later use as GET parameter value for cache busting
 		$cacheVar = self::getCacheBusterValue();
@@ -210,6 +249,11 @@ class ConfigboxViewHelper {
 		// see minifiedJsBuildIsStale() for what a stale build did to the WordPress dev site.
 		if ($useMinifiedJs && self::minifiedJsBuildIsStale()) {
 			$useMinifiedJs = false;
+		}
+
+		// The same for the stylesheets scripts load themselves (the server side decides per file)
+		if ($useMinifiedCss && self::minifiedCssBuildIsComplete() == false) {
+			$useMinifiedCss = false;
 		}
 
 		$queryStringPart = ($useCacheBuster) ? '?version=' . $cacheVar : '';
@@ -274,6 +318,10 @@ class ConfigboxViewHelper {
 		}
 		else {
 			$addOnload = (bool) CbSettings::getInstance()->get('add_requirejs_onload');
+		}
+
+		if ($pageHasLoaded) {
+			$addOnload = false;
 		}
 
 		// Prepare JS that will add our requireJS script tag to the HTML docs head (including our settings JS)
@@ -350,6 +398,30 @@ class ConfigboxViewHelper {
 		// Replace relative URLs with absolute ones
 		foreach ($replacements as $replacement) {
 			$html = str_replace($replacement, KenedoPlatform::p()->getUrlBase() .'/'. $replacement, $html);
+		}
+
+	}
+
+	/**
+	 * Names ConfigBox in a generator meta tag, once per request, on the storefront pages that show a part of it.
+	 * Without a version number: that would tell strangers which release a store runs.
+	 *
+	 * A store changes the text with the event onConfigboxGetGeneratorTag, or leaves the tag out with an empty one.
+	 */
+	static function addGeneratorTag() {
+
+		static $added = false;
+
+		if ($added || KenedoPlatform::p()->isAdminArea()) {
+			return;
+		}
+		$added = true;
+
+		$text = 'CBX - https://www.cbx-configurator.com';
+		KenedoObserver::triggerEvent('onConfigboxGetGeneratorTag', array(&$text));
+
+		if (trim((string) $text) !== '') {
+			KenedoPlatform::p()->setGeneratorTag(trim((string) $text));
 		}
 
 	}

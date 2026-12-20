@@ -1,23 +1,34 @@
 /*
- * Product media slideshow (views/productmedia, assets/javascript/productmedia.js).
+ * Product media slideshow (views/productmedia, assets/javascript/productmedia.js) and its large view.
+ * Tokens and the dialog skin are storefront.css'.
  *
  * Swiping is the browser's own: the slides sit in a horizontal scroll-snap row, so touch, trackpad
  * and the scrollbar-less mouse wheel all move it natively, and the script only follows where it
- * landed. Every slide's picture box has the same aspect ratio, so nothing below the slideshow moves
- * while pictures load. A template can change the ratio with --cb-gallery-ratio.
- *
- * Scoped under .cb-content (anti-bleed).
+ * landed. Every slide's picture box has the same aspect ratio, and so has every small picture, so
+ * nothing below or beside the slideshow moves while pictures load or the slide changes. A template
+ * can change the ratio with --cb-gallery-ratio.
  */
 
 .cb-content .cb-gallery {
 	--cb-gallery-ratio: 4 / 3;
-	--cb-gallery-bg: var(--bs-tertiary-bg, #f4f5f7);
-	--cb-gallery-border: var(--bs-border-color, #dee2e6);
-	--cb-gallery-accent: var(--bs-primary, #0d6efd);
-	--cb-gallery-control-bg: rgba(255, 255, 255, .92);
-	--cb-gallery-control-fg: #1d2125;
 	position: relative;
-	margin: 0 0 calc(1.5 * var(--cbx-rem, 1rem));
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+	margin: 0;
+}
+
+/* The product's "Gallery picture shape" (views/productmedia: galleryCssClasses); 4:3 is the default above */
+.cb-content .cb-gallery--ratio-3-2 {
+	--cb-gallery-ratio: 3 / 2;
+}
+
+.cb-content .cb-gallery--ratio-16-9 {
+	--cb-gallery-ratio: 16 / 9;
+}
+
+.cb-content .cb-gallery--ratio-1-1 {
+	--cb-gallery-ratio: 1 / 1;
 }
 
 .cb-content .cb-gallery-stage {
@@ -34,7 +45,7 @@
 	overscroll-behavior-x: contain;
 	scrollbar-width: none;
 	-webkit-overflow-scrolling: touch;
-	border-radius: var(--bs-border-radius-lg, calc(0.5 * var(--cbx-rem, 1rem)));
+	border-radius: var(--cb-radius-panel);
 	outline: none;
 }
 
@@ -50,15 +61,16 @@
 }
 
 .cb-content .cb-gallery-figure {
+	position: relative;
 	margin: 0;
 }
 
 .cb-content .cb-gallery-media {
 	position: relative;
 	aspect-ratio: var(--cb-gallery-ratio);
-	background: var(--cb-gallery-bg);
-	border-radius: var(--bs-border-radius-lg, calc(0.5 * var(--cbx-rem, 1rem)));
 	overflow: hidden;
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-surface);
 }
 
 .cb-content .cb-gallery-image,
@@ -72,8 +84,10 @@
 	border: 0;
 }
 
+/* Filled edge to edge like the small pictures; the large view shows the whole picture. */
 .cb-content .cb-gallery-image {
-	object-fit: contain;
+	object-fit: cover;
+	cursor: zoom-in;
 }
 
 .cb-content .cb-gallery-video {
@@ -81,14 +95,27 @@
 	background: #000;
 }
 
+/* Over the picture's lower left corner, opposite the counter: below the picture it made the slides
+ * with a caption taller than those without, and the counter and the arrows (placed on the row of
+ * slides) sat off the picture. */
 .cb-content .cb-gallery-caption {
-	padding: calc(0.5 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem)) 0;
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-	color: var(--bs-secondary-color, #5c636a);
-	text-align: center;
+	position: absolute;
+	z-index: 1;
+	bottom: var(--cb-gap-lg);
+	left: var(--cb-gap-lg);
+	max-width: calc(100% - 2 * var(--cb-gap-lg) - calc(5 * var(--cbx-rem, 1rem)));
+	padding: calc(0.375 * var(--cbx-rem, 1rem)) var(--cb-gap-md);
+	border-radius: var(--cb-radius-inner);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-sm);
+	line-height: 1.3;
 }
 
-/* Click-to-load: a still with a play button, nothing from the other site until it is pressed */
+/* Click-to-load: a still with a play button, nothing from the other site until it is pressed.
+ * Over a picture of unknown colours, so the play button and its text are white on a dark veil in
+ * both colour schemes. */
 .cb-content .cb-gallery-play {
 	position: relative;
 	display: flex;
@@ -123,8 +150,7 @@
 	width: 72px;
 	height: 72px;
 	border-radius: 50%;
-	background: rgba(0, 0, 0, .72);
-	box-shadow: 0 2px 12px rgba(0, 0, 0, .35);
+	background: rgb(0 0 0 / .72);
 	transition: transform .15s, background-color .15s;
 }
 
@@ -142,24 +168,24 @@
 .cb-content .cb-gallery-play:hover .cb-gallery-play-icon,
 .cb-content .cb-gallery-play:focus-visible .cb-gallery-play-icon {
 	transform: scale(1.08);
-	background: var(--cb-gallery-accent);
+	background: var(--cb-primary);
 }
 
 .cb-content .cb-gallery-play:focus-visible {
-	outline: 3px solid var(--cb-gallery-accent);
-	outline-offset: -3px;
+	outline: 3px solid #fff;
+	outline-offset: -6px;
 }
 
 .cb-content .cb-gallery-play-text {
 	position: absolute;
-	left: 0;
 	right: 0;
 	bottom: 0;
+	left: 0;
 	display: flex;
 	flex-direction: column;
-	gap: calc(0.1 * var(--cbx-rem, 1rem));
-	padding: calc(1.5 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem) calc(0.75 * var(--cbx-rem, 1rem));
-	background: linear-gradient(transparent, rgba(0, 0, 0, .7));
+	gap: 2px;
+	padding: var(--cb-gap-xl) var(--cb-gap-lg) var(--cb-gap-md);
+	background: linear-gradient(transparent, rgb(0 0 0 / .7));
 	text-align: left;
 	line-height: 1.3;
 }
@@ -169,11 +195,11 @@
 }
 
 .cb-content .cb-gallery-play-note {
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
+	font-size: var(--cb-text-xs);
 	opacity: .85;
 }
 
-/* Previous / next / enlarge */
+/* Previous / next / enlarge: round buttons on the paper colour, over the picture */
 .cb-content .cb-gallery-nav,
 .cb-content .cb-gallery-expand {
 	position: absolute;
@@ -181,131 +207,113 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 44px;
-	height: 44px;
+	width: var(--cb-target);
+	height: var(--cb-target);
+	margin: 0;
 	padding: 0;
-	border: 1px solid rgba(0, 0, 0, .08);
+	border: 0;
 	border-radius: 50%;
-	background: var(--cb-gallery-control-bg);
-	color: var(--cb-gallery-control-fg);
-	box-shadow: 0 1px 6px rgba(0, 0, 0, .18);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	box-shadow: 0 1px 4px rgb(0 0 0 / .18);
 	cursor: pointer;
-	transition: opacity .15s, background-color .15s;
 }
 
 .cb-content .cb-gallery-nav {
 	top: 50%;
-	transform: translateY(-50%);
+	margin-top: calc(var(--cb-target) / -2);
 }
 
 .cb-content .cb-gallery-prev {
-	left: calc(0.75 * var(--cbx-rem, 1rem));
+	left: var(--cb-gap-md);
 }
 
 .cb-content .cb-gallery-next {
-	right: calc(0.75 * var(--cbx-rem, 1rem));
+	right: var(--cb-gap-md);
 }
 
 .cb-content .cb-gallery-expand {
-	top: calc(0.75 * var(--cbx-rem, 1rem));
-	right: calc(0.75 * var(--cbx-rem, 1rem));
-	width: 40px;
-	height: 40px;
+	top: var(--cb-gap-md);
+	right: var(--cb-gap-md);
 }
 
 .cb-content .cb-gallery-nav:hover,
 .cb-content .cb-gallery-expand:hover {
-	background: #fff;
+	background: var(--cb-ground);
 }
 
 .cb-content .cb-gallery-nav:focus-visible,
 .cb-content .cb-gallery-expand:focus-visible,
 .cb-content .cb-gallery-thumb:focus-visible {
-	outline: 3px solid var(--cb-gallery-accent);
+	outline: var(--cb-focus-ring);
 	outline-offset: 2px;
 }
 
 .cb-content .cb-gallery-nav[aria-disabled="true"] {
-	opacity: .35;
+	opacity: .4;
 	cursor: default;
 }
 
-.cb-content .cb-gallery-chevron {
-	width: 11px;
-	height: 11px;
-	border-top: 2.5px solid currentColor;
-	border-right: 2.5px solid currentColor;
+.cb-content .cb-gallery-expand[hidden] {
+	display: none;
 }
 
-.cb-content .cb-gallery-chevron--next {
-	transform: translateX(-2px) rotate(45deg);
-}
-
-.cb-content .cb-gallery-chevron--prev {
-	transform: translateX(2px) rotate(-135deg);
-}
-
-.cb-content .cb-gallery-expand-icon {
-	position: relative;
-	width: 14px;
-	height: 14px;
-	background:
-		linear-gradient(currentColor, currentColor) top left / 6px 2px no-repeat,
-		linear-gradient(currentColor, currentColor) top left / 2px 6px no-repeat,
-		linear-gradient(currentColor, currentColor) top right / 6px 2px no-repeat,
-		linear-gradient(currentColor, currentColor) top right / 2px 6px no-repeat,
-		linear-gradient(currentColor, currentColor) bottom left / 6px 2px no-repeat,
-		linear-gradient(currentColor, currentColor) bottom left / 2px 6px no-repeat,
-		linear-gradient(currentColor, currentColor) bottom right / 6px 2px no-repeat,
-		linear-gradient(currentColor, currentColor) bottom right / 2px 6px no-repeat;
-}
-
+/* "2 / 5": a pill in the picture's corner */
 .cb-content .cb-gallery-counter {
 	position: absolute;
 	z-index: 2;
-	left: calc(0.75 * var(--cbx-rem, 1rem));
-	top: calc(0.75 * var(--cbx-rem, 1rem));
-	padding: calc(0.15 * var(--cbx-rem, 1rem)) calc(0.6 * var(--cbx-rem, 1rem));
-	border-radius: 999px;
-	background: rgba(0, 0, 0, .6);
-	color: #fff;
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
+	right: var(--cb-gap-lg);
+	bottom: var(--cb-gap-lg);
+	padding: calc(0.375 * var(--cbx-rem, 1rem)) var(--cb-gap-md);
+	border-radius: var(--cb-radius-pill);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font-size: var(--cb-text-sm);
 	font-variant-numeric: tabular-nums;
-	line-height: 1.5;
+	line-height: 1.2;
 }
 
-/* The row of small pictures */
+/* The row of small pictures: they share the row when there are few and scroll when there are many */
 .cb-content .cb-gallery-thumbs {
-	display: flex;
-	gap: calc(0.5 * var(--cbx-rem, 1rem));
-	margin-top: calc(0.75 * var(--cbx-rem, 1rem));
-	padding: 2px;
+	display: grid;
+	grid-auto-columns: minmax(calc(5.5 * var(--cbx-rem, 1rem)), 1fr);
+	grid-auto-flow: column;
+	gap: var(--cb-gap-md);
+	padding: 3px;
+	margin: -3px;
 	overflow-x: auto;
 	scrollbar-width: thin;
 }
 
 .cb-content .cb-gallery-thumb {
 	position: relative;
-	flex: 0 0 auto;
-	width: 72px;
 	aspect-ratio: var(--cb-gallery-ratio);
+	margin: 0;
 	padding: 0;
 	overflow: hidden;
-	border: 2px solid transparent;
-	border-radius: var(--bs-border-radius, calc(0.375 * var(--cbx-rem, 1rem)));
-	background: var(--cb-gallery-bg);
+	border: 0;
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	box-shadow: inset 0 0 0 var(--cb-line-width) transparent;
 	cursor: pointer;
-	opacity: .7;
-	transition: opacity .15s, border-color .15s;
 }
 
 .cb-content .cb-gallery-thumb:hover {
-	opacity: 1;
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-text-muted);
 }
 
-.cb-content .cb-gallery-thumb[aria-current="true"] {
-	border-color: var(--cb-gallery-accent);
-	opacity: 1;
+/* The current one: an accent frame drawn over the picture, so it never changes the thumb's size */
+.cb-content .cb-gallery-thumb::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow: inset 0 0 0 var(--cb-line-width) transparent;
+	pointer-events: none;
+}
+
+.cb-content .cb-gallery-thumb[aria-current="true"]::after {
+	box-shadow: inset 0 0 0 calc(2 * var(--cb-line-width)) var(--cb-primary);
 }
 
 .cb-content .cb-gallery-thumb img {
@@ -324,7 +332,7 @@
 	height: 24px;
 	transform: translate(-50%, -50%);
 	border-radius: 50%;
-	background: rgba(0, 0, 0, .7);
+	background: rgb(0 0 0 / .7);
 }
 
 .cb-content .cb-gallery-thumb-play::after {
@@ -342,111 +350,216 @@
 	background: #14181c;
 }
 
-/* The large view */
-.cb-content .cb-gallery.is-expanded {
-	--cb-gallery-bg: transparent;
-	position: fixed;
-	inset: 0;
-	z-index: 100000;
+/* ---- The large view: a dialog (configbox/productmedia), the storefront's dialog skin --------- */
+
+.cb-content .cb-gallery-dialog .modal-header {
+	align-items: center;
+}
+
+.cb-content .cb-gallery-dialog-counter {
+	margin-left: auto;
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.cb-content .cb-gallery-dialog .modal-header .cb-icon-btn {
+	margin: calc(-1 * var(--cb-gap-sm)) calc(-1 * var(--cb-gap-sm)) calc(-1 * var(--cb-gap-sm)) 0;
+}
+
+/* The stage, then the row of small pictures when there are several; the dialog ends one body padding
+ * (--cb-gap-xl) under the last of them - the caption lies on the picture and takes no room. */
+.cb-content .cb-gallery-dialog {
+	--cb-gallery-ratio: 4 / 3;
+	--cb-gallery-dialog-thumb-height: calc(4 * var(--cbx-rem, 1rem));
+	--cb-gallery-dialog-stage-height: min(72vh, calc(52 * var(--cbx-rem, 1rem)));
+	--cb-gallery-dialog-thumbs-space: 0px;
+}
+
+.cb-content .cb-gallery-dialog:has(.cb-gallery-dialog-thumbs) {
+	--cb-gallery-dialog-thumbs-space: calc(var(--cb-gallery-dialog-thumb-height) + var(--cb-gap-md));
+}
+
+.cb-content .cb-gallery-dialog .modal-body {
 	display: flex;
 	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .cb-gallery-dialog-figure {
+	position: relative;
 	margin: 0;
-	padding: var(--cbx-rem, 1rem);
-	background: rgba(10, 12, 14, .96);
 }
 
-.cb-content .cb-gallery.is-expanded .cb-gallery-stage {
-	flex: 1 1 auto;
-	min-height: 0;
-}
-
-.cb-content .cb-gallery.is-expanded .cb-gallery-viewport,
-.cb-content .cb-gallery.is-expanded .cb-gallery-slide,
-.cb-content .cb-gallery.is-expanded .cb-gallery-figure {
-	height: 100%;
-}
-
-.cb-content .cb-gallery.is-expanded .cb-gallery-figure {
+/* One size for every picture: moving through them never resizes the dialog. The paper colour behind
+ * the picture, the dialog's own: the room beside a picture of another shape is not a box of its own. */
+.cb-content .cb-gallery-dialog-stage {
+	position: relative;
 	display: flex;
-	flex-direction: column;
-}
-
-.cb-content .cb-gallery.is-expanded .cb-gallery-media {
-	flex: 1 1 auto;
-	min-height: 0;
-	aspect-ratio: auto;
-}
-
-.cb-content .cb-gallery.is-expanded .cb-gallery-caption {
-	color: rgba(255, 255, 255, .85);
-}
-
-.cb-content .cb-gallery.is-expanded .cb-gallery-expand-icon {
-	background:
-		linear-gradient(45deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%),
-		linear-gradient(-45deg, transparent 45%, currentColor 45%, currentColor 55%, transparent 55%);
-}
-
-.cb-content .cb-gallery.is-expanded .cb-gallery-thumbs {
+	align-items: center;
 	justify-content: center;
+	height: calc(var(--cb-gallery-dialog-stage-height) - var(--cb-gallery-dialog-thumbs-space));
+	overflow: hidden;
+	background: var(--cb-surface);
+	container-type: size;
 }
 
-html.cb-gallery-open,
-html.cb-gallery-open body {
+/* The picture's own box, as large as the stage allows whatever the picture's size (its shape comes
+ * from configbox/productmedia, --cb-gallery-dialog-picture-ratio): the rounded corners are the
+ * picture's, so a picture with a light ground of its own does not stand on the dark paper as a hard
+ * rectangle. */
+.cb-content .cb-gallery-dialog-image {
+	--cb-gallery-dialog-picture-ratio: 1;
+	position: relative;
+	z-index: 1;
+	display: block;
+	width: min(100cqw, 100cqh * var(--cb-gallery-dialog-picture-ratio));
+	height: auto;
+	max-width: none;
+	aspect-ratio: var(--cb-gallery-dialog-picture-ratio);
+	border-radius: var(--cb-radius-popover);
+}
+
+/* A picture that is still loading: a spinner behind it until it is in */
+.cb-content .cb-gallery-dialog-stage::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: calc(2 * var(--cb-spinner));
+	height: calc(2 * var(--cb-spinner));
+	margin: calc(-1 * var(--cb-spinner)) 0 0 calc(-1 * var(--cb-spinner));
+	border: 3px solid var(--cb-primary);
+	border-top-color: transparent;
+	border-radius: 50%;
+	opacity: 0;
+	animation: cb-spin .8s linear infinite;
+}
+
+.cb-content .cb-gallery-dialog-stage:has(.is-loading)::before {
+	opacity: 1;
+}
+
+.cb-content .cb-gallery-dialog-image.is-loading {
+	visibility: hidden;
+}
+
+/* On the picture's lower left, as in the slideshow */
+.cb-content .cb-gallery-dialog-caption {
+	position: absolute;
+	z-index: 2;
+	bottom: var(--cb-gap-lg);
+	left: var(--cb-gap-lg);
+	max-width: calc(100% - 2 * var(--cb-gap-lg));
+	padding: calc(0.375 * var(--cbx-rem, 1rem)) var(--cb-gap-md);
+	border-radius: var(--cb-radius-inner);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-sm);
+	line-height: 1.3;
+	box-shadow: 0 1px 4px rgb(0 0 0 / .18);
+}
+
+.cb-content .cb-gallery-dialog-caption[hidden] {
+	display: none;
+}
+
+/* The small pictures of the large view: one height, scrolling sideways when they do not fit. The
+ * current one gets the slideshow's accent frame, drawn over the picture so nothing changes size; the
+ * padding is the focus ring's room, taken back by the margin. */
+.cb-content .cb-gallery-dialog-thumbs {
+	display: flex;
+	gap: var(--cb-gap-sm);
+	height: var(--cb-gallery-dialog-thumb-height);
+	padding: 6px;
+	margin: -6px;
+	box-sizing: content-box;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: thin;
+}
+
+.cb-content .cb-gallery-dialog-thumb {
+	position: relative;
+	flex: 0 0 auto;
+	height: 100%;
+	aspect-ratio: var(--cb-gallery-ratio);
+	margin: 0;
+	padding: 0;
 	overflow: hidden;
+	border: 0;
+	border-radius: var(--cb-radius-inner);
+	background: var(--cb-ground);
+	cursor: pointer;
+}
+
+.cb-content .cb-gallery-dialog-thumb img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+}
+
+.cb-content .cb-gallery-dialog-thumb::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow: inset 0 0 0 var(--cb-line-width) transparent;
+	pointer-events: none;
+}
+
+.cb-content .cb-gallery-dialog-thumb:hover::after {
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-text-muted);
+}
+
+.cb-content .cb-gallery-dialog-thumb[aria-current="true"]::after {
+	box-shadow: inset 0 0 0 calc(2 * var(--cb-line-width)) var(--cb-primary);
+}
+
+.cb-content .cb-gallery-dialog-thumb:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+/* Full screen below 768 px: the stage takes the slideshow's shape (as high as the screen allows) and
+ * sits right under the title, its small pictures under it - not halfway down the screen. */
+@media (max-width: 767.98px) {
+	.cb-content .cb-gallery-dialog-stage {
+		height: auto;
+		max-height: calc(100dvh - calc(10 * var(--cbx-rem, 1rem)) - var(--cb-gallery-dialog-thumbs-space));
+		aspect-ratio: var(--cb-gallery-ratio);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.cb-content .cb-gallery-viewport {
 		scroll-behavior: auto;
 	}
+
 	.cb-content .cb-gallery-play-icon,
-	.cb-content .cb-gallery-poster,
-	.cb-content .cb-gallery-nav,
-	.cb-content .cb-gallery-thumb {
+	.cb-content .cb-gallery-poster {
 		transition: none;
+	}
+
+	.cb-content .cb-gallery-dialog-stage::before {
+		animation-duration: 2.4s;
 	}
 }
 
 @media (max-width: 575.98px) {
-	.cb-content .cb-gallery-nav {
-		width: 38px;
-		height: 38px;
-	}
 	.cb-content .cb-gallery-prev {
-		left: calc(0.4 * var(--cbx-rem, 1rem));
+		left: var(--cb-gap-xs);
 	}
+
 	.cb-content .cb-gallery-next {
-		right: calc(0.4 * var(--cbx-rem, 1rem));
+		right: var(--cb-gap-xs);
 	}
-	.cb-content .cb-gallery-thumb {
-		width: 60px;
+
+	.cb-content .cb-gallery-thumbs {
+		grid-auto-columns: minmax(calc(4.5 * var(--cbx-rem, 1rem)), 1fr);
 	}
-	.cb-content .cb-gallery.is-expanded {
-		padding: calc(0.5 * var(--cbx-rem, 1rem));
-	}
-}
-
-/* The product page: slideshow beside price, description and buttons on wide screens */
-.cb-content.view-product .product-hero {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: calc(1.5 * var(--cbx-rem, 1rem));
-	margin-bottom: calc(1.5 * var(--cbx-rem, 1rem));
-}
-
-@media (min-width: 768px) {
-	.cb-content.view-product .product-hero {
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-		gap: calc(2 * var(--cbx-rem, 1rem));
-		align-items: start;
-	}
-}
-
-.cb-content.view-product .product-hero .cb-gallery {
-	margin-bottom: 0;
-}
-
-.cb-content.view-product .product-hero-media .cb-content {
-	margin: 0;
 }

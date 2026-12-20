@@ -243,7 +243,71 @@ field. Three consequences:
   customization adds via `getEntityName()`; see
   `com_configbox_overriding_controllers_and_models.md` §4.
 
+A field on the model `reviews` can also be asked from visitors and shown on the product page, with
+`'askInReviewForm' => true` and `'showInReview' => true`: [Customize the reviews](storefront/product-page.md#customize-the-reviews).
+
+### 4.4 A field on the customer: the storefront's customer form
+
+A definition in `customers.php` can also put its field into the form shoppers fill in (checkout, quote request, Save
+cart, profile) with the key `customerForms`, without a template. See
+[Your own fields in the form](storefront/classic-checkout.md#your-own-fields-in-the-form).
+
 ---
+
+### 4.5 A field on the address: the Commerce checkout and the areas
+
+A field on the address goes into `model_property_customization/address.php` (function
+`customPropertyDefinitionsAddress()`). With the key `addressForms` the storefront asks for it: `true` for every form, or
+a list of `checkout` (a new address in the Commerce checkout), `customer_area` (the address form of the customer area)
+and `partner_area` (the address of a sales partner's customer). Without the key the field is the staff's: in the back
+office's address form only.
+
+```php
+function customPropertyDefinitionsAddress() {
+    return array(
+        'loading_dock' => array(
+            'name'             => 'loading_dock',
+            'type'             => 'string',
+            'maxLength'        => 64,
+            'label'            => KText::_('LOADING_DOCK', 'Loading dock'),
+            'required'         => 1,
+            'messageMissing'   => KText::_('LOADING_DOCK_MISSING', 'Tell us the loading dock.'),
+            'addressForms'     => array('checkout', 'customer_area'),
+            'onDocuments'      => true,        // the default with addressForms; false: kept with the order, not printed
+            'positionForm'     => 900000,
+            'storeExternally'  => true, 'foreignTableName' => '#__configbox_external_extension_address',
+            'foreignTableAlias' => 'extension_address', 'foreignTableKey' => 'address_id',
+        ),
+    );
+}
+```
+
+- **Types:** `string` (with `'optionTags' => array('USE_TEXTAREA' => true)` a longer text), `number`, `dropdown`, `radio`
+  (shown as a list), `boolean` and `phone`. Another type stays the back office's.
+- **Checked** in the browser and on the server by the field's own type (`required`, `maxLength`, a number).
+- **Frozen with the document.** A quote or order keeps a copy of its addresses; the fields are in it under
+  `store_fields`, each with `name`, `label`, `value`, `text` and `print`. Changing the address later changes no order.
+- **Printed** below the address on the quote and order page, in the back office, in the order e-mails and on the PDFs, as
+  "Loading dock: Gate 3". A document that came before the field has none. A field without `addressForms` is not printed
+  unless it says `'onDocuments' => true`: it may be a note customers must not see.
+- **Sent** by the same rule: a customer's or partner's own programs (the storefront tools, the checkout for AI agents) get
+  the printed fields under `store_fields` in an order's and a quote's addresses, and payment providers get them with the
+  address. A field that is not printed is in none of these answers; it stays in the frozen address in the database. Your own
+  code that hands a snapshot to anybody but the staff takes it from `ConfigboxAddressStoreFields::getPublicSnapshot()`.
+- **The HTML** is the part `commerce2customer/address_store_fields.php`, one for all three forms; `$isCheckout` says which
+  markup it needs. Logic: `ConfigboxAddressStoreFields`.
+- An **optional** address (the partner area, unless the customer fields ask for the street) asks for the required fields
+  once a street is given.
+- A **saved address** from before you added the field has it empty. Where the field is `required` and has the form
+  `checkout`, the checkout asks for it below the address when the customer chooses it - in the checkout of a cart and of a
+  quote - and places no order without it. The value is kept with the address, so it is asked for once. Only an empty field is
+  filled: somebody who orders with a company's address can complete it, not change it. The HTML is the part
+  `commerce2checkout/addressmissing.php`. If you override `commerce2checkout/savedaddresses.php`, take its call of that part
+  over: without it the checkout takes an older address as it is. Requesting a quote does not ask for it; the quote's
+  checkout does. The cards that list saved addresses show the stock fields
+  only.
+- The storefront tools, PunchOut and the Commerce API cannot fill your fields: an address that comes that way has them
+  empty, also the required ones. Lists of saved addresses, the Commerce API and the webhooks give out the stock fields only.
 
 ## 5. Tweaking an existing field (clone-then-change)
 
@@ -336,6 +400,9 @@ data/customization/
   `json` for a JSON column (never `string`, which HTML-escapes and corrupts it). The selection table is
   in `../technical/com_configbox_property_types.md` §4, with one article per type under
   `../technical/property-types/`.
+- **Core code that reads definitions** uses `getProperties()` (objects) or `getEffectivePropertyDefinitions()` (the raw
+  arrays, core's with the store's merged in, in form order). `getPropertyDefinitions()` is core's part alone: right for
+  cloning (§5), wrong for anything that lists, checks or exports fields.
 - **One file per model.** All injected defs for a model go in its single
   `model_property_customization/<modelname>.php`; the loader includes exactly that one file.
 - **Match the idioms.** Plain functions (not classes), no namespaces, `KText::_()` for strings — follow the

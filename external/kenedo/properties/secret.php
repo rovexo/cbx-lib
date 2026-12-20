@@ -23,6 +23,8 @@ defined('CB_VALID_ENTRY') or die();
  * | `showOnNew` | true: a NEW record's form shows the value initData() put in (a generated secret the operator must copy into the other side) in clear, once. |
  * | `optionTags` `USE_TEXTAREA` | the replacement is entered in a textarea (extra headers). |
  * | `removable` | offer Remove (default: when not required). False where an empty value means something else (a webhook generates a new secret). |
+ * | `keyCheck` | array(controller, task, params, label): a button that asks the service whether the key works (renderCheckButton()). |
+ * | `helpText` | a line under the field that is always shown. |
  *
  * The same rendering serves the secrets inside the payment providers' settings blobs
  * (Commerce2ProviderSecrets::renderField(), the classic providersetting `secret` field):
@@ -146,6 +148,36 @@ class KenedoPropertySecret extends KenedoPropertyString {
 	public static function getEnding($plain) {
 		$plain = (string) $plain;
 		return (strlen($plain) >= self::MIN_LENGTH_FOR_ENDING) ? substr($plain, -4) : '';
+	}
+
+	/**
+	 * The Check button of a key (definition setting `keyCheck`) and the place its answer goes.
+	 *
+	 * The button posts to the given controller task with `params` plus `key` - the value typed into the
+	 * field when it is open and not empty, nothing otherwise, so the task checks the stored key. The
+	 * task answers {ok: bool, message: string} (admin.js shows it; the key never comes back).
+	 *
+	 * @param array $keyCheck controller, task, params (array), label (optional)
+	 * @return string HTML
+	 */
+	public static function renderCheckButton(array $keyCheck) {
+
+		$label = !empty($keyCheck['label']) ? (string) $keyCheck['label'] : KText::_('KENEDO_SECRET_CHECK', 'Check key');
+		$params = (isset($keyCheck['params']) && is_array($keyCheck['params'])) ? $keyCheck['params'] : array();
+
+		$html = '<div class="cb-secret-check mt-2 d-flex align-items-start gap-2 flex-wrap">';
+		$html .= '<button type="button" class="btn btn-sm btn-outline-secondary trigger-check-secret"'
+			.' data-controller="'.hsc((string) $keyCheck['controller']).'"'
+			.' data-task="'.hsc((string) $keyCheck['task']).'"'
+			.' data-params="'.hsc(json_encode((object) $params)).'">'
+			.'<span class="cb-idle"><span class="fa fa-plug me-1" aria-hidden="true"></span>'.hsc($label).'</span>'
+			.'<span class="cb-busy-label"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>'.hsc(KText::_('KENEDO_SECRET_CHECKING', 'Checking…')).'</span>'
+			.'</button>';
+		$html .= '<div class="cb-secret-check-result small" role="status" aria-live="polite"></div>';
+		$html .= '</div>';
+
+		return $html;
+
 	}
 
 	/**

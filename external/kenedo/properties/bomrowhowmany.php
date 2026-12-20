@@ -49,25 +49,25 @@ class KenedoPropertyBomrowhowmany extends KenedoProperty {
 					$dimensions[] = $calc;
 				}
 				elseif ($fixed > 0) {
-					$dimensions[] = ConfigboxBomHelper::formatNumber($fixed);
+					$dimensions[] = ConfigboxBomHelper::formatNumberForReader($fixed);
 				}
 			}
 			$pieces = !empty($record->cut_pieces_calculation_id)
 				? ConfigboxBomHelper::calculationName($record->cut_pieces_calculation_id)
-				: ConfigboxBomHelper::formatNumber(isset($record->cut_pieces) ? (float) $record->cut_pieces : 1);
+				: ConfigboxBomHelper::formatNumberForReader(isset($record->cut_pieces) ? (float) $record->cut_pieces : 1);
 			$text = $pieces.' x '.(count($dimensions) ? implode(' x ', $dimensions) : '?').($unit !== '' ? ' '.$unit : '');
 		}
 		elseif (!empty($record->quantity_calculation_id)) {
 			$text = KText::sprintf('Calculation %s', ConfigboxBomHelper::calculationName($record->quantity_calculation_id));
 		}
 		else {
-			$text = ConfigboxBomHelper::formatNumber(isset($record->quantity) ? (float) $record->quantity : 0);
+			$text = ConfigboxBomHelper::formatNumberForReader(isset($record->quantity) ? (float) $record->quantity : 0);
 		}
 
 		$notes = array();
 
 		if (!empty($record->scrap_percent) && (float) $record->scrap_percent > 0) {
-			$notes[] = KText::sprintf('+%s%% scrap', ConfigboxBomHelper::formatNumber($record->scrap_percent));
+			$notes[] = KText::sprintf('+%s%% scrap', ConfigboxBomHelper::formatNumberForReader($record->scrap_percent));
 		}
 
 		$rounding = isset($record->rounding) ? (string) $record->rounding : '';
@@ -75,7 +75,7 @@ class KenedoPropertyBomrowhowmany extends KenedoProperty {
 			$notes[] = KText::_('whole units');
 		}
 		elseif ($rounding === ConfigboxModelBomItems::ROUNDING_PACK) {
-			$notes[] = !empty($record->part_pack_size) ? KText::sprintf('packs of %s', ConfigboxBomHelper::formatNumber($record->part_pack_size)) : KText::_('whole packs');
+			$notes[] = !empty($record->part_pack_size) ? KText::sprintf('packs of %s', ConfigboxBomHelper::formatNumberForReader($record->part_pack_size)) : KText::_('whole packs');
 		}
 
 		$html = hsc($text);

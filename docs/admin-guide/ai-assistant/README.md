@@ -15,13 +15,26 @@ The AI product assistant is a chat panel on your configurator pages and on the c
 questions in their own words — and their own language — and the assistant answers from your
 product data, makes selections for them, and guides them to a finished configuration.
 
+It opens from one button that floats in a corner of the page; which corner is your choice, in the setting
+**Corner of the product advisor**. When the assistant links to a page of the shop and the visitor opens it, the conversation is open there
+too; on the other pages of your website as well when the **product finder** is on (on Joomla; on another host
+the page needs a small script, see the technical documentation). With the **product finder** on, the button is also on the product list and the
+product pages.
+
 It is off until you configure it; see [Set up the assistant](set-up-the-assistant.md).
 
-> **New to the AI features?** Start with
-> **[Get your catalogue ready for AI](get-your-catalogue-ready-for-ai.md)**. CBX has three of them —
-> this panel, your customers' own assistants, and one for your back office — and all three read the
-> same thing: your catalogue. That article covers what to write first, and which surfaces you
-> actually want.
+> **AI works on both sides of your store.** This page is about the assistant your *visitors* talk
+> to. Two more work for *you*:
+>
+> - **[Run your store with the AI Backend Assistant](run-your-store-with-the-backend-assistant.md)**
+>   — a chat panel on every CBX screen that builds products, rules and prices, sets up the store and
+>   looks after customers and orders while you watch.
+> - **[Connect your own AI assistant](connect-your-own-ai-assistant.md)** — Claude, Claude Code or
+>   any tool that speaks MCP does the same work through your store's MCP server.
+>
+> And any question about CBX gets an answer from an AI that has read the whole documentation:
+> **[Get answers with AI](get-answers-with-ai.md)**. All of them read the same thing — your
+> catalogue — so start with **[Get your catalogue ready for AI](get-your-catalogue-ready-for-ai.md)**.
 
 ## What it knows
 
@@ -72,8 +85,9 @@ not pick for them: it puts one button per line on screen and lets them tap the o
 
 ## What running it involves
 
-- **An Anthropic API key** — the assistant is powered by Claude. You pay Anthropic per message,
-  in the range of cents; a rate limit per visitor keeps spend bounded. The key never leaves your
+- **An API key of your chosen AI provider** — Claude is the recommended model, and seven other
+  providers are available; see [Choose your AI provider](choose-your-ai-provider.md). You pay the
+  provider per message, in the range of cents; a rate limit per visitor keeps spend bounded. The key never leaves your
   server.
 - **A scheduled script** if you use the conversation journal — it writes the per-conversation
   reviews and enforces the retention period. See

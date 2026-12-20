@@ -35,7 +35,7 @@ $select = function($name, $label, array $choices, $current, $all) {
 			<h2 class="cb-agentlog-heading"><?php echo hsc($this->getPageTitle());?></h2>
 		<?php } ?>
 
-		<p class="cb-agentlog-account-intro"><?php echo KText::_('AGENTLOG_ACCOUNT_INTRO', 'What your AI assistants did in this store as you, the latest on top. Only you see this list.');?></p>
+		<p class="cb-agentlog-account-intro"><?php echo KText::_('AGENTLOG_ACCOUNT_INTRO', 'What your AI assistants did in this store as you, the latest day on top. Only you see this list.');?></p>
 
 		<form class="cb-agentlog-filters" method="get" action="#">
 

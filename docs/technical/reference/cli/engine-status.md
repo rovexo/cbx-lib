@@ -21,7 +21,7 @@ None of its own - only the [options every command takes](README.md#options-every
 
 ## Details
 
-The `configbox:engine:status` command says where the ConfigBox engine (rules, calculations, configurator, addon, shapediver) comes from on this install:
+The `configbox:engine:status` command says where the ConfigBox engine (rules, calculations, configurator, addon) comes from on this install:
 
 ```
 - the vocabulary SET this checkout selects (protected_files, protected_files_cb4 or

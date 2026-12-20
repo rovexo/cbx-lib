@@ -10,8 +10,8 @@ dispatch list; you don't replace any class), so it never drifts out of sync the 
 Prefer it over overriding controllers/models whenever "react to X" or "augment X" describes your need.
 
 Read `com_configbox_customization_overview.md` first. All paths are relative to the component root
-`docroot/components/com_configbox/`. Source references are point-in-time (component **3.4.1**) — verify
-against the code.
+`docroot/components/com_configbox/`. File and line references can move between versions:
+check them against the code of your installation.
 
 ---
 
@@ -57,7 +57,7 @@ class ObserverMyShipping {
 
     // React: send a webhook when an order reaches a paid status.
     function onConfigBoxSetStatus($orderId, $status) {
-        if ($status != ConfigboxOrderHelper::getStatusCodeForType('paid')) {
+        if ($status != KenedoObserver::triggerEvent('onConfigBoxGetStatusCodeForType', array('paid'), true)) {
             return;
         }
         // … your side-effect (queue a webhook, write a log row, etc.)
@@ -163,7 +163,7 @@ The table (`helpers/updates/2.6.0.php:1312-1320`):
 | `ordering` | sort order among connectors |
 
 You add the row through the admin UI — the **Connectors** screen (`controllers/adminconnectors.php`,
-`models/adminconnectors.php`, `views/adminconnectors`) — or via a customization migration that inserts the
+`models/connectors.php`, `views/adminconnectors`) — or via a customization migration that inserts the
 row. Either way:
 
 > **Two-part deployment.** (1) the file under `custom_observers/`, and (2) a published connector row
@@ -190,7 +190,7 @@ if (!$exists) {
 
 ## 5. The event catalog
 
-These are the events fired via `KenedoObserver::triggerEvent()` in component 3.4.1. **Style**: R = react,
+These are the events fired via `KenedoObserver::triggerEvent()` by the component. **Style**: R = react,
 A = augment (by-reference — note the `&`), C = compute (`returnLast`), M = merge — every observer's return
 value is collected and combined, so several observers can each contribute. Match the signature exactly.
 
@@ -200,11 +200,27 @@ value is collected and combined, so several observers can each contribute. Match
 |---|---|---|---|
 | `onConfigboxInitialized` | `()` | R | CBX finished booting (`observers/System.php:6` loads the system overrides here). |
 | `onBeforeRender` | `()` | R | before output rendering. |
+| `onConfigboxGetChatReviewLimits` | `(&$limits)` | A | a conversation of the AI assistant or an AI agent's session is reviewed, or looked up for its review. Change `maxTokens` (16000, the model's reasoning included), `maxAttempts` (3) or `pauseMinutes` (list: the pause after the first, second, ... failure) (`ConfigboxChatReviewAttemptsHelper::getLimits()`). |
+| `onConfigboxChatReviewFailed` | `($conversationId, $error, $attempts, $givenUp)` | R | a review failed. `$error`: `cut-off`, `empty`, `provider`, or `outage` (not counted as an attempt). `$givenUp`: the scheduled analysis no longer tries. |
+| `onConfigboxGetGeneratorTag` | `(&$text)` | A | the storefront pages that show a part of CBX name it in a `generator` meta tag, next to the host's own: `CBX - https://www.cbx-configurator.com`. Change `$text`, or set it to `''` for no tag (`ConfigboxViewHelper::addGeneratorTag()`). |
 | `onAfterStoreRecord` | `($modelName, $data)` | R | any model record stored (`KenedoModel.php:374`). |
 | `onAfterCopyRecord` | `($modelName, $newData)` | R | any model record copied (`KenedoModel.php:603`). |
 | `onAfterDeleteRecord` | `($modelName, $id)` | R | any model record deleted (`KenedoModel.php:1457`). |
 | `onBeforeDeleteRecord` | `($modelName, $ids)` | R | records are about to be deleted - after `canDelete()` let every id through, before the rows go. The last moment an observer can still read what they belonged to. |
 | `onAfterPublishRecord` | `($modelName, $ids, $publish)` | R | records were published or unpublished through `KenedoModel::publish()` (the listing toggle), which writes without `store()` and so fires no `onAfterStoreRecord`. |
+
+### Addresses
+
+| Event | Arguments | Style | When |
+|---|---|---|---|
+| `onConfigboxGetReservedAddressWords` | `(&$words)` | A | add words that no product and no product list may get as its SEF Segment, because your site uses them: `$words[] = 'showroom';`. A new or changed segment with such a word gets a number (`showroom-2`); stored ones stay. Upper and lower case are the same. Class: `ConfigboxAddressWords`. |
+| `onConfigboxGetStepAddressWords` | `(&$words, $languageTag)` | A | change the words of the Commerce checkout's addresses in a language: `$words` is key => word for `checkout`, `checkout-or-quote`, `payment`, `quote`, `addresses`, `request-quote`, `quote-requested` and `save` (`/en/cart/checkout-or-quote`, `/en/checkout/payment/9`). Lower-case letters, digits and hyphens; anything else keeps core's word. Addresses with core's or the English word go on working. Class: `ConfigboxStepAddresses`; see [Addresses of the checkout's steps](storefront/step-addresses.md). |
+
+### Configurator
+
+| Event | Signature | Style | Purpose |
+|---|---|---|---|
+| `onConfigboxAnswerSurcharges` | `(&$texts, $questionType, $prices, $selectedAnswerId)` | A | Answer prices as a surcharge (Settings › Configurator › **Answer prices**): the texts of one question's answers were made - for the page and for every selection's pricing update. `$texts` is answer id => `priceSurchargeText`, `priceSurchargeSpoken`, `priceSurchargeIsAmount`, `priceRecurringSurchargeText`, `priceRecurringSurchargeSpoken` ('' shows nothing); `$prices` answer id => `price`, `priceRecurring` in the shown basis; `$selectedAnswerId` the chosen answer or null. Change the wording or the rules. Not fired where the customer may not see prices. Fired by `ConfigboxAnswerSurchargeHelper::getTexts()`. |
 
 ### Cart / checkout / order
 
@@ -218,6 +234,24 @@ value is collected and combined, so several observers can each contribute. Match
 | `onConfigBoxAfterLoadOrderRecord` | `(…)` | A | after an order record is loaded. |
 | `onConfigBoxGetCbOrderId` | `(&$cartDetails)` | A | resolve/assign the CB order id. |
 | `onConfigBoxUpdateUserInfo` | `(…)` | A | user info on a cart/order changes. |
+| `onConfigBoxUpdateOrderAddress` | `($orderAddress, $orderId)` | R | Classic checkout: the address kept with an order was changed. `$orderAddress` is the order's copy with its names (country, state) filled in. |
+| `onConfigboxGetUsableAddresses` | `(&$addresses, $partyId)` | A | Commerce: the addresses a person may order or ask for a quote with - their own, then their company's. Remove, sort or add rows (`cbx_address` columns plus `is_company_address`, `default_billing_address_id`, `default_shipping_address_id`). The one list decides the choices at the cart exit and the checkout, the default address behind the tax, the assistants' tools **and** the server's check of a posted address, so what it leaves out cannot be ordered with. Fired by `ConfigboxModelAddress::getUsableAddresses()`. |
+| `onConfigboxCommerceOrderOnAccount` | `(&$onAccount, $partyId, $company, $cart)` | A | Commerce: whether this person orders on account - without paying first; the order is placed at once and invoiced, no payment method is asked for. Core says yes for anybody of an approved sales partner and for people of an approved direct-customer company whose customer group has `order_on_account`; set `$onAccount` to change it per order. `$company` is the `cbx_company` row or null, `$cart` the cart or null (null in the checkout of a quote, and when a quote is accepted over MCP). Asked by the checkout's page and its server (`ConfigboxBuyingOptions::ordersOnAccount()`), and when an approver approves a quote above somebody's limit (`ConfigboxCommerce2Mandate::requesterChecksOut()`, `$partyId` the person who asked, `$cart` null) and when the store approves an AI agent's order (`ConfigboxAgentAccess::requesterChecksOut()`): on account the approval makes the order, otherwise the quote is approved and its checkout follows. For a quote a sales partner made for its customer and the customer accepts, `$partyId` is the customer's: the customer's own group decides. Approvals still come first. |
+| `onConfigboxCommerceBeforePlaceOrder` | `(&$spec, $providerRow, $paysOnline)` | A | Commerce checkout: just before the cart is frozen, after the server's checks. `$spec` is the freeze spec (cart, party, addresses, `payment_provider_key`, contact e-mail, `provisional`; in the checkout of a quote `quoteId` is set and `cartId` is 0 - the quote's lines and prices are fixed, the addresses and the provider are what can change); change it, or throw to stop the order (the visitor is sent back to the checkout with the message). `$providerRow` is the chosen `cbx_payment_provider` row (null for an order on account), `$paysOnline` whether its order waits for the payment. Fired by `ConfigboxControllerCommerce2Checkout::placeOrder()`. |
+| `onConfigboxCommerceOrderPlaced` | `($orderId, $how)` | R | Commerce checkout: an order exists - `$how` `offline` (invoice, bank transfer: at once), `on_account` (no payment first, at once) or `paid` (a payment from the checkout went through and its waiting row became the order, with its order number). Fired once per order, after the commit. Fired by the checkout's controller and `ConfigboxCommerce2Provisional::finishPromotion()`. |
+| `onConfigboxCommerceOrderCreated` | `($orderId, $how)` | R | Commerce: an order exists, whichever way it came - `$how` `order` (the checkout froze the cart), `quote` (a quote was accepted: by the customer, a partner, an AI agent, an approval, PunchOut, a direct order) or `paid` (a payment from the checkout went through and its waiting row became the order). After the commit; never for a row that waits for its payment. Fired by `ConfigboxCommerce2OrderMail::orderCreated()` from `Commerce2FreezeService`, `Commerce2ConvertService` and `ConfigboxCommerce2Provisional::finishPromotion()`. |
+| `onConfigboxCommerceOrderPaid` | `($orderId, $providerKey)` | R | Commerce: an order's payment arrived - a provider's outcome, a webhook or the back office's "Mark as paid" (`Commerce2PaymentService::applyOutcome()`), once per payment, after it is recorded. |
+| `onConfigboxCommerceBeforeOrderMail` | `(&$mail)` | A | Commerce: an order e-mail is about to go out. `$mail`: `kind` (`customer_received`, `customer_paid`, `customer_shipped`, `customer_cancelled`, `store_new_order`, `store_paid`), `orderId`, `to` (addresses), `subject`, `html` (the whole framed mail), `text`, `send`, `attachments` (absolute paths of files of your own), `attachPdf` (the order confirmation as a PDF - set for "order received" when the customer's group has "Quote PDF attachment in notification"). Change the recipients, the subject or the text; `send = false` or no `to` sends nothing (the order's log says "stopped by a customization"). In the recipient's language. Also on Send again. Fired by `ConfigboxCommerce2OrderMail::send()`; see [E-mails](../technical/com_configbox_emails.md#6-commerce-order-e-mails). |
+| `onConfigboxCommerceBeforeQuoteMail` | `(&$mail)` | A | Commerce: an e-mail about a quote request is about to go out. `$mail`: `kind` (`requested` to the people who price quotes; `released`, `declined`, `returned` to the person who asked), `quoteId`, `to` (addresses), `cc`, `subject`, `html` (the whole framed mail), `text`, `attachments` (absolute paths of files), `send`. Change any of them; `send = false` or no `to` sends nothing. In the recipient's language. If the observer throws, the mail goes out as it was. Fired by `ConfigboxQuotePricing`. |
+| `onConfigboxCommerceBeforeMail` | `(&$mail)` | A | Commerce: one of the other e-mails is about to go out. The same keys as above without `quoteId`, and `type`: `company_account` (an account request; `kind` is `store`, `received`, `approved` or `rejected`), `partner` (sales partners), `approval` (order limits), `invitation`, `ai_agent` (AI agents and machine access), `account_security`, `customer_webhook`. `text` is the mail as written; what is sent is `html`. An `invitation` or `account_security` mail can carry a link that signs somebody in: do not write it to a log. |
+| `onConfigboxCommerceQuoteRequested` | `($quoteId, $revision)` | R | Commerce: somebody asked for a quote, or asked again after changing a returned one (`$revision` 2 and up). |
+| `onConfigboxCommerceQuotePricesSaved` | `($quoteId, $lineIds, $userId)` | R | Commerce: the store's people set prices on a quote's lines, or changed its discount, without releasing them. `$lineIds` are the lines whose price changed (empty: only the discount). Fired only when something changed. |
+| `onConfigboxCommerceQuotePricesReleased` | `($quoteId, $userId)` | R | Commerce: a quote's prices are released to the person who asked, before their e-mail. |
+| `onConfigboxCommerceQuoteReturned` | `($quoteId, $message, $userId)` | R | Commerce: the store sent a quote request back for changes. `$message` is what the store wrote. |
+| `onConfigboxCommerceQuoteDeclined` | `($quoteId, $message, $userId)` | R | Commerce: the store declined a quote request. |
+| `onConfigboxCommerceQuoteAccepted` | `($quoteId, $orderId)` | R | Commerce: a quote became an order - accepted by the customer, a partner, an AI agent or an approval, or paid in the checkout. The quote events fire after the change is stored, whichever way it came (page, back office, API, AI agent); an observer that throws is logged and changes nothing. |
+| `onConfigboxCommerceTrackingUrl` | `(&$url, $carrier, $trackingNumber, $order)` | A | Commerce: the shipped e-mail links the tracking number. `$url` is the carrier's page when the order's Carrier is a known one (DHL, DHL Express, UPS, DPD, GLS, FedEx, Austrian Post), else ''. Set it for your own carrier, change it, or '' for no link; only http(s) addresses are used. Fired by `ConfigboxCommerce2OrderMail::getTrackingUrl()`; see [E-mails](../technical/com_configbox_emails.md#6-commerce-order-e-mails). |
+| `onConfigboxCommercePaymentCancelled` | `($orderId, $paymentId, $wasProvisional)` | R | The customer cancelled a payment at the provider (its cancel link). `$paymentId` is the ledger row marked cancelled (0 when none was open); `$wasProvisional` says the payment came from the checkout and no order exists. Fired by `ConfigboxControllerCommerce2Payment::cancel()`. |
 
 ### Order status & permissions
 
@@ -228,23 +262,42 @@ value is collected and combined, so several observers can each contribute. Match
 | `onConfigBoxGetStatusCodes` | `()` | C | contribute the set of status codes. |
 | `onConfigBoxGetStatusCodeForType` | `($type)` | C | map a status *type* (`'paid'`, `'checked out'`, …) to a code. |
 | `onConfigBoxGetActionPermission` | `($action, $cartDetails)` | C | allow/deny an action on an order. |
+| `onConfigBoxGetOrderBlocker` | `(&$blocker, $cart, $partyId, $userId)` | A | Commerce: why this customer cannot order directly - a sentence for them, `''` = they can. Asked only where nothing of the store stands against it; holds for the buttons and for every request. `$cart` is null where no cart is involved. |
+| `onConfigBoxCartNeedsStorePrice` | `(&$needsPrice, $cart)` | A | classic cart: whether the store names the price before this cart can be ordered (the customer sees no prices, or a product hides its price). True closes the classic checkout and keeps the quotation back at "Quotation requested"; set `false` to let the cart be ordered and quoted as if its prices were shown (the configurator's buttons do not ask it, as there is no cart yet). `$cart` is the cart, its plain record without positions, or an order record (with `cart_id`). Commerce's own checkout asks `onConfigBoxGetOrderBlocker`. |
+| `onConfigBoxGetQuoteBlocker` | `(&$blocker, $cbUserId)` | A | the same for requesting a quote. `$cbUserId` is null for the current visitor. |
 
 ### Pricing / tax / shipping / payment
 
 | Event | Signature | Style | Purpose |
 |---|---|---|---|
-| `onConfigboxGetTaxRate` | `(&$taxRate, $taxRateId, $userId = NULL)` | A | override the tax rate. |
+| `onConfigboxGetTaxRate` | `(&$taxRate, $taxRateId, $userId = NULL)` | A | not fired for any price today: it does not change a tax. Set rates in the back office; what else there is: [the tax in the cart](storefront/cart.md#the-tax-and-what-must-stay-as-it-is). |
+| `onConfigBoxGetCalculationPriceKinds` | `(&$kinds, $calculationId, $productId)` | A | which prices a calculation's result gives away: `regular`, `recurring`, both or none. Where the customer may not see them, `getCalculationResult` refuses the calculation. Empty the array for a calculation your own question type shows and that is no price (an area only a price formula uses). |
 | `onConfigboxGetDeliveryOptions` | `($cartId, $customerData, $weight, $maxDimensions, $cheapestOnly = false)` | C | provide shipping options. |
 | `onConfigboxGetPaymentOptions` | `($customerData, $baseTotal)` | C | provide payment options. |
+| `onCbxPaymentCreated` | `($payment)` | R | a payment of the classic checkout was recorded (`#__configbox_payments` row). |
+| `onCbxPaymentStateChanged` | `($payment, $fromState, $toState)` | R | its state changed (`ConfigboxPaymentState`). |
+| `onCbxOrderPaid` | `($order, $payment)` | R | the payment settled and the order was set to Paid. |
+| `onCbxPaymentBillingDetails` | `(&$details, $order)` | A | what a provider's own fields (Stripe's Payment Element) start with: the order's billing address as `{name, email, phone, address: {line1, line2, city, postal_code, state, country}}`. `$order` is the Commerce order row (payment page) or the classic order record (result page). Empty it to start the fields blank. |
+| `onCbxPaymentNote` | `(&$note, $providerKey, $order)` | A | the sentence on an unpaid Commerce order's page on how it is paid, where the method showed no payment details (the invoice's "We'll send an invoice ..."); `''` says nothing. `$order` is the `#__cbx_order` row. |
 
 ### Customer / auth
 
 | Event | Signature | Style | Purpose |
 |---|---|---|---|
 | `onCustomerRegistration` | `($customerData)` | R | a customer registered. |
+| `onConfigBoxAfterSaveCart` | `($orderId, $cartId, $customerId)` | R | Save cart wrote the saved cart (an order record with status 8, pointing at the live cart): from the Save cart page and from the dialog over the cart (`ConfigboxControllerSaveorder::saveOrder()`). `$orderId` is 0 where it could not be written. The browser gets the native event `cbCartSaved` in the dialog ([Cart](storefront/cart.md#save-cart-in-a-dialog)). |
+| `onConfigboxGetCustomerWebhookDocument` | `(&$document)` | A | the developer reference of customer webhooks (`/cbx-api/v1/docs/webhooks/openapi.json`, and the page built from it): add a note, an `x-` field or an example, or remove an event your store does not use. Fired by `ConfigboxCustomerWebhookDocs::buildWebhookDocument()`; see [The webhook reference](storefront/webhook-reference.md). |
 | `onUserLogin` | `(…)` | R | login succeeded. |
 | `onUserLoginFailure` | `(…)` | R | login failed. |
 | `onContentPrepare` | `(…)` | A | content-preparation hook (Joomla-style). |
+
+### Reviews
+
+| Event | Signature | Style | Purpose |
+|---|---|---|---|
+| `onConfigboxBeforeStoreReview` | `(&$review, &$problems)` | A | a visitor's review was checked and is about to be stored (the limit of reviews per hour is checked after it, so a 429 can still follow); change it, or refuse it with `$problems[<field>] = 'message'`. |
+| `onConfigboxAfterStoreReview` | `($review)` | R | a visitor's review was stored (`id` set) and waits for approval. |
+| `onConfigboxReviewNotification` | `(&$mail, $review)` | A | the store is about to be told about a review: `recipient` (empty = no mail), `senderEmail`, `senderName`, `subject`, `body`. |
 
 > **Verify the exact signature against the trigger site** for your version before relying on it — params
 > evolve. Grep the codebase: `grep -rn "triggerEvent('<EventName>'" .` shows the call site (and whether a
@@ -263,6 +316,7 @@ value is collected and combined, so several observers can each contribute. Match
 | Event | Signature | Style | Purpose |
 |---|---|---|---|
 | `onConfigboxGetAdminMenu` | `(&$sections)` | A | add, remove, reorder or rename the ConfigBox back-office menu. Fired once per request with the core sections already gated for the current user and platform; titles are KText keys, links are controller names. Every host's menu is built from the result: the in-page menu column, Joomla's admin sidebar, and WordPress's and Magento's menus. Use `ConfigboxAdminMenuHelper::insertItem()` to place an item after another. A throwing observer is logged and the core menu is kept. Guide: [the back-office menu](com_configbox_admin_menu.md); the class comment of `helpers/adminmenu.php` is the reference. |
+| `onConfigboxGetDocumentFacts` | `(&$facts, $document, $box, $record)` | A | add, change or remove a line in a box of a quote, a Commerce order or a classic order: `$document` is `quote`, `salesorder` or `order`, `$box` the box (`customer`, `dates`, `billing` …), a fact is `label`, `text`, optionally `class`, `url`. Fired when the box is drawn. A throwing observer is logged and the box stays as it was. Guide: [quote, order and company screens](com_configbox_back_office_documents.md#1-a-line-more-in-a-box). |
 
 ### AI assistant
 
@@ -272,6 +326,7 @@ value is collected and combined, so several observers can each contribute. Match
 | `onConfigboxGetCatalogInformationSources` | `()` | M | contribute STORE-WIDE knowledge for the product finder — selection guides, comparison data, what distinguishes the ranges. |
 | `onConfigboxFilterCatalogIndexProductIds` | `($productIds)` | C | narrow the product finder's catalog to what this visitor may be offered. Return a subset, or `NULL` for no opinion; the opinions INTERSECT. |
 | `onConfigboxChatAdvisorIsAvailable` | `($surface)` | M | decide WHO gets a chat assistant — return `false` to withhold it. `$surface` is `configurator`, `cart` or `productlist`, so the two assistants can be opened up separately. |
+| `onConfigboxGetChatAdvisorCorner` | `($corner, $surface)` | M | another corner for the advisor's button on some pages: return `bottom_right`, `bottom_left`, `top_right` or `top_left`; anything else is no opinion, the last opinion wins. `$corner` is the store's setting. A visitor who moved the window keeps their side. |
 
 **`onConfigboxChatAdvisorIsAvailable` removes the feature, it does not hide it.** The verdict is
 answered inside `ConfigboxChatAdvisorHelper::isConfigured()`, which the configurator view, the cart
@@ -371,6 +426,7 @@ throwing observer withholds the whole catalog — a mistake must cost a proposal
 |---|---|---|---|
 | `onConfigboxGetSearchIndexFields` | `($productId, $languageTag)` | M | add fields to a product's site-search document, each with a `context` and a `boost`, or replace/drop a built-in one by re-using its id. See [site search](com_configbox_site_search.md). |
 | `onConfigboxGetSearchIndexProperties` | `()` | M | declare properties of the product, its pages, questions or answers searchable (`model`, `property`, `context`, `boost`; `'siteSearch' => false` switches one off) — for core properties; a store's own property says `'siteSearch' => ...` in its definition instead. See [site search § 3a](com_configbox_site_search.md), and the walkthrough in [customizing the site search](com_configbox_site_search_customizing.md). |
+| `onConfigboxSearchIndexUpdate` | `($productIds)` | R | ConfigBox products whose search document changed in this request (once, at its end), or every product in a full run: feed a search of your own (Algolia, a second index) with `ConfigboxSearchIndexHelper::getDocument()`. The host's own search is fed already, by `KenedoPlatform::updateSearchIndex()`. See [site search § 4](com_configbox_site_search.md#4-keeping-it-current). |
 | `onConfigboxGetCatalogSearchProviders` | `()` | M | return `ConfigboxCatalogSearchProvider` instances: a search engine the chat advisor's `find_products` and the storefront MCP's `cbx_shop_search_products` ask before the built-in scorer. See [site search § 7](com_configbox_site_search.md). |
 
 ## 6. Worked example — webhook on a placed order
@@ -394,7 +450,7 @@ class ObserverOrderWebhook {
 
         // Load order data and post it somewhere. Keep it fast / fail-soft — don't break checkout.
         try {
-            $order = ConfigboxOrderHelper::getOrderRecord($orderId);
+            $order = KenedoModel::getModel('ConfigboxModelOrderrecord')->getOrderRecord($orderId);
             // … send $order to your endpoint …
         }
         catch (Exception $e) {

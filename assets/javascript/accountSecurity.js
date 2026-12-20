@@ -46,6 +46,11 @@ define(['cbj', 'configbox/server', 'configbox/passkeys'], function(cbj, server, 
 
 		initSection: function() {
 
+			// The template prints it locked: without this script the button could not do what it says.
+			document.querySelectorAll('.cb-account-security-passkey-start[disabled]').forEach((button) => {
+				button.disabled = false;
+			});
+
 			if (document.documentElement.dataset.cbAccountSecurityBound === '1') {
 				return;
 			}

@@ -28,7 +28,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property int|string  $id           Identifies the record on an update; empty or absent on a create.
  * @property string      $last_name    Last name — The manager's last name.
  * @property string      $notes        Notes — Internal notes about the manager. Never shown to partners.
- * @property string      $phone        Phone — The manager's phone number.
+ * @property string      $phone        Phone — The manager's phone number. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.
  * @property bool|string $published    Active — Whether the manager can be chosen for a sales partner.
  * @property string      $updated_at   Updated at — When the record was last changed (UTC).
  *

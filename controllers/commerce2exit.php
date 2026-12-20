@@ -10,8 +10,11 @@ defined('CB_VALID_ENTRY') or die();
  *   2. selfQuote()     — buyer requests a quote for themselves → cbx_quote   (author == customer == buyer)
  *   3. agentQuote()    — a sales agent raises a doc FOR a bound customer → author = agent, customer = bound
  *
- * Every task runs guard() first: it enforces the mode gate, requires a logged-in CMS user, resolves (or
- * lazily creates) the author party, and verifies cart ownership. Address ids from the request are validated
+ * Every task, and the screen itself, runs guard() first: it enforces the mode gate, requires a logged-in CMS
+ * user (a signed-out visitor is sent to sign in and back), resolves (or lazily creates) the author party,
+ * and verifies cart ownership. Ordering straight away and raising a quote follow the customer group's
+ * switches and the products' price switches (ConfigboxCommerce2DirectOrder); acting for a customer needs a
+ * sales partner's person (ConfigboxCommerce2Party::isAgent()). Address ids from the request are validated
  * against the *customer* party before being handed to freeze() (which snapshots addresses by id with no
  * party scoping of its own) — this is the authorization boundary for the frozen document.
  *
@@ -56,8 +59,37 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		return NULL;
 	}
 
+	/**
+	 * The exit screen. Goes through guard() like every task: the view expects somebody signed in with a
+	 * cart of their own, so anybody else is sent where they can go on - a signed-out visitor to the sign-in
+	 * page, which brings them back here (the cart button is shown to guests too) - rather than to an
+	 * error page.
+	 */
 	function display() {
+
+		// Opened by its old address (?controller=commerce2exit&cart_id=12): on to its readable one
+		$address = ConfigboxStepAddresses::getReadableAddress('commerce2exit');
+		if ($address !== '') {
+			$this->setRedirect($address);
+			$this->redirect();
+			return;
+		}
+
+		$ctx = $this->guard();
+		if ($ctx === false) { return; }
+
 		$this->getDefaultView()->display();
+	}
+
+	/**
+	 * The address of this page (ConfigboxStepAddresses): .../cart/checkout-or-quote, the cart's id in it only for
+	 * another cart than the visitor's current one.
+	 *
+	 * @param string[] $queryParameters
+	 * @return string[]
+	 */
+	function getUrlSegments(&$queryParameters) {
+		return ConfigboxStepAddresses::getUrlSegments($queryParameters);
 	}
 
 	/**
@@ -69,6 +101,9 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 	 */
 	protected function guard() {
 
+		// The address without a cart's id is the visitor's current cart
+		ConfigboxStepAddresses::useCurrentCart();
+
 		// 1. The mode gate — Commerce 2 is invisible when off.
 		if (ConfigboxCommerce2Settings::isEnabled() == false) {
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
@@ -76,16 +111,26 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			return false;
 		}
 
-		// 2. Must be a logged-in CMS user (agents and buyers both authenticate through the host CMS).
+		// 2. Must be a logged-in CMS user (agents and buyers both authenticate through the host CMS). Anybody
+		//    else signs in and comes back to this screen with their cart.
 		if (KenedoPlatform::p()->isLoggedIn() == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'));
-			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_SIGN_IN_TO_CHECK_OUT', 'Please sign in to check out or request a quote.'), 'notice');
+			$this->setRedirect(ConfigboxCommerce2Partner::getLoginUrl(ConfigboxStepAddresses::getExitLink(KRequest::getInt('cart_id'))));
 			$this->redirect();
 			return false;
 		}
 
 		// 3. Resolve (or lazily create) the party for the current user — the document author.
-		$authorPartyId = ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		//    Refused for a regional sales manager: their account works for the store and buys nothing here.
+		try {
+			$authorPartyId = ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		}
+		catch (KenedoValidationException $e) {
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+			$this->redirect();
+			return false;
+		}
 
 		// 4. Cart ownership.
 		$cartId = KRequest::getInt('cart_id');
@@ -136,9 +181,14 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		$ctx = $this->guard();
 		if ($ctx === false) { return; }
 
-		// No isAgent() check here on purpose: a party owns nobody until it creates its first customer, so the
-		// Phase-1 "owns >=1 party" heuristic would lock everyone out of ever becoming an agent. Any logged-in
-		// party may create a customer it will then own.
+		// Only a sales partner's people (and staff) keep customers - ConfigboxCommerce2Party::isAgent(). Before,
+		// any signed-in customer could create one here and was an "agent" from then on.
+		if (ConfigboxCommerce2Party::isAgent($ctx->authorPartyId) == false) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_NOT_AN_AGENT'));
+			$this->redirectToExit($ctx->cartId);
+			return;
+		}
+
 		$displayName = trim((string) KRequest::getString('customer_display_name', ''));
 		if ($displayName === '') {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CUSTOMER_NAME_REQUIRED'));
@@ -151,6 +201,11 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 
 		try {
 			$customerPartyId = ConfigboxCommerce2Party::createCustomerForAgent($ctx->authorPartyId, $displayName, $email, $isAnon);
+		}
+		catch (KenedoValidationException $e) {
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			$this->redirectToExit($ctx->cartId);
+			return;
 		}
 		catch (Exception $e) {
 			KLog::log('Commerce 2 add-customer failed: '.$e->getMessage(), 'error');
@@ -174,7 +229,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 
 		if ($this->refuseOrderWhereHostOwnsCheckout($ctx->cartId)) { return; }
 
-		if ($this->refuseOrderWherePricesOnRequest($ctx->cartId)) { return; }
+		if ($this->refuseDirectOrder($ctx->cartId, $ctx->authorPartyId)) { return; }
 
 		$this->freezeAndGo($ctx->cartId, 'order', $ctx->authorPartyId, $ctx->authorPartyId);
 	}
@@ -186,6 +241,8 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 
 		$ctx = $this->guard();
 		if ($ctx === false) { return; }
+
+		if ($this->refuseQuoteRequest($ctx->cartId)) { return; }
 
 		$this->freezeAndGo($ctx->cartId, 'quote', $ctx->authorPartyId, $ctx->authorPartyId);
 	}
@@ -216,7 +273,9 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 
 		if ($targetType === 'order' && $this->refuseOrderWhereHostOwnsCheckout($ctx->cartId)) { return; }
 
-		if ($targetType === 'order' && $this->refuseOrderWherePricesOnRequest($ctx->cartId)) { return; }
+		if ($targetType === 'order' && $this->refuseDirectOrder($ctx->cartId, $ctx->authorPartyId)) { return; }
+
+		if ($targetType === 'quote' && $this->refuseQuoteRequest($ctx->cartId)) { return; }
 
 		$this->freezeAndGo($ctx->cartId, $targetType, $ctx->authorPartyId, (int) $customerPartyId);
 	}
@@ -238,24 +297,46 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 	}
 
 	/**
-	 * Where this customer's prices come with a quote (ConfigboxConfiguratorApiHelper::mayOrderWithoutQuote()), a
-	 * cart leaves this screen only as a QUOTE: there is no price to order at until the store released it.
+	 * Where this customer may not order the cart straight away (ConfigboxCommerce2DirectOrder::getBlocker():
+	 * prices on request or hidden - the group's or a product's -, a group without checkout, or a sales partner
+	 * that may not place orders), a cart leaves this screen only as a QUOTE. Sends the visitor back with the reason.
 	 *
 	 * @param int $cartId
+	 * @param int $partyId The person ordering
 	 * @return bool true when refused (the caller returns)
 	 */
-	protected function refuseOrderWherePricesOnRequest($cartId) {
-		if (ConfigboxConfiguratorApiHelper::mayOrderWithoutQuote()) {
+	protected function refuseDirectOrder($cartId, $partyId) {
+		$cart = KenedoModel::getModel('ConfigboxModelCart')->getCartDetails((int) $cartId);
+		$blocker = ConfigboxCommerce2DirectOrder::getBlocker($cart, (int) $partyId);
+		if ($blocker === '') {
 			return false;
 		}
-		KenedoPlatform::p()->sendSystemMessage(KText::_('PRICES_ON_REQUEST_ORDER_REFUSED', 'Your prices come with a quote, so this cart cannot be ordered directly. Request a quote – once the store has released its prices, you can accept it.'));
+		KenedoPlatform::p()->sendSystemMessage($blocker);
 		$this->redirectToExit($cartId);
 		return true;
 	}
 
 	/**
-	 * Resolve the requested billing/shipping addresses (validated against the customer party), call the freeze
-	 * engine, and redirect to the resulting document — or back to the exit screen with the error on failure.
+	 * Where the customer group may not request quotes (ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker()),
+	 * no quote is raised from this screen either.
+	 *
+	 * @param int $cartId
+	 * @return bool true when refused (the caller returns)
+	 */
+	protected function refuseQuoteRequest($cartId) {
+		$blocker = ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker();
+		if ($blocker === '') {
+			return false;
+		}
+		KenedoPlatform::p()->sendSystemMessage($blocker);
+		$this->redirectToExit($cartId);
+		return true;
+	}
+
+	/**
+	 * Make the quote or order with the requested billing/shipping addresses - refused when they are not ones
+	 * the author may use (Commerce2QuoteService::usableAddressId()) - and redirect to the resulting document,
+	 * or back to the exit screen with the error on failure.
 	 *
 	 * @param int    $cartId
 	 * @param string $targetType 'quote' | 'order'
@@ -263,8 +344,6 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 	 * @param int    $customerPartyId
 	 */
 	protected function freezeAndGo($cartId, $targetType, $authorPartyId, $customerPartyId) {
-
-		$addrModel = KenedoModel::getModel('ConfigboxModelAddress');
 
 		// A QUOTE goes through the quote service, which decides how it is priced (calculated at once, or
 		// a request the store releases) and checks the customer and the addresses itself.
@@ -299,27 +378,16 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			return;
 		}
 
-		// An ORDER for a customer is binding, so the company must be allowed to place one. A company
-		// whose prices come on request orders nothing, not even for itself.
-		$orderBlocker = ((int) $authorPartyId !== (int) $customerPartyId)
-			? ConfigboxCommerce2Partner::getOrderBlocker($authorPartyId)
-			: ConfigboxCommerce2Partner::getPricingOrderBlocker($authorPartyId);
+		// An ORDER: the callers asked refuseDirectOrder() whether this person may place one.
 
-		if ($orderBlocker !== '') {
-			KenedoPlatform::p()->sendSystemMessage($orderBlocker);
+		try {
+			$billingId = Commerce2QuoteService::usableAddressId(KRequest::getInt('billing_address_id'), $authorPartyId, $customerPartyId);
+			$shippingId = Commerce2QuoteService::usableAddressId(KRequest::getInt('shipping_address_id'), $authorPartyId, $customerPartyId);
+		}
+		catch (KenedoValidationException $e) {
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
 			$this->redirectToExit($cartId);
 			return;
-		}
-
-		// Address ids from the request are only accepted if they belong to the CUSTOMER party (the party the
-		// document is for). An unowned or absent id is dropped to null — freeze() tolerates null addresses.
-		$billingId = KRequest::getInt('billing_address_id');
-		$shippingId = KRequest::getInt('shipping_address_id');
-		if ($billingId && $addrModel->addressBelongsToParty($billingId, $customerPartyId) == false) {
-			$billingId = null;
-		}
-		if ($shippingId && $addrModel->addressBelongsToParty($shippingId, $customerPartyId) == false) {
-			$shippingId = null;
 		}
 
 		$spec = new stdClass();
@@ -327,19 +395,23 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		$spec->targetType = $targetType;
 		$spec->authorPartyId = (int) $authorPartyId;
 		$spec->customerPartyId = (int) $customerPartyId;
-		$spec->billingAddressId = $billingId ? (int) $billingId : null;
-		$spec->shippingAddressId = $shippingId ? (int) $shippingId : null;
+		$spec->billingAddressId = $billingId;
+		$spec->shippingAddressId = $shippingId;
 		$spec->createdByPartyId = (int) $authorPartyId;
 		$spec->source = 'native';
 		$spec->customerReference = KRequest::getString('customer_reference', '');
 		$spec->buyerNote = KRequest::getString('buyer_note', '');
 
-		if ($targetType === 'quote') {
-			$spec->validUntil = $this->defaultValidUntil();
-		}
-
 		try {
-			$docId = Commerce2FreezeService::freeze($spec);
+			// Within the buyer's limits the order; above them a quote that waits for an approval.
+			$docId = ConfigboxCommerce2DirectOrder::place($spec);
+		}
+		catch (ConfigboxCommerce2ApprovalRequired $e) {
+			// Not a refusal: the order waits as a quote, and the approvers know.
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'notice');
+			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('quote', $e->quoteId), false));
+			$this->redirect();
+			return;
 		}
 		catch (KenedoValidationException $e) {
 			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
@@ -353,23 +425,13 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			return;
 		}
 
-		// Success. A quote lands on its detail; an order confirmation (Phase 1) lands on the quotes list with a
-		// notice (a dedicated order-thank-you view is a later refinement).
-		if ($targetType === 'quote') {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_QUOTE_CREATED'), 'notice');
-			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('quote', $docId), false));
-		}
-		else {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_CREATED'), 'notice');
-			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2quotes', false));
-		}
-		$this->redirect();
-	}
+		// Placed without a payment step: on account, an invoice follows
+		ConfigboxBuyingOptions::recordOnAccount((int) $docId, true);
 
-	/** Phase-1 quote validity: 30 days from now, as an ISO DATE string for the `valid_until` DATE column. The
-	 * engine stores it verbatim. Raw 'Y-m-d' bypasses the localized 'date' format so MySQL always accepts it. */
-	protected function defaultValidUntil() {
-		return KenedoTimeHelper::getFormattedOnly('+30 days', 'Y-m-d');
+		// The new order's own page - for a sales partner the one inside the partner area
+		KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_CREATED'), 'notice');
+		$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $docId), false));
+		$this->redirect();
 	}
 
 	/** Write the two additive Commerce-2 bookkeeping columns onto the legacy cart row (direct SQL — they are
@@ -390,7 +452,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 	}
 
 	protected function redirectToExit($cartId) {
-		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2exit&cart_id='.(int) $cartId, false));
+		$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId), false));
 		$this->redirect();
 	}
 

@@ -690,12 +690,11 @@ class ConfigboxStorefrontSpecHelper {
 
 					ConfigboxStorefrontMcpHelper::run('cbx_shop_add_to_cart', array('cart_position_id' => $built['cartPositionId']));
 
-					if ((int) $line->quantity > 1) {
-						ConfigboxStorefrontMcpHelper::run('cbx_shop_set_cart_quantity', array('cart_position_id' => $built['cartPositionId'], 'quantity' => (int) $line->quantity));
-					}
-
 					$report['inCart'] = true;
-					$added++;
+
+					if (self::repeatQuantity($built['cartPositionId'], (int) $line->quantity, $report)) {
+						$added++;
+					}
 				}
 
 			}
@@ -723,7 +722,7 @@ class ConfigboxStorefrontSpecHelper {
 
 		$out['next'] = $out['allAdded']
 			? 'Every line is in the cart at today\'s prices. Nothing is ordered yet: cbx_shop_request_quote or cbx_shop_place_order.'
-			: 'Some lines are not in the cart - see their reason. Finish them or go on without them; nothing is ordered yet.';
+			: 'Some lines are not in the cart as they were - see their reason. Finish them or go on without them; nothing is ordered yet.';
 
 		return $out;
 	}
@@ -873,12 +872,11 @@ class ConfigboxStorefrontSpecHelper {
 
 					ConfigboxStorefrontMcpHelper::run('cbx_shop_add_to_cart', array('cart_position_id' => $built['cartPositionId']));
 
-					if ((int) $line->quantity > 1) {
-						ConfigboxStorefrontMcpHelper::run('cbx_shop_set_cart_quantity', array('cart_position_id' => $built['cartPositionId'], 'quantity' => (int) $line->quantity));
-					}
-
 					$report['inCart'] = true;
-					$added++;
+
+					if (self::repeatQuantity($built['cartPositionId'], (int) $line->quantity, $report)) {
+						$added++;
+					}
 				}
 
 			}
@@ -906,7 +904,7 @@ class ConfigboxStorefrontSpecHelper {
 
 		$out['next'] = ($out['allAdded']
 			? 'Every line of quote '.$quote->quote_number.' is in the cart as a configuration you can change:'
-			: 'Some lines are not in the cart - see their reason. For the others:')
+			: 'Some lines are not in the cart as they were - see their reason. For the others:')
 			.' cbx_shop_edit_cart_line reopens one (then cbx_shop_set_selection, then cbx_shop_add_to_cart again), cbx_shop_set_cart_quantity and cbx_shop_remove_cart_line do what they say.'
 			.' When the cart is what the customer wants, cbx_shop_request_quote makes the NEW quote. Quote '.$quote->quote_number.' is unchanged and still stands - say so.';
 
@@ -916,6 +914,33 @@ class ConfigboxStorefrontSpecHelper {
 	// ================================================================================================
 	// Shared
 	// ================================================================================================
+
+	/**
+	 * Gives a line rebuilt from an order or a quote the quantity it had. A quantity the cart takes no longer
+	 * (over the product's limit, else ConfigboxCartQuantity::DEFAULT_MAX) leaves the line in the cart with 1,
+	 * and the line's report says so.
+	 *
+	 * @param int   $positionId
+	 * @param int   $quantity
+	 * @param array $report the line's report; gets the reason
+	 * @return bool Whether the line has the quantity
+	 */
+	protected static function repeatQuantity($positionId, $quantity, array &$report) {
+
+		if ($quantity <= 1) {
+			return true;
+		}
+
+		try {
+			ConfigboxStorefrontMcpHelper::run('cbx_shop_set_cart_quantity', array('cart_position_id' => $positionId, 'quantity' => $quantity));
+		}
+		catch (Exception $e) {
+			$report['reason'] = 'The line is in the cart with quantity 1, not '.$quantity.': '.$e->getMessage();
+			return false;
+		}
+
+		return true;
+	}
 
 	/**
 	 * @param int    $cbUserId

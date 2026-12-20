@@ -28,7 +28,7 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @property ?string  $connector_name            Legacy connector — Choose from one of the installed payment classes. After saving you will see additional specific settings at the bottom of the form. [varchar(100) NULL; applies when provider in []]
  * @property string[] $country_ids               Available for these countries — Select the countries in which this payment method shall be available for. The system compares this with the billing address country of the customer. The customer group filter applies in addition to this filter. [derived array of assigned ids, from the xref table; references country]
- * @property string[] $customer_group_ids        Available for these customer groups — Select for which customer groups this payment method shall be available for. Mind that the country list below filters on top of this. [derived array of assigned ids, from the xref table; references ConfigboxModelCustomerGroups]
+ * @property string[] $customer_group_ids        Available for these customer groups — Select for which customer groups this payment method shall be available for. Mind that the country list below filters on top of this. [derived array of assigned ids, from the xref table; references customer-group]
  * @property string   $desc                      Description — Explanatory text shown with the option at checkout. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string   $desc_de_DE                derived; de-DE text of `desc`
  * @property string   $desc_en_US                derived; en-US text of `desc`

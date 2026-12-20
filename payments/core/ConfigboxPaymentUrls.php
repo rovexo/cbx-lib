@@ -2,7 +2,7 @@
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * URL and money-unit helpers for the payments boundary.
+ * URL, money-unit and bank-detail helpers for the payments boundary.
  *
  * absolute() exists because of a bug that shipped for years: `KLink::getRoute($url, true)`'s second
  * argument means ENCODE, not "absolute" — so the old flow handed PSPs relative, entity-encoded URLs
@@ -72,6 +72,25 @@ class ConfigboxPaymentUrls {
 			$url .= '&outcome='.$outcome;
 		}
 		return KLink::getRoute($url, false);
+	}
+
+	/**
+	 * An IBAN as people read it: in groups of four (AT61 1904 3002 3457 3201), whatever spaces a store typed. What
+	 * is copied or sent to a bank is the IBAN without spaces: ibanCompact().
+	 *
+	 * @param string $iban
+	 * @return string
+	 */
+	public static function formatIban($iban) {
+		return trim(chunk_split(self::ibanCompact($iban), 4, ' '));
+	}
+
+	/**
+	 * @param string $iban
+	 * @return string the IBAN in capitals without spaces
+	 */
+	public static function ibanCompact($iban) {
+		return strtoupper(preg_replace('/\s+/u', '', (string) $iban));
 	}
 
 	/** Append query parameters to a URL that may or may not already carry some. */

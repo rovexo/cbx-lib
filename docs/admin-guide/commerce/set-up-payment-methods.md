@@ -111,5 +111,5 @@ protect each one. CBX does it like this:
   `configbox:secrets:rotate`. Sign-in backup codes stop working then and people make new ones;
   passkeys keep working.
 
-Updating from an older version removes the keys that older orders kept (update 3.8.200) - nothing to
+Updating from an older version removes the keys that older orders kept - nothing to
 do on your side.

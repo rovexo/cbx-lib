@@ -12,7 +12,8 @@ if ($mintedToken) { ?>
 	</div>
 <?php }
 
-// How to use the API: the key just created goes into its example.
-require(__DIR__.'/../../adminapitokens/tmpl/usage.php');
+// How to use the API: the key just created goes into its example (the part belongs to the list's view).
+$this->mintedToken = (string) $mintedToken;
+$this->renderPartOf('adminapitokens', 'usage');
 
 require(KPATH_DETAILS_TMPL);

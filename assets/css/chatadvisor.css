@@ -1,204 +1,160 @@
-/**
- * The configurator chat advisor panel. Scoped under .chatadvisor-panel throughout; the panel
- * floats above the page and does not participate in the configurator's layout.
- */
+/* The product advisor: a floating button in the corner the store chose, and the chat window it opens.
+ *
+ * ConfigboxViewChatadvisor brings this file and storefront.css to every page that has the panel; colours, type
+ * and sizes are the storefront's tokens, so it follows the colour scheme and a store's own accent.
+ *
+ * configbox/chatadvisor sets the classes and the --cbadv-* properties read here:
+ *   .chatadvisor-ready, -open            placed and bound; window open
+ *   .chatadvisor-top, -side-left         the corner (bottom right without them); the side may be the visitor's
+ *   .chatadvisor-labelled                the button's label has room beside the page's content
+ *   .chatadvisor-page-has-button         the page has a button of its own for the panel
+ *   .chatadvisor-tall                    the window is expanded to full height
+ *   --cbadv-edge                         what the page pins to the panel's edge of the window (price bar, header)
+ *   --cbadv-far-edge                     the same at the opposite edge, where the window must end before it
+ *   --cbadv-width                        the width the visitor dragged
+ * and on the root element: --cbadv-page-room, --cbadv-actions-room, --cbadv-end-room, --cbadv-button-top.
+ *
+ * Specificity: the namespaced Bootstrap is loaded too, and its .cb-content .btn:hover is (0,3,0); rules for the
+ * window and its buttons are .cb-content .chatadvisor-panel .x (0,3,0) and come later. */
 
-.chatadvisor-panel {
+.cb-content .chatadvisor-panel {
+	--cbadv-gap: var(--cb-gap-xl);
+	--cbadv-button: var(--cb-button-height);
+	/* Between the button and what it keeps clear of: the page's last line, "Configure" and "Buy" */
+	--cbadv-clearance: var(--cb-gap-sm);
+	/* From the panel's edge of the browser window to the chat window, which stands clear of the button */
+	--cbadv-window-at: calc(var(--cbadv-edge, 0px) + var(--cbadv-gap) + var(--cbadv-button) + var(--cb-gap-xs));
+
 	position: fixed;
-	right: 24px;
-	bottom: 24px;
-	/* ABOVE THE HOST'S FLOATING FURNITURE, not just above the page. 1050 - Bootstrap's own band -
-	   is not enough, and the way it fails is invisible: Joomla's Cassiopeia parks a `back to top`
-	   link at `position: fixed; z-index: 10000; opacity: 0` in the bottom-right corner, which is
-	   exactly where this panel puts its SEND BUTTON. Nothing is drawn over the panel, so it looks
-	   perfect - but `document.elementFromPoint` at the centre of the send button returns the link,
-	   and a visitor pressing send gets scrolled to the top of the page instead. Measured on a
-	   390px viewport, where the sheet's send button lands on the link's 38x44 box.
-	   Sticky headers and back-to-top widgets in the 9999/10000 band are a convention across host
-	   themes, so this clears the band rather than this one theme. It deliberately does NOT enter
-	   the 2147483647 band that consent banners use - those have to stay on top of everything. */
+	right: var(--cbadv-gap);
+	bottom: calc(var(--cbadv-edge, 0px) + var(--cbadv-gap));
+	/* Above a host's floating furniture, not just above the page: sticky headers and "back to top" buttons sit
+	 * at 9999 and 10000, some of them invisible and still taking the click (Joomla Cassiopeia's link lay over
+	 * the send button). Consent banners use 2147483647 and stay on top. */
 	z-index: 10050;
-	font-size: 15px;
+	color: var(--cb-text);
+	font: 400 var(--cb-text-md)/1.5 var(--cb-font-text);
 }
 
-/* THE SECOND SELECTOR IS NOT A DUPLICATE - it is the same rule at a specificity that can win.
-   The panel renders inside the view wrapper, so the namespaced Bootstrap bundle applies to it, and
-   every one of its rules carries the wrapper class: `.cb-content .btn` is (0,2,0) and general.css's
-   `.cb-content .btn.btn-primary` is (0,3,0), while a bare `.chatadvisor-toggle` is (0,1,0). The
-   bundle therefore took display, padding, border-radius AND box-shadow, and the toggle came out a
-   flat Bootstrap rectangle instead of the pill designed here.
-
-   Listing both selectors on one block keeps a single set of values: the bare one still applies on a
-   host with no Bootstrap, the (0,4,0) one wins wherever the bundle is loaded. Gating it on `.btn`
-   and `.btn-primary` is deliberate - those are exactly the classes the panel template ships, and a
-   customization that removes them also loses the Bootstrap rules this has to outrank. */
-.chatadvisor-toggle,
-.chatadvisor-panel .chatadvisor-toggle.btn.btn-primary {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	border-radius: 999px;
-	padding: 10px 18px;
-	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+.cb-content .chatadvisor-panel.chatadvisor-top {
+	top: calc(var(--cbadv-edge, 0px) + var(--cbadv-gap));
+	bottom: auto;
 }
 
-/* Both display rules carry !important on purpose: the panel sits inside the view wrapper, where
-   the namespaced Bootstrap's `.card { display: flex }` outranks a plain class selector - a closed
-   panel then still intercepted clicks meant for the questions underneath it.
-
-   `display` was not the only casualty, though. `.cb-content .card` is (0,2,0) - the SAME specificity
-   as `.chatadvisor-panel .chatadvisor-window` - and the bundle loads after this file, so it also
-   took `position` and `height`. Measured on a Magento storefront: the window fell back to
-   `position: relative` and joined the flow, which grew the fixed panel from 38px to 320px and left
-   the open window sitting ON TOP OF ITS OWN TOGGLE (the button became unclickable); and
-   `--bs-card-height` is unset, so `height` resolved to `auto` and the window collapsed from 480px
-   to 282px, leaving a 130px message pane.
-
-   Same remedy as the toggle above: one block, two selectors, the (0,3,0) one winning wherever the
-   bundle is loaded. The open rule below is (0,3,0) too and comes later, so it still wins over this
-   one - order breaks the tie, as before. */
-.chatadvisor-panel .chatadvisor-window,
-.chatadvisor-panel .chatadvisor-window.card {
-	display: none !important;
-	position: absolute;
-	right: 0;
-	bottom: 56px;
-	/* THE WIDTH THE VISITOR DRAGGED, or 360px until they drag one. It arrives as a custom property
-	   set on the panel by chatadvisor.js, and that indirection is the whole point: an inline
-	   `style="width:…"` on the window would be unbeatable by a stylesheet, so it would also beat
-	   the phone block's `width: auto` further down and strand the bottom sheet at whatever width
-	   the visitor last chose on a desktop. A custom property is only read where it is asked for,
-	   and the phone block does not ask. */
-	width: var(--cbadv-width, 360px);
-	max-width: calc(100vw - 48px);
-	height: 480px;
-	max-height: calc(100vh - 120px);
-	flex-direction: column;
-	overflow: hidden;
-	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-}
-
-.chatadvisor-panel.chatadvisor-open .chatadvisor-window {
-	display: flex !important;
-}
-
-/* ---------------------------------------------------------------------------------------------
-   GEOMETRY THE VISITOR CHOOSES: full height, and which edge the panel lives on.
-
-   A 480px window in the bottom corner is the right default - the advisor is a helper, not the
-   page - but it is the wrong shape for a long conversation, and on a wide screen it lands ON TOP
-   of the very questions it is talking about. So two controls in the header, both remembered
-   (chatadvisor.js, localStorage, keyed apart from the conversation): EXPAND makes it a full-height
-   rail flush against its edge, and MOVE puts that edge on the left or the right.
-
-   Every rule here ships the doubled `.card` / `.btn.btn-primary` selector for the same reason the
-   two blocks above do - the namespaced Bootstrap bundle loads after this file and its `.cb-content
-   .card` is (0,2,0). See the long note above `.chatadvisor-window`.
-   --------------------------------------------------------------------------------------------- */
-
-/* THE LEFT EDGE. Only the panel's own inset flips; the window follows because it is anchored to
-   the panel, and the toggle sits inside it either way. */
-.chatadvisor-panel.chatadvisor-side-left {
+.cb-content .chatadvisor-panel.chatadvisor-side-left {
 	right: auto;
-	left: 24px;
+	left: var(--cbadv-gap);
 }
 
-.chatadvisor-panel.chatadvisor-side-left .chatadvisor-window,
-.chatadvisor-panel.chatadvisor-side-left .chatadvisor-window.card {
-	right: auto;
-	left: 0;
+.cb-content .chatadvisor-panel.chatadvisor-page-has-button {
+	--cbadv-window-at: calc(var(--cbadv-edge, 0px) + var(--cbadv-gap));
 }
 
-/* FULL HEIGHT. `position: fixed` rather than a computed height: the window then answers to the
-   viewport instead of to the panel's 24px inset, so top and bottom are simply 0 and no arithmetic
-   has to be kept in step with the toggle's size.
+/* ---- The button ------------------------------------------------------------------------------- *
+ * Round; with its label where that has room beside the page's content. */
 
-   `max-height` is overridden ON PURPOSE - the base rule caps it at `calc(100vh - 120px)`, which
-   would silently hold the expanded window 120px short of the height its own name promises. Same
-   for `height`, which stretches between top and bottom once both are set. */
-.chatadvisor-panel.chatadvisor-tall .chatadvisor-window,
-.chatadvisor-panel.chatadvisor-tall .chatadvisor-window.card {
-	position: fixed;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	left: auto;
-	height: auto;
-	max-height: none;
-	border-radius: 0;
-	box-shadow: 0 0 32px rgba(0, 0, 0, 0.3);
-}
-
-.chatadvisor-panel.chatadvisor-tall.chatadvisor-side-left .chatadvisor-window,
-.chatadvisor-panel.chatadvisor-tall.chatadvisor-side-left .chatadvisor-window.card {
-	right: auto;
-	left: 0;
-}
-
-/* ---------------------------------------------------------------------------------------------
-   THE WIDTH HANDLE. A grab strip down the window's INNER edge - the one facing the page, which is
-   the edge that moves when the window grows, and the only one a visitor could sensibly pull. It
-   swaps sides with the panel, because the inner edge does.
-
-   `touch-action: none` is not optional: without it a touch drag on this strip is claimed by the
-   page's own scrolling and the pointermove events never arrive, so the handle simply does not work
-   on a touch screen while looking perfectly fine on a mouse.
-   --------------------------------------------------------------------------------------------- */
-.chatadvisor-resize {
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: 0;
-	width: 10px;
-	z-index: 1;
-	cursor: col-resize;
-	touch-action: none;
-	background: none;
-	border: 0;
+.cb-content .chatadvisor-panel .chatadvisor-toggle {
+	width: var(--cbadv-button);
+	min-height: var(--cbadv-button);
 	padding: 0;
+	border-radius: var(--cb-radius-pill);
+	box-shadow: 0 4px 16px color-mix(in srgb, black 25%, transparent);
 }
 
-.chatadvisor-panel.chatadvisor-side-left .chatadvisor-resize {
-	left: auto;
-	right: 0;
+.cb-content .chatadvisor-panel.chatadvisor-labelled .chatadvisor-toggle {
+	width: auto;
+	padding: 0 var(--cb-gap-xl) 0 var(--cb-gap-lg);
 }
 
-/* A grip rather than a bare hit area - an invisible drag target is one nobody discovers. Quiet
-   until it is wanted: `currentColor` at low opacity reads correctly on a light or a dark card
-   without this file having to know which it got. */
-.chatadvisor-resize::before {
-	content: "";
+.cb-content .chatadvisor-panel:not(.chatadvisor-labelled) .chatadvisor-toggle-label {
+	display: none;
+}
+
+.cb-content .chatadvisor-panel:not(.chatadvisor-ready) .chatadvisor-toggle {
+	visibility: hidden;
+}
+
+/* A dialog of the page is open: the button would lie over its corner - on a phone over its main button. It
+ * comes back when the dialog closes; the chat window itself stays as it is. Like the back-to-top link in
+ * general.css. (0,3,1): above the button's own rules, with no .cb-content between, which may be on <body>. */
+body.modal-open .chatadvisor-panel .chatadvisor-toggle {
+	display: none;
+}
+
+/* Not needed: the page has its own, or the window lies over it and has a close button */
+.cb-content .chatadvisor-panel.chatadvisor-page-has-button .chatadvisor-toggle,
+.cb-content .chatadvisor-panel.chatadvisor-open.chatadvisor-tall .chatadvisor-toggle {
+	display: none;
+}
+
+/* The checkout is open on the cart page: the last step before the order is not the place for a button that
+ * may stand on a payment option. An open conversation stays until it is closed. */
+html:has(.view-cart.is-checking-out) .chatadvisor-panel .chatadvisor-toggle {
+	display: none;
+}
+
+/* Joomla Cassiopeia's "back to top" button has the bottom right corner too and stands above this one. Beside
+ * a price bar the same rule is in configurator.css and cart.css. */
+html .back-to-top-link {
+	bottom: calc(var(--cbadv-button-top, 0px) + var(--cbx-rem, 1rem));
+}
+
+/* A bar at the bottom that keeps room for the button at its end has the button IN it, at the height of its middle
+ * (--cbadv-dock: chatadvisor.placePanel finds the bar by that room, getDockingBar) instead of above it. */
+.cb-content .chatadvisor-panel.chatadvisor-ready:not(.chatadvisor-top) {
+	bottom: calc(var(--cbadv-dock, calc(var(--cbadv-edge, 0px) + var(--cbadv-gap) + var(--cbadv-button) / 2)) - var(--cbadv-button) / 2);
+}
+
+/* On a phone the configurator's price bar is as wide as the answers, and a button standing above it would reach
+ * over their right edge whenever one of them scrolls by. So the bar keeps room for the button at its end
+ * and the button stands there: nothing floats over the questions. The cart's phone bar does the same while it is
+ * shown (over the line cards otherwise). A configurator bar in the page flow (.cb-pricebar-inflow, "Price bar stays
+ * at the bottom of the screen" off) keeps no room: the button floats clear of the content as anywhere else.
+ * Joomla Cassiopeia's "back to top" button gives way there (configurator.css, cart.css). */
+@media (max-width: 767.98px) {
+	/* The cart's own button reaches to the end of its bar's row: a gap between it and the advisor's */
+	.cb-content.view-cart .cb-cart-phonebar {
+		--cbadv-bar-gap: var(--cb-gap-md);
+	}
+
+	html:has(.chatadvisor-panel.chatadvisor-ready:not(.chatadvisor-top):not(.chatadvisor-page-has-button):not(.chatadvisor-side-left)) :is(.cb-content.view-configuratorpage .cb-pricebar:not(.cb-pricebar-inflow), .cb-content.view-cart .cb-cart-phonebar) .cb-pricebar-inner {
+		padding-right: calc(var(--cb-button-height) + var(--cb-gap-lg) + var(--cbadv-bar-gap, 0px));
+	}
+
+	html:has(.chatadvisor-panel.chatadvisor-ready.chatadvisor-side-left:not(.chatadvisor-top):not(.chatadvisor-page-has-button)) :is(.cb-content.view-configuratorpage .cb-pricebar:not(.cb-pricebar-inflow), .cb-content.view-cart .cb-cart-phonebar) .cb-pricebar-inner {
+		padding-left: calc(var(--cb-button-height) + var(--cb-gap-lg) + var(--cbadv-bar-gap, 0px));
+	}
+}
+
+/* ---- What the page gives way to ------------------------------------------------------------- */
+
+/* Where the round button reaches over the content, "Configure" and "Buy" stay clear of it */
+.cb-content .cb-product-card-actions,
+.cb-content .cb-product-actions {
+	padding-right: var(--cbadv-actions-room, 0px);
+}
+
+/* In a top corner the button stands in room under the breadcrumbs (chatadvisor.setStartRoom) */
+html body .chatadvisor-page-start {
+	padding-bottom: var(--cbadv-start-room);
+}
+
+/* Measures --cbadv-clearance for the script (getClearance), for a moment */
+.cb-content .chatadvisor-clearance-ruler {
 	position: absolute;
-	top: 50%;
-	left: 50%;
-	width: 2px;
-	height: 28px;
-	transform: translate(-50%, -50%);
-	border-radius: 2px;
-	background: currentColor;
-	opacity: 0.18;
-	transition: opacity 0.15s, height 0.15s;
+	visibility: hidden;
+	width: var(--cbadv-clearance);
+	height: 0;
 }
 
-.chatadvisor-resize:hover::before,
-.chatadvisor-resize:focus-visible::before,
-.chatadvisor-panel.chatadvisor-resizing .chatadvisor-resize::before {
-	opacity: 0.55;
-	height: 44px;
+/* The last line of the page scrolls free of the button: the element that ends the page gets this padding
+ * instead of its own, which is smaller (chatadvisor.setEndRoom). Over a theme's one or two classes for it. */
+html body .chatadvisor-page-end {
+	padding-bottom: var(--cbadv-end-room);
 }
 
-/* The handle is reachable by keyboard - the arrow keys resize it - so it needs to show where it
-   is. Inset, because the strip sits flush against the window's clipped edge. */
-.chatadvisor-resize:focus-visible {
-	outline: 2px solid var(--cb-primary, #0d6efd);
-	outline-offset: -2px;
-}
-
-/* THE PAGE BESIDE THE PANEL. While the panel is open on a screen wide enough for both, the page
-   gets a padding on the panel's side as wide as the panel (chatadvisor.js, updatePageRoom - which
-   decides whether there is room and measures the width), so the questions the advisor talks about
-   are laid out next to it rather than under it. On the body, so the host's own layout simply
-   reflows into the narrower space; fixed elements of the host keep their place. */
+/* While the window is open and there is room for both, the page lays itself out beside it (updatePageRoom):
+ * on the body, so the host's own layout reflows; its fixed elements keep their place. */
 html.chatadvisor-makes-room body {
 	padding-right: var(--cbadv-page-room, 0px);
 	transition: padding 0.2s ease-out;
@@ -209,404 +165,408 @@ html.chatadvisor-makes-room.chatadvisor-makes-room-left body {
 	padding-left: var(--cbadv-page-room, 0px);
 }
 
-/* Not animated while the visitor drags the width: the page follows the handle directly. */
+/* Dragging the width: the page follows the handle directly, its text is not selected */
 html.chatadvisor-makes-room body.chatadvisor-resizing {
 	transition: none;
 }
 
-/* WHILE DRAGGING, on the document rather than the handle. A drag that leaves the 10px strip - which
-   every drag does immediately - would otherwise start selecting the page's text behind the panel,
-   and the cursor would flick back to an arrow the moment it crossed the edge. */
 body.chatadvisor-resizing {
 	user-select: none;
 	cursor: col-resize;
 }
 
-/* A rail reaching the bottom edge COVERS ITS OWN TOGGLE - the regression the note above
-   `.chatadvisor-window` records, arrived at from the other direction. The toggle is only ever
-   needed to OPEN the panel, and an open rail carries its own close button, so it stands down
-   while the rail is up rather than being fished out from underneath it. */
-.chatadvisor-panel.chatadvisor-tall.chatadvisor-open .chatadvisor-toggle,
-.chatadvisor-panel.chatadvisor-tall.chatadvisor-open .chatadvisor-toggle.btn.btn-primary {
+/* ---- The window --------------------------------------------------------------------------------- */
+
+.cb-content .chatadvisor-panel .chatadvisor-window {
+	display: none;
+	position: fixed;
+	right: var(--cbadv-gap);
+	bottom: var(--cbadv-window-at);
+	/* The dragged width arrives as a property, not as an inline style: the phone's sheet below does not ask
+	 * for it, and an inline width would win there. */
+	width: var(--cbadv-width, 360px);
+	max-width: calc(100vw - 2 * var(--cbadv-gap));
+	height: 480px;
+	max-height: calc(100vh - var(--cbadv-window-at) - var(--cbadv-far-edge, 0px) - var(--cb-gap-lg));
+	flex-direction: column;
+	overflow: hidden;
+	border: 1px solid var(--cb-border);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-surface);
+	box-shadow: 0 8px 32px color-mix(in srgb, black 30%, transparent);
+}
+
+.cb-content .chatadvisor-panel.chatadvisor-open .chatadvisor-window {
+	display: flex;
+}
+
+.cb-content .chatadvisor-panel.chatadvisor-top .chatadvisor-window {
+	top: var(--cbadv-window-at);
+	bottom: auto;
+}
+
+.cb-content .chatadvisor-panel.chatadvisor-side-left .chatadvisor-window {
+	right: auto;
+	left: var(--cbadv-gap);
+}
+
+/* Full height, flush against its edge */
+.cb-content .chatadvisor-panel.chatadvisor-tall .chatadvisor-window {
+	top: 0;
+	right: 0;
+	bottom: 0;
+	height: auto;
+	max-height: none;
+	border-width: 0 0 0 1px;
+	border-radius: 0;
+}
+
+.cb-content .chatadvisor-panel.chatadvisor-tall.chatadvisor-side-left .chatadvisor-window {
+	right: auto;
+	left: 0;
+	border-width: 0 1px 0 0;
+}
+
+/* The width handle: a strip down the edge that faces the page, which is the one that moves. Without
+ * touch-action a touch drag is taken by the page's scrolling. */
+.cb-content .chatadvisor-panel .chatadvisor-resize {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1;
+	width: 10px;
+	cursor: col-resize;
+	touch-action: none;
+}
+
+.cb-content .chatadvisor-panel.chatadvisor-side-left .chatadvisor-resize {
+	right: 0;
+	left: auto;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-resize::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 2px;
+	height: 28px;
+	transform: translate(-50%, -50%);
+	border-radius: 2px;
+	background: currentColor;
+	opacity: .18;
+	transition: opacity .15s, height .15s;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-resize:hover::before,
+.cb-content .chatadvisor-panel .chatadvisor-resize:focus-visible::before,
+.cb-content .chatadvisor-panel.chatadvisor-resizing .chatadvisor-resize::before {
+	height: 44px;
+	opacity: .55;
+}
+
+/* Inside the strip: the window clips what lies outside */
+.cb-content .chatadvisor-panel .chatadvisor-resize:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: -3px;
+}
+
+/* ---- Header: title and the window's controls --------------------------------------------------- */
+
+.cb-content .chatadvisor-panel .chatadvisor-header {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-2xs);
+	padding: var(--cb-gap-xs) var(--cb-gap-sm) var(--cb-gap-xs) var(--cb-gap-lg);
+	border-bottom: 1px solid var(--cb-border);
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-title {
+	flex: 1 1 auto;
+	font-weight: 600;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-close,
+.cb-content .chatadvisor-panel .chatadvisor-expand,
+.cb-content .chatadvisor-panel .chatadvisor-side {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--cb-radius-inner);
+	background: none;
+	color: var(--cb-text-muted);
+	cursor: pointer;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-header .cb-icon {
+	width: calc(var(--cb-icon) - 4px);
+	height: calc(var(--cb-icon) - 4px);
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-close:hover,
+.cb-content .chatadvisor-panel .chatadvisor-expand:hover,
+.cb-content .chatadvisor-panel .chatadvisor-side:hover {
+	background: color-mix(in srgb, var(--cb-text) 7%, transparent);
+	color: var(--cb-text);
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-header button:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: -1px;
+}
+
+/* Each icon shows what the next press does: the arrow points to the other side, the corners go out or in */
+.cb-content .chatadvisor-panel:not(.chatadvisor-side-left) .chatadvisor-side .cb-icon {
+	transform: scaleX(-1);
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-expand[aria-pressed="false"] .cb-icon + .cb-icon,
+.cb-content .chatadvisor-panel .chatadvisor-expand[aria-pressed="true"] .cb-icon:first-child {
 	display: none;
 }
 
-/* The header is a row so the geometry and close controls can sit at its trailing edge. A tighter
-   gap than the panel's other rows: three glyph buttons 8px apart read as three separate things,
-   4px reads as one cluster of window controls, which is what they are. */
-.chatadvisor-header {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
+/* ---- Messages ----------------------------------------------------------------------------------- */
 
-.chatadvisor-title {
+.cb-content .chatadvisor-panel .chatadvisor-messages {
 	flex: 1 1 auto;
-	/* Holds the cluster off the title now that there are three buttons rather than one. */
-	margin-right: 4px;
-}
-
-/* The header's controls - expand, move, close - styled as plain glyphs rather than buttons: they
-   have to read as window chrome, not compete with the send button for attention. They keep a real
-   focus outline - a control reachable only by keyboard users who cannot see where they are is not
-   reachable at all.
-
-   One block for all three: they are the same control in three jobs, and a header where the close
-   button sat 2px higher than its neighbours would look like a mistake, because it would be one. */
-.chatadvisor-close,
-.chatadvisor-expand,
-.chatadvisor-side {
-	flex: 0 0 auto;
-	background: none;
-	border: 0;
-	padding: 2px 6px;
-	line-height: 1;
-	font-size: 16px;
-	color: inherit;
-	opacity: 0.7;
-	cursor: pointer;
-	border-radius: 4px;
-}
-
-/* The geometry pair is chrome for the panel, the close button is the way out of it - so they sit a
-   step back from it, and step forward on hover like everything else here. */
-.chatadvisor-expand,
-.chatadvisor-side {
-	font-size: 14px;
-	opacity: 0.55;
-}
-
-.chatadvisor-close:hover,
-.chatadvisor-close:focus-visible,
-.chatadvisor-expand:hover,
-.chatadvisor-expand:focus-visible,
-.chatadvisor-side:hover,
-.chatadvisor-side:focus-visible {
-	opacity: 1;
-}
-
-.chatadvisor-messages {
-	flex: 1 1 auto;
-	overflow-y: auto;
-	padding: 12px;
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: var(--cb-gap-xs);
+	overflow-y: auto;
+	padding: var(--cb-gap-md);
 }
 
-.chatadvisor-message {
+.cb-content .chatadvisor-panel .chatadvisor-message {
 	max-width: 85%;
-	padding: 8px 12px;
-	border-radius: 12px;
-	white-space: pre-wrap;
+	padding: var(--cb-gap-xs) var(--cb-gap-md);
+	border-radius: var(--cb-radius-popover);
 	overflow-wrap: break-word;
 }
 
-.chatadvisor-message-user {
+.cb-content .chatadvisor-panel .chatadvisor-message-user {
 	align-self: flex-end;
-	background: var(--cb-primary, #0d6efd);
-	color: #fff;
 	border-bottom-right-radius: 4px;
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+	white-space: pre-wrap;
 }
 
-.chatadvisor-message-assistant {
+.cb-content .chatadvisor-panel .chatadvisor-message-assistant {
 	align-self: flex-start;
-	background: rgba(0, 0, 0, 0.06);
 	border-bottom-left-radius: 4px;
-	/* Assistant bubbles hold RENDERED markdown (p/ul/ol/code) - pre-wrap would double the
-	   spacing the block elements already provide. The visitor's bubbles keep pre-wrap. */
-	white-space: normal;
+	background: var(--cb-ground);
 }
 
-.chatadvisor-message p { margin: 0 0 8px; }
-.chatadvisor-message p:last-child { margin-bottom: 0; }
-.chatadvisor-message ul,
-.chatadvisor-message ol { margin: 0 0 8px; padding-left: 20px; }
-.chatadvisor-message ul:last-child,
-.chatadvisor-message ol:last-child { margin-bottom: 0; }
-.chatadvisor-message li { margin: 0 0 3px; }
+.cb-content .chatadvisor-panel .chatadvisor-message :is(p, ul, ol) {
+	margin: 0 0 var(--cb-gap-xs);
+}
 
-.chatadvisor-message code {
-	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-	font-size: 0.9em;
-	background: rgba(0, 0, 0, 0.07);
-	border-radius: 4px;
+.cb-content .chatadvisor-panel .chatadvisor-message :is(p, ul, ol):last-child {
+	margin-bottom: 0;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-message :is(ul, ol) {
+	padding-left: 20px;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-message li {
+	margin: 0 0 3px;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-message code {
 	padding: 1px 4px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--cb-text) 8%, transparent);
+	color: inherit;
+	font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+	font-size: .9em;
 }
 
-/* One-tap answers under the latest reply. They wrap rather than shrink: a label squeezed to
-   ellipsis is worse than a second row, since the whole point is that it can be read at a glance. */
-.chatadvisor-quick-replies {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	padding: 4px 0 2px;
-}
-
-/* Second selector for the same reason as the toggle: `.cb-content .btn` (0,2,0) was taking the
-   radius and the alignment back, so the pills came out square and centred. */
-/* A LINK IN A REPLY IS A BUTTON. The assistant's answers are full of links worth following - a spec
-   sheet, an IES file, another product - and a bare URL in a chat bubble is both ugly and hard to hit
-   on a phone. Shaped like the quick replies below, because they are the panel's other tappable
-   thing, but tinted with the accent and carrying an arrow so it reads as "leaves the page" rather
-   than "sends a message".
-
-   inline-flex, not block: a link often sits mid-sentence, and it has to wrap with the text rather
-   than break the paragraph. The min-height is the touch target. */
-.chatadvisor-link,
-.chatadvisor-panel a.chatadvisor-link {
+/* A link in a reply is a button: easy to hit on a phone, and it wraps with the sentence it stands in. The
+ * arrow says that it opens a page; it is generated, so it is not part of the text. */
+.cb-content .chatadvisor-panel .chatadvisor-link {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
 	max-width: 100%;
 	min-height: 28px;
 	margin: 2px 0;
-	padding: 3px 10px;
-	border: 1px solid var(--cb-primary, #0d6efd);
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--cb-primary, #0d6efd) 8%, transparent);
-	color: var(--cb-primary, #0d6efd);
-	font-size: 0.92em;
+	padding: 3px var(--cb-gap-sm);
+	border: 1px solid var(--cb-primary);
+	border-radius: var(--cb-radius-pill);
+	background: color-mix(in srgb, var(--cb-primary) 8%, transparent);
+	color: var(--cb-primary);
+	font-size: .92em;
 	line-height: 1.3;
 	text-decoration: none;
-	/* A long label (or a derived one) must not push the bubble wider than the panel. */
 	overflow-wrap: anywhere;
 }
 
-/* A list item that IS a link needs no bullet - the button is already the marker, and the two
-   together read as clutter. :has() is the only way to ask "does this li contain just a link"; where
-   it is unsupported the bullet simply stays, which is what the list looked like before. */
-.chatadvisor-message li:has(> .chatadvisor-link:only-child) {
-	list-style: none;
-	/* No negative margin to pull it back into the gutter: a list usually MIXES items that are only a
-	   link with items that are not, and outdenting half of them is worse than the bullet was. The
-	   marker goes; the alignment stays. */
-}
-
-/* The arrow is generated rather than typed into the label, so it cannot be mistaken for part of the
-   text the model wrote, and it never ends up in a copied selection. */
-.chatadvisor-link::after {
+.cb-content .chatadvisor-panel .chatadvisor-link::after {
 	content: '\2197';
-	font-size: 0.9em;
-	opacity: 0.75;
-	flex: 0 0 auto;
+	flex: none;
+	font-size: .9em;
+	opacity: .75;
 }
 
-.chatadvisor-link:hover,
-.chatadvisor-link:focus,
-.chatadvisor-panel a.chatadvisor-link:hover,
-.chatadvisor-panel a.chatadvisor-link:focus {
-	background: var(--cb-primary, #0d6efd);
-	color: #fff;
-	text-decoration: none;
+.cb-content .chatadvisor-panel .chatadvisor-link:hover {
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
 }
 
-.chatadvisor-link:focus-visible {
-	outline: 2px solid var(--cb-primary, #0d6efd);
+.cb-content .chatadvisor-panel .chatadvisor-link:focus-visible,
+.cb-content .chatadvisor-panel .chatadvisor-quick-reply:focus-visible {
+	outline: var(--cb-focus-ring);
 	outline-offset: 2px;
 }
 
-/* color-mix is recent; without it the tint falls back to transparent, which still reads correctly as
-   an outlined button. Stated rather than left to chance. */
-@supports not (background: color-mix(in srgb, red 8%, transparent)) {
-	.chatadvisor-link,
-	.chatadvisor-panel a.chatadvisor-link {
-		background: transparent;
-	}
+/* A list item that is only a link needs no bullet */
+.cb-content .chatadvisor-panel .chatadvisor-message li:has(> .chatadvisor-link:only-child) {
+	list-style: none;
 }
 
-.chatadvisor-quick-reply,
-.chatadvisor-panel .chatadvisor-quick-reply.btn {
-	border-radius: 999px;
-	white-space: normal;
+/* One-tap answers under the latest reply: they wrap rather than shrink */
+.cb-content .chatadvisor-panel .chatadvisor-quick-replies {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: var(--cb-gap-2xs) 0 2px;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-quick-reply {
+	min-height: 34px;
+	margin: 0;
+	padding: 4px var(--cb-gap-md);
+	border: 1px solid var(--cb-text);
+	border-radius: var(--cb-radius-pill);
+	background: none;
+	color: var(--cb-text);
+	font: 500 var(--cb-text-sm)/1.3 var(--cb-font-text);
 	text-align: left;
+	cursor: pointer;
 }
 
-.chatadvisor-typing {
+.cb-content .chatadvisor-panel .chatadvisor-quick-reply:hover {
+	background: color-mix(in srgb, var(--cb-text) 7%, transparent);
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-typing {
 	display: none;
-	padding: 0 16px 8px;
+	padding: 0 var(--cb-gap-lg) var(--cb-gap-xs);
 }
 
-.chatadvisor-busy .chatadvisor-typing {
+.cb-content .chatadvisor-panel.chatadvisor-busy .chatadvisor-typing {
 	display: block;
 }
 
-.chatadvisor-typing span {
+.cb-content .chatadvisor-panel .chatadvisor-typing span {
 	display: inline-block;
 	width: 7px;
 	height: 7px;
 	margin-right: 4px;
 	border-radius: 50%;
-	background: rgba(0, 0, 0, 0.35);
+	background: var(--cb-text-muted);
 	animation: chatadvisor-bounce 1.2s infinite;
 }
 
-.chatadvisor-typing span:nth-child(2) { animation-delay: 0.15s; }
-.chatadvisor-typing span:nth-child(3) { animation-delay: 0.3s; }
+.cb-content .chatadvisor-panel .chatadvisor-typing span:nth-child(2) { animation-delay: .15s; }
+.cb-content .chatadvisor-panel .chatadvisor-typing span:nth-child(3) { animation-delay: .3s; }
 
 @keyframes chatadvisor-bounce {
-	0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+	0%, 60%, 100% { transform: translateY(0); opacity: .5; }
 	30% { transform: translateY(-5px); opacity: 1; }
 }
 
-.chatadvisor-form {
+/* ---- Input -------------------------------------------------------------------------------------- */
+
+.cb-content .chatadvisor-panel .chatadvisor-form {
 	display: flex;
-	gap: 8px;
-	padding: 10px;
-	border-top: 1px solid rgba(0, 0, 0, 0.1);
+	gap: var(--cb-gap-xs);
+	margin: 0;
+	padding: var(--cb-gap-sm);
+	border-top: 1px solid var(--cb-border);
 }
 
-.chatadvisor-form .chatadvisor-input {
+.cb-content .chatadvisor-panel .chatadvisor-input {
 	flex: 1 1 auto;
+	min-width: 0;
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-md);
 }
 
-/* The advisor pointed at a question (scroll_to_question) - a short outline pulse so the visitor's
-   eye lands where the assistant means. */
+/* The send button's busy look is the dots above the input */
+.cb-content .chatadvisor-panel .chatadvisor-send {
+	flex: none;
+	width: var(--cb-button-height);
+	min-height: var(--cb-target);
+	padding: 0;
+}
+
+/* ---- The question the advisor points at: a short outline pulse ------------------------------------ */
+
 .chatadvisor-question-highlight {
+	border-radius: var(--cb-radius-inner);
 	animation: chatadvisor-pulse 2.6s ease-out;
-	border-radius: 6px;
 }
 
 @keyframes chatadvisor-pulse {
-	0%, 55% { outline: 3px solid rgba(13, 110, 253, 0.65); outline-offset: 4px; }
-	100% { outline: 3px solid rgba(13, 110, 253, 0); outline-offset: 4px; }
+	0%, 55% { outline: 3px solid var(--cb-primary); outline-offset: 4px; }
+	100% { outline: 3px solid transparent; outline-offset: 4px; }
 }
 
-/* ---------------------------------------------------------------------------------------------
-   PHONES. The floating window does not survive the trip: at 390px it becomes a 342px box parked in
-   the middle of the page, covering the header, with two thirds of it empty - and the toggle beside
-   it is a full-width pill sitting over the first question. Neither is a small-screen problem with a
-   small-screen fix; the SHAPE is wrong.
-
-   So on a phone the panel is a BOTTOM SHEET, the pattern every other chat on a phone uses: the
-   window spans the full width and rises from the bottom edge, taking 70% of the height and leaving
-   the top third of the page visible. That last part is the point rather than a compromise - the
-   advisor changes the configuration behind it, and a visitor who cannot see anything change has no
-   reason to believe it did. Expand still goes to full screen for reading a long answer back.
-
-   Breakpoint 575.98px, Bootstrap's own `sm` edge, so the panel changes shape where the rest of the
-   page already does.
-   --------------------------------------------------------------------------------------------- */
+/* ---- Phones: a bottom sheet ----------------------------------------------------------------------- *
+ * Whatever the corner: the window spans the width and rises from the bottom edge to 70% of the height, so the
+ * page the advisor is changing stays in sight above it. Expanded it takes the whole screen. The width is also
+ * SHEET_QUERY in chatadvisor.js. */
 @media (max-width: 575.98px) {
 
-	/* The sheet is `position: fixed` and no longer hangs off the panel, so the panel's only job
-	   down here is to place the toggle. Both edges resolve to the same corner - "which side" is a
-	   question about a 360px window, not about one that spans the screen. */
-	.chatadvisor-panel,
-	.chatadvisor-panel.chatadvisor-side-left {
-		right: 16px;
-		/* NOT 16px. The bottom-right corner is the busiest spot on any host page - back-to-top
-		   links, cookie widgets, sticky call-to-actions all claim it - and the pill was wide
-		   enough to keep part of itself in the clear whatever sat there. A 52px circle is not:
-		   parked in the corner it is either covered by the host's widget or covers it. The z-index
-		   above settles who wins the taps; this is the other half, so the host's control stays
-		   reachable rather than being buried under ours. 76px clears a 44px widget with its own
-		   margin, which is what those corners hold. */
-		bottom: 76px;
-		left: auto;
+	.cb-content .chatadvisor-panel {
+		--cbadv-gap: var(--cb-gap-lg);
 	}
 
-	/* A round icon button. The label is what makes the pill full-width, and it is the part a phone
-	   has no room for - the speech-bubble glyph says the same thing. It stays on the button's
-	   aria-label, so nothing is lost for a screen reader. */
-	.chatadvisor-toggle,
-	.chatadvisor-panel .chatadvisor-toggle.btn.btn-primary {
-		justify-content: center;
-		gap: 0;
-		width: 52px;
-		height: 52px;
-		padding: 0;
-		font-size: 20px;
-	}
-
-	.chatadvisor-toggle-label {
-		display: none;
-	}
-
-	/* The sheet itself, in both geometries - flush to three edges, height the only difference.
-	   `dvh` before `vh` would be the wrong way round: the `vh` line is the fallback a browser
-	   without `dvh` keeps, and browsers that have it take the second. It matters here more than
-	   anywhere else in the panel, because `vh` on iOS Safari counts the strip the on-screen
-	   KEYBOARD occupies - and the keyboard is up whenever anyone is using this thing, which would
-	   leave the input under it. */
-	.chatadvisor-panel .chatadvisor-window,
-	.chatadvisor-panel .chatadvisor-window.card {
-		position: fixed;
+	/* --cbadv-vv-bottom and --cbadv-vv-height: the part of the screen the keyboard leaves free
+	 * (chatadvisor.trackViewport - neither vh nor dvh knows about it) */
+	.cb-content .chatadvisor-panel .chatadvisor-window.chatadvisor-window {
 		top: auto;
 		right: 0;
+		bottom: var(--cbadv-vv-bottom, 0px);
 		left: 0;
 		width: auto;
 		max-width: none;
 		height: 70vh;
 		height: 70dvh;
-		border-radius: 16px 16px 0 0;
-
-		/* THE KEYBOARD, which neither `vh` nor `dvh` knows anything about.
-
-		   Measured on iOS 26.5 Safari, iPhone 17: with the keyboard up `dvh` still reports 714 while
-		   only 377 is actually visible, so `height: 70dvh` asks for 500px of a 377px screen. That
-		   staleness IS the "the chatbox ends up too tall" half of the report, and no viewport unit
-		   expresses it - only `visualViewport` does. (Older iOS fails differently: the layout
-		   viewport does not shrink at all, Safari pans it to reveal the input, and a `bottom: 0`
-		   sheet's header is carried off the top of the screen. Same two properties cover both.)
-
-		   chatadvisor.js publishes what visualViewport knows: `--cbadv-vv-bottom` is how far the
-		   visible area's bottom sits above the layout viewport's, and `--cbadv-vv-height` is how
-		   tall that visible area is. Bottom pins the sheet to the top of the keyboard; max-height
-		   stops it being taller than what is left, which is the "the chatbox ends up too tall" half
-		   of the same report. Both fall back to today's behaviour where the API is absent. */
-		bottom: var(--cbadv-vv-bottom, 0px);
 		max-height: var(--cbadv-vv-height, none);
+		border-width: 1px 0 0;
+		border-radius: var(--cb-radius-panel) var(--cb-radius-panel) 0 0;
 	}
 
-	/* Expanded still means "as tall as it can be" - it is `max-height` above, not this, that decides
-	   what the keyboard leaves room for. */
-	.chatadvisor-panel.chatadvisor-tall .chatadvisor-window,
-	.chatadvisor-panel.chatadvisor-tall .chatadvisor-window.card {
+	.cb-content .chatadvisor-panel.chatadvisor-tall .chatadvisor-window.chatadvisor-window {
 		height: 100vh;
 		height: 100dvh;
 		border-radius: 0;
 	}
 
-	/* The sheet covers the corner the toggle stands in - at 70% height it would sit ON the input.
-	   Same reasoning as the desktop rail: the toggle is only needed to open the panel. */
-	.chatadvisor-panel.chatadvisor-open .chatadvisor-toggle,
-	.chatadvisor-panel.chatadvisor-open .chatadvisor-toggle.btn.btn-primary {
+	/* The sheet lies over the button; nothing to move and nothing to widen on a sheet */
+	.cb-content .chatadvisor-panel.chatadvisor-open .chatadvisor-toggle,
+	.cb-content .chatadvisor-panel .chatadvisor-side,
+	.cb-content .chatadvisor-panel .chatadvisor-resize {
 		display: none;
 	}
 
-	/* Nothing to move and nothing to widen: the sheet already spans the screen. Both are hidden
-	   rather than left inert, because a control that does nothing is worse than one that is not
-	   there - and a 10px drag strip down the edge of a phone screen would be a trap for a thumb
-	   aiming at the message beside it. */
-	.chatadvisor-side,
-	.chatadvisor-resize {
-		display: none;
+	.cb-content .chatadvisor-panel .chatadvisor-close,
+	.cb-content .chatadvisor-panel .chatadvisor-expand {
+		width: var(--cb-target);
+		height: var(--cb-target);
 	}
 
-	/* Touch targets. 16px glyphs with 2px of padding are a fair mouse target and a poor thumb one,
-	   and the close button is now the ONLY way out of the sheet. */
-	.chatadvisor-close,
-	.chatadvisor-expand {
-		padding: 8px 10px;
-		font-size: 18px;
-	}
-
-	.chatadvisor-expand {
-		font-size: 16px;
-	}
-
-	/* A bubble may take the full width on a phone - 85% of 390px leaves a margin nobody asked for
-	   on both sides of every line. */
-	.chatadvisor-message {
+	.cb-content .chatadvisor-panel .chatadvisor-message {
 		max-width: 92%;
 	}
-
-	/* The send button is an icon-only square here, so it needs a floor of its own or the flex row
-	   squeezes it to the glyph. */
-	.chatadvisor-form .chatadvisor-send {
-		flex: 0 0 auto;
-		min-width: 48px;
-	}
-
 }

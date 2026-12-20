@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/order-tax-rate.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/order-tax-rate.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one order-tax-rate record. `required` applies to creation; an update may send any subset.",
@@ -24,7 +24,7 @@
             "x-configbox-references": {
                 "entity": "order-line",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/order-line.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/order-line.json"
             }
         },
         "order_id": {
@@ -34,7 +34,7 @@
             "x-configbox-references": {
                 "entity": "sales-order",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/sales-order.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/sales-order.json"
             }
         },
         "rate": {
@@ -76,7 +76,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/order-tax-rate.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/order-tax-rate.json",
         "readOnly": [
             "id"
         ]

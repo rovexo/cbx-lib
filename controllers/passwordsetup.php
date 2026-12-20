@@ -1,0 +1,112 @@
+<?php
+defined('CB_VALID_ENTRY') or die();
+
+/**
+ * ConfigboxControllerPasswordsetup - the page the registration mail's link opens (ConfigboxPasswordSetup).
+ *
+ *   GET   the form: the account's e-mail address and the password, twice. Changes nothing - mail
+ *         scanners and link previews open links and must not use one up.
+ *   POST  sets the password (ConfigboxPasswordSetup::setPassword()) and signs the person in, then on to
+ *         the customer account.
+ *
+ * A link that was used or has expired - and one nobody ever sent - gets the same page: "this link does
+ * not work any more", with the platform's password reset where it has one. Rate-limited per address
+ * like the invitation page (ConfigboxRateLimitHelper, `invitation`).
+ */
+class ConfigboxControllerPasswordsetup extends KenedoController {
+
+	protected function getDefaultModel() {
+		return NULL;
+	}
+
+	/**
+	 * @return ConfigboxViewPasswordsetup
+	 */
+	protected function getDefaultView() {
+		return KenedoView::getView('ConfigboxViewPasswordsetup');
+	}
+
+	protected function getDefaultViewList() {
+		return NULL;
+	}
+
+	protected function getDefaultViewForm() {
+		return NULL;
+	}
+
+	function display() {
+
+		$view = $this->getDefaultView();
+
+		// Never cached, never indexed: the address is a key.
+		KenedoPlatform::p()->setResponseHeader('Cache-Control', 'no-store');
+		KenedoPlatform::p()->setResponseHeader('Referrer-Policy', 'no-referrer');
+		KenedoPlatform::p()->setMetaTag('robots', 'noindex, nofollow');
+
+		$limit = ConfigboxRateLimitHelper::hit('invitation');
+
+		if (!$limit['allowed']) {
+			KenedoPlatform::p()->setResponseStatus(429);
+			KenedoPlatform::p()->setResponseHeader('Retry-After', (string) $limit['retryAfter']);
+			$view->state = 'busy';
+			$view->display();
+			return;
+		}
+
+		$token = $this->getToken();
+		$view->token = $token;
+
+		if ($this->isPost()) {
+
+			// Read raw (a password may hold anything); through KRequest all the same - WordPress slashes $_POST.
+			$password = KRequest::getVar('password', '', 'POST');
+			$password2 = KRequest::getVar('password2', '', 'POST');
+
+			$result = ConfigboxPasswordSetup::setPassword($token, is_string($password) ? $password : '', is_string($password2) ? $password2 : '');
+
+			if ($result['outcome'] === 'signed_in' || $result['outcome'] === 'set') {
+				KenedoPlatform::p()->sendSystemMessage(KText::_('PASSWORD_SETUP_DONE', 'Your password is set.'), 'notice');
+				$this->setRedirect(($result['outcome'] === 'signed_in')
+					? KLink::getRoute(ConfigboxPasswordSetup::getLandingLink(), false)
+					: ConfigboxCommerce2Partner::getLoginUrl(ConfigboxPasswordSetup::getLandingLink()));
+				$this->redirect();
+				return;
+			}
+
+			if ($result['outcome'] === 'invalid' || $result['outcome'] === 'failed') {
+				$view->setup = $result['setup'];
+				$view->state = 'form';
+				$view->errors = $result['errors'];
+				$view->failure = ($result['outcome'] === 'failed') ? KText::_('PASSWORD_SETUP_FAILED', 'Your password could not be saved. Please try again in a moment, or contact us.') : '';
+				$view->display();
+				return;
+			}
+
+			$view->state = 'dead';
+			$view->display();
+			return;
+		}
+
+		$setup = ConfigboxPasswordSetup::getOpen($token);
+
+		$view->setup = $setup;
+		$view->state = $setup ? 'form' : 'dead';
+		$view->display();
+	}
+
+	/**
+	 * @return string The link's token: 64 hex characters, or ''
+	 */
+	protected function getToken() {
+		$token = strtolower(trim((string) KRequest::getString('token', '')));
+		return (preg_match('/^[a-f0-9]{64}$/', $token) === 1) ? $token : '';
+	}
+
+	/**
+	 * @return bool
+	 */
+	protected function isPost() {
+		return (isset($_SERVER['REQUEST_METHOD']) && strtoupper((string) $_SERVER['REQUEST_METHOD']) === 'POST');
+	}
+
+}

@@ -67,7 +67,8 @@ looks tempting:
 
 - **It already versions itself, in-band.** A client negotiates `protocolVersion` during `initialize`
   (`ConfigboxMcpHelper::PROTOCOL_VERSIONS` currently offers `2025-06-18`, `2025-03-26`, `2024-11-05`
-  and answers with the best match). That is MCP's own mechanism, and it is the one MCP clients
+  and answers with the best match); a client of the stateless revision (`STATELESS_VERSIONS`,
+  `2026-07-28`) names it per request and may skip the handshake (`server/discover`). That is MCP's own mechanism, and it is the one MCP clients
   implement.
 - **Tools are discovered at runtime.** `tools/list` is how a client learns the tool set, so tools can
   be added, and their schemas widened, without any URL changing and without breaking a client that
@@ -340,12 +341,14 @@ the identifier.
 
 Not an oversight, and not a thing to fix by adding a check.
 
-The stdio MCP server deliberately has no permission model: its trust boundary is *shell access to the
-site*, the same as every `configbox:*` command. A gate inside `ConfigboxEntityApiHelper` would break
-that caller while adding nothing to the HTTP one, which authenticates before it ever gets there.
+The CLI deliberately has no permission model: its trust boundary is *shell access to the site*. A gate
+inside `ConfigboxEntityApiHelper` would break that caller while adding nothing to the others, which
+authorize before they get there.
 
 **Authorization belongs to the surface.** The REST controller does bearer tokens; the admin controller
-does `core.manage`; MCP does none, deliberately.
+does `core.manage` and the screen's capability; MCP checks each tool's scope against the grant (the
+token's scopes over HTTP, `--scope`/`--preset` over stdio, the narrowed reach in the back-office
+assistant panel).
 
 ---
 
@@ -416,7 +419,7 @@ Two conventions worth knowing before reading a generated body:
   rather than a choice, and the field table names what is `notWritable` so its absence reads as a
   property of the entity rather than a gap in the docs.
 - **Required fields carry a usable value; optional ones carry a typed placeholder** — `<string>`,
-  `<integer>`, and a closed set spelled out as `<none|composite|shapediver>`. Delete the placeholders
+  `<integer>`, and a closed set spelled out as `<none|composite>`. Delete the placeholders
   you do not want and the request runs. This is deliberately unlike collections that placeholder
   everything: this API refuses unknown fields and validates types, so an all-placeholder body would
   `422` on the first Send.

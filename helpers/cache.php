@@ -43,6 +43,14 @@ class ConfigboxCacheHelper {
 			ConfigboxCatalogSearchBuiltinProvider::forget();
 		}
 
+		// And the translations the models' reads preload (KenedoPropertyTranslatable): a text written with SQL
+		// behind the models' backs - an update script, URL segments renewed (ConfigboxUrlSegmentHelper) - was
+		// still read the old way by getRecords() in the same request, so WordPress named its pages after the
+		// old segment until the next request.
+		if (class_exists('KenedoPropertyTranslatable', false)) {
+			KenedoPropertyTranslatable::forget();
+		}
+
 	}
 
 	public static function getKeyPrefix() {
@@ -847,7 +855,6 @@ class ConfigboxCacheHelper {
 				'pm_regular_show_questionprices' 	=> $product->pm_regular_show_questionprices,
 				'pm_regular_expand_categories' 		=> $product->pm_regular_expand_categories,
 				'pm_regular_show_taxes'				=> $product->pm_regular_show_taxes,
-				'pm_regular_show_cart_button'		=> 0,
 				'pm_recurring_show_overview'		=> 0,
 				'pm_recurring_show_prices' 			=> 0,
 				'pm_recurring_show_categories' 		=> 0,
@@ -855,7 +862,6 @@ class ConfigboxCacheHelper {
 				'pm_recurring_show_questionprices' 	=> 0,
 				'pm_recurring_expand_categories' 	=> 0,
 				'pm_recurring_show_taxes'			=> 0,
-				'pm_recurring_show_cart_button'		=> 0,
 			);
 
 		}
@@ -873,7 +879,6 @@ class ConfigboxCacheHelper {
 				'pm_regular_show_questionprices' 	=> $product->pm_regular_show_questionprices,
 				'pm_regular_expand_categories' 		=> $product->pm_regular_expand_categories,
 				'pm_regular_show_taxes'				=> $product->pm_regular_show_taxes,
-				'pm_regular_show_cart_button'		=> $product->pm_regular_show_cart_button,
 				'pm_recurring_show_overview'		=> $product->pm_recurring_show_overview,
 				'pm_recurring_show_prices' 			=> $product->pm_recurring_show_prices,
 				'pm_recurring_show_categories' 		=> $product->pm_recurring_show_categories,
@@ -881,7 +886,6 @@ class ConfigboxCacheHelper {
 				'pm_recurring_show_questionprices' 	=> $product->pm_recurring_show_questionprices,
 				'pm_recurring_expand_categories' 	=> $product->pm_recurring_expand_categories,
 				'pm_recurring_show_taxes'			=> $product->pm_recurring_show_taxes,
-				'pm_recurring_show_cart_button'		=> $product->pm_recurring_show_cart_button,
 			);
 
 		}
@@ -1587,6 +1591,12 @@ class ConfigboxCacheHelper {
 	}
 
 	/**
+	 * The tax rates of every tax class, the place's own ones nested below (country, state, county, city).
+	 *
+	 * A place is in here only when it has a rate of its own: a NULL `tax_rate` is a place without one
+	 * (the field was left empty, or only a tax code was entered) and the broader place's rate applies.
+	 * A 0 is a rate like any other.
+	 *
 	 * @return array
 	 * @throws Exception
 	 */
@@ -1600,6 +1610,10 @@ class ConfigboxCacheHelper {
 
 		$taxRates = array();
 
+		// Until migration 3.8.330 is through, an empty field and an entered 0 look the same: a 0 below the
+		// country then still means "no rate", as it did when it was stored.
+		$zeroOnlyForCountries = ConfigboxUpdateHelper::taxRatesTellEmptyFromZero() ? "" : " AND rates.`tax_rate` != 0";
+
 		// Add default tax rate for each tax class
 		foreach ($taxClasses as $taxClass) {
 			$taxRates[$taxClass['id']]['tax_rate'] = $taxClass['default_tax_rate'];
@@ -1609,7 +1623,7 @@ class ConfigboxCacheHelper {
 		$query = "
 		SELECT `tax_class_id`, `tax_rate`, `country_id` 
 		FROM `#__configbox_tax_class_rates` 
-		WHERE `country_id` IS NOT NULL";
+		WHERE `country_id` IS NOT NULL AND `tax_rate` IS NOT NULL";
 		$db->setQuery($query);
 		$countryOverrides = $db->loadAssocList();
 
@@ -1625,7 +1639,7 @@ class ConfigboxCacheHelper {
 		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, rates.`state_id`
 		FROM `#__configbox_tax_class_rates` AS rates
 		LEFT JOIN `#__configbox_states` AS states ON states.id = rates.state_id
-		WHERE rates.`state_id` IS NOT NULL AND rates.`tax_rate` != 0";
+		WHERE rates.`state_id` IS NOT NULL AND rates.`tax_rate` IS NOT NULL".$zeroOnlyForCountries;
 		$db->setQuery($query);
 		$stateOverrides = $db->loadAssocList();
 
@@ -1637,13 +1651,13 @@ class ConfigboxCacheHelper {
 			$taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['tax_rate'] = $ovr['tax_rate'];
 		}
 
-		// Mix in county additions
+		// Mix in county overrides
 		$query = "
 		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, states.id AS `state_id`, rates.`county_id`
 		FROM `#__configbox_tax_class_rates` AS rates
 		LEFT JOIN `#__configbox_counties` AS counties ON counties.id = rates.county_id
 		LEFT JOIN `#__configbox_states` AS states ON states.id = counties.state_id
-		WHERE rates.`county_id` IS NOT NULL AND rates.`tax_rate` != 0";
+		WHERE rates.`county_id` IS NOT NULL AND rates.`tax_rate` IS NOT NULL".$zeroOnlyForCountries;
 		$db->setQuery($query);
 		$countyOverrides = $db->loadAssocList();
 
@@ -1656,14 +1670,14 @@ class ConfigboxCacheHelper {
 			$taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['tax_rate'] = $ovr['tax_rate'];
 		}
 
-		// Mix in city additions
+		// Mix in city overrides
 		$query = "
 		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, states.id AS `state_id`, counties.id AS `county_id`, rates.`city_id`
 		FROM `#__configbox_tax_class_rates` AS rates
 		LEFT JOIN `#__configbox_cities` AS cities ON cities.id = rates.city_id
 		LEFT JOIN `#__configbox_counties` AS counties ON counties.id = cities.county_id
 		LEFT JOIN `#__configbox_states` AS states ON states.id = counties.state_id
-		WHERE rates.`city_id` IS NOT NULL AND rates.`tax_rate` != 0";
+		WHERE rates.`city_id` IS NOT NULL AND rates.`tax_rate` IS NOT NULL".$zeroOnlyForCountries;
 		$db->setQuery($query);
 		$cityOverrides = $db->loadAssocList();
 

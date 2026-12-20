@@ -265,6 +265,244 @@ class ConfigboxMcpOutputSchemas {
 				'systemVars'      => self::any('The internal system variables and their values.'),
 			)),
 
+			// The back-office map, links, documentation and Commerce (ConfigboxMcpBackOfficeHelper).
+			// cbx_describe_backoffice answers either the map or one screen, so nothing is required.
+			'cbx_describe_backoffice' => self::obj(array(), array(
+				'screens'       => self::arr(self::any('screen, title, menu, entity, guide.'), 'The map: every screen, its place in the menu, the entity it edits and its guide article.'),
+				'howTo'         => self::any('Which tools do what on the screens, in sentences.', 'object'),
+				'documentation' => self::arr(self::any('collection, label, for, documents.'), 'The documentation collections.'),
+				'screen'        => self::any('With `screen`: that screen in detail - its groups with their fields, its record screen, its url.', 'object'),
+			)),
+
+			'cbx_backoffice_link' => self::obj(array('url', 'label', 'markdown', 'screen'), array(
+				'url'      => self::str('The absolute address in the back office.'),
+				'label'    => self::str('What to call the link: the record\'s title, else the screen\'s.'),
+				'markdown' => self::str('The link as Markdown, ready to put in a reply.'),
+				'screen'   => self::str('The screen it opens.'),
+				'opens'    => self::arr(self::str(''), 'The groups of the form it unfolds.'),
+				'focus'    => self::any('The field it points at, if any.'),
+			)),
+
+			'cbx_search_docs' => self::obj(array('query', 'results'), array(
+				'query'   => self::str('The words searched for.'),
+				'results' => self::arr(self::any('doc, collection, title, description, excerpt, score.'), 'The best matches, best first.'),
+			)),
+
+			'cbx_read_doc' => self::obj(array('doc', 'markdown'), array(
+				'doc'               => self::str('The document\'s name.'),
+				'collection'        => self::str('Its collection.'),
+				'title'             => self::str('Its title.'),
+				'markdown'          => self::str('This part of the document.'),
+				'length'            => self::int('The whole document\'s length in characters.'),
+				'offset'            => self::int('Where this part starts.'),
+				'nextOffset'        => self::any('Where the next part starts; absent or null at the end.'),
+				'backOfficeHelpUrl' => self::any('An admin guide article\'s address in the back office\'s own help.'),
+			)),
+
+			'cbx_list_docs' => self::obj(array(), array(
+				'collections' => self::arr(self::any('collection, label, for, documents.'), 'Without `collection`: the collections.'),
+				'collection'  => self::any('With `collection`: its name.'),
+				'docs'        => self::arr(self::any('doc, title, description.'), 'With `collection`: its documents.'),
+			)),
+
+			'cbx_describe_commerce' => self::obj(array('commerceSwitchedOn'), array(
+				'commerceSwitchedOn' => self::bool('Whether Commerce is on in this store.'),
+				'types'              => self::any('Without `type`: every record type with its area, writes and actions.'),
+				'type'               => self::any('With `type`: its filters, writable fields and actions with their arguments.', 'object'),
+			)),
+
+			'cbx_list_commerce_records' => self::obj(array('type', 'total', 'offset', 'returned', 'records'), array(
+				'type'     => self::str('The record type.'),
+				'total'    => self::int('How many records match altogether.'),
+				'offset'   => self::int('Where this page starts.'),
+				'returned' => self::int('How many records this page holds.'),
+				'records'  => self::arr(self::any('One record, whole.'), 'The records of this page, newest first.'),
+			)),
+
+			'cbx_get_commerce_record' => self::obj(array('type', 'record'), array(
+				'type'   => self::str('The record type.'),
+				'record' => self::any('The record, whole.'),
+			)),
+
+			'cbx_change_commerce_record' => self::obj(array('type', 'id'), array(
+				'type'    => self::str('The record type.'),
+				'id'      => self::int('The record changed or made.'),
+				'change'  => self::str('What was done.'),
+				'record'  => self::any('The record as it is now.'),
+				'deleted' => self::bool('True when the record was deleted.'),
+			)),
+
+			// Conversations, insights and the recommendations workflow (ConfigboxMcpInsightsHelper).
+			'cbx_get_insights' => self::obj(array('assistant', 'backlog', 'demand'), array(
+				'source'      => self::str('Whose conversations: both, human or agent.'),
+				'assistant'   => self::any('periods (one row per 30-day period with its rates) and satisfaction (each judgement with how often it reached the cart).', 'object'),
+				'backlog'     => self::any('Recommendations new, completed and come back in 30 days.', 'object'),
+				'demand'      => self::any('The demand ledger: days, signals, conversationCount, categories with their groups (title, count, quotes, products, conversations).', 'object'),
+				'vendorRelay' => self::any('The relay to the software vendor: on, pending, rejected, lastAt, lastError.', 'object'),
+				'screen'      => self::str('The Recommendations screen at the demand section.'),
+				'note'        => self::str('Whose words the quotes are.'),
+			)),
+
+			'cbx_list_conversations' => self::obj(array('total', 'conversations'), array(
+				'total'         => self::int('How many match.'),
+				'offset'        => self::int('Where this page starts.'),
+				'returned'      => self::int('How many this page holds.'),
+				'totals'        => self::any('Sums over the same filter: conversations, turns, selections, refusals, wishes, errors, carts ...', 'object'),
+				'conversations' => self::arr(self::any('id, reference, who, product, turns, refusals, wishes, errors, addedToCart, satisfaction, analyzed, url.'), 'Newest activity first.'),
+				'note'          => self::str('Whose words they are.'),
+			)),
+
+			'cbx_get_conversation' => self::obj(array('id', 'reference', 'turns'), array(
+				'id'        => self::int('The conversation.'),
+				'reference' => self::str('Its reference.'),
+				'product'   => self::str('The product it was about.'),
+				'lessons'   => self::str('The lessons learned, once analysed.'),
+				'findings'  => self::any('The structured analysis, once analysed.'),
+				'turns'     => self::arr(self::any('turn, at, wrote, answer, error, noted (what the assistant recorded in that turn).'), 'Turn by turn.'),
+				'url'       => self::str('The conversation in the journal.'),
+				'note'      => self::str('Whose words they are.'),
+			)),
+
+			'cbx_fold_in_conversations' => self::obj(array('result'), array(
+				'result' => self::any('processed, failed, opened, attached, regressed.', 'object'),
+			)),
+
+			'cbx_describe_recommendations' => self::obj(array('statuses', 'groups', 'routing'), array(
+				'statuses' => self::arr(self::any('status, label, means.'), 'The statuses.'),
+				'groups'   => self::arr(self::any('group, label, about, receivedBy, worked.'), 'Who recommendations are for, and who receives each group.'),
+				'routing'  => self::any('mode (supervised or direct), supervisor, vendorReviewer, howToChange, settingsLink.', 'object'),
+				'you'      => self::any('The caller: groups, roles, what they may do and what waits for them.'),
+				'screen'   => self::str('The Recommendations screen.'),
+			)),
+
+			'cbx_find_people' => self::obj(array('people'), array(
+				'query'  => self::str('What was searched for.'),
+				'people' => self::arr(self::any('id, name (with the e-mail address).'), 'Back-office accounts.'),
+			)),
+
+			'cbx_list_recommendations' => self::obj(array('total', 'recommendations'), array(
+				'total'           => self::int('How many match.'),
+				'offset'          => self::int('Where this page starts.'),
+				'returned'        => self::int('How many this page holds.'),
+				'recommendations' => self::arr(self::any('id, title, status, group, assignedTo, deadline, overdue, effect, effort, evidence, quote, url.'), 'In the screen\'s order.'),
+				'note'            => self::str('Whose words the quotes are.'),
+			)),
+
+			'cbx_get_recommendation' => self::obj(array('id', 'title', 'status'), array(
+				'id'       => self::int('The recommendation.'),
+				'title'    => self::str('Its title.'),
+				'status'   => self::str('Its status.'),
+				'body'     => self::str('What it says.'),
+				'evidence' => self::arr(self::any('conversation, quote, note, source, at.'), 'What it rests on.'),
+				'notes'    => self::arr(self::any('by, text, at.'), 'The notes thread.'),
+				'history'  => self::arr(self::any('event, from, to, note, by, at.'), 'What happened to it.'),
+				'youMay'   => self::any('setStatuses, handOut, work.', 'object'),
+				'url'      => self::str('The recommendation on the screen.'),
+			)),
+
+			'cbx_change_recommendation' => self::obj(array('change', 'id', 'status'), array(
+				'change' => self::str('What was done.'),
+				'id'     => self::int('The recommendation.'),
+				'title'  => self::str('Its title.'),
+				'status' => self::str('Its status now.'),
+				'url'    => self::str('The recommendation on the screen.'),
+			)),
+
+			'cbx_outreach_email' => self::obj(array('action'), array(
+				'action'            => self::str('compose or send.'),
+				'to'                => self::any('name, email (and on compose whether the contact is complete).', 'object'),
+				'subject'           => self::str('Composed subject.'),
+				'body'              => self::str('Composed body.'),
+				'recommendationIds' => self::arr(self::int(''), 'What the e-mail covers.'),
+				'sent'              => self::bool('Whether it was sent.'),
+			)),
+
+			// The store-setup screens (ConfigboxMcpStoreSetupHelper).
+			'cbx_get_store_health' => self::obj(array('warnings', 'setup'), array(
+				'warnings'  => self::arr(self::any('key, source (critical, warning, setup, licence, tip), level, title, problem, solution, who, details, link, ignored, fix (kind: here, tool, setting, host, server or developer, with what it takes).'), 'Everything the dashboard warns about.'),
+				'counts'    => self::any('How many items per source, ignored ones left out.', 'object'),
+				'setup'     => self::any('features chosen and available, and steps with their state, what is open and the settings each asks for.', 'object'),
+				'jobs'      => self::arr(self::any('job, name, state, warning, text.'), 'The scheduled jobs.'),
+				'dashboard' => self::str('The dashboard.'),
+				'howToFix'  => self::str('How fixes are made.'),
+			)),
+
+			'cbx_fix_store_issue' => self::obj(array('key', 'action', 'resolved'), array(
+				'key'      => self::str('The item.'),
+				'action'   => self::str('fix, run-job, ignore or unignore.'),
+				'done'     => self::str('What was done.'),
+				'resolved' => self::bool('Whether the dashboard no longer shows it.'),
+				'item'     => self::any('The item as it is now; null once resolved.'),
+			)),
+
+			'cbx_change_setup_step' => self::obj(array('action'), array(
+				'action'   => self::str('What was done.'),
+				'step'     => self::str('The step.'),
+				'state'    => self::str('Its state now.'),
+				'label'    => self::str('The state in words.'),
+				'open'     => self::arr(self::str(''), 'What is still open in it.'),
+				'features' => self::arr(self::str(''), 'choose-features: the features now chosen.'),
+				'steps'    => self::arr(self::str(''), 'choose-features: the steps the store now has.'),
+			)),
+
+			'cbx_list_agent_activity' => self::obj(array('total', 'entries'), array(
+				'total'     => self::int('How many entries match.'),
+				'offset'    => self::int('Where this page starts.'),
+				'returned'  => self::int('How many this page holds.'),
+				'entries'   => self::arr(self::any('id, at, sentence, tool, outcome, reason, who, connection, subject, detail.'), 'Newest first.'),
+				'recording' => self::str('What the store records.'),
+				'keptDays'  => self::int('How long entries are kept.'),
+				'screen'    => self::str('The Agent activity screen.'),
+				'note'      => self::str('Whose words they are.'),
+			)),
+
+			'cbx_list_payments' => self::obj(array(), array(
+				'total'    => self::int('How many match.'),
+				'offset'   => self::int('Where this page starts.'),
+				'returned' => self::int('How many this page holds.'),
+				'payments' => self::arr(self::any('id, orderId, provider, flow, state, amount, currency, testMode, providerRef, created, settledAt.'), 'Newest first.'),
+				'payment'  => self::any('With id: one payment with its timeline.', 'object'),
+				'screen'   => self::str('The Payments screen.'),
+			)),
+
+			'cbx_change_payment' => self::obj(array('action', 'payment'), array(
+				'action'  => self::str('settle, fail or note.'),
+				'payment' => self::any('The payment as it is now.', 'object'),
+			)),
+
+			'cbx_get_customer_fields' => self::obj(array('fields'), array(
+				'fields' => self::any('Field name => show_/require_ switches per form.', 'object'),
+				'forms'  => self::arr(self::str(''), 'The forms.'),
+			)),
+
+			'cbx_set_customer_fields' => self::obj(array('fields', 'changed'), array(
+				'fields'  => self::any('The changed fields as they are now.', 'object'),
+				'changed' => self::arr(self::str(''), 'Their names.'),
+			)),
+
+			'cbx_list_customer_webhooks' => self::obj(array(), array(
+				'switchedOn' => self::bool('Whether customers may set up webhooks.'),
+				'total'      => self::int('How many there are.'),
+				'webhooks'   => self::arr(self::any('id, name, url, events, status, pausedBy, lastDelivery ...'), 'The webhooks.'),
+				'webhook'    => self::any('With id: one, with its deliveries.', 'object'),
+				'screen'     => self::str('The Customer webhooks screen.'),
+			)),
+
+			'cbx_change_customer_webhook' => self::obj(array('id', 'action'), array(
+				'id'      => self::int('The webhook.'),
+				'action'  => self::str('pause, resume or delete.'),
+				'webhook' => self::any('As it is now; null once deleted.'),
+			)),
+
+			'cbx_run_part_source' => self::obj(array('id', 'action'), array(
+				'id'      => self::int('The part source.'),
+				'action'  => self::str('test or sync.'),
+				'answers' => self::bool('test: whether the source answered.'),
+				'status'  => self::str('sync: ok, skipped or failed.'),
+				'run'     => self::int('sync: the recorded run.'),
+				'message' => self::str('What the source or the import said.'),
+			)),
+
 		);
 
 		foreach (self::getOperationResults() as $operation => $result) {

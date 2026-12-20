@@ -122,6 +122,8 @@ class ConfigboxAgentPermission {
 			'cbx_shop_list_product_information', 'cbx_shop_get_product_information',
 			// Telling the store about a problem is never kept from an agent.
 			'cbx_shop_report_problem',
+			// The dealer locator: public details of the store's sales partners.
+			'cbx_shop_find_dealers', 'cbx_shop_get_dealer',
 		) as $tool) {
 			$levels[$tool] = self::READ;
 		}
@@ -149,6 +151,8 @@ class ConfigboxAgentPermission {
 			'cbx_shop_save_customer', 'cbx_shop_set_customer_prices',
 			// Requests to the store, which decides them - nothing binding.
 			'cbx_shop_apply_as_sales_partner', 'cbx_shop_request_company_account', 'cbx_shop_request_company_change',
+			// A message to a sales partner in the person's name (the dealer locator's contact form).
+			'cbx_shop_contact_dealer',
 		) as $tool) {
 			$levels[$tool] = self::QUOTES;
 		}

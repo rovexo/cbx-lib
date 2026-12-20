@@ -1,34 +1,48 @@
 ---
 sidebar_label: Admin Guide home
 sidebar_position: 1
-description: Task-oriented, plain-language documentation for the people who set up and run a CBX store.
+description: Task-oriented, plain-language documentation for the people who set up and run a CBX store, grouped by common tasks and by area of the back office, with AI that can do the work alongside you.
 ---
 
 # CBX Admin Guide
 
-> **Audience:** store owners, shop managers and back-office staff · **Scope:** setting up and running a CBX store day to day · **Last reviewed:** 2026-12-14
+> **Audience:** store owners, shop managers and back-office staff · **Scope:** setting up and running a CBX store day to day · **Last reviewed:** 2026-12-16
 
 **TL;DR** — Plain-language, step-by-step help for building and running your CBX store: creating
 configurable products, pricing them, adding conditional logic, setting up commerce (customers, taxes,
 shipping, payment), and processing orders. **No developer detail** — screens, buttons, fields and
-outcomes only. Pick a system below, then a task.
+outcomes only. Find your task below, or the area of the back office you are working in. And you do
+not have to do all of it by hand: AI can do the work with you, from the first product on.
 
-## What CBX is (the big picture)
+## Let AI do the work with you
 
-CBX turns your website into a store for **configurable products** — products your customers
-compose step by step (size, material, color, extras …) with a live price and, if you want, a live
-2D or 3D preview. Around that configurator sits a complete e-commerce flow: cart, checkout,
-quotations, invoices, order processing and transactional emails.
+> **Everything this guide describes can be done by asking.** CBX has an AI assistant for the
+> back office, and your store can open its own door to the AI assistant you already use. Tell
+> either one what you want, in your own words — *"Build a product for a made-to-measure oak desk:
+> size, wood finish and a cable outlet option"*, *"Add a question that only appears when the
+> customer picks steel"*, *"Check my newest product actually works and tell me what is wrong with
+> it"* — and it does the work through the same checks a form you save goes through. Products,
+> pages, questions, answers, rules and prices; store settings, taxes, shipping and payment;
+> customers, reviews and the status of orders: what it may touch is your decision. The back-office
+> assistant even moves your screen along, so you watch each step happen.
+>
+> CBX's AI keeps getting better with every release. If you find something it does not do yet,
+> write to support@cbx-configurator.com: we make it so.
 
-Everything you manage lives in one place — the **CBX menu** of your site's admin area. The
-work splits naturally into three phases, and this guide is organised the same way:
+| Helper | What it does for you | Where to start |
+|---|---|---|
+| **AI Backend Assistant** | A chat panel in the CBX back office. It builds and edits products, pages, questions, answers, rules and prices, moves your screen to whatever it just changed, and checks the result before it says it is done. You decide how far it reaches: the catalog only, the catalog plus store settings, taxes, shipping and payment, or everything an administrator can change. | [Run your store with the AI Backend Assistant](ai-assistant/run-your-store-with-the-backend-assistant.md) |
+| **Your own AI assistant** | Claude, or any AI tool that speaks MCP, connects to your **store's own MCP server** with an API key. The key decides exactly what it may touch: building the catalog, reading visitor conversations, working orders, or looking after the store. Every change goes through the same checks as a form you save. | [Connect your own AI assistant](ai-assistant/connect-your-own-ai-assistant.md) · [Manage API keys](settings/manage-api-tokens.md) |
+| **The documentation, as an MCP server** | Your AI assistant can also read this whole guide for you. Add `https://docs.cbx-configurator.com/api/mcp` to it once, then ask how something is done; it answers from these pages. Free, no sign-in. | [Get answers with AI](ai-assistant/get-answers-with-ai.md) |
 
-1. **Build** — create products, their configuration steps, questions and answers; add rules and
-   pricing; wire up the visual preview.
-2. **Set up commerce** — decide who your customers are (groups, B2B/B2C), what they pay
-   (currencies, taxes, discounts) and how orders reach them (shipping, payment).
-3. **Operate** — process orders, send the right emails, manage customers, moderate reviews and keep
-   an eye on the dashboard.
+The back-office assistant and your store's MCP server come with the **AI agents, procurement and
+API** add-on ([Your licence and add-ons](settings/your-licence-and-add-ons.md)). The back-office
+assistant lists every step it takes in its panel, with a link to the record; what an assistant
+connected from outside did is listed under **AI Assistant → Agent activity**
+([See what assistants did](ai-assistant/see-what-assistants-did.md)). Two things to know before you
+hand over work: changes take effect in the live store at once, so start with the catalog-only reach
+or an *author* key; and the better your product texts and detail panes, the better every assistant
+works ([Get your catalogue ready for AI](ai-assistant/get-your-catalogue-ready-for-ai.md)).
 
 ## Which platform are you on?
 
@@ -37,15 +51,88 @@ same everywhere, and on Joomla and WordPress this whole guide applies as written
 
 **On Magento 2, read [CBX on Magento 2](magento2/README.md) first.** There, Magento itself
 is the shop — cart, checkout, orders, customers, emails, taxes, shipping and payment — and
-CBX provides the configurator. Phases 2 and 3 above happen in Magento, and that page tells
-you exactly which systems of this guide apply to you.
+CBX provides the configurator. Those parts happen in Magento, and that page tells you exactly
+which parts of this guide apply to you.
 
-**On Joomla and WordPress**, CBX is the whole shop and every system below applies. One
+**On Joomla and WordPress**, CBX is the whole shop and everything below applies. One
 article each covers where the menu lives and how your storefront pages get built:
 [CBX on Joomla](getting-started/platform/cbx-on-joomla.md) ·
 [CBX on WordPress](getting-started/platform/cbx-on-wordpress.md).
 
-## Systems
+## Start here
+
+New to CBX? Three articles get you from an empty store to a working one:
+
+1. [Log in and find CBX](getting-started/log-in-and-find-cbx.md) — where the CBX menu is, and the
+   **Help** that has this guide inside the back office.
+2. [Set up the store: the checklist](getting-started/set-up-the-store-the-checklist.md) — what to
+   decide and fill in before the first sale, with
+   [the setup assistant, step by step](getting-started/setup-assistant-step-by-step.md).
+3. [How a product fits together](products/how-a-product-fits-together.md) — Product → Pages →
+   Questions → Answers, the one idea everything else builds on.
+
+Want something to look at first? [Fill a demo store with example data](getting-started/fill-a-demo-store.md).
+
+## Common tasks
+
+Pick what you want to do.
+
+### Build your products
+
+| You want to … | Guide |
+|---|---|
+| Create a configurable product | [Add a product](products/add-a-product.md) |
+| Add the steps and the choices | [Add pages and questions](products/add-pages-and-questions.md) · [Add answers to a question](products/add-answers.md) |
+| Show a live picture of the configuration | [Set up the visual preview](products/set-up-the-visual-preview.md) |
+| Add specifications, delivery terms, pictures and videos | [Add product detail panes](products/product-detail-panes.md) · [Add a media gallery](products/product-media-gallery.md) |
+| Fix something while looking at the live page | [Edit from the storefront as a manager](products/edit-from-the-storefront.md) |
+| Copy a product, retire one, or move it to another site | [Copy and retire products](products/copy-and-retire-products.md) · [Move products between sites](products/move-products-between-sites.md) |
+
+### Prices and rules
+
+| You want to … | Guide |
+|---|---|
+| Understand where a price comes from | [Where prices come from](pricing/where-prices-come-from.md) |
+| Calculate a price from what the customer picked | [Build a calculation](pricing/build-a-calculation.md) · [Price with a lookup matrix](pricing/price-with-a-matrix.md) |
+| Give quantity breaks or charge every month | [Prices by quantity](pricing/quantity-based-pricing.md) · [Recurring prices](pricing/recurring-pricing.md) |
+| Show, hide or grey out choices depending on other choices | [Build a rule](rules/build-a-rule.md) · [Rule recipes](rules/rule-recipes.md) |
+
+### Sell: customers, taxes, shipping and payment
+
+| You want to … | Guide |
+|---|---|
+| Give groups of customers their own prices and terms | [Set up customer groups](commerce/set-up-customer-groups.md) |
+| Charge the right tax and shipping | [Set up taxes](commerce/set-up-taxes.md) · [Set up shipping](commerce/set-up-shipping.md) |
+| Take payments | [Set up payment methods](commerce/set-up-payment-methods.md) · [Payment providers](commerce/payment-providers.md) |
+| Sell through sales partners or to companies | [Work with sales partners](commerce/work-with-sales-partners.md) · [Companies that buy for themselves](commerce/companies-that-buy-for-themselves.md) |
+| Find out which setting wins | [Which setting applies](commerce/which-setting-applies.md) |
+
+### Daily operations
+
+| You want to … | Guide |
+|---|---|
+| Work an order from placed to shipped | [Process an order](orders/process-an-order.md) |
+| Handle quotes and saved carts | [Handle quotations and saved carts](orders/quotations-and-saved-carts.md) |
+| Send invoices and see what is paid | [Issue invoices](orders/issue-invoices.md) · [Track payments](orders/track-payments.md) |
+| Send the right e-mail at the right moment | [Order e-mails with Commerce](orders/send-commerce-order-emails.md) · without Commerce: [Set up the order emails](orders/set-up-order-emails.md) |
+| Look after customers and reviews | [Manage customers](orders/manage-customers.md) · [Moderate reviews](orders/moderate-reviews.md) |
+| See how the store is doing | [Read the dashboard](getting-started/check-the-dashboard.md) |
+
+### AI for you and on your website
+
+| You want to … | Guide |
+|---|---|
+| Build products and run the store by describing what you want | [Run your store with the AI Backend Assistant](ai-assistant/run-your-store-with-the-backend-assistant.md) · [Connect your own AI assistant](ai-assistant/connect-your-own-ai-assistant.md) |
+| Get an answer to any question about CBX | [Get answers with AI](ai-assistant/get-answers-with-ai.md) |
+| Put an AI advisor on your configurator pages | [Set up the assistant](ai-assistant/set-up-the-assistant.md) |
+| Learn what visitors ask and your store does not answer | [Work on recommendations](ai-assistant/send-recommendations-to-your-team.md) · [Work the wishlist](ai-assistant/work-the-wishlist.md) |
+| Let customers shop with their own AI assistant | [Let customers use their own assistant](ai-assistant/let-customers-use-their-own-assistant.md) · [Decide who may use an AI agent](ai-assistant/decide-who-may-use-an-ai-agent.md) |
+| Approve an order an AI agent placed | [Approve orders placed by AI agents](orders/approve-orders-placed-by-ai-agents.md) |
+
+## Areas of the back office
+
+Everything you manage lives in the **CBX menu** of your site's admin area. Each area has its own
+part of this guide, with a landing page that lists its tasks.
 
 - **[Getting started](getting-started/README.md)** — log in, find the CBX menu, learn the
   shared list & edit screens, set up the store with the first steps and the setup assistant, read
@@ -68,36 +155,16 @@ article each covers where the menu lives and how your storefront pages get built
 - **[Materials lists](materials/README.md)** — the parts a configuration needs: a catalogue synced
   from your ERP, rows that say which part is needed when, a check that catches what a list forgets,
   and every order carrying its frozen materials for production and purchasing.
-- **[AI product assistant and AI agents](ai-assistant/README.md)** — the chat advisor on your
+- **[AI assistants & agents](ai-assistant/README.md)** — the chat advisor on your
   configurator pages (setting it up, the conversation journal, the recommendations and the
-  wishlist), and the AI agents that shop for your customers: who may use one, connecting
-  assistants, letting AI platforms check out, and the agent activity log.
+  wishlist), the AI agents that shop for your customers, the AI Backend Assistant, connecting your
+  own assistant to the store, and getting answers with AI.
 - **[Store settings](settings/README.md)** — the Settings screen and its eight sections, your store
   information (used on invoices and emails), the customer-fields matrix, time zones, the sign-in
   page and sign-in security, API keys and webhooks.
 - **[CBX on Magento 2](magento2/README.md)** — for Magento-hosted stores: who does what,
-  why your CBX menu is shorter, which systems above apply, and how to connect CBX to
+  why your CBX menu is shorter, which parts of this guide apply, and how to connect CBX to
   a Magento catalog product.
-
-## Status
-
-The guide is **under construction** — systems are published as they are written. Current state:
-
-| System | State |
-|---|---|
-| Getting started | ✅ written |
-| Products & configurator | ✅ written, incl. detail panes, copy/retire and storefront editing |
-| Rules — conditional logic | ✅ written, incl. recipes |
-| Pricing & calculations | ✅ written, incl. matrix and code deep-dives, recurring pricing and weight |
-| Customers, taxes, shipping & payment | ✅ written, incl. companies, sales partners, approvals and quote prices |
-| Orders & daily operations | ✅ written, incl. the quotation and saved-cart flows |
-| Materials lists | ✅ written, incl. part sources, the check, the spreadsheet round trip and the order's materials |
-| AI product assistant and AI agents | ✅ written, incl. the journal, the recommendations, the wishlist and customers' AI agents |
-| Store settings | ✅ written, incl. a tour of the eight Settings sections |
-| CBX on Magento 2 | ✅ written |
-
-Where a system's landing page still lists a *Planned* topic, it means "not written yet", never
-"nothing to say" — so you can see what's coming.
 
 ## What's new
 
@@ -106,9 +173,3 @@ the admin](../features/latest/admin-experience.md)** covers the backend — dark
 help, the API-key, product-transfer and payment screens, and the assistant's journal — and
 [Latest features](../features/latest/README.md) is the whole what's-new track, one article per
 surface.
-
----
-
-> **Writing or updating articles?** Follow the authoring standard in
-> `docs/admin-guide/_authoring-standard.md` — task-titled articles, plain language, verified
-> screen labels, screenshots co-located in each system's `img/` folder.

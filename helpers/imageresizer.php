@@ -1,10 +1,10 @@
 <?php
 class ConfigboxImageResizer {
 
-	private $image;
+	protected $image;
 	public $width;
 	public $height;
-	private $imageResized;
+	protected $imageResized;
 
 	function __construct($fileName) {
 
@@ -13,7 +13,7 @@ class ConfigboxImageResizer {
 		$this->height = imagesy($this->image);
 	}
 
-	private function openImage($file) {
+	protected function openImage($file) {
 
 		$extension = strtolower(strrchr($file, '.'));
 
@@ -90,19 +90,19 @@ class ConfigboxImageResizer {
 		return array('optimalWidth' => $optimalWidth, 'optimalHeight' => $optimalHeight);
 	}
 
-	private function getSizeByFixedHeight($newHeight) {
+	protected function getSizeByFixedHeight($newHeight) {
 		$ratio = $this->width / $this->height;
 		$newWidth = $newHeight * $ratio;
 		return $newWidth;
 	}
 
-	private function getSizeByFixedWidth($newWidth) {
+	protected function getSizeByFixedWidth($newWidth) {
 		$ratio = $this->height / $this->width;
 		$newHeight = $newWidth * $ratio;
 		return $newHeight;
 	}
 
-	private function getSizeByContainment($maxWidth, $maxHeight) {
+	protected function getSizeByContainment($maxWidth, $maxHeight) {
 
 		$newWidth = $this->width;
 		$newHeight = $this->height;
@@ -121,7 +121,7 @@ class ConfigboxImageResizer {
 
 	}
 
-	private function getSizeByAuto($newWidth, $newHeight) {
+	protected function getSizeByAuto($newWidth, $newHeight) {
 		if ($this->height < $this->width) {
 			$optimalWidth = $newWidth;
 			$optimalHeight= $this->getSizeByFixedWidth($newWidth);
@@ -147,7 +147,7 @@ class ConfigboxImageResizer {
 		return array('optimalWidth' => $optimalWidth, 'optimalHeight' => $optimalHeight);
 	}
 
-	private function getOptimalCrop($newWidth, $newHeight) {
+	protected function getOptimalCrop($newWidth, $newHeight) {
 
 		$heightRatio = $this->height / $newHeight;
 		$widthRatio  = $this->width /  $newWidth;
@@ -164,7 +164,7 @@ class ConfigboxImageResizer {
 		return array('optimalWidth' => $optimalWidth, 'optimalHeight' => $optimalHeight);
 	}
 
-	private function crop($optimalWidth, $optimalHeight, $newWidth, $newHeight) {
+	protected function crop($optimalWidth, $optimalHeight, $newWidth, $newHeight) {
 		// Find center - this will be used for the crop
 		$cropStartX = ( $optimalWidth / 2) - ( $newWidth /2 );
 		$cropStartY = ( $optimalHeight/ 2) - ( $newHeight/2 );
@@ -211,7 +211,6 @@ class ConfigboxImageResizer {
 				break;
 		}
 
-		imagedestroy($this->imageResized);
 	}
 
 }

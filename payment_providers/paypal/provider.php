@@ -89,7 +89,7 @@ class Commerce2ProviderPaypal extends Commerce2DelegatedProviderBase {
 
 		$response = self::json('POST', self::base($ctx->settings).'/v2/checkout/orders', array(
 			'Authorization: Bearer '.$token,
-			'PayPal-Request-Id: cbx-pay-'.$ctx->paymentId,
+			'PayPal-Request-Id: '.Commerce2PaymentService::getRequestKey($ctx->paymentId),
 			'Prefer: return=representation',
 		), array(
 			'intent'         => 'CAPTURE',
@@ -109,7 +109,7 @@ class Commerce2ProviderPaypal extends Commerce2DelegatedProviderBase {
 	protected function retrieveDelegated($payment, $settings, array $params) {
 		$token = self::accessToken($settings);
 		$response = self::json('POST', self::base($settings).'/v2/checkout/orders/'.rawurlencode((string) $payment->transaction_id).'/capture', array(
-			'Authorization: Bearer '.$token, 'PayPal-Request-Id: cbx-capture-'.$payment->id, 'Prefer: return=representation',
+			'Authorization: Bearer '.$token, 'PayPal-Request-Id: '.Commerce2PaymentService::getRequestKey($payment->id, 'capture'), 'Prefer: return=representation',
 		), new stdClass());
 		$outcome = self::outcome($response, '');
 		return ($outcome->status === 'requires_action') ? Commerce2PaymentOutcome::pending((string) $payment->transaction_id, 'PayPal: payer action still open') : $outcome;
@@ -153,7 +153,7 @@ class Commerce2ProviderPaypal extends Commerce2DelegatedProviderBase {
 
 	public function refundDelegatedPayment($payment, $settings) {
 		$response = self::json('POST', self::base($settings).'/v2/payments/captures/'.rawurlencode((string) $payment->transaction_id).'/refund', array(
-			'Authorization: Bearer '.self::accessToken($settings), 'PayPal-Request-Id: cbx-refund-'.$payment->id, 'Prefer: return=representation',
+			'Authorization: Bearer '.self::accessToken($settings), 'PayPal-Request-Id: '.Commerce2PaymentService::getRequestKey($payment->id, 'refund'), 'Prefer: return=representation',
 		), new stdClass());
 		if (self::ok($response) && in_array($response['body']['status'] ?? '', array('COMPLETED', 'PENDING'), true)) {
 			return Commerce2PaymentOutcome::refunded((string) $payment->transaction_id, array('refund' => (string) ($response['body']['id'] ?? '')));

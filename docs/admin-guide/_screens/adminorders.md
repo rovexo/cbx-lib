@@ -13,5 +13,8 @@ ordered it, what was charged — and the status control that drives the whole li
 - **Invoice** — download or generate the invoice, depending on your invoicing mode.
 - **Manufacturing Slip → Download** — the production and packing PDF for the workshop.
 
-Quotations and saved carts live in this same list under their own statuses. In the list,
-**Filters** brings up the customer search and the date and status filters.
+Quotations and saved carts live in this same list under their own statuses. The row above the list shows
+**Everything**, **Quotations**, **Saved carts** or **Orders**; carts still in checkout are only under
+**Everything**. **Filters** brings up **Customer**, **Date from**, **Date until** and **Status**, applied
+with **Filter**. With Commerce switched on, this is the list of the **Legacy checkout**; the orders of
+Commerce are under **Commerce › Orders**.

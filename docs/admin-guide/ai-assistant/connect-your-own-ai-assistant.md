@@ -1,29 +1,31 @@
 ---
 sidebar_label: Connect your own AI assistant
 sidebar_position: 8
-description: Let an AI assistant you already use — Claude, or any tool that speaks MCP — work inside your store, with a key that says exactly what it may touch.
+description: Let an AI assistant you already use — Claude, Claude Code, or any tool that speaks MCP — build the catalog and run the store through the store's MCP server, with a key that says exactly what it may touch.
 ---
 
 # Connect your own AI assistant
 
 > **Audience:** store owners, shop managers and the developers who help them · **Scope:** giving an
 > AI assistant of your own access to the store, and deciding what it may do · **Last reviewed:**
-> 2026-08-25
+> 2026-12-16
 
-**What this does** — The AI product assistant on your configurator pages talks to *visitors*. This
-is the other direction: an AI assistant that works for **you** — Claude Code, Claude Desktop, or any
-tool that speaks the Model Context Protocol — gets a door into the store and a set of tools it can
-use through it. It can then build and tidy products, write the texts and rules, check on orders,
-tell you what visitors keep asking for, or keep the installation healthy — whichever of those you
-allow.
+**What this does** — Your store has its own **MCP server**: a door through which an AI assistant
+you already use — Claude Code, Claude, an AI tool in your editor, or any tool that speaks the Model
+Context Protocol — works inside the store with real tools. Through it the assistant builds and tidies
+products, writes the texts, rules and price calculations, checks that a product really works, sets
+up the store, works orders and customers, reads what visitors asked your storefront assistant, and
+keeps the installation healthy — whichever of those its key allows. It is the same set of abilities
+the [AI Backend Assistant](run-your-store-with-the-backend-assistant.md) in your back office has,
+from the tool of your choice.
 
 ```mermaid
 flowchart LR
   YOU["You, in your AI tool"] --> AI["The assistant"]
   AI -- "one address + one key" --> STORE["Your store"]
-  STORE --> T1["reads products, pages,\nquestions, answers, prices"]
-  STORE --> T2["creates and changes them\n— if the key allows"]
-  STORE --> T3["checks orders, customers,\nconversations — if allowed"]
+  STORE --> T1["reads the whole catalog\nand the settings"]
+  STORE --> T2["builds and changes products,\nrules, prices — if the key allows"]
+  STORE --> T3["works orders, customers,\nsettings, housekeeping — if allowed"]
 ```
 
 The assistant never sees your database directly and never bypasses the store's own checks: every
@@ -32,25 +34,30 @@ only reach the areas its key was given.
 
 ## What you need
 
+- The **AI agents, procurement and API** add-on — see
+  [Your licence and add-ons](../settings/your-licence-and-add-ons.md).
 - A store on a web address the assistant's computer can reach. For an assistant running on the
   same server as the store, a developer can connect it locally instead.
 - An **API key** for the assistant — see [Manage API keys](../settings/manage-api-tokens.md).
-  The key is what decides what the assistant may touch, so choose it deliberately (next section).
-- An AI tool that can connect to an MCP server over the web, with a bearer token. Claude Code does;
-  so do a growing number of desktop assistants and editors. Its own documentation says where to
-  paste an address and a key.
+  The key decides what the assistant may touch, so choose it deliberately (next section).
+- An AI tool that can connect to an MCP server over the web and send a key with each request (a
+  "bearer token", or an "Authorization" header). Claude Code does; so do many editors and desktop
+  tools. Its own documentation says where the address and the key go. Chat apps whose connectors
+  only offer a sign-in, with no field for a key, cannot connect this way.
 
 ## Give it exactly the access the job needs
 
-Open **API Keys** in the CBX menu, click **Add**, name the key after the assistant, and use a
-**preset** (the buttons above the grid):
+Open **Automation → API Keys** in the CBX menu, click **Add**, name the key after the assistant
+("Catalog assistant", "Claude — Anna"), and use one of the **Presets** above the grid:
 
-- **author** — the assistant builds and maintains your catalog: products, pages, questions, answers,
-  texts, rules and prices. It cannot see a single customer or order. This is the one to start with.
-- **insights** — the assistant reads your catalog and the visitor conversations, and tells you what
-  people ask that your store does not answer. It changes nothing.
-- **fulfilment** — the assistant works orders and can see who they belong to; nothing else.
-- **operator** — store configuration and installation housekeeping; no customer or catalog access.
+| Preset | The assistant may … | It cannot … |
+|---|---|---|
+| **author** | Build and maintain the catalog: products, pages, questions, answers, texts in every language, pictures, detail panes, product lists, rules and prices. **Start with this one.** | See a single customer or order |
+| **insights** | Read the catalog and the visitor conversations, and tell you what people ask that your store does not answer | Change anything |
+| **fulfilment** | Work orders — move them along by status, check pending payments with the payment provider — and see the customers they belong to | Touch the catalog |
+| **production** | Feed the parts catalogue of the materials lists from your ERP, and read the materials of orders | Touch the catalog or customers |
+| **operator** | Change store settings, taxes, shipping and payment, and do the installation's housekeeping (database updates, caches) | See customers, orders or the catalog's structure |
+| **everything** | All of the above, at once — the whole store | — |
 
 Then adjust the boxes if the job is different, and save. **Copy the key from the screen right
 away** — it is shown once.
@@ -59,9 +66,9 @@ Two boxes deserve a moment's thought before you tick them:
 
 - **customers** and **orders** are personal data. Give an assistant those rows only when its job is
   about customers or orders, and prefer *read* unless it really has to change them.
-- **code** lets the assistant write price calculations as program code — which is program code
-  running on your server. No Start-from button ticks it. Tick it yourself, only for an assistant a
-  developer is supervising, and untick it again when that work is done.
+- **code** lets the assistant write price calculations as program code — program code running on
+  your server. No preset ticks it. Tick it yourself, only for an assistant a developer is
+  supervising, and untick it again when that work is done.
 
 An expiry date is a good habit for an assistant used for one project: the access ends by itself.
 
@@ -71,39 +78,75 @@ Every assistant asks for the same two things:
 
 - **The address**: your store's web address followed by `/cbx-api/mcp` — for example
   `https://www.example.com/cbx-api/mcp`.
-- **The key**, sent as a bearer credential. Most tools have a field for it; in Claude Code a
-  developer adds the store with one command, passing the address and the key.
+- **The key**, sent as a bearer credential.
+
+In **Claude Code**, one command adds the store (put in your own address and key):
+
+```bash
+claude mcp add --transport http my-store https://www.example.com/cbx-api/mcp --header "Authorization: Bearer YOUR-KEY"
+```
 
 Once connected, the assistant sees a list of tools — only the ones its key allows — and starts by
-asking the store to describe itself: which entities exist, which fields they have, which languages
-the store runs, and what this store has been customized with. You do not have to explain any of
-that; it learns it from the store.
+asking the store to describe itself: which kinds of records exist, which fields they have, which
+languages the store runs, how a product is built, and what this store has been customized with. You
+do not have to explain any of that; it learns it from the store.
 
-## What it can do, and what it asks first
+**Add the documentation too.** The CBX documentation is a second MCP server, free and without a key:
+`https://docs.cbx-configurator.com/api/mcp`. With both connected, the assistant knows how CBX works
+*and* what your store contains, so it can answer a how-to question and then do it. See
+[Get answers with AI](get-answers-with-ai.md).
 
-With an **author** key the assistant can create a product from a brief, add its pages, questions
-and answers in every language your store runs, write the detail texts the visitor-facing assistant
-later answers from, set up rules and price calculations, and check its work by reading it back. With
-**insights** it can read every conversation the visitor-facing assistant had and tell you which
-questions went unanswered.
+## Manage the whole store
 
-Some tools are marked as **destructive** — deleting a product and everything under it, importing a
-product package, running database housekeeping. An assistant that respects those marks will ask you
-before using one. The store enforces the key regardless: a tool the key does not allow is
-refused even if the assistant tries it by name, and the refusal says which permission was missing.
+With the right key, an assistant can take over all the work this guide describes. Ask in your
+own words:
+
+| Job | Example | Key it needs |
+|---|---|---|
+| Build a product | *"Build a configurable garden shed: width 2–4 m, roof type, door position, floor yes/no. Prices: …"* | author |
+| Check a product | *"Configure the shed like a customer would and tell me what is broken."* | author |
+| Maintain texts | *"Write German and French texts for every answer that has none."* | author |
+| Rules and prices | *"Hide the floor question when the customer picks the base-plate kit."* · *"Make the roof 8% dearer for widths over 3 m."* | author |
+| Move a product | *"Export the shed as a package for the live store."* | author |
+| Learn from visitors | *"What did visitors ask the storefront assistant this month that we could not answer?"* | insights |
+| Set up the store | *"Add express shipping, 49 EUR, within Germany."* · *"Create a tax class for books at 7%."* | operator |
+| Run the orders | *"Set yesterday's paid orders to In production."* · *"Is any payment still pending?"* | fulfilment |
+| Look after customers | *"Change the delivery address of the customer who just called: …"* · *"Publish the reviews from this week that have 4 stars or more."* | everything, or customers at write |
+| Keep it healthy | *"Are database updates pending? Run them and clear the cache."* | operator |
+
+The store's MCP server keeps getting better with every release. If you find a job it does not do
+yet, write to support@cbx-configurator.com: we make it so.
+
+## What it asks first, and how you stay in control
+
+- **Destructive steps are marked.** Deleting a product and everything under it, importing a product
+  package over existing products, restoring a copy, database housekeeping: an assistant that
+  respects those marks asks you before using one.
+- **The key is enforced, not requested.** A tool the key does not allow is refused even if the
+  assistant tries it by name, and the refusal says which permission was missing.
+- **Checks like a form.** Every record goes through the checks a form you save goes through. Orders
+  change only through their status, and a payment only by asking the payment provider, never by
+  typing it in.
+- **No automatic safety copies.** Those are taken by the AI Backend Assistant in the back office.
+  From your own tool, ask for an export of a product before a large change, or work on a copy of the
+  store first.
 
 ## Keep an eye on it
 
-- **API Keys** shows when each key was last used. An assistant key that has gone quiet can be
-  revoked.
-- Every tool the assistant uses is recorded in the store's authorization log with the key's name
-  — a developer can show you the trail.
+- **AI Assistant → Agent activity** lists what assistants did in the back office, one line per step,
+  under *Back office records* and *Back office maintenance* — see
+  [See what assistants did](see-what-assistants-did.md).
+- **Automation → API Keys** shows when each key was last used. An assistant key that has gone quiet
+  can be revoked.
 - If a key leaks, revoke it and create a new one; the assistant reconnects with the replacement.
 
 ## Good to know
 
 - The same key works for the store's ordinary API too — one credential, one meaning.
 - The assistant's changes land immediately and there is no undo, exactly as if a person had saved
-  the form. Start it on a staging copy of the store if you want to see how it works first.
-- Nothing here affects the visitor-facing AI product assistant; the two are configured separately
-  and can run together.
+  the form.
+- **Developers** can also run the store's MCP server on the server itself, without a key, through
+  the CBX command line — see the [MCP server reference](../../technical/com_configbox_mcp_server.md).
+- This is separate from the AI product assistant on your configurator pages and from your customers'
+  own AI agents: [Let customers use their own assistant](let-customers-use-their-own-assistant.md)
+  is about those.

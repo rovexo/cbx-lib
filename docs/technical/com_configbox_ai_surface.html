@@ -123,8 +123,9 @@ td:first-child{white-space:nowrap;font-weight:600;font-family:ui-monospace,SFMon
 
 <p class="kicker">ConfigBox · the AI surface</p>
 <h1>ConfigBox and AI — the MCP surface</h1>
-<p class="lede">An AI assistant can work inside a ConfigBox store through 23 typed tools, over two
-transports, behind one permission model. This page is the picture; the reference behind it is
+<p class="lede">An AI assistant can work inside a ConfigBox store through typed tools (every one listed, generated,
+in <code>reference/mcp/README.md</code>), over two transports, behind one permission model. The
+back-office assistant panel in the admin runs the same tools for the administrator at it. This page is the picture; the reference behind it is
 <code>com_configbox_mcp_server.md</code>.</p>
 <p class="note">Everything drawn here is what the code does, not what it is meant to do: the tool
 counts, the scope grid and the refusals are pinned by <code>tests/specs/api/mcp-http-transport.spec.ts</code>,
@@ -235,8 +236,10 @@ than the REST envelope, and <code>202</code> for a notification. A test compares
 
 <!-- ============================================================================== -->
 <h2>What a token may touch</h2>
-<p>A scope is <code>area:level</code>. Seven areas say <em>what</em>; read or write says
-<em>how</em>. Write covers read within an area; nothing carries across areas; every token reads
+<p>A scope is <code>area:level</code>. The areas say <em>what</em>; read or write says
+<em>how</em>. The back-office areas are below; three more — <code>storefront</code>,
+<code>account</code>, <code>partner</code> — are for a customer's own agent, act as one customer and
+never combine with these (<code>ConfigboxApiTokenHelper::getAreas()</code> is the list). Write covers read within an area; nothing carries across areas; every token reads
 the store area; <code>code:write</code> is never part of a preset.</p>
 
 <div class="tbl-wrap">
@@ -250,6 +253,8 @@ the store area; <code>code:write</code> is never part of a preset.</p>
 <tr><td>conversations</td><td>What visitors said to the advisor: conversations, turns, events, recommendations, outreaches.</td><td><span class="sc">conversations:read</span></td><td><span class="sc">conversations:write</span></td></tr>
 <tr><td>code</td><td>PHP the engine evaluates: code calculations, and transfer packages that carry them.</td><td><span class="sc sc-floor">via catalog</span></td><td><span class="sc sc-danger">code:write</span></td></tr>
 <tr><td>system</td><td>The install itself: migrations, charset, system variables, orphaned strings.</td><td><span class="sc">system:read</span></td><td><span class="sc">system:write</span></td></tr>
+<tr><td>materials</td><td>Parts, part sources, kits, the materials lists of products and the frozen materials of orders.</td><td><span class="sc">materials:read</span></td><td><span class="sc">materials:write</span></td></tr>
+<tr><td>access</td><td>API keys and PunchOut accounts — who and what may connect. Never part of a preset.</td><td><span class="sc">access:read</span></td><td><span class="sc sc-danger">access:write</span></td></tr>
 </tbody>
 </table>
 </div>
@@ -265,7 +270,7 @@ the store area; <code>code:write</code> is never part of a preset.</p>
       <span class="l">conversations</span><i></i><i></i>
       <span class="l">code</span><i class="na"></i><i></i>
       <span class="l">system</span><i></i><i></i>
-    </div><p>16 tools. Builds every product; never sees a customer, never writes PHP.</p></div>
+    </div><p>Builds every product; never sees a customer, never writes PHP.</p></div>
   <div class="token"><b>--preset=fulfilment</b><p class="job">The fulfilment assistant</p>
     <div class="mini" role="img" aria-label="orders write; customers read; store floor">
       <span></span><span class="h">R</span><span class="h">W</span>
@@ -276,7 +281,7 @@ the store area; <code>code:write</code> is never part of a preset.</p>
       <span class="l">conversations</span><i></i><i></i>
       <span class="l">code</span><i class="na"></i><i></i>
       <span class="l">system</span><i></i><i></i>
-    </div><p>5 tools. Moves orders through their statuses; the generic writers are withheld because no order entity is writable.</p></div>
+    </div><p>19 tools (pinned by the transport spec). Moves orders through their statuses, works the checkout's payments; the generic writers are withheld because no order entity is writable.</p></div>
   <div class="token"><b>--preset=insights</b><p class="job">The insights analyst</p>
     <div class="mini" role="img" aria-label="catalog read; conversations read; store floor">
       <span></span><span class="h">R</span><span class="h">W</span>

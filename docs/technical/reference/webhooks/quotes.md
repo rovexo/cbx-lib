@@ -268,7 +268,7 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.approval_decided`
 
-**A colleague approved or declined an order.** Approved, the quote became an order.
+**A colleague approved or declined an order.** Approved, the quote became an order - or, where the customer pays first, it goes to its checkout and orderId is empty.
 
 | | |
 |---|---|
@@ -398,7 +398,7 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.store_approval_decided`
 
-**The store approved or declined an AI agent's order.** Approved, the quote became an order.
+**The store approved or declined an AI agent's order.** Approved, the quote became an order - or, where the customer pays first, it goes to its checkout and orderId is empty.
 
 | | |
 |---|---|

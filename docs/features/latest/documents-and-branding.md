@@ -66,8 +66,6 @@ invoice moved onto the Commerce document templates the same day.
 - [An e-mail in the store's frame](../../admin-guide/settings/img/store-information-in-an-email.jpeg)
 - [An invoice with logo and footer](../../admin-guide/settings/img/store-information-in-a-pdf.jpeg)
 - [The Store Information screen](../../admin-guide/settings/img/store-information.jpeg)
-- Visual wanted: the A4 Commerce quote PDF and the customer's copy of a sales partner quote, side by
-  side; a production sheet.
 
 ---
 

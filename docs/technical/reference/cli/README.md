@@ -2,7 +2,7 @@
 
 # CLI commands
 
-The `configbox:*` console commands: **43 commands** for deploys, cron, support and development. These pages are generated from the Joomla console. The WordPress and Magento wrappers mirror the suite with the same work underneath; how each is called is below, and which commands each host offers is in [the CLI suite, section 5](../../com_configbox_cli_commands.md#5-reuse-on-wordpress--magento):
+The `configbox:*` console commands: **44 commands** for deploys, cron, support and development. These pages are generated from the Joomla console. The WordPress and Magento wrappers mirror the suite with the same work underneath; how each is called is below, and which commands each host offers is in [the CLI suite, section 5](../../com_configbox_cli_commands.md#5-reuse-on-wordpress--magento):
 
 | Platform | How to call `configbox:cache:clear` |
 |---|---|
@@ -36,6 +36,7 @@ The pages show the Joomla form. The commands in context, recipes and the wrapper
 | [`configbox:licence:dev-install`](licence-dev-install.md) | Development sites: install a full licence from the local licence mock |  |
 | [`configbox:licence:refresh`](licence-refresh.md) | Check the CBX licence with the licence server (once a day; --force for now) |  |
 | [`configbox:licence:status`](licence-status.md) | Show the CBX licence: state, add-ons, domain role and the last check |  |
+| [`configbox:locator:geocode`](locator-geocode.md) | Look up the map coordinates of the sales partners for the dealer locator |  |
 | [`configbox:materials:sync`](materials-sync.md) | Import parts from the part sources into the materials catalogue |  |
 | [`configbox:materials:verify`](materials-verify.md) | Run the reference configurations of the materials lists and report which still pass |  |
 | [`configbox:mcp`](mcp.md) | Run the CBX MCP server on stdio for an AI assistant on this machine |  |
@@ -87,6 +88,7 @@ The CLI itself is part of every CBX installation. A command that only makes sens
 | [`configbox:chatadvisor:relay`](chatadvisor-relay.md) | AI agents, procurement and API (`ai`) |
 | [`configbox:client:create`](client-create.md) | AI agents, procurement and API (`ai`) |
 | [`configbox:generate-types`](generate-types.md) | AI agents, procurement and API (`ai`) |
+| [`configbox:locator:geocode`](locator-geocode.md) | Sales partner portal (`portal`) |
 | [`configbox:materials:sync`](materials-sync.md) | Bill of materials (`bom`) |
 | [`configbox:materials:verify`](materials-verify.md) | Bill of materials (`bom`) |
 | [`configbox:mcp`](mcp.md) | AI agents, procurement and API (`ai`) |

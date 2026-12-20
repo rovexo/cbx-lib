@@ -721,7 +721,6 @@ class ConfigboxAgentSignature {
 			));
 			$body = curl_exec($handle);
 			$status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-			curl_close($handle);
 
 			$data = ($body !== false && $status === 200) ? json_decode((string) $body, true) : null;
 

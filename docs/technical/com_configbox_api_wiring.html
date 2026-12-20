@@ -158,10 +158,10 @@ merely the same behaviour.</p>
       <span class="adds">Status codes, RFC 9457 problem bodies.</span>
     </div>
     <div class="lane" style="--c:var(--s-mcp)">
-      <span class="who">MCP · stdio</span>
-      <span class="entry">configbox:mcp<br>tools/call → cbx_update_entity</span>
-      <span class="auth auth-none">none — shell access</span>
-      <span class="adds">Narrower writable set, <code>--read-only</code>, prose errors.</span>
+      <span class="who">MCP · stdio or HTTP</span>
+      <span class="entry">configbox:mcp · POST /cbx-api/mcp<br>tools/call → cbx_update_entity</span>
+      <span class="auth auth-token">scopes — token, or --scope</span>
+      <span class="adds">Narrower writable set, <code>--read-only</code>, prose errors. The back-office assistant panel runs these same tools in-process.</span>
     </div>
     <div class="lane" style="--c:var(--s-cli)">
       <span class="who">CLI</span>
@@ -237,7 +237,7 @@ merely the same behaviour.</p>
     <tr>
       <td><span class="dot" style="background:var(--s-admin)"></span>Browser · admin</td>
       <td>Host session, then <code>core.manage</code></td>
-      <td>There is no global gate — <strong>every task authorizes itself</strong>, so a missing call is silent.</td>
+      <td><code>KenedoController::execute()</code> asks before any back-office task runs (<code>requiresBackOfficeAccess()</code> + <code>isAuthorized()</code>), so a task that forgets its own check is not an open door. Screens that need more name a capability (<code>ConfigboxBackOfficePermissions</code>).</td>
     </tr>
     <tr>
       <td><span class="dot" style="background:var(--s-store)"></span>Browser · storefront</td>
@@ -246,13 +246,13 @@ merely the same behaviour.</p>
     </tr>
     <tr>
       <td><span class="dot" style="background:var(--s-http)"></span>HTTP API</td>
-      <td>Bearer token + <code>read</code>/<code>write</code> scope</td>
+      <td>Bearer token + <code>area:level</code> scope</td>
       <td>Insufficient scope is <code>403</code>, not <code>401</code>: the caller is authenticated, and retrying the same credentials will never help.</td>
     </tr>
     <tr>
       <td><span class="dot" style="background:var(--s-mcp)"></span>MCP</td>
-      <td>None</td>
-      <td>The trust boundary is shell access. Whoever can start the server can already read the database and edit the files.</td>
+      <td>The tool's scope, on every call</td>
+      <td>Over HTTP the token's scopes; over stdio everything unless <code>--scope</code>/<code>--preset</code>/<code>--read-only</code> narrow it (shell access is the boundary). The back-office assistant holds the store's reach setting narrowed to the administrator, and its tools ask the person again where a screen would.</td>
     </tr>
     <tr>
       <td><span class="dot" style="background:var(--s-cli)"></span>CLI</td>
@@ -264,12 +264,12 @@ merely the same behaviour.</p>
 </div>
 
 <div class="rule-callout">
-  <strong>One incoherence, recorded rather than hidden.</strong> <code>configbox:run-task</code>
-  reaches admin controllers, which ask the <em>platform</em> for <code>core.manage</code> — and in CLI
-  there is no host session user, so those tasks are refused however <code>--user</code> is set. MCP,
-  with the same shell-access boundary, writes freely. Nobody decided admin CRUD should be harder from
-  <code>run-task</code> than from MCP; it falls out of <code>isAuthorized()</code> consulting a host
-  that has no CLI concept of a user.
+  <strong>Decided 2026-07-31: a CLI process passes the admin gate.</strong>
+  <code>configbox:run-task</code> reaches admin controllers, which ask the platform for
+  <code>core.manage</code>; a CLI process has no host session user, so they used to be refused however
+  <code>--user</code> was set. <code>KenedoController::isAuthorized()</code> now lets a CLI process
+  through, for the same reason stdio MCP holds every scope: shell access is the boundary.
+  <code>--user</code> names the acting customer, not an admin.
 </div>
 
 <h2>What every surface answers</h2>
@@ -321,7 +321,9 @@ writes the committed artifacts, from which the API description is assembled.</p>
 </div></div>
 
 <p class="note" style="margin-top:16px"><code>configbox:generate-types</code> writes the first group;
-<code>configbox:api:export</code> writes the second. Both are committed artifacts. A property added
+<code>configbox:api:export</code> writes the second as files; the API serves the same three per request
+(<code>/cbx-api/v1/openapi.json</code>, <code>/postman.json</code>, <code>/docs</code>). Only
+<code>generated/</code> is committed in the component. A property added
 without <code>apiTitle</code>/<code>apiDescription</code> and without a useful tooltip documents
 itself as a bare DDL type in four places at once — which is why
 <code>specs/api/api-description.spec.ts</code> fails when any field carries no description.</p>

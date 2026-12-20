@@ -129,7 +129,7 @@
 
 .cb-pt-id {
 	width: calc(6 * var(--cbx-rem, 1rem));
-	color: var(--cb-text-faint);
+	color: var(--cb-text-muted);
 	/* Tabular figures so a column of IDs lines up instead of shimmering. */
 	font-variant-numeric: tabular-nums;
 }

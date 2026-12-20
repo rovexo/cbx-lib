@@ -40,17 +40,131 @@ class ConfigboxControllerProductlist extends KenedoController {
 	 */
 	function display() {
 
-		$this->getDefaultView()->setListId(KRequest::getInt('list_id'))->display();
+		ConfigboxStorefrontCatalogHelper::requireOwnProductPages();
+
+		$listId = $this->getRequestedListId();
+		$redirectUrl = $this->getRedirectUrl($listId);
+
+		if ($redirectUrl !== '') {
+			KenedoPlatform::p()->redirect($redirectUrl, 301);
+			return;
+		}
+
+		$this->getDefaultView()->setListId($listId)->display();
 
 		// The product finder floats above the page, like the configurator's advisor and for the same
 		// reason - it is independent of the list layout. Rendered here, on the full-page path, and
 		// gated on its OWN switch: a store can run the configuring assistant without this one.
-		if (ConfigboxChatAdvisorHelper::isConfigured('productlist')) {
-			KenedoView::getView('ConfigboxViewChatadvisor')->setSurface('productlist')->renderView();
-		}
+		// ConfigboxChatAdvisorHelper::getPanelHtml() - also what a platform without these controllers calls.
+		echo ConfigboxChatAdvisorHelper::getPanelHtml('productlist');
 
 	}
 
+	/**
+	 * The list this request is for. A category used to be a filter of the page it was on (cb_cat): such an
+	 * address means the category's own list. A category the page does not have is ignored.
+	 *
+	 * @return int
+	 */
+	protected function getRequestedListId() {
+
+		$listId = KRequest::getInt('list_id');
+		$categoryId = KRequest::getInt(ConfigboxViewProductlist::PARAM_CATEGORY, 0);
+
+		if ($categoryId && $categoryId !== $listId && $this->shareProducts($listId, $categoryId)) {
+			return $categoryId;
+		}
+
+		return $listId;
+
+	}
+
+	/**
+	 * @param int $listId
+	 * @param int $otherListId
+	 * @return bool Whether two published lists have a published product in common
+	 */
+	protected function shareProducts($listId, $otherListId) {
+		return (bool) array_intersect(ConfigboxAssignmentsHelper::getListProductIds($listId), ConfigboxAssignmentsHelper::getListProductIds($otherListId));
+	}
+
+	/**
+	 * Where an old address of a list leads: one with the list's id or the category filter in its query, with
+	 * a URL segment the list no longer has, or with its segment in another place. The order, "Show more" and
+	 * whatever else the address carried go along.
+	 *
+	 * Only a page somebody opens is sent on - a script that fetches a part of it gets its answer.
+	 *
+	 * @param int $listId
+	 * @return string '' to stay here
+	 */
+	protected function getRedirectUrl($listId) {
+
+		if (!$this->isPageView()) {
+			return '';
+		}
+
+		$requestUri = (string) KRequest::getServer('REQUEST_URI', '/');
+		$query = array();
+		parse_str((string) parse_url($requestUri, PHP_URL_QUERY), $query);
+
+		$isCategory = ($listId !== KRequest::getInt('list_id'));
+
+		if (!$isCategory && !isset($query['list_id']) && !KenedoRouterHelper::$listReachedBySegment) {
+			return '';
+		}
+
+		$list = $listId ? $this->getDefaultModel()->getProductList($listId) : null;
+
+		if (!$list || !$list->published || (KenedoPlatform::getName() !== 'joomla' && !KenedoPlatform::p()->hasProductListPage($listId))) {
+			return '';
+		}
+
+		$url = ConfigboxStorefrontCatalogHelper::getProductListUrl($listId, false);
+		$urlQuery = array();
+		parse_str((string) parse_url($url, PHP_URL_QUERY), $urlQuery);
+
+		// No readable address here (search engine friendly URLs are off, or the list has no segment in this
+		// language): the address with the id is the list's address.
+		if (!$isCategory && isset($urlQuery['list_id'])) {
+			return '';
+		}
+
+		$samePath = (rawurldecode((string) parse_url($url, PHP_URL_PATH)) === rawurldecode((string) parse_url($requestUri, PHP_URL_PATH)));
+
+		if ($samePath && !$isCategory && !isset($query['list_id'])) {
+			return '';
+		}
+
+		// What said which page this is (WordPress: without pretty permalinks)
+		foreach (array('option', 'view', 'list_id', 'Itemid', 'lang', ConfigboxViewProductlist::PARAM_CATEGORY, 'p', 'page_id', 'post_type', 'cb_product_list') as $name) {
+			unset($query[$name]);
+		}
+
+		$query = array_diff_key($query, $urlQuery);
+
+		return $url.($query ? (strpos($url, '?') === false ? '?' : '&').http_build_query($query) : '');
+
+	}
+
+	/**
+	 * @return bool Whether somebody opens the page, as opposed to a script that fetches a part of it, a form
+	 *              that is sent or a task
+	 */
+	protected function isPageView() {
+		return in_array(strtoupper((string) KRequest::getServer('REQUEST_METHOD', 'GET')), array('GET', 'HEAD'), true)
+			&& strtolower((string) KRequest::getServer('HTTP_X_REQUESTED_WITH', '')) !== 'xmlhttprequest'
+			&& KRequest::getKeyword('output_mode', '') === ''
+			&& KRequest::getKeyword('task', '') === ''
+			&& KenedoPlatform::p()->getDocumentType() == 'html';
+	}
+
+	/**
+	 * A list's address (Joomla): its own menu item, else its URL segment.
+	 *
+	 * @param array $queryParameters
+	 * @return string[]
+	 */
 	function getUrlSegments(&$queryParameters) {
 
 		// Get the right language (either from query string or from current platform language)
@@ -72,9 +186,6 @@ class ConfigboxControllerProductlist extends KenedoController {
 		// /component/configbox/productlist?list_id=0, and the view answers that with 410: it has no list to
 		// show. The store's product list page is the page that link meant, so send it there.
 		//
-		// A link that DOES name a list keeps the component URL when that list has no menu item: it renders
-		// the list it asked for, whereas another list's menu item would quietly answer with different
-		// products. An ugly URL for the right page beats a pretty one for the wrong page.
 		if ($listId === 0) {
 
 			$id = KenedoRouterHelper::getAnyProductListMenuItemId($langTag);
@@ -87,6 +198,23 @@ class ConfigboxControllerProductlist extends KenedoController {
 
 		}
 
+		// A list without a menu item of its own: its URL segment, behind the main product list's menu item
+		// (/products/workshop) or, without any list in the menu, behind the component's path.
+		$segment = $listId ? (string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', ConfigboxUrlSegmentHelper::TYPE_LIST, $listId, $langTag) : '';
+
+		if ($segment !== '') {
+
+			$id = KenedoRouterHelper::getMainListMenuItemId($langTag);
+			unset($queryParameters['view'], $queryParameters['list_id'], $queryParameters['Itemid']);
+
+			if ($id) {
+				$queryParameters['Itemid'] = $id;
+			}
+
+			return array($segment);
+		}
+
+		// No segment in this language (the list has no title in it)
 		unset($queryParameters['view'], $queryParameters['Itemid']);
 		return array('productlist');
 

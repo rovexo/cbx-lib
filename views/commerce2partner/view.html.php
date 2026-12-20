@@ -10,25 +10,37 @@ defined('CB_VALID_ENTRY') or die();
  *   pending     "we have your application"
  *   rejected    what the store said, and the form again
  *   suspended   what the store said
- *   approved    the PORTAL - `tab` picks the page:
+ *   approved    the PORTAL - `tab` picks the page, the part tmpl/tab_<tab>.php:
  *                 overview   figures, what waits for the store, the latest quotes
- *                 quotes     every quote of the company, by customer and status
+ *                 quotes     every quote of the company, by customer, status, deal and stage
  *                 orders     every order
  *                 customers  the customers the company keeps, and the form to add or change one
- *                 company    the company's details, its people and its conditions
+ *                 company    the company's details, its colleagues, its conditions, time zone and currency
+ *                 activity   what the person's own AI assistants did here
+ *                 agents     letting an AI assistant work with the account (where the store allows it)
+ *                 security   password, authenticator app, passkeys (where available)
+ *
+ * The parts, each overridable alone (docs/customization/storefront/partner-area.md): default.php (the states, the
+ * portal's head and tab row), tab_<tab>.php, list_quotes.php, list_orders.php, list_filters.php (from
+ * $filterBar), customer_field.php, colleagues.php, colleague_roles_help.php - and, from the customer area
+ * (renderPartOf('commerce2customer', ...)), currency_tile.php, currency_card.php, timezone_card.php,
+ * signed_in.php and company_change.php.
  *
  * The application form is rendered from ConfigboxCommerce2Partner::getApplicationFields() - which
  * fields there are, and which are required, is the store's setting.
  */
 class ConfigboxViewCommerce2Partner extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
 	public $component = 'com_configbox';
 	public $controllerName = 'commerce2partner';
 
-	/** @var string signed_out | none | pending | rejected | suspended | approved */
+	/** @var string signed_out | visitor | none | pending | rejected | suspended | approved */
 	public $state = 'signed_out';
 
-	/** @var string overview | quotes | orders | customers | company */
+	/** @var string overview | quotes | orders | customers | company | activity | agents | security - see $tabs */
 	public $tab = 'overview';
 
 	/** @var string[] tab => label */
@@ -119,9 +131,6 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 
 	/** @var array|null The first address of the customer being edited */
 	public $editAddress;
-
-	/** @var object[] The company's people */
-	public $people = array();
 
 	// --- The colleagues (ConfigboxCommerce2PartnerTeam) ----------------------------------------------
 
@@ -254,6 +263,23 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 	/** @var array The filters in effect on the customers tab: q (name, e-mail, phone), type, activity, country */
 	public $customerFilters = array('q' => '', 'type' => '', 'activity' => '', 'country' => '');
 
+	// --- What the parts read (set by the part that renders them) ---------------------------------------
+
+	/** @var int The quotes and orders tabs show so many, and "Show more" so many more */
+	const PAGE_SIZE = 25;
+
+	/** @var array How many quotes or orders there are and are shown, and where "Show more" leads (commerce2customer/tmpl/list_paging.php) */
+	public $paging = array('total' => 0, 'shown' => 0, 'urlMore' => '');
+
+	/** @var array The filter bar tmpl/list_filters.php prints - see getDocumentFilterBar() */
+	public $filterBar = array();
+
+	/** @var array The account field tmpl/customer_field.php prints: name, label, type, value, mode, autocomplete */
+	public $customerField = array();
+
+	/** @var string What commerce2customer/tmpl/company_change.php prints: button | status | dialog */
+	public $changePart = '';
+
 	/** @var string[] The countries the customers have addresses in: ISO code => name, by name */
 	public $customerCountries = array();
 
@@ -283,6 +309,7 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 		$urls = parent::getStyleSheetUrls();
 		// The country selects are searchable Tom Selects, like the shop's customer form's.
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/accountsecurity.css';
 		return $urls;
@@ -313,9 +340,13 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 		$calls[] = 'configbox/customerform::initAddressSelectsEach';
 		// The list filters are searchable Tom Selects; "Add a customer" and "Edit" bring the form into view.
 		$calls[] = 'configbox/storefrontarea::initFilterSelectsEach';
+		$calls[] = 'configbox/storefrontarea::initFilterFoldEach';
+		$calls[] = 'configbox/storefrontarea::initListMoreEach';
 		$calls[] = 'configbox/storefrontarea::initFormJumpEach';
 		// The tab row fits the width: tabs that do not fit go into "More", a phone gets one button.
 		$calls[] = 'configbox/storefrontarea::initTabsEach';
+		// The AI agents tab: links to its sections
+		$calls[] = 'configbox/storefrontarea::initSectionLinksEach';
 		$calls[] = 'configbox/formissues::initEach';
 		return $calls;
 	}
@@ -371,7 +402,7 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 
 		$this->isRequestPage = ($this->pageLink === ConfigboxCommerce2Partner::getRequestLink());
 
-		$partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 		$this->partyId = $partyId;
 
 		// The company - once the store approved the person for one. Until then there is only their request.
@@ -480,7 +511,7 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 
 		$this->urlAddCustomer = KLink::getRoute(ConfigboxCommerce2Partner::getAreaLink('customers', array('act' => 'new')), false).'#commerce2-partner-customer-form';
 
-		$this->quoteStatusLabels = ConfigboxCommerceEnums::quoteStatus();
+		$this->quoteStatusLabels = ConfigboxStorefrontCommerceHelper::getQuoteStatusFilter();
 		$this->orderStatusLabels = ConfigboxCommerceEnums::orderStatus();
 		$this->rates = Commerce2CommissionService::resolveRates($this->partner, 0);
 		// An employee who sees only their own documents sees what their own orders earned.
@@ -532,18 +563,32 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 		}
 
 		if ($this->tab === 'quotes') {
-			$this->quotes = $this->loadQuotes($visible, $this->filterSql('quote_number', $this->quoteStatusLabels).$this->dealFilterSql(), 200);
+			// The newest PAGE_SIZE, "Show more" adds as many again - searched and filtered over all of them
+			$filter = $this->filterSql('quote_number', $this->quoteStatusLabels).$this->dealFilterSql();
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_quote` AS d LEFT JOIN `#__cbx_party` AS c ON c.`id` = d.`customer_party_id` WHERE ".$visible.$filter);
+			$total = (int) $db->loadResult();
+			$show = ConfigboxStorefrontCommerceHelper::getShowCount(self::PAGE_SIZE);
+			$this->quotes = $this->loadQuotes($visible, $filter, $show + 1);
+			$firstMore = (count($this->quotes) > $show) ? array_pop($this->quotes) : null;
+			$this->paging = ConfigboxStorefrontCommerceHelper::makePaging($total, count($this->quotes), $firstMore ? $this->getListUrl('quotes', $show + self::PAGE_SIZE).'#commerce2-quote-row-'.(int) $firstMore->id : '');
 			$this->customers = ConfigboxCommerce2Party::listCustomersForAgent($partyId);
 		}
 
 		if ($this->tab === 'orders') {
 
+			$filter = $this->filterSql('order_number', $this->orderStatusLabels);
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_order` AS d LEFT JOIN `#__cbx_party` AS c ON c.`id` = d.`customer_party_id` WHERE ".$visibleOrders.$filter);
+			$total = (int) $db->loadResult();
+			$show = ConfigboxStorefrontCommerceHelper::getShowCount(self::PAGE_SIZE);
+
 			$db->setQuery("SELECT d.*, c.`display_name` AS `customer_name`
 				FROM `#__cbx_order` AS d
 				LEFT JOIN `#__cbx_party` AS c ON c.`id` = d.`customer_party_id`
-				WHERE ".$visibleOrders.$this->filterSql('order_number', $this->orderStatusLabels)."
-				ORDER BY d.`created_at` DESC, d.`id` DESC LIMIT 200");
+				WHERE ".$visibleOrders.$filter."
+				ORDER BY d.`created_at` DESC, d.`id` DESC LIMIT ".(int) ($show + 1));
 			$this->orders = (array) $db->loadObjectList();
+			$firstMore = (count($this->orders) > $show) ? array_pop($this->orders) : null;
+			$this->paging = ConfigboxStorefrontCommerceHelper::makePaging($total, count($this->orders), $firstMore ? $this->getListUrl('orders', $show + self::PAGE_SIZE).'#commerce2-order-row-'.(int) $firstMore->id : '');
 			$this->hostOrderRefs = ConfigboxStorefrontCommerceHelper::hostOrderRefsOf($this->orders);
 			$this->hostCharges = ConfigboxStorefrontCommerceHelper::hostOrderCharges($this->orders, $this->hostOrderRefs, $partyId);
 
@@ -645,7 +690,6 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 
 		if ($this->tab === 'company') {
 
-			$this->people = ConfigboxCommerce2Partner::getPeople((int) $this->partner->id);
 			$this->prepareColleagues($partyId);
 			$this->sections = ConfigboxCommerce2Partner::getApplicationSections();
 
@@ -664,7 +708,7 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 					if ($field['input'] === 'country') {
 						$country = ConfigboxCountryHelper::getCountry((int) ConfigboxCommerce2Company::getCountryIdForCode($this->partner->$name));
 						if ($country && !empty($country->country_name)) {
-							$this->factValues[$name] = (string) $country->country_name;
+							$this->factValues[$name] = ConfigboxCountryHelper::getLocalizedName($this->partner->$name, (string) $country->country_name);
 						}
 					}
 				}
@@ -813,6 +857,106 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 	}
 
 	/** @return bool Whether any filter of the customers tab is in effect */
+	/**
+	 * A percentage as the area shows it: 12.5 %, 10 %.
+	 *
+	 * @param float|string $value
+	 * @return string
+	 */
+	function formatPercent($value) {
+		return rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.').' %';
+	}
+
+	/**
+	 * The filter bar of the quotes or the orders tab, for tmpl/list_filters.php: search, customer, status - the
+	 * quotes tab also the deal's status and stage. A store adds or drops a filter by overriding the view's
+	 * method in a customization class, or the part list_filters.php.
+	 *
+	 * @param string $tab quotes | orders
+	 * @return array tab, search (value, hint), selects (name, label, options value => text, selected) - the first
+	 *               option of a select is the one that filters nothing
+	 */
+	function getDocumentFilterBar($tab) {
+
+		$customers = array('0' => KText::_('COMMERCE2_PARTNER_FILTER_ALL_CUSTOMERS', 'All customers'));
+		foreach ($this->customers as $customer) {
+			$customers[(int) $customer->id] = (string) $customer->display_name;
+		}
+
+		$statuses = ($tab === 'quotes') ? $this->quoteStatusLabels : $this->orderStatusLabels;
+
+		$selects = array(
+			array('name' => 'filter_customer', 'label' => KText::_('COMMERCE2_PARTNER_CUSTOMER_NAME', 'Customer'), 'options' => $customers, 'selected' => (int) $this->filters['customer']),
+			array('name' => 'filter_status', 'label' => KText::_('COMMERCE2_STORE_QUOTE_STATUS'), 'options' => array('' => KText::_('COMMERCE2_PARTNER_FILTER_ALL_STATUSES', 'Every status')) + $statuses, 'selected' => $this->filters['status']),
+		);
+
+		if ($tab === 'quotes') {
+			$selects[] = array('name' => 'filter_deal_status', 'label' => KText::_('DEAL_LABEL_YOUR_DEAL', 'Your deal'), 'options' => array('' => KText::_('DEAL_FILTER_ALL', 'All deals')) + $this->dealStatusLabels, 'selected' => $this->filters['deal']);
+			$selects[] = array('name' => 'filter_stage', 'label' => KText::_('DEAL_LABEL_STAGE', 'Stage'), 'options' => array('0' => KText::_('DEAL_FILTER_ALL_STAGES', 'Every stage')) + $this->dealStageTitles, 'selected' => (int) $this->filters['stage']);
+		}
+
+		return array(
+			'tab' => $tab,
+			'search' => array('value' => $this->filters['q'], 'hint' => KText::_('COMMERCE2_PARTNER_FILTER_SEARCH_HINT', 'Number, reference or customer')),
+			'selects' => $selects,
+		);
+	}
+
+	/**
+	 * The filter bar of the customers tab, for tmpl/list_filters.php: search, type, quotes and orders - and the
+	 * country where the customers live in more than one.
+	 *
+	 * @return array See getDocumentFilterBar()
+	 */
+	function getCustomerFilterBar() {
+
+		$selects = array(
+			array('name' => 'filter_type', 'label' => KText::_('COMMERCE2_PARTNER_FIELD_CUSTOMER_TYPE', 'Customer type'), 'options' => array(
+				''             => KText::_('COMMERCE2_PARTNER_FILTER_ALL_TYPES', 'Every type'),
+				'organization' => KText::_('COMMERCE2_PARTNER_CUSTOMER_TYPE_COMPANY', 'Company'),
+				'person'       => KText::_('COMMERCE2_PARTNER_CUSTOMER_TYPE_PERSON', 'Personal account'),
+			), 'selected' => $this->customerFilters['type']),
+			array('name' => 'filter_activity', 'label' => KText::_('COMMERCE2_PARTNER_FILTER_ACTIVITY', 'Quotes and orders'), 'options' => array(
+				''            => KText::_('COMMERCE2_PARTNER_FILTER_ALL_ACTIVITY', 'With or without'),
+				'open_quotes' => KText::_('COMMERCE2_PARTNER_FILTER_OPEN_QUOTES', 'With open quotes'),
+				'open_orders' => KText::_('COMMERCE2_PARTNER_FILTER_OPEN_ORDERS', 'With open orders'),
+				'nothing_yet' => KText::_('COMMERCE2_PARTNER_FILTER_NOTHING_YET', 'No quote or order yet'),
+			), 'selected' => $this->customerFilters['activity']),
+		);
+
+		if ($this->customerCountries) {
+			$selects[] = array('name' => 'filter_country', 'label' => KText::_('Country'), 'options' => array('' => KText::_('COMMERCE2_PARTNER_FILTER_ALL_COUNTRIES', 'Every country')) + $this->customerCountries, 'selected' => $this->customerFilters['country']);
+		}
+
+		return array(
+			'tab' => 'customers',
+			'search' => array('value' => $this->customerFilters['q'], 'hint' => KText::_('COMMERCE2_PARTNER_FILTER_CUSTOMER_HINT', 'Name, e-mail or phone')),
+			'selects' => $selects,
+		);
+	}
+
+	/**
+	 * The address of the quotes or orders tab with the filters in use and so many rows shown.
+	 *
+	 * @param string $tab quotes | orders
+	 * @param int    $show
+	 * @return string
+	 */
+	function getListUrl($tab, $show) {
+		$params = array();
+		$names = array('customer' => 'filter_customer', 'status' => 'filter_status', 'q' => 'filter_q', 'stage' => 'filter_stage', 'deal' => 'filter_deal_status');
+		foreach ($names as $key => $name) {
+			if ($tab !== 'quotes' && in_array($key, array('stage', 'deal'), true)) {
+				continue;
+			}
+			if (!empty($this->filters[$key])) {
+				$params[$name] = $this->filters[$key];
+			}
+		}
+		$params['show'] = (int) $show;
+		return KLink::getRoute(ConfigboxCommerce2Partner::getAreaLink($tab, $params), false);
+	}
+
 	function hasCustomerFilters() {
 		return implode('', $this->customerFilters) !== '';
 	}
@@ -878,7 +1022,10 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 			$sql .= " AND d.`customer_party_id` = ".(int) $this->filters['customer'];
 		}
 
-		if ($this->filters['status'] !== '' && isset($statuses[$this->filters['status']])) {
+		if ($numberColumn === 'quote_number') {
+			$sql .= ConfigboxStorefrontCommerceHelper::getQuoteStatusSql($this->filters['status'], 'd.');
+		}
+		elseif (isset($statuses[$this->filters['status']])) {
 			$sql .= " AND d.`status` = '".$db->getEscaped($this->filters['status'])."'";
 		}
 
@@ -897,26 +1044,70 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 	// The dialog "Add to a quote" of the configurator page (template quotedialog)
 	// ------------------------------------------------------------------------------------------------
 
-	/** @var object[] The company's quotes a configuration can still go into (Commerce2QuoteService::getQuotesOpenForLines) */
+	/** @var int So many open quotes are listed, the newest */
+	const DIALOG_QUOTES_MAX = 200;
+
+	/** @var object[] The quotes a configuration can still go into (Commerce2QuoteService::getQuotesOpenForLines) */
 	public $dialogQuotes = array();
-	/** @var object[] The customers a new quote can be for */
-	public $dialogCustomers = array();
-	/** @var bool A new quote may leave the customer out */
-	public $dialogCustomerOptional = false;
+	/** @var bool More quotes are open than the dialog lists */
+	public $dialogQuotesCut = false;
+	/** @var bool A new quote asks who it is for (template quotedialog_customer) - for a sales partner's people */
+	public $dialogAsksCustomer = false;
+	/** @var bool A new quote asks for a reference and a note (template quotedialog_reference) - for everybody else */
+	public $dialogAsksReference = false;
+	/** @var bool The company keeps customers already */
+	public $dialogHasCustomers = false;
+	/** @var string The select for one of them (ConfigboxCustomerSelectHelper) */
+	public $dialogCustomerSelectHtml = '';
 	/** @var bool The person sees prices - the quotes' totals are shown */
 	public $dialogShowsPrices = false;
 
 	/**
-	 * @param int $partyId The person of a sales partner who finished a configuration
+	 * @param int         $partyId The person who finished a configuration
+	 * @param string|null $mode    How a quote of it gets its price (Commerce2QuoteService::resolveLinePricingMode()); null = as the person's quotes do
 	 */
-	function prepareQuoteDialog($partyId) {
+	function prepareQuoteDialog($partyId, $mode = null) {
 
 		$partner = ConfigboxCommerce2Partner::getApprovedPartnerForParty($partyId);
+		$mode = ($mode === null) ? Commerce2QuoteService::resolvePricingMode($partyId) : $mode;
 
-		$this->dialogQuotes = Commerce2QuoteService::getQuotesOpenForLines($partyId);
-		$this->dialogCustomers = ConfigboxCommerce2Party::listCustomersForAgent($partyId);
-		$this->dialogCustomerOptional = (ConfigboxCommerce2Partner::getCustomerDisclosure($partner) !== 'required');
-		$this->dialogShowsPrices = (Commerce2QuoteService::resolvePricingMode($partyId) !== 'on_request');
+		$quotes = Commerce2QuoteService::getQuotesOpenForLines($partyId, 0, self::DIALOG_QUOTES_MAX + 1, $mode);
+		$this->dialogQuotes = array_slice($quotes, 0, self::DIALOG_QUOTES_MAX);
+		$this->dialogQuotesCut = (count($quotes) > self::DIALOG_QUOTES_MAX);
+		$this->dialogShowsPrices = ($mode !== 'on_request');
+
+		if ($partner) {
+			$this->prepareQuoteDialogCustomer($partyId, $partner);
+		}
+		else {
+			$this->dialogAsksReference = true;
+		}
+	}
+
+	/**
+	 * Who a new quote is for: a customer the company keeps, a new one, or - where the store allows it -
+	 * nobody named.
+	 *
+	 * @param int    $partyId
+	 * @param object $partner The person's approved sales partner
+	 */
+	protected function prepareQuoteDialogCustomer($partyId, $partner) {
+
+		$kept = array('new' => KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_NEW_CUSTOMER', 'A new customer'));
+
+		if (ConfigboxCommerce2Partner::getCustomerDisclosure($partner) !== 'required') {
+			$kept['0'] = KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_NO_CUSTOMER', 'Without naming a customer');
+		}
+
+		$this->dialogAsksCustomer = true;
+		$this->dialogHasCustomers = (count(ConfigboxCommerce2Party::listCustomersForAgent($partyId, '', 1)) > 0);
+		$this->dialogCustomerSelectHtml = ConfigboxCustomerSelectHelper::getSelectHtml($partyId, array(
+			'name'        => 'customer_id',
+			'id'          => 'commerce2-quote-dialog-customer',
+			'placeholder' => $this->dialogHasCustomers ? KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_CHOOSE_CUSTOMER', 'Choose a customer') : '',
+			'kept'        => $kept,
+			'overDialog'  => true,
+		));
 	}
 
 }

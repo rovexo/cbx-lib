@@ -36,6 +36,23 @@ class ConfigboxViewProductmedia extends KenedoView {
 	public $galleryId = '';
 
 	/**
+	 * @var int How many slides are pictures - what the large view (a dialog) shows
+	 */
+	public $imageCount = 0;
+
+	/**
+	 * @var bool Whether there is a picture to show large
+	 */
+	public $hasImages = false;
+
+	/**
+	 * @var string The gallery's classes: cb-gallery, cb-gallery--single with one slide, and
+	 * cb-gallery--ratio-<shape> for the product's "Gallery picture shape" other than 4:3 (productmedia.css
+	 * sets --cb-gallery-ratio by it; a store can add a shape of its own the same way)
+	 */
+	public $galleryCssClasses = 'cb-gallery';
+
+	/**
 	 * @return NULL
 	 */
 	function getDefaultModel() {
@@ -53,6 +70,7 @@ class ConfigboxViewProductmedia extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/productmedia.css';
 		return $urls;
 	}
@@ -81,6 +99,20 @@ class ConfigboxViewProductmedia extends KenedoView {
 
 		$this->slides = ConfigboxProductMediaHelper::getSlides($this->product);
 		$this->galleryId = 'cb-gallery-'.(int) $this->product->id;
+		$this->imageCount = count(array_filter($this->slides, function($slide) {
+			return $slide['type'] === ConfigboxProductMediaHelper::TYPE_IMAGE;
+		}));
+		$this->hasImages = ($this->imageCount > 0);
+
+		$classes = array('cb-gallery');
+		if (count($this->slides) === 1) {
+			$classes[] = 'cb-gallery--single';
+		}
+		$ratio = (string) ($this->product->gallery_ratio ?? '4-3');
+		if ($ratio !== '' && $ratio !== '4-3' && preg_match('/^[0-9]+-[0-9]+$/', $ratio)) {
+			$classes[] = 'cb-gallery--ratio-'.$ratio;
+		}
+		$this->galleryCssClasses = implode(' ', $classes);
 
 	}
 

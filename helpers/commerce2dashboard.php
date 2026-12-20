@@ -121,7 +121,7 @@ class ConfigboxCommerce2Dashboard {
 	 */
 	protected static function hasPartnerDocuments() {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT EXISTS(SELECT 1 FROM `#__cbx_order` WHERE `sales_partner_id` IS NOT NULL) OR EXISTS(SELECT 1 FROM `#__cbx_quote` WHERE `sales_partner_id` IS NOT NULL)");
+		$db->setQuery("SELECT EXISTS(SELECT 1 FROM `#__cbx_order` WHERE `sales_partner_id` IS NOT NULL AND ".ConfigboxCommerce2Provisional::sqlVisible().") OR EXISTS(SELECT 1 FROM `#__cbx_quote` WHERE `sales_partner_id` IS NOT NULL)");
 		return (bool) $db->loadResult();
 	}
 
@@ -177,7 +177,7 @@ class ConfigboxCommerce2Dashboard {
 			$tile->note = isset($notes[$status]) ? $notes[$status] : '';
 			$tile->hint = isset($hints[$status]) ? $hints[$status] : '';
 			$tile->attention = ($status === 'requested' && $tile->number > 0);
-			$tile->url = self::getListLink('quotes', 'ConfigboxModelQuote', array('status' => $status));
+			$tile->url = self::getQuotesLink(array('status' => $status));
 			// Quotes past their date are marked expired before the panel counts (getPanel() runs
 			// Commerce2QuoteService::markExpiredQuotes()), so they are on the Expired tile. A sent quote still
 			// past its date is one whose acceptance came in time and waits for an approval - the note says so.
@@ -204,7 +204,7 @@ class ConfigboxCommerce2Dashboard {
 
 		$db->setPreparedQuery("SELECT d.`status`, d.`paid`, COUNT(*) AS `number`, COALESCE(SUM(IF(d.`currency` = :currency, d.`".$column."`, 0)), 0) AS `value`
 			FROM `#__cbx_order` AS d
-			WHERE ".ConfigboxCommerce2ManagerScope::getPartnerCondition('d.`sales_partner_id`')."
+			WHERE ".ConfigboxCommerce2ManagerScope::getPartnerCondition('d.`sales_partner_id`')." AND ".ConfigboxCommerce2Provisional::sqlVisible('d.')."
 			GROUP BY d.`status`, d.`paid`",
 			array('currency' => $panel->currency));
 		$rows = (array) $db->loadObjectList();
@@ -258,7 +258,7 @@ class ConfigboxCommerce2Dashboard {
 			$tile->value = isset($byStatus[$status]) ? $byStatus[$status]['value'] : 0.0;
 			$tile->note = isset($notes[$status]) ? $notes[$status] : '';
 			$tile->attention = ($status === 'pending' && $tile->number > 0);
-			$tile->url = self::getListLink('salesorders', 'ConfigboxModelSalesOrder', array('status' => $status));
+			$tile->url = self::getOrdersLink(array('status' => $status));
 			$tiles[] = $tile;
 		}
 
@@ -271,7 +271,7 @@ class ConfigboxCommerce2Dashboard {
 			$tile->value = $byPaid[$paid]['value'];
 			$tile->note = '';
 			$tile->attention = false;
-			$tile->url = self::getListLink('salesorders', 'ConfigboxModelSalesOrder', array('paid' => $paid));
+			$tile->url = self::getOrdersLink(array('paid' => $paid));
 			$tiles[] = $tile;
 		}
 
@@ -279,20 +279,28 @@ class ConfigboxCommerce2Dashboard {
 	}
 
 	/**
-	 * A list's address with its filters set to show exactly what a figure counts: the given ones set,
+	 * The Quotes list showing exactly what a figure counts (its filter panel set to these).
+	 *
+	 * @param array $filters As ConfigboxQuotePricing::getListLink()
+	 * @return string The routed address
+	 */
+	public static function getQuotesLink(array $filters) {
+		return KLink::getRoute(ConfigboxQuotePricing::getListLink($filters), false);
+	}
+
+	/**
+	 * The orders list's address with its filters set to show exactly what a figure counts: the given ones set,
 	 * every other filter of the list lifted (a list remembers its filters, and a sales partner chosen
 	 * there yesterday would make the list disagree with the figure).
 	 *
-	 * @param string $controller quotes | salesorders
-	 * @param string $modelClass
 	 * @param string[] $set column => value
 	 * @return string The routed address
 	 */
-	public static function getListLink($controller, $modelClass, array $set) {
+	public static function getOrdersLink(array $set) {
 
-		$query = array('option' => 'com_configbox', 'controller' => $controller);
+		$query = array('option' => 'com_configbox', 'controller' => 'salesorders');
 
-		foreach (KenedoModel::getModel($modelClass)->getFilterNames() as $filterName) {
+		foreach (KenedoModel::getModel('ConfigboxModelSalesOrder')->getFilterNames() as $filterName) {
 			$column = substr($filterName, strrpos($filterName, '.') + 1);
 			$query['filter_'.str_replace('.', '$', $filterName)] = array_key_exists($column, $set) ? (string) $set[$column] : 'all';
 		}
@@ -325,7 +333,7 @@ class ConfigboxCommerce2Dashboard {
 
 		$db->setQuery("(SELECT 'quote' AS `kind`, d.`quote_number` AS `number`, ".$select." FROM `#__cbx_quote` AS d ".$joins." WHERE ".$scope." ORDER BY d.`created_at` DESC, d.`id` DESC LIMIT ".$limit.")
 			UNION ALL
-			(SELECT 'order' AS `kind`, d.`order_number` AS `number`, ".$select." FROM `#__cbx_order` AS d ".$joins." WHERE ".$scope." ORDER BY d.`created_at` DESC, d.`id` DESC LIMIT ".$limit.")
+			(SELECT 'order' AS `kind`, d.`order_number` AS `number`, ".$select." FROM `#__cbx_order` AS d ".$joins." WHERE ".$scope." AND ".ConfigboxCommerce2Provisional::sqlVisible('d.')." ORDER BY d.`created_at` DESC, d.`id` DESC LIMIT ".$limit.")
 			ORDER BY `created_at` DESC, `id` DESC
 			LIMIT ".$limit);
 		$rows = (array) $db->loadObjectList();
@@ -561,7 +569,7 @@ class ConfigboxCommerce2Dashboard {
 				COALESCE(SUM(IF(d.`currency` = :currencyPartner AND d.`sales_partner_id` IS NOT NULL, d.`".$column."`, 0)), 0) AS `valuePartner`
 				".$converted."
 			FROM `".$table."` AS d
-			WHERE d.`created_at` >= :from AND d.`created_at` < :to
+			WHERE d.`created_at` >= :from AND d.`created_at` < :to".(($table === '#__cbx_order') ? " AND ".ConfigboxCommerce2Provisional::sqlVisible('d.') : '')."
 				".($isQuote ? '' : "AND d.`status` <> 'cancelled'")."
 				AND ".ConfigboxCommerce2ManagerScope::getPartnerCondition('d.`sales_partner_id`')."
 			GROUP BY `day`",

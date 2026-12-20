@@ -13,10 +13,10 @@
  * fetched. Each figure record carries the period before (`prev`) and a trend line (`series`).
  *
  * Four things can be chosen, independently:
- *   mode    what the colours say - territories (each partner its own colour, eight in a fixed order,
+ *   mode    what the colours say - territories (each partner its own colour, ten in a fixed order,
  *           further partners share a neutral one; hatched where partners overlap), value through
  *           partners, value of the store's own sales (both light to dark), or the trend against the period
- *           before (red - grey - blue)
+ *           before (red - blue - green)
  *   level   what a click selects - a country, a state, or the whole territory of the partner there
  *   doc     which documents the figures count - orders or quotes
  *   period  the time span of the figures
@@ -30,7 +30,8 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 	"use strict";
 
 	const SVG_NS = 'http://www.w3.org/2000/svg';
-	const SERIES = 8;
+	/** The partner colours the stylesheet brings, for when it has not loaded yet (see seriesCount()). */
+	const SERIES = 10;
 	const STEPS = 5;
 	const MAX_ZOOM = 60;
 
@@ -63,12 +64,16 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 			this.svg = root.querySelector('.cb-map-svg');
 			this.layerCountries = root.querySelector('.cb-map-countries');
 			this.layerRegions = root.querySelector('.cb-map-regions');
+			this.layerSelection = document.createElementNS(SVG_NS, 'g');
+			this.layerSelection.setAttribute('class', 'cb-map-selection');
+			this.layerRegions.after(this.layerSelection);
 			this.tooltip = root.querySelector('.cb-map-tooltip');
 			this.panel = root.querySelector('.cb-map-panel-body');
 			this.legend = root.querySelector('.cb-map-legend');
 			this.stage = root.querySelector('.cb-map-stage');
 
-			this.mode = 'territories';
+			// What the page asked to show first (data-mode: the dashboard opens on the trend).
+			this.mode = root.dataset.mode || 'territories';
 			this.level = 'country';
 			this.doc = 'orders';
 			/** null | {type: 'place', country, region} | {type: 'partner', id} */
@@ -88,13 +93,8 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 			this.regionsShown = {};
 			this.animation = 0;
 
-			// Colour follows the partner, not its rank: slots go to the partners that hold territory,
-			// in id order, and stay with them whatever is filtered or selected.
+			/** partner id => number of its colour, 0 for the shared one */
 			this.slots = {};
-			this.partnerIds()
-				.filter((id) => this.data.partners[id].territories > 0)
-				.sort((a, b) => a - b)
-				.forEach((id, index) => { this.slots[id] = (index < SERIES) ? index + 1 : 0; });
 
 			const locale = document.documentElement.lang || 'en';
 			try {
@@ -118,6 +118,8 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 				this.root.querySelector('.cb-map-loading').textContent = this.texts.loadFailed;
 				return;
 			}
+
+			this.assignColours();
 
 			// Antarctica is not drawn, so the canvas ends below Cape Horn rather than at the pole.
 			this.full = { x: 0, y: 0, w: this.world.width, h: Math.min(this.world.height, this.world.width * 0.43) };
@@ -157,6 +159,47 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 		}
 
 		/**
+		 * Colour follows the partner, not its rank: colours go to the partners that hold territory, in
+		 * id order, and stay with them whatever is filtered, selected or assigned later. One that holds
+		 * territory for the first time gets the next free colour; when there is none left, the shared one.
+		 */
+		assignColours() {
+
+			const taken = new Set(Object.values(this.slots));
+			const count = this.seriesCount();
+
+			this.partnerIds()
+				.filter((id) => this.data.partners[id].territories > 0 && this.slots[id] === undefined)
+				.sort((a, b) => a - b)
+				.forEach((id) => {
+
+					let slot = 1;
+					while (taken.has(slot)) {
+						slot++;
+					}
+
+					this.slots[id] = (slot <= count) ? slot : 0;
+					taken.add(this.slots[id]);
+				});
+		}
+
+		/**
+		 * @returns {number} how many partner colours there are: the tokens --cbm-series-1, -2 ... without a
+		 *          gap. A store's custom.css can add more, or end the row early with `initial`.
+		 */
+		seriesCount() {
+
+			const style = getComputedStyle(this.root);
+			let count = 0;
+
+			while (style.getPropertyValue(`--cbm-series-${count + 1}`).trim() !== '') {
+				count++;
+			}
+
+			return count || SERIES;
+		}
+
+		/**
 		 * Asks again who sells where - after a territory was assigned here, or a company was changed
 		 * in its dialog - and draws what changed. What is selected stays selected.
 		 */
@@ -183,23 +226,7 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 				}
 			});
 
-			// A partner keeps its colour; one that holds territory for the first time gets the next free one.
-			const taken = new Set(Object.values(this.slots).filter((slot) => slot > 0));
-
-			this.partnerIds()
-				.filter((id) => this.data.partners[id].territories > 0 && this.slots[id] === undefined)
-				.sort((a, b) => a - b)
-				.forEach((id) => {
-					let slot = 0;
-					for (let candidate = 1; candidate <= SERIES; candidate++) {
-						if (!taken.has(candidate)) {
-							slot = candidate;
-							break;
-						}
-					}
-					taken.add(slot);
-					this.slots[id] = slot;
-				});
+			this.assignColours();
 
 			if (this.selected && this.selected.type === 'partner' && !this.data.partners[this.selected.id]) {
 				this.selected = null;
@@ -676,14 +703,39 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 				path.classList.toggle('cb-map-region-open', !!this.regionsShown[path.dataset.country]);
 			});
 
-			this.svg.querySelectorAll('.cb-map-selected').forEach((path) => path.classList.remove('cb-map-selected'));
+			this.outlineSelection();
+			this.applyHighlight();
+		}
 
-			if (this.selected && this.selected.type === 'place') {
-				const layer = this.selected.region ? this.layerRegions : this.layerCountries;
-				layer.querySelector(`[data-code="${this.selected.region || this.selected.country}"]`)?.classList.add('cb-map-selected');
+		/**
+		 * Outlines the selected place. Drawn above all ground, so the states of a country do not cover it,
+		 * in two tones: a line and, under it, a wider edge of the opposite lightness. One of the two stands
+		 * out from any partner's colour.
+		 */
+		outlineSelection() {
+
+			this.svg.querySelectorAll('.cb-map-selected').forEach((path) => path.classList.remove('cb-map-selected'));
+			this.layerSelection.textContent = '';
+
+			if (!this.selected || this.selected.type !== 'place') {
+				return;
 			}
 
-			this.applyHighlight();
+			const layer = this.selected.region ? this.layerRegions : this.layerCountries;
+			const ground = layer.querySelector(`[data-code="${this.selected.region || this.selected.country}"]`);
+
+			if (!ground) {
+				return;
+			}
+
+			ground.classList.add('cb-map-selected');
+
+			['cb-map-selection-edge', 'cb-map-selection-line'].forEach((className) => {
+				const path = document.createElementNS(SVG_NS, 'path');
+				path.setAttribute('d', ground.getAttribute('d'));
+				path.setAttribute('class', className);
+				this.layerSelection.appendChild(path);
+			});
 		}
 
 		/**
@@ -1089,9 +1141,22 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 
 		applyView() {
 			this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
+			this.applyHatchSize();
 			this.root.querySelector('.cb-map-zoom-out').disabled = (this.view.w >= this.home.w - 1);
 			this.root.querySelector('.cb-map-zoom-reset').disabled = (this.view.w >= this.home.w - 1);
 			this.root.querySelector('.cb-map-zoom-in').disabled = (this.view.w <= this.full.w / MAX_ZOOM + 1);
+		}
+
+		/** The stripes of shared ground keep their width on screen, however far the map is zoomed. */
+		applyHatchSize() {
+
+			const box = this.svg.getBoundingClientRect();
+			const hatch = this.svg.querySelector('#cb-map-hatch');
+
+			if (hatch && box.width > 0 && box.height > 0) {
+				const unitsPerPixel = Math.max(this.view.w / box.width, this.view.h / box.height);
+				hatch.setAttribute('patternTransform', `rotate(45) scale(${unitsPerPixel})`);
+			}
 		}
 
 		/**
@@ -1269,6 +1334,9 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 					if (this.layout()) {
 						this.view = this.clamp(this.view);
 						this.applyView();
+					}
+					else {
+						this.applyHatchSize();
 					}
 				}).observe(this.stage);
 			}
@@ -2262,9 +2330,9 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 			this.panel.appendChild(this.el('div', 'cb-map-section-title', this.texts.assigned));
 
 			if (all.length > 1) {
-				const warning = this.el('div', 'alert alert-warning py-2 px-3 small cb-map-overlap-warning');
+				const warning = this.el('div', 'alert alert-secondary py-2 px-3 small cb-map-overlap-warning');
 				warning.setAttribute('role', 'status');
-				warning.textContent = `⚠ ${this.texts.overlapHere}`;
+				warning.textContent = this.texts.overlapHere;
 				this.panel.appendChild(warning);
 			}
 
@@ -2387,7 +2455,7 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 						item.appendChild(link);
 
 						if (this.partnersAt(place.country, place.region).length > 1) {
-							item.appendChild(this.el('span', 'badge text-bg-warning ms-1', this.texts.overlapLegend));
+							item.appendChild(this.el('span', 'badge text-bg-secondary ms-1', this.texts.overlapLegend));
 						}
 
 						// A long territory is cut after the first few; the rest is one click away.
@@ -2519,7 +2587,7 @@ define(['cbj', 'kenedo', 'configbox/periodPicker', 'configbox/server'], function
 				const place = this.el('td', '', `${row.label} `);
 
 				if (row.partners.length > 1 || overlapping.has(`${row.country}|${row.region}`)) {
-					place.appendChild(this.el('span', 'badge text-bg-warning cb-map-table-overlap', this.texts.overlapBadge));
+					place.appendChild(this.el('span', 'badge text-bg-secondary cb-map-table-overlap', this.texts.overlapBadge));
 				}
 
 				line.appendChild(place);

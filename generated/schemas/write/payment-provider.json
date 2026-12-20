@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/payment-provider.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/payment-provider.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one payment-provider record. `required` applies to creation; an update may send any subset.",
@@ -59,10 +59,11 @@
             "x-configbox-property-type": "boolean"
         },
         "title": {
-            "description": "Name — Identifies the provider in the admin. Not shown to customers.",
+            "description": "Name — The name of the payment method as customers read it at checkout, one per language (`title_en_GB`, `title_de_DE`, …). A language without one shows the name of the store's main language; left empty there as well, the connector's own name is taken when the record is saved. Changing it changes the checkout from then on; an order keeps the payment method by its `provider_key`. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
             "type": "string",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-langtype": 142,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
         },
         "updated_at": {
             "description": "Last changed — When this record was last written. Maintained automatically - never send it.",
@@ -71,7 +72,13 @@
             "x-configbox-property-type": "datetime"
         }
     },
-    "patternProperties": [],
+    "patternProperties": {
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",
+            "x-configbox-derived-from": "title"
+        }
+    },
     "required": [
         "provider_key"
     ],
@@ -84,7 +91,7 @@
         "writtenBySiblingKeys": {
             "settings": "commerce2providersettings — harvests the setting keys the selected `provider_key` declares"
         },
-        "readSchema": "https://rovexo.com/configbox/schemas/read/payment-provider.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/payment-provider.json",
         "readOnly": [
             "id"
         ]

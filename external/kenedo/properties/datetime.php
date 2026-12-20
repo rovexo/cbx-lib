@@ -57,6 +57,14 @@ class KenedoPropertyDatetime extends KenedoProperty {
 	 * @return string
 	 */
 	function getOutputValueFromRecordData($record) {
+
+		// `listValue` (a callable) draws the list cell itself, as for a join or a dropdown.
+		$callback = $this->getPropertyDefinition('listValue');
+
+		if ($callback && is_callable($callback)) {
+			return call_user_func($callback, $record);
+		}
+
 		$value = (string) $record->{$this->propertyName};
 		if ($value === '' || strpos($value, '0000-00-00') === 0) {
 			return '';

@@ -60,6 +60,13 @@ function ConfigboxBuildRoute(&$query) {
 	require_once(dirname(__FILE__).'/external/kenedo/helpers/init.php');
 	initKenedo('com_configbox');
 
+	// A step's page linked by its controller alone (controller=commerce2exit&cart_id=12, as links did before the
+	// steps had addresses) is the same as its view's link
+	if (!isset($query['view']) && empty($query['task']) && !empty($query['controller']) && in_array(strtolower((string) $query['controller']), ConfigboxStepAddresses::VIEWS, true)) {
+		$query['view'] = strtolower((string) $query['controller']);
+		unset($query['controller']);
+	}
+
 	// Nothing goes without a view name
 	if (!isset($query['view'])) {
 		return array();
@@ -121,7 +128,7 @@ function ConfigboxParseRoute(&$segments) {
 	// Post-payment outcome URLs (payments docs §15): the outcome vocabulary is GLOBAL — recognised
 	// no matter which menu item the route anchored to, so the funnel paths stay stable. The word is
 	// presentation only; the result view derives the real outcome and canonical-redirects a liar.
-	if ($segmentCount >= 1 && in_array($segments[0], array('thank-you', 'payment-pending', 'payment-failed'), true)) {
+	if ($segmentCount >= 1 && in_array($segments[0], ConfigboxAddressWords::PAYMENT_OUTCOME_WORDS, true)) {
 		$vars['view'] = 'paymentresult';
 		$vars['outcome'] = $segments[0];
 		if (isset($segments[1])) {
@@ -134,14 +141,16 @@ function ConfigboxParseRoute(&$segments) {
 	// The sales partner pages without a menu item of their own: one word, the same wherever the route
 	// anchored (ConfigboxControllerCommerce2Partner::getUrlSegments() writes it). The word is the
 	// language's own or the English one - ConfigboxCommerce2Partner::PATH_WORDS is the one map.
-	// Only the words themselves count: getPathKey() hands an unknown word back unchanged, which would
-	// make the logical names (/request, /area) addresses of their own.
+	// All words an address can start with are in ConfigboxAddressWords, so that no list gets one of them.
 	$firstSegment = ($segmentCount >= 1) ? (string) reset($segments) : '';
-	$firstWord = '';
-	foreach (array('request', 'area', 'company-request', 'customer-area', ConfigboxInvitationHelper::PATH_KEY) as $pathKey) {
-		if (ConfigboxCommerce2Partner::isPathWord($firstSegment, $pathKey)) {
-			$firstWord = $pathKey;
-		}
+	$firstWord = ConfigboxAddressWords::getPathKey($firstSegment);
+
+	// The dealer locator without a menu item of its own (ConfigboxControllerPartnerlocator::getUrlSegments()).
+	// Whether it is switched on is the controller's to say - it answers 404 when it is not.
+	if ($segmentCount == 1 && $firstSegment === ConfigboxPartnerLocator::PATH_WORD) {
+		$vars['view'] = ConfigboxPartnerLocator::VIEW;
+		$segments = array();
+		return $vars;
 	}
 
 	if ($segmentCount == 1 && $firstWord === 'request') {
@@ -203,6 +212,15 @@ function ConfigboxParseRoute(&$segments) {
 		return $vars;
 	}
 
+	// The steps between the cart and the order: .../cart/checkout-or-quote, .../checkout/payment/12 and the rest
+	// (ConfigboxStepAddresses::getUrlSegments() writes them). Read only behind the cart's or the checkout's menu
+	// item, or behind the component without one - never where a product's or a list's word could stand.
+	$stepVars = ConfigboxStepAddresses::parseSegments($activeViewName, $segments);
+	if ($stepVars !== null) {
+		$segments = array();
+		return $stepVars;
+	}
+
 	// Now we check the active view name and the number of segments and deduce what view we use.
 	// And we figure out what segment stands for which query parameter.
 	// For the latter we make a segment matching array (keys are the segment numbers, values are the parameter names)
@@ -237,6 +255,11 @@ function ConfigboxParseRoute(&$segments) {
 				break;
 
 			case 'productlist':
+
+				// One word is a product's or another product list's (/products/workshop)
+				if ($segmentCount == 1 && ($listId = KenedoRouterHelper::getListIdForAddress($firstSegment))) {
+					return ConfigboxParseListAddress($listId, $segments);
+				}
 
 				if ($segmentCount == 1) {
 					$viewName = 'product';
@@ -337,10 +360,14 @@ function ConfigboxParseRoute(&$segments) {
 			case 1:
 
 				// A few controllers add their view name as segment value if there is no specific menu item for them
-				if (in_array($segments[0], array('productlist', 'cart', 'checkout', 'terms', 'refundpolicy', 'user', 'userorder'))) {
+				if (in_array($segments[0], ConfigboxAddressWords::PAGE_WORDS)) {
 					$viewName = $segments[0];
 					unset($segments[0]);
 					$segmentMatching = array();
+				}
+				// A product list's URL segment, where the site has no product list page in its menu
+				elseif ($listId = KenedoRouterHelper::getListIdForAddress($firstSegment)) {
+					return ConfigboxParseListAddress($listId, $segments);
 				}
 				// If it's not about those, then we must be dealing with a product (e.g. /component/configbox/car)
 				else {
@@ -478,4 +505,17 @@ function ConfigboxParseRoute(&$segments) {
 
 	return $vars;
 
+}
+
+/**
+ * The request of a product list that was named by its URL segment.
+ *
+ * @param int $listId
+ * @param string[] $segments
+ * @return array
+ */
+function ConfigboxParseListAddress($listId, &$segments) {
+	$segments = array();
+	KenedoRouterHelper::$listReachedBySegment = true;
+	return array('view' => 'productlist', 'list_id' => (int) $listId);
 }

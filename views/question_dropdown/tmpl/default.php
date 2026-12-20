@@ -1,6 +1,22 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewQuestion_Radiobuttons */
+/**
+ * A field that opens the list of answers, each row with its price - a listbox in the ARIA
+ * pattern's sense: the arrow keys move a highlight (aria-activedescendant), Enter or Space chooses,
+ * Escape closes without choosing. Each option keeps its radio input (out of the tab order and the
+ * accessibility tree), which carries the answer's rule state and is what a click checks. From ten
+ * answers on the list gets a search field, which keeps the focus while the arrows work the list.
+ * configbox/questions.js (questionDropdown) does all of it and writes the chosen answer into the field.
+ *
+ * @var $this ConfigboxViewQuestion_Dropdown
+ */
+$questionId = intval($this->question->id);
+$selected = null;
+foreach ($this->answers as $answerPresentation) {
+	if ($answerPresentation->isSelected) {
+		$selected = $answerPresentation;
+	}
+}
 ?>
 <div id="<?php echo hsc($this->questionCssId);?>" class="<?php echo hsc($this->questionCssClasses);?>" <?php echo $this->questionDataAttributes;?>>
 
@@ -8,107 +24,66 @@ defined('CB_VALID_ENTRY') or die();
 
 	<?php echo $this->getViewOutput('question_heading');?>
 
-	<div class="answers">
+	<?php echo $this->getViewOutput('question_decoration');?>
 
-		<?php echo $this->getViewOutput('question_decoration');?>
+	<div class="configbox-dropdown-field">
 
-		<div class="help-block validation-message-target">
-			<?php echo ($this->hasValidationMessage) ? hsc($this->validationMessage) : '';?>
-		</div>
+	<button type="button"
+		class="configbox-dropdown-trigger"
+		aria-haspopup="listbox"
+		aria-expanded="false"
+		aria-controls="configbox-dropdown-<?php echo $questionId;?>"
+		aria-describedby="question-error-<?php echo $questionId;?>"
+		<?php echo $this->getGroupLabelAttributes('configbox-dropdown-value-'.$questionId);?>
+		<?php echo ($this->disableControl) ? 'disabled' : '';?>>
+		<span class="configbox-dropdown-value" id="configbox-dropdown-value-<?php echo $questionId;?>" data-placeholder="<?php echo hsc(KText::_('Please choose'));?>"><?php echo hsc($selected ? $selected->answer->title : KText::_('Please choose'));?></span>
+		<span class="cb-tile-aside configbox-dropdown-price"></span>
+		<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+	</button>
 
-		<div class="form-group">
+	<div class="configbox-dropdown" id="configbox-dropdown-<?php echo $questionId;?>" role="listbox" tabindex="-1" <?php echo $this->getGroupLabelAttributes();?> hidden>
 
-			<div class="configbox-dropdown-trigger">
-				<span class="configbox-dropdown-trigger-default"><?php echo KText::_('Please choose');?></span>
+		<?php if (count($this->answers) >= 10) { ?>
+			<div class="configbox-dropdown-search">
+				<?php echo ConfigboxStorefrontIconHelper::get('search');?>
+				<input type="search" aria-label="<?php echo hsc(KText::_('DROPDOWN_SEARCH_LABEL', 'Search the answers'));?>" placeholder="<?php echo hsc(KText::_('DROPDOWN_SEARCH_PLACEHOLDER', 'Search'));?>" autocomplete="off" />
+			</div>
+			<p class="cb-hint configbox-dropdown-empty" hidden><?php echo hsc(KText::_('DROPDOWN_SEARCH_NO_MATCH', 'No answer matches your search.'));?></p>
+		<?php } ?>
+
+		<?php foreach ($this->answers as $answerPresentation) {
+			$this->currentAnswer = $answerPresentation;
+			$answer = $answerPresentation->answer; ?>
+
+			<div id="<?php echo hsc($answerPresentation->cssId);?>" class="<?php echo hsc($answerPresentation->getCssClasses());?>" role="option" aria-selected="<?php echo ($answerPresentation->isSelected) ? 'true' : 'false';?>"<?php echo ($answerPresentation->disableControl) ? ' aria-disabled="true"' : '';?>>
+
+				<label class="cb-tile" for="answer-input-<?php echo intval($answer->id);?>">
+
+					<input class="cb-tile-input" tabindex="-1" aria-hidden="true"
+						name="question-<?php echo $questionId;?>"
+						id="answer-input-<?php echo intval($answer->id);?>"
+						value="<?php echo intval($answer->id);?>"
+						type="radio"
+						<?php echo ($answerPresentation->isSelected) ? 'checked' : '';?>
+						<?php echo ($answerPresentation->disableControl) ? 'disabled' : '';?>
+					/>
+
+					<span class="cb-tile-text">
+						<span class="answer-title"><?php echo hsc($answer->title);?></span>
+						<?php echo $this->getViewOutput('answer_pricing');?>
+					</span>
+
+				</label>
+
+				<?php echo $this->getViewOutput('answer_extras');?>
+
 			</div>
 
-			<div class="configbox-dropdown">
-
-				<?php foreach ($this->answers as $answerPresentation) {
-				$answer = $answerPresentation->answer; ?>
-
-					<div id="<?php echo hsc($answerPresentation->cssId);?>" class="radio <?php echo hsc($answerPresentation->getCssClasses());?>">
-
-						<label>
-
-							<input
-								name="question-<?php echo intval($this->question->id);?>"
-								id="answer-input-<?php echo intval($answer->id);?>"
-								value="<?php echo intval($answer->id);?>"
-								type="radio"
-								<?php echo ($answerPresentation->isSelected) ? 'checked="checked"' : '';?>
-								<?php echo ($answerPresentation->disableControl) ? 'disabled="disabled"' : '';?>
-							/>
-
-							<span class="answer-title"><?php echo hsc($answer->title);?></span>
-
-						</label>
-
-						<?php if ($this->canQuickEdit) echo ConfigboxQuickeditHelper::getAnswerEditButtons($answer);?>
-
-						<?php if ($this->showPricing) { ?>
-							<span class="answer-price-display">
-								<span class="answer-price-wrapper" <?php echo ($answerPresentation->price == 0) ? 'style="display:none"':'';?>>
-									<?php if ($answerPresentation->wasPrice != 0) { ?>
-										<span class="answer-was-price answer-was-price-<?php echo intval($answer->id);?>"> <?php echo cbprice($answerPresentation->wasPrice);?></span>
-									<?php } ?>
-									<span class="answer-price answer-price-<?php echo intval($answer->id);?>"> <?php echo cbprice($answerPresentation->price);?></span>
-									<span class="answer-price-label answer-price-label-<?php echo intval($answer->id);?>"><?php echo hsc($this->priceLabel);?></span>
-								</span>
-
-								<span class="answer-price-recurring-wrapper" <?php echo ($answerPresentation->priceRecurring == 0) ? 'style="display:none"':'';?>>
-									<?php if ($answerPresentation->wasPriceRecurring != 0) { ?>
-										<span class="answer-was-price-recurring answer-was-price-recurring-<?php echo intval($answer->id);?>"> <?php echo cbprice($answerPresentation->wasPriceRecurring);?></span>
-									<?php } ?>
-									<span class="answer-price-recurring answer-price-recurring-<?php echo intval($answer->id);?>"><?php echo cbprice($answerPresentation->priceRecurring);?></span>
-									<span class="answer-price-recurring-label answer-price-recurring-label-<?php echo intval($answer->id);?>"><?php echo hsc($this->priceLabelRecurring);?></span>
-								</span>
-							</span>
-						<?php } ?>
-
-						<?php if ($answerPresentation->description) { ?>
-
-							<?php if ($answer->desc_display_method == 'tooltip') { ?>
-								<a class="fa fa-info-circle cb-popover"
-								   aria-label="<?php echo KText::_('Details');?>"
-								   role="button"
-								   tabindex="0"
-								   data-toggle="popover"
-								   data-trigger="hover"
-								   data-placement="top"
-								   data-html="true"
-								   data-content="<?php echo hsc($answerPresentation->description);?>"></a>
-							<?php } ?>
-
-							<?php if ($answer->desc_display_method == 'modal') { ?>
-
-								<a class="fa fa-info-circle"
-								   aria-label="<?php echo KText::_('Details');?>"
-								   role="button"
-								   data-bs-toggle="modal"
-								   data-bs-target="#answer-description-<?php echo intval($answer->id);?>"></a>
-
-								<div id="answer-description-<?php echo intval($answer->id);?>" class="modal answer-description-modal" tabindex="-1" aria-hidden="true">
-									<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-										<div class="modal-content">
-											<button type="button" class="close" data-bs-dismiss="modal" aria-label="<?php echo KText::_('Close');?>"><span aria-hidden="true">&times;</span></button>
-											<div class="modal-body"><?php echo $answerPresentation->description;?></div>
-										</div>
-									</div>
-								</div>
-
-							<?php } ?>
-
-						<?php } ?>
-
-						<?php if ($answerPresentation->showAvailabilityInfo) { ?>
-							<span class="xref-available"><?php echo hsc($answerPresentation->availabilityText);?></span>
-						<?php } ?>
-
-					</div>
-
-				<?php } ?>
-			</div>
-		</div>
+		<?php } ?>
 	</div>
+
+	</div>
+
+	<?php echo $this->getViewOutput('validation_feedback');?>
+
 </div>

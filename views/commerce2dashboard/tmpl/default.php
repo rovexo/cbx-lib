@@ -10,8 +10,8 @@ $formatMoney = function ($value) use ($panel) {
 };
 
 $tileGroups = array(
-	'quotes' => array('title' => KText::_('DASHBOARD_C2_QUOTES_TITLE', 'Quotes'), 'tiles' => $panel->quoteTiles, 'more' => ConfigboxCommerce2Dashboard::getListLink('quotes', 'ConfigboxModelQuote', array()), 'moreLabel' => KText::_('DASHBOARD_C2_ALL_QUOTES', 'All quotes')),
-	'orders' => array('title' => KText::_('DASHBOARD_C2_ORDERS_TITLE', 'Orders'), 'tiles' => $panel->orderTiles, 'more' => ConfigboxCommerce2Dashboard::getListLink('salesorders', 'ConfigboxModelSalesOrder', array()), 'moreLabel' => KText::_('DASHBOARD_C2_ALL_ORDERS', 'All orders')),
+	'quotes' => array('title' => KText::_('DASHBOARD_C2_QUOTES_TITLE', 'Quotes'), 'tiles' => $panel->quoteTiles, 'more' => ConfigboxCommerce2Dashboard::getQuotesLink(array()), 'moreLabel' => KText::_('DASHBOARD_C2_ALL_QUOTES', 'All quotes')),
+	'orders' => array('title' => KText::_('DASHBOARD_C2_ORDERS_TITLE', 'Orders'), 'tiles' => $panel->orderTiles, 'more' => ConfigboxCommerce2Dashboard::getOrdersLink(array()), 'moreLabel' => KText::_('DASHBOARD_C2_ALL_ORDERS', 'All orders')),
 );
 ?>
 <!-- Commerce: quotes and orders by status, their trend, the latest of them (ConfigboxCommerce2Dashboard) -->

@@ -73,3 +73,91 @@
 	margin:4px 0 0;
 	padding-left:1.2em;
 }
+
+/* --- Order e-mails (property type ordermails) -------------------------------------------------- */
+
+.cb-content .property-type-ordermails .cb-order-mail {
+	max-width:calc(44 * var(--cbx-rem, 1rem));
+	padding:10px 0;
+	border-bottom:1px solid var(--cb-border);
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-switch {
+	margin:0;
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-switch .form-check-label {
+	color:var(--cb-text-strong);
+	font-weight:bold;
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-texts {
+	margin:6px 0 0 calc(2.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-texts-toggle {
+	display:inline-flex;
+	align-items:center;
+	gap:6px;
+	color:var(--cb-link, var(--bs-link-color));
+	cursor:pointer;
+	list-style:none;
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-texts-toggle::-webkit-details-marker {
+	display:none;
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-texts-toggle:hover,
+.cb-content .property-type-ordermails .cb-order-mail-texts-toggle:focus-visible {
+	text-decoration:underline;
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-texts-chevron {
+	width:8px;
+	height:8px;
+	border-right:2px solid currentColor;
+	border-bottom:2px solid currentColor;
+	transform:rotate(-45deg);
+	transition:transform .15s ease;
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-texts[open] .cb-order-mail-texts-chevron {
+	transform:rotate(45deg);
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-text {
+	margin-top:10px;
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-text-label {
+	display:block;
+	float:none;
+	width:auto;
+	margin:0 0 4px;
+	padding:0;
+	color:var(--cb-text-strong);
+	font-weight:bold;
+}
+
+.cb-content .property-type-ordermails .cb-order-mail-text .form-control {
+	margin-bottom:8px;
+}
+
+.cb-content .property-type-ordermails .cb-order-mails-help {
+	max-width:calc(44 * var(--cbx-rem, 1rem));
+	margin-top:12px;
+	color:var(--cb-text-muted);
+}
+
+.cb-content .property-type-ordermails .cb-order-mails-placeholders {
+	margin:4px 0 0;
+	padding-left:1.2em;
+}
+
+/* "Show the built-in text": a link-style action, lined up with the fields above it */
+.cb-content .property-type-ordermails .cb-order-mail-use-default {
+	padding-left: 0;
+	padding-right: 0;
+	margin-top: calc(0.25 * var(--cbx-rem, 1rem));
+}

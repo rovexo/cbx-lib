@@ -19,6 +19,7 @@ define(['cbj'], function(cbj) {
 		initOnce: function() {
 
 			module.startPendingPoll();
+			module.initCopyButtons();
 
 			const slot = cbj('.cbx-onsite-payment').first();
 			const moduleId = slot.data('client-module');
@@ -29,20 +30,46 @@ define(['cbj'], function(cbj) {
 
 			// The provider's module loads only on pages that need it — a redirect or instructions
 			// payment never pays the weight.
+			const texts = slot.data('texts') || {};
+			const onFailed = function(message) {
+				// Loading ends here too: what is left of it would say that the form is still coming
+				slot.children('.cb-hint').remove();
+				const box = cbj('.cbx-onsite-message-error').first();
+				box.find('p').text(String(message || texts.notStarted));
+				box.removeAttr('hidden').trigger('focus');
+			};
+
 			window.cbrequire([moduleId], function(clientModule) {
 				clientModule.mount(slot.get(0), slot.data('client-config') || {}, {
 					returnUrl: slot.data('return-url'),
+					// The order's billing address, for a provider's fields to start with ({} where there is none)
+					billingDetails: slot.data('billing-details') || {},
+					// The shop's words for the form, in the customer's language
+					texts: texts,
 					// Presentation-only by contract: money state resolves server-side at returnUrl.
 					onSettled: function() {
 						window.location = slot.data('return-url');
 					},
-					onFailed: function(message) {
-						const box = cbj('.cbx-onsite-messages').first();
-						box.empty().append(cbj('<div>', { 'class': 'cbx-onsite-message-error', 'text': String(message || '') }));
-					}
+					onFailed: onFailed
 				});
-			});
+			}, () => onFailed());
 
+		},
+
+		/** "Copy" beside the transfer details: the button says "Copied" for a moment. */
+		initCopyButtons: function() {
+			if (!navigator.clipboard) {
+				cbj('.cb-copy-btn').remove(); // a site without https: the browser keeps its clipboard shut
+				return;
+			}
+			cbj(document).on('click', '.cb-copy-btn', async function() {
+				const button = cbj(this);
+				await navigator.clipboard.writeText(this.dataset.copy);
+				button.addClass('is-copied').find('.cb-copy-done').removeAttr('aria-hidden').attr('role', 'status');
+				setTimeout(function() {
+					button.removeClass('is-copied').find('.cb-copy-done').attr('aria-hidden', 'true').removeAttr('role');
+				}, 2000);
+			});
 		},
 
 		/**
@@ -68,6 +95,8 @@ define(['cbj'], function(cbj) {
 				polls += 1;
 				if (polls > 45) {
 					clearInterval(timer);
+					// It no longer asks, so it no longer turns or says that it does
+					result.find('.cb-payment-state').addClass('is-late').find('.payment-result-polling').remove();
 					return;
 				}
 

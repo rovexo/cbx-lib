@@ -76,7 +76,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 
 		// The page's script sent a form, and the session ended meanwhile: it is told so, in words.
 		if (ConfigboxXhrFormHelper::isXhr() && KenedoPlatform::p()->isLoggedIn() == false) {
-			$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer(KText::_('COMMERCE2_PARTNER_SIGN_IN_FIRST', 'Please sign in to apply or to get to your customers.')));
+			$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer(KText::_('COMMERCE2_PARTNER_SIGN_IN_FIRST', 'Sign in to apply or to get to your customers.')));
 			return;
 		}
 
@@ -191,7 +191,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			}
 
 			// What changes the quote is sent with a form; visiting the address shows the quote.
-			if (in_array($act, array('accept', 'prices', 'approval', 'details', 'amend', 'copy', 'deal'), true) && $this->isPost() == false) {
+			if (in_array($act, array('accept', 'prices', 'approval', 'details', 'amend', 'copy', 'deal', 'customer'), true) && $this->isPost() == false) {
 				$act = '';
 			}
 
@@ -256,7 +256,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 
 		$login = ConfigboxCommerce2Partner::getLoginUrl($link);
 
-		KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_PARTNER_SIGN_IN_FIRST', 'Please sign in to apply or to get to your customers.'), 'notice');
+		KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_PARTNER_SIGN_IN_FIRST', 'Sign in to apply or to get to your customers.'), 'notice');
 		$this->setRedirect($login);
 		$this->redirect();
 
@@ -416,7 +416,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			return false;
 		}
 
-		return (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		return (int) ConfigboxCommerce2Party::getCurrentPartyId();
 	}
 
 	/**
@@ -611,20 +611,22 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 	// ================================================================================================
 
 	/**
-	 * The person and the cart position a configurator request is about - or null, after answering
-	 * with a refusal. For somebody of an approved sales partner only, and only for a position of
-	 * their own cart.
+	 * The person and the cart position a configurator request is about - or null, after answering with a refusal.
+	 * For everybody signed in whose customer group may ask for quotes, and only for a position of their own cart.
 	 *
 	 * @return int[]|null partyId, positionId, cartId
 	 */
 	protected function getQuoteDialogContext() {
 
-		if (ConfigboxCommerce2Partner::isCurrentUserInArea() == false) {
-			// Signed in, but not for a sales partner (a visitor who signed in from the button's modal may be anybody).
-			$feedback = KenedoPlatform::p()->isLoggedIn()
-				? KText::_('COMMERCE2_PARTNER_QUOTE_ONLY_PARTNERS', 'Only the people of a sales partner can put a configuration in a quote. Please put it in the cart instead.')
-				: KText::_('COMMERCE2_STORE_NOT_LOGGED_IN');
-			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setFeedback($feedback)->toJson();
+		if (ConfigboxCommerce2Settings::isEnabled() == false || KenedoPlatform::p()->isLoggedIn() == false) {
+			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setFeedback(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'))
+				->setCustomData('needsLogin', ConfigboxCommerce2Settings::isEnabled())->toJson();
+			return null;
+		}
+
+		// The customer group's "Enable Quotation Request" (and the store's own reasons) hold here too, as at the cart exit.
+		if (ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker() !== '') {
+			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setFeedback(ConfigboxBuyingOptions::getNoQuoteSentence())->toJson();
 			return null;
 		}
 
@@ -638,15 +640,15 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 		}
 
 		return array(
-			'partyId'    => (int) ConfigboxCommerce2Party::getCurrentPartyId(),
+			'partyId'    => (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty(),
 			'positionId' => (int) $positionId,
 			'cartId'     => (int) $position->cart_id,
 		);
 	}
 
 	/**
-	 * The dialog "Add to a quote" of the configurator page: the open quotes of the person's company
-	 * and what a new quote needs. Answers JSON with the dialog's HTML.
+	 * The dialog "Add to a quote" of the configurator page: the open quotes of the person, or of their sales
+	 * partner company, and what a new quote needs. Answers JSON with the dialog's HTML.
 	 */
 	function getQuoteDialog() {
 
@@ -657,15 +659,34 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 		}
 
 		$view = $this->getDefaultView();
-		$view->prepareQuoteDialog($context['partyId']);
+		$view->prepareQuoteDialog($context['partyId'], Commerce2QuoteService::resolveLinePricingMode($context['partyId'], $context['cartId'], $context['positionId']));
 
 		echo ConfigboxJsonResponse::makeOne()->setSuccess(true)->setCustomData('html', $view->getViewOutput('quotedialog'))->toJson();
 	}
 
 	/**
-	 * Puts the finished configuration into a quote: one of the company's open quotes (quote_id), or a
-	 * new one made on the spot (quote_id empty) for a customer the company keeps (customer_id), a
-	 * customer named right here (customer_name) or - where the store allows it - nobody named.
+	 * The search behind every select for one of the customers somebody keeps (ConfigboxCustomerSelectHelper):
+	 * a sales partner's people and staff, each among their own customers only. Answers JSON with the matches
+	 * for `term`.
+	 */
+	function findCustomers() {
+
+		$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
+
+		if (ConfigboxCommerce2Party::isAgent($partyId) == false) {
+			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setFeedback(KText::_('COMMERCE2_PARTNER_SIGN_IN_FIRST', 'Sign in to apply or to get to your customers.'))->toJson();
+			return;
+		}
+
+		echo ConfigboxJsonResponse::makeOne()->setSuccess(true)->setCustomData('data', ConfigboxCustomerSelectHelper::search($partyId, KRequest::getString('term', '')))->toJson();
+	}
+
+	/**
+	 * Puts the finished configuration into a quote: one of the open quotes (quote_id; one that is not among
+	 * them is refused, whoever's it is), or a new one made on the spot (quote_id empty). Somebody of a sales
+	 * partner makes it for a customer the company keeps (customer_id), a customer named right here
+	 * (customer_name) or - where the store allows it - nobody named; everybody else for themselves, with a
+	 * reference (customer_reference) and a note (buyer_note) if they like - a customer sent along is ignored.
 	 *
 	 * The configuration becomes a line the way every line does (Commerce2FreezeService), and leaves
 	 * the cart: it is in the quote now. Answers JSON with the quote's address in the partner area.
@@ -704,7 +725,12 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			// Who a new quote is for - decided before anything is written.
 			$customerPartyId = 0;
 
-			if ($quoteId === 0) {
+			$partner = ConfigboxCommerce2Partner::getApprovedPartnerForParty($partyId);
+
+			if ($quoteId === 0 && !$partner) {
+				$customerPartyId = $partyId;
+			}
+			elseif ($quoteId === 0) {
 
 				$customerChoice = KRequest::getString('customer_id', '');
 				$customerName = trim(KRequest::getString('customer_name', ''));
@@ -720,7 +746,6 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 				}
 				else {
 					// Nobody named: the quote service refuses it where the customer has to be named.
-					$partner = ConfigboxCommerce2Partner::getApprovedPartnerForParty($partyId);
 					if (ConfigboxCommerce2Partner::getCustomerDisclosure($partner) === 'required') {
 						throw new KenedoValidationException(KText::_('COMMERCE2_PARTNER_QUOTE_CUSTOMER_MISSING', 'Choose who the quote is for.'));
 					}
@@ -735,10 +760,12 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			try {
 				if ($quoteId === 0) {
 					$quoteId = Commerce2QuoteService::createFromCart(array(
-						'cartId'          => $context['cartId'],
-						'authorPartyId'   => $partyId,
-						'customerPartyId' => $customerPartyId,
-						'positionIds'     => array($positionId),
+						'cartId'            => $context['cartId'],
+						'authorPartyId'     => $partyId,
+						'customerPartyId'   => $customerPartyId,
+						'positionIds'       => array($positionId),
+						'customerReference' => KRequest::getString('customer_reference', ''),
+						'buyerNote'         => KRequest::getString('buyer_note', ''),
 					));
 					$message = KText::_('COMMERCE2_PARTNER_QUOTE_STARTED', 'The new quote %s starts with your configuration.');
 				}
@@ -967,6 +994,9 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 					KRequest::getInt('address_city_id')
 				));
 			}
+
+			// The fields the store added to the address
+			$address['store_fields'] = ConfigboxAddressStoreFields::getFromRequest(ConfigboxAddressStoreFields::FORM_PARTNER_AREA, 'address_');
 		}
 
 		// Everything the customer fields ask for, and what an address needs, named at once.
@@ -982,7 +1012,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 		}
 		$issues = ConfigboxStorefrontCommerceHelper::getAccountFieldIssues($checked, array_diff_key($modes, array_flip(array('city', 'country_code'))), KRequest::getInt('address_country_id'), KRequest::getInt('address_state_id'));
 		if ($address !== null) {
-			$issues = array_merge(ConfigboxStorefrontCommerceHelper::getAddressIssues($address), array_filter($issues, function($issue) { return $issue['field'] !== 'line1'; }));
+			$issues = array_merge(ConfigboxStorefrontCommerceHelper::getAddressIssues($address), array_filter($issues, function($issue) { return $issue['field'] !== 'line1'; }), ConfigboxAddressStoreFields::getIssues(ConfigboxAddressStoreFields::FORM_PARTNER_AREA, $address['store_fields']));
 		}
 		if (trim($customer['display_name']) === '') {
 			$message = KText::_('COMMERCE2_PARTNER_CUSTOMER_NAME_NEEDED', 'A customer needs a name.');
@@ -991,7 +1021,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 
 		if ($issues) {
 			$e = new KenedoValidationException(KText::_('COMMERCE2_PARTNER_CUSTOMER_INCOMPLETE', 'Some details of the customer are missing.'), array_values($issues));
-			$this->refuse($e->getMessage(), 'customers', ConfigboxXhrFormHelper::getIssues($e, self::CUSTOMER_FIELD_MAP));
+			$this->refuse($e->getMessage(), 'customers', ConfigboxXhrFormHelper::getIssues($e, self::CUSTOMER_FIELD_MAP + ConfigboxAddressStoreFields::getFieldMap(ConfigboxAddressStoreFields::FORM_PARTNER_AREA, 'address_')));
 			return;
 		}
 
@@ -1013,7 +1043,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			$db->rollbackTransaction();
 			// The services' rules (saveCustomerForAgent, saveAddressForParty - cbx_shop_save_customer's
 			// too), each marked under the form's field.
-			$this->refuse(implode(' ', array_unique(array_merge(array($e->getMessage()), $e->getMessages()))), 'customers', ConfigboxXhrFormHelper::getIssues($e, self::CUSTOMER_FIELD_MAP));
+			$this->refuse(implode(' ', array_unique(array_merge(array($e->getMessage()), $e->getMessages()))), 'customers', ConfigboxXhrFormHelper::getIssues($e, self::CUSTOMER_FIELD_MAP + ConfigboxAddressStoreFields::getFieldMap(ConfigboxAddressStoreFields::FORM_PARTNER_AREA, 'address_')));
 			return;
 		}
 		catch (Exception $e) {
@@ -1190,6 +1220,9 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 
 		if ((string) $password === '') {
 			$issues['account_password'] = KText::_('COMMERCE2_PARTNER_ISSUE_PASSWORD', 'Please choose a password.');
+		}
+		elseif (ConfigboxPasswordRules::getProblem($password, $account['account_email']) !== '') {
+			$issues['account_password'] = ConfigboxPasswordRules::getProblem($password, $account['account_email']);
 		}
 		elseif ((string) $password !== (string) $password2) {
 			$issues['account_password2'] = KText::_('COMMERCE2_PARTNER_ISSUE_PASSWORD_REPEAT', 'The two passwords are not the same.');

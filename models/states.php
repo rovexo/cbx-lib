@@ -84,14 +84,15 @@ class ConfigboxModelStates extends KenedoModel {
 		$propDefs['fips_number'] = array(
 			'name'=>'fips_number', 'dataType' => 'varchar(5)',
 			'label'=>KText::_('FIPS Number'),
+			'tooltip'=>KText::_('TOOLTIP_FIPS_NUMBER', 'The state\'s two-digit FIPS code. Only for states of the USA and provinces of Canada - with it, the shop can preselect a visitor\'s state from their location. Leave it empty for all other countries.'),
 			'type'=>'string',
-			'required'=>1,
+			'required'=>0,
 			'positionList'=>35,
 			'canSortBy'=>true,
 			'listCellWidth'=>'50px',
 			'positionForm'=>500,
 			'apiTitle'=>'FIPS code',
-			'apiDescription'=>'US federal code for the state, where one applies.',
+			'apiDescription'=>'Two-digit FIPS code of a US state or Canadian province: a visitor\'s state is preselected with it when visitor geolocation is on. Empty for all other countries.',
 		);
 
 		$propDefs['country_id'] = array(
@@ -202,6 +203,8 @@ class ConfigboxModelStates extends KenedoModel {
 			'name'=>'tax_start',
 			'type'=>'groupstart',
 			'title'=>KText::_('Tax Override'),
+			'notes'=>KText::_('TAX_RULE_MOST_SPECIFIC_NOTE', 'The most specific place wins: a city rate replaces the county, state and country rate for addresses in that city; it is not added. For US sales tax, enter the combined rate (state + county + city) on the most specific place.'),
+			'showNotes'=>true,
 			'toggle'=>true,
 			'defaultState'=>'opened',
 			'positionForm'=>1400,
@@ -211,6 +214,10 @@ class ConfigboxModelStates extends KenedoModel {
 			'name'=>'tax_class_rates',
 			'type'=>'taxclassrates',
 			'taxclasstype'=>'state',
+			'label'=>KText::_('TAX_RATES_PER_CLASS_LABEL', 'Tax rate per tax class'),
+			'tooltip'=>KText::_('TAX_RATE_TOOLTIP_STATE', 'Used for addresses in this state instead of the country rate and the tax class\'s default rate, unless their county or city has a rate of its own. Enter the full rate that applies here.'),
+			'apiTitle'=>'Tax rates',
+			'apiDescription'=>'This state\'s own rate per tax class, in percent - 0 means no tax is charged there, an empty value that the place has no rate of its own (sent as `tax_rate_tcr_<taxClassId>`, with a tax code as `tax_code_tcr_<taxClassId>`). It replaces the country\'s and the class\'s default rate for addresses in this state unless their county or city has a rate of its own: the most specific place wins, rates are never added.',
 			'positionForm'=>1500,
 		);
 

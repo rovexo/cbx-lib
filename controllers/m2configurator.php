@@ -66,20 +66,20 @@ class ConfigboxControllerM2configurator extends KenedoController {
 
 		$positionId = KRequest::getInt('cartPositionId');
 
-		// The total m2.js puts into Magento's price box: none for a customer who may not see prices
-		// (ConfigboxConfiguratorApiHelper::canSeePricing()); the note stands there instead where the
+		$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
+		$positionModel->setId($positionId, false);
+		$position = $positionModel->getPosition($positionId);
+
+		// The total m2.js puts into Magento's price box: none for a customer who may not see the product's
+		// prices (ConfigboxConfiguratorApiHelper::mayShowPrices()); the note stands there instead where the
 		// prices come with a quote.
-		if (ConfigboxConfiguratorApiHelper::canSeePricing() == false) {
+		if (ConfigboxConfiguratorApiHelper::mayShowPrices($position ? $position->prod_id : 0) == false) {
 			$note = ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote() ? KText::_('PRICES_ON_REQUEST_NOTE') : '';
 			echo json_encode(array('pricesHidden' => true, 'note' => $note));
 			return;
 		}
 
-		$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
-		$positionModel->setId($positionId, false);
-		$response = $positionModel->getPricing();
-
-		echo json_encode($response);
+		echo json_encode(ConfigboxConfiguratorApiHelper::pricingForBrowser($positionModel->getPricing(), $position->prod_id));
 
 	}
 
@@ -165,11 +165,7 @@ class ConfigboxControllerM2configurator extends KenedoController {
 		// Get the product
 		$product = $productModel->getProduct($productId);
 
-		if ($product->visualization_type == 'shapediver') {
-			$shapeDiverView = KenedoView::getView('ConfigboxViewSdvisualization');
-			$shapeDiverView->setProductId($productId)->setPositionId($positionId);
-			echo $shapeDiverView->getHtml();
-		} elseif ($product->visualization_type == 'composite' && ConfigboxProductImageHelper::hasProductImage($positionId)) {
+		if ($product->visualization_type == 'composite' && ConfigboxProductImageHelper::hasProductImage($positionId)) {
 			$visualizationView = KenedoView::getView('ConfigboxViewBlockvisualization');
 			$visualizationView->setPositionId($positionId);
 			echo $visualizationView->getHtml();

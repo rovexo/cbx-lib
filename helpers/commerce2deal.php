@@ -52,8 +52,8 @@ class Commerce2DealService {
 	}
 
 	/**
-	 * The store's stages in their order, the title in the reader's language (en-GB, then the key, where
-	 * a title is missing).
+	 * The store's stages in their order, the title in the reader's language (see pickTitle(); the key, where
+	 * there is no title at all).
 	 *
 	 * @param bool $activeOnly Only the active ones (a deal may still sit in one that was switched off)
 	 * @return object[] id, stage_key, title, ordering, probability, published
@@ -69,20 +69,17 @@ class Commerce2DealService {
 			}
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT s.*, t.`text` AS `title_own`, e.`text` AS `title_en`
-				FROM `#__cbx_deal_stage` AS s
-				LEFT JOIN `#__configbox_strings` AS t ON t.`type` = :type AND t.`key` = s.`id` AND t.`language_tag` = :tag
-				LEFT JOIN `#__configbox_strings` AS e ON e.`type` = :type AND e.`key` = s.`id` AND e.`language_tag` = 'en-GB'
-				ORDER BY s.`ordering`, s.`id`", array('type' => self::STAGE_LANG_TYPE, 'tag' => KText::getLanguageTag()));
+			$db->setQuery("SELECT * FROM `#__cbx_deal_stage` ORDER BY `ordering`, `id`");
 			$rows = (array) $db->loadObjectList();
+			$titles = self::getStoredTitles();
 
 			foreach ($rows as $row) {
 				$row->id = (int) $row->id;
 				$row->ordering = (int) $row->ordering;
 				$row->probability = (int) $row->probability;
 				$row->published = (int) $row->published;
-				$row->title = trim((string) $row->title_own) !== '' ? (string) $row->title_own : (trim((string) $row->title_en) !== '' ? (string) $row->title_en : ucfirst(str_replace('_', ' ', (string) $row->stage_key)));
-				unset($row->title_own, $row->title_en);
+				$title = self::pickTitle(isset($titles[$row->id]) ? $titles[$row->id] : array(), KText::getLanguageTag());
+				$row->title = ($title !== '') ? $title : ucfirst(str_replace('_', ' ', (string) $row->stage_key));
 				self::$stages[$row->id] = $row;
 			}
 		}
@@ -92,6 +89,98 @@ class Commerce2DealService {
 		}
 
 		return array_values(array_filter(self::$stages, function($stage) { return $stage->published === 1; }));
+	}
+
+	/** @return string[][] stage id => language tag => title, as stored (empty ones left out) */
+	protected static function getStoredTitles() {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `key`, `language_tag`, `text` FROM `#__configbox_strings` WHERE `type` = :type AND TRIM(`text`) <> '' ORDER BY `language_tag`",
+			array('type' => self::STAGE_LANG_TYPE));
+
+		$titles = array();
+		foreach ((array) $db->loadObjectList() as $row) {
+			$titles[(int) $row->key][(string) $row->language_tag] = (string) $row->text;
+		}
+
+		return $titles;
+	}
+
+	/**
+	 * A stage's title for a language. The default stages come with titles for the languages ConfigBox has a
+	 * language pack for; a store can run in others (en-US is what Magento starts with, de-AT, ...). In order:
+	 * the title in that language, in the same language of another region (de-DE for de-AT), in the store's
+	 * default language, in en-GB.
+	 *
+	 * @param string[] $titles language tag => title, empty ones left out
+	 * @param string   $languageTag
+	 * @return string '' when there is none of these
+	 */
+	public static function pickTitle(array $titles, $languageTag) {
+
+		if (isset($titles[$languageTag])) {
+			return $titles[$languageTag];
+		}
+
+		$language = strtolower((string) strtok((string) $languageTag, '-'));
+		// The language's home region first (fr-FR before fr-CA), then whichever is there
+		$candidates = array($language.'-'.strtoupper($language));
+		foreach (array_keys($titles) as $tag) {
+			if (strtolower((string) strtok((string) $tag, '-')) === $language) {
+				$candidates[] = $tag;
+			}
+		}
+		$candidates[] = KenedoLanguageHelper::getMainLanguageTag();
+		$candidates[] = 'en-GB';
+
+		foreach ($candidates as $tag) {
+			if (isset($titles[$tag])) {
+				return $titles[$tag];
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * @param int    $stageId
+	 * @param string $languageTag '' for the reader's language
+	 * @return string The stage's title, see pickTitle()
+	 */
+	public static function getTitle($stageId, $languageTag = '') {
+		$titles = self::getStoredTitles();
+		return self::pickTitle(isset($titles[(int) $stageId]) ? $titles[(int) $stageId] : array(), ($languageTag !== '') ? $languageTag : KText::getLanguageTag());
+	}
+
+	/**
+	 * Stores a title (pickTitle()) for every active language a stage has none in. Never touches one that is there.
+	 *
+	 * @return int How many were added
+	 */
+	public static function addMissingTitles() {
+
+		$db = KenedoPlatform::getDb();
+		$added = 0;
+
+		foreach (self::getStoredTitles() as $stageId => $titles) {
+			foreach (KenedoLanguageHelper::getActiveLanguageTags() as $tag) {
+
+				$title = isset($titles[$tag]) ? '' : self::pickTitle($titles, $tag);
+				if ($title === '') {
+					continue;
+				}
+
+				// REPLACE: there may be a row with an empty text
+				$db->setPreparedQuery("REPLACE INTO `#__configbox_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :id, :tag, :text)",
+					array('type' => self::STAGE_LANG_TYPE, 'id' => $stageId, 'tag' => $tag, 'text' => $title));
+				$db->query();
+				$added++;
+			}
+		}
+
+		self::forgetStages();
+
+		return $added;
 	}
 
 	/** Forget the stages read in this request (after a stage was saved). */

@@ -199,6 +199,7 @@ class ConfigboxViewAdminchatconversations extends KenedoView {
 			'with_selections' => KRequest::getInt('filter_with_selections', 0),
 			'in_cart'         => KRequest::getInt('filter_in_cart', 0),
 			'unanalyzed'      => KRequest::getInt('filter_unanalyzed', 0),
+			'review_given_up' => KRequest::getInt('filter_review_given_up', 0),
 			'unhappy'         => KRequest::getInt('filter_unhappy', 0),
 		);
 
@@ -223,7 +224,7 @@ class ConfigboxViewAdminchatconversations extends KenedoView {
 		FROM `#__configbox_chat_conversations` AS c
 		LEFT JOIN `#__configbox_strings` AS s
 			ON s.`type` = 1 AND s.`key` = c.`product_id` AND s.`language_tag` = '".$db->getEscaped(KText::getLanguageTag())."'
-		WHERE c.`product_id` IS NOT NULL AND c.`persona` <> '".ConfigboxChatAdvisorHelper::PERSONA_AUTHOR."'
+		WHERE c.`product_id` > 0 AND c.`persona` <> '".ConfigboxChatAdvisorHelper::PERSONA_AUTHOR."'
 		ORDER BY s.`text`");
 		$this->productOptions = $db->loadObjectList();
 

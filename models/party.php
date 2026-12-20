@@ -120,8 +120,10 @@ class ConfigboxModelParty extends KenedoModel {
 		$propDefs['phone'] = array(
 			'name' => 'phone', 'nullable' => true,
 			'label' => KText::_('Phone'),
-			'type' => 'string',
+			'type' => 'phone', 'countryFinder' => array('ConfigboxModelParty', 'findPhoneCountry'),
+			'addSearchBox' => true,
 			'required' => 0,
+			'positionList' => 45,
 			'positionForm' => 30400,
 			'apiTitle'=>'Phone',
 			'apiDescription'=>'Primary contact number for the party.',
@@ -391,6 +393,16 @@ class ConfigboxModelParty extends KenedoModel {
 		}
 
 		return KText::_('COMMERCE2_PARTY_IS_DIRECT', 'Direct');
+	}
+
+	/**
+	 * The country of a phone number where its own record says none (property type `phone`, `countryFinder`).
+	 *
+	 * @param object $record
+	 * @return string ISO code, '' when none is known
+	 */
+	public static function findPhoneCountry($record) {
+		return empty($record->id) ? '' : ConfigboxPhoneHelper::getPartyCountryCode($record->id);
 	}
 
 }

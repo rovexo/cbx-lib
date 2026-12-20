@@ -45,4 +45,6 @@ From there the CBX screens are the same as on every other host.
 - **[Connect a CBX product to a Magento product](../../magento2/connect-a-magento-product.md)**
   — the one Magento-specific task: making a catalog product configurable.
 - **[Magento 2 platform guide](../../../platform/magento2/com_configbox_magento2_platform_guide.md)**
-  — for developers and integrators: installation, command line, technical behavior.
+  — for developers and integrators: installation, command line, technical behavior. The install
+  itself is `composer require rovexo/cbx-magento:^4.0`, `bin/magento module:enable Rovexo_Cbx`,
+  `bin/magento setup:upgrade` - CBX 4, the package Rovexo publishes on Packagist.

@@ -255,7 +255,7 @@ class Commerce2ProviderBraintree extends Commerce2PaymentProviderBase implements
 		$response = self::graphql($ctx->settings, 'mutation Charge($input: ChargePaymentMethodInput!) { chargePaymentMethod(input: $input) { transaction { id status amount { value currencyCode } } } }', array('input' => array(
 			'paymentMethodId' => $nonce,
 			'transaction'     => array('amount' => number_format($ctx->amount, 2, '.', ''), 'orderId' => (string) $ctx->orderNumber),
-		)), 'cbx-pay-'.$ctx->paymentId);
+		)), Commerce2PaymentService::getRequestKey($ctx->paymentId));
 
 		if ($response['status'] === 0) {
 			return Commerce2PaymentOutcome::declined('Braintree could not be reached: '.$response['error'], 'processing_error');
@@ -277,7 +277,7 @@ class Commerce2ProviderBraintree extends Commerce2PaymentProviderBase implements
 	public function refundDelegatedPayment($payment, $settings) {
 		// reverseTransaction voids what is not settled yet and refunds what is.
 		$response = self::graphql($settings, 'mutation Reverse($input: ReverseTransactionInput!) { reverseTransaction(input: $input) { reversal { ... on Transaction { id status } ... on Refund { id status } } } }',
-			array('input' => array('transactionId' => (string) $payment->transaction_id)), 'cbx-refund-'.$payment->id);
+			array('input' => array('transactionId' => (string) $payment->transaction_id)), Commerce2PaymentService::getRequestKey($payment->id, 'refund'));
 		$reversal = $response['body']['data']['reverseTransaction']['reversal'] ?? null;
 		if (is_array($reversal) && !empty($reversal['id'])) {
 			return Commerce2PaymentOutcome::refunded((string) $payment->transaction_id, array('reversal' => (string) $reversal['id']));

@@ -6,8 +6,6 @@ defined('CB_VALID_ENTRY') or die();
 // the list replaces the list, not this.
 if ($this->urlDecide && $this->queueOpen) {
 
-	// What a card repeats of what the person said about their company, in this order.
-	$facts = array('company_email', 'company_phone', 'website', 'tax_id', 'registration_number', 'contact_role', 'sales_region');
 	?>
 	<?php if (!$this->onlyRequests) { ?>
 
@@ -15,10 +13,10 @@ if ($this->urlDecide && $this->queueOpen) {
 
 		<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
 			<span class="small text-body-secondary cb-sales-partner-counts flex-grow-1">
-				<?php echo (int) (isset($this->counts['sales_partner']) ? $this->counts['sales_partner'] : 0);?> <?php echo KText::_('COMMERCE2_COMPANY_COUNT_PARTNERS', 'sales partners');?>
-				· <?php echo (int) (isset($this->counts['direct_customer']) ? $this->counts['direct_customer'] : 0);?> <?php echo KText::_('COMMERCE2_COMPANY_COUNT_DIRECT', 'direct customers');?>
-				· <?php echo (int) (isset($this->counts['suspended']) ? $this->counts['suspended'] : 0);?> <?php echo KText::_('COMMERCE2_PARTNER_COUNT_SUSPENDED', 'suspended');?>
-				· <?php echo (int) (isset($this->counts['rejected']) ? $this->counts['rejected'] : 0);?> <?php echo KText::_('COMMERCE2_PARTNER_COUNT_REQUESTS_DECLINED', 'requests declined');?>
+				<?php echo hsc($this->getCountText('sales_partner'));?>
+				· <?php echo hsc($this->getCountText('direct_customer'));?>
+				· <?php echo hsc($this->getCountText('suspended'));?>
+				· <?php echo hsc($this->getCountText('rejected'));?>
 			</span>
 			<a class="btn btn-sm btn-outline-secondary ajax-target-link cb-sales-partner-map-link" href="<?php echo $this->urlMap;?>"><?php echo KText::_('COMMERCE2_PARTNER_MAP_LINK', 'Map');?></a>
 			<?php if ($this->urlMine) { ?>
@@ -78,12 +76,10 @@ if ($this->urlDecide && $this->queueOpen) {
 				</a>
 			<?php } ?>
 		</div>
-		<p class="text-body-secondary cb-sales-partner-counts">
-				<?php echo (int) (isset($this->counts['sales_partner']) ? $this->counts['sales_partner'] : 0);?> <?php echo KText::_('COMMERCE2_COMPANY_COUNT_PARTNERS', 'sales partners');?>
-				· <?php echo (int) (isset($this->counts['direct_customer']) ? $this->counts['direct_customer'] : 0);?> <?php echo KText::_('COMMERCE2_COMPANY_COUNT_DIRECT', 'direct customers');?>
-				· <?php echo (int) (isset($this->counts['suspended']) ? $this->counts['suspended'] : 0);?> <?php echo KText::_('COMMERCE2_PARTNER_COUNT_SUSPENDED', 'suspended');?>
-				· <?php echo (int) (isset($this->counts['rejected']) ? $this->counts['rejected'] : 0);?> <?php echo KText::_('COMMERCE2_PARTNER_COUNT_REQUESTS_DECLINED', 'requests declined');?>
-			</p>
+		<?php // The pending ones are counted on the buttons above; the declined ones only here. ?>
+		<?php if (!empty($this->counts['rejected'])) { ?>
+			<p class="text-body-secondary cb-requests-declined-count"><?php echo hsc($this->getCountText('rejected'));?></p>
+		<?php } ?>
 
 		<?php if (!$this->hasNotifyAddresses && ConfigboxBackOfficePermissions::canEditSettings()) { ?>
 			<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 cb-requests-nobody-notified">
@@ -106,150 +102,16 @@ if ($this->urlDecide && $this->queueOpen) {
 
 		<div class="row g-3">
 			<?php foreach ($this->pending as $employee) {
-				$eid = (int) $employee->id;
-				$info = $employee->info;
 				// The closest of the store's companies is the likely answer; none alike means a new one.
 				$suggestedId = $employee->similar ? (int) $employee->similar[0]->id : 0;
-				$startWithNew = (!$this->existingPartners || !$suggestedId);
 
-				// Every kind of request but the sales partner's brings its own card (the registry names it).
+				// Each kind of request brings its own card (the registry names it; partnerrequest for the
+				// sales partner's).
 				$typeDefinition = ConfigboxCommerce2CustomerArea::getRequestTypeDefinition($employee);
-				if ($typeDefinition['card'] !== '') {
-					require(__DIR__.'/'.$typeDefinition['card'].'.php');
-					continue;
-				}
-				// A refused decision comes back to this card: the field marked, what was typed there again.
-				$card = 'employee-'.$eid;
-				$chosenPartnerId = (int) $this->getCardValue($card, 'existing_partner_id', $suggestedId);
-				$chosenManagerId = (int) $this->getCardValue($card, 'regional_sales_manager_id', 0);
+				$this->request = $employee;
+				$this->requestSuggestedCompanyId = $suggestedId;
+				$this->renderView(($typeDefinition['card'] !== '') ? $typeDefinition['card'] : 'partnerrequest');
 				?>
-				<div class="col-12">
-					<form method="post" action="<?php echo $this->urlDecide;?>" class="card h-100 cb-approval-card" data-employee-id="<?php echo $eid;?>" data-request-type="sales_partner"<?php echo ConfigboxFormIssuesHelper::getFormAttributes();?>>
-						<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
-						<input type="hidden" name="employee_id" value="<?php echo $eid;?>" />
-						<div class="card-body">
-
-							<div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
-								<span class="badge text-bg-info cb-approval-type"><?php echo KText::_('COMMERCE2_REQUEST_TYPE_PARTNER', 'Sales partner');?></span>
-								<span class="h5 m-0 cb-approval-person"><?php echo hsc($employee->display_name);?></span>
-								<?php if (!empty($employee->email) && strcasecmp(trim((string) $employee->email), trim((string) $employee->display_name)) !== 0) { ?><span class="text-body-secondary cb-approval-person-email">&lt;<?php echo hsc($employee->email);?>&gt;</span><?php } ?>
-								<span class="text-body-secondary ms-auto"><?php echo KText::_('COMMERCE2_PARTNER_LABEL_REQUESTED_AT', 'Asked');?> <?php echo hsc($employee->requested_at ? KenedoTimeHelper::getFormatted($employee->requested_at, 'date') : '');?></span>
-							</div>
-
-							<div class="mb-2 cb-approval-told">
-								<div class="text-body-secondary mb-1"><?php echo KText::_('COMMERCE2_PARTNER_TOLD_TITLE', 'What they say about their company - for your information, your own company data is what counts');?></div>
-								<div class="fw-semibold cb-approval-company"><?php echo hsc($employee->company_name);?></div>
-								<?php
-								$address = trim(implode(', ', array_filter(array(
-									trim((string) (isset($info['address_line1']) ? $info['address_line1'] : '')),
-									trim(trim((string) (isset($info['postal_code']) ? $info['postal_code'] : '')).' '.trim((string) (isset($info['city']) ? $info['city'] : ''))),
-									trim((string) (isset($info['country_code']) ? $info['country_code'] : '')),
-								))));
-								if ($address !== '') { ?><div class="cb-approval-address"><?php echo hsc($address);?></div><?php }
-
-								foreach ($facts as $name) {
-									if (isset($info[$name]) && trim((string) $info[$name]) !== '' && isset($this->applicationFields[$name])) { ?>
-										<div><span class="text-body-secondary"><?php echo hsc($this->applicationFields[$name]['label']);?>:</span> <?php echo hsc(($this->applicationFields[$name]['input'] === 'currency') ? ConfigboxDocumentCurrency::describe($info[$name]) : $info[$name]);?></div>
-									<?php }
-								}
-
-								$contact = trim(trim((string) (isset($info['contact_first_name']) ? $info['contact_first_name'] : '')).' '.trim((string) (isset($info['contact_last_name']) ? $info['contact_last_name'] : '')));
-								if ($contact !== '') { ?>
-									<div><span class="text-body-secondary"><?php echo KText::_('COMMERCE2_PARTNER_FIELD_CONTACT', 'Contact person');?>:</span> <?php echo hsc($contact);?></div>
-								<?php } ?>
-							</div>
-
-							<?php if (isset($info['application_note']) && trim((string) $info['application_note']) !== '') { ?>
-								<blockquote class="border-start border-3 ps-2 mb-2 cb-approval-note"><?php echo nl2br(hsc($info['application_note']));?></blockquote>
-							<?php } ?>
-
-							<?php if ($employee->similar) { ?>
-								<div class="alert alert-info py-2 px-3 mb-2 cb-approval-similar" role="status">
-									<div class="fw-semibold"><?php echo KText::_('COMMERCE2_PARTNER_SIMILAR_OWN_TITLE', 'Sounds like one of your sales partners:');?></div>
-									<?php foreach ($employee->similar as $similar) { ?>
-										<div class="d-flex flex-wrap align-items-center gap-2 cb-approval-similar-item" data-partner-id="<?php echo (int) $similar->id;?>">
-											<span>
-												<?php echo hsc($similar->company_name);?>
-												<?php $where = trim(implode(', ', array_filter(array(trim((string) $similar->partner_code), trim((string) $similar->city), trim((string) $similar->country_code)))));
-												if ($where !== '') { ?><span class="text-body-secondary">· <?php echo hsc($where);?></span><?php } ?>
-											</span>
-											<button type="button" class="btn btn-sm btn-outline-primary cb-approval-use-similar" data-partner-id="<?php echo (int) $similar->id;?>"><?php echo KText::_('COMMERCE2_PARTNER_SIMILAR_CHOOSE', 'Choose it');?></button>
-										</div>
-									<?php } ?>
-								</div>
-							<?php } ?>
-
-							<?php // Without the permission "Decide approvals" the request is there to see (ConfigboxApprovals).
-							if (ConfigboxCommerce2ManagerScope::may('requests') == false || ConfigboxApprovals::mayDecideStore() == false) { ?>
-								<div class="alert alert-secondary py-2 px-3 mb-0 cb-approval-locked" role="note">
-									<?php echo KText::_('COMMERCE2_REQUESTS_LOCKED', 'You can see this request. Approving and declining is done by the administration of your store.');?>
-								</div>
-							<?php } else { ?>
-
-							<div class="mb-2 cb-approval-company-choice">
-								<div class="form-label mb-1"><?php echo KText::_('COMMERCE2_PARTNER_CHOICE_WORKS_FOR', 'Approve as an employee of');?></div>
-
-								<?php if ($this->existingPartners) { ?>
-									<div class="d-flex align-items-start gap-2 mb-2 cb-approval-existing">
-										<div class="flex-grow-1">
-											<select class="form-select make-me-chosen cb-approval-existing-partner<?php echo $this->getCardInvalidClass($card, 'existing_partner_id');?>" data-always-search="1" placeholder="<?php echo hsc(KText::_('COMMERCE2_PARTNER_SELECT', 'Select a sales partner'));?>" data-placeholder="<?php echo hsc(KText::_('COMMERCE2_PARTNER_SELECT', 'Select a sales partner'));?>" name="existing_partner_id" aria-label="<?php echo hsc(KText::_('COMMERCE2_PARTNER_SELECT', 'Select a sales partner'));?>" data-msg-required="<?php echo hsc(KText::_('COMMERCE2_PARTNER_JOIN_CHOOSE', 'Choose the company the applicant belongs to.'));?>"<?php echo $this->getCardAriaInvalid($card, 'existing_partner_id');?>>
-												<option value=""><?php echo KText::_('COMMERCE2_PARTNER_SELECT', 'Select a sales partner');?></option>
-												<?php foreach ($this->existingPartners as $existingId => $existingName) { ?>
-													<option value="<?php echo (int) $existingId;?>"<?php echo ((int) $existingId === $chosenPartnerId) ? ' selected="selected"' : '';?>><?php echo hsc($existingName);?></option>
-												<?php } ?>
-											</select>
-											<?php echo $this->getCardIssueNote($card, 'existing_partner_id');?>
-										</div>
-										<button type="submit" name="decision" value="approve_existing" class="btn <?php echo $startWithNew ? 'btn-outline-secondary' : 'btn-success';?> cb-approve-button">
-											<span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
-											<?php echo KText::_('COMMERCE2_PARTNER_APPROVE', 'Approve');?>
-										</button>
-									</div>
-								<?php } ?>
-
-								<div class="border rounded p-2 cb-approval-create">
-									<div class="text-body-secondary mb-1"><?php echo KText::_('COMMERCE2_PARTNER_CREATE_INTRO', 'Not one of your companies yet? Create it from what they told you:');?></div>
-									<div class="input-group">
-										<input class="form-control cb-approval-company-name<?php echo $this->getCardInvalidClass($card, 'company_name');?>" type="text" name="company_name" maxlength="255" value="<?php echo hsc($this->getCardValue($card, 'company_name', $employee->company_name));?>" aria-label="<?php echo hsc(KText::_('COMMERCE2_PARTNER_FIELD_COMPANY', 'Company name'));?>" data-msg-required="<?php echo hsc(sprintf(KText::_('COMMERCE2_PARTNER_FIELD_MISSING', 'Please fill in: %s.'), KText::_('COMMERCE2_PARTNER_FIELD_COMPANY', 'Company name')));?>"<?php echo $this->getCardAriaInvalid($card, 'company_name');?> />
-										<button type="submit" name="decision" value="approve_new" class="btn <?php echo $startWithNew ? 'btn-success' : 'btn-outline-secondary';?> cb-create-company-button">
-											<span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
-											<?php echo KText::_('COMMERCE2_PARTNER_CREATE_AND_APPROVE', 'Create company and approve');?>
-										</button>
-									</div>
-									<?php echo $this->getCardIssueNote($card, 'company_name');?>
-									<?php if ($this->managers) { ?>
-										<div class="d-flex align-items-center gap-2 mt-2">
-											<label class="text-nowrap" for="cb-approval-manager-<?php echo $eid;?>"><?php echo KText::_('COMMERCE2_TITLE_REGIONAL_SALES_MANAGER', 'Regional sales manager');?></label>
-											<select class="form-select cb-approval-manager" id="cb-approval-manager-<?php echo $eid;?>" name="regional_sales_manager_id">
-												<option value="0"><?php echo KText::_('COMMERCE2_PARTNER_MANAGER_LATER', 'Choose later');?></option>
-												<?php foreach ($this->managers as $managerId => $managerName) { ?>
-													<option value="<?php echo (int) $managerId;?>"<?php echo ((int) $managerId === $chosenManagerId) ? ' selected="selected"' : '';?>><?php echo hsc($managerName);?></option>
-												<?php } ?>
-											</select>
-										</div>
-									<?php } ?>
-									<div class="text-body-secondary mt-2"><?php echo KText::_('COMMERCE2_PARTNER_CREATE_HINT', 'The company is added as a sales partner with the name, address and VAT ID from the request, and the person is put in it. You complete it afterwards - partner code, prices, commission, territories.');?></div>
-								</div>
-							</div>
-
-							<label class="form-label mb-1" for="cb-approval-note-<?php echo $eid;?>"><?php echo KText::_('COMMERCE2_PARTNER_LABEL_MESSAGE_PERSON', 'Message to the person');?></label>
-							<textarea class="form-control mb-2 cb-approval-message" id="cb-approval-note-<?php echo $eid;?>" name="decision_note" rows="2" placeholder="<?php echo hsc(KText::_('COMMERCE2_PARTNER_REQUEST_NOTE_PLACEHOLDER', 'Optional - shown to them with your decision'));?>"><?php echo hsc($this->getCardValue($card, 'decision_note', ''));?></textarea>
-
-							<div class="d-flex flex-wrap align-items-center gap-2">
-								<button type="submit" name="decision" value="reject" class="btn btn-outline-danger cb-reject-button">
-									<span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
-									<?php echo KText::_('COMMERCE2_PARTNER_DECLINE', 'Decline');?>
-								</button>
-								<?php if ($this->welcomeAuto) { ?>
-									<span class="text-body-secondary ms-auto"><?php echo KText::_('COMMERCE2_PARTNER_APPROVE_SENDS_WELCOME', 'Approving sends the welcome e-mail.');?></span>
-								<?php } ?>
-							</div>
-
-							<?php } ?>
-
-						</div>
-					</form>
-				</div>
 			<?php } ?>
 		</div>
 

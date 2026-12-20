@@ -1,1190 +1,517 @@
-/**
- * Commerce 2 streamlined checkout + order confirmation.
- * =====================================================
- *
- * Self-contained design system: the --cb-* tokens are DEFINED here (scoped to the view wrappers) because on
- * the storefront those tokens are otherwise undefined (they only live in the backend admin-theme). Everything
- * is scoped under .commerce2-checkout-view / .commerce2-exit-view / .commerce2-order-detail-view so it never
- * leaks into the host template. Light palette only (the storefront has no dark mode). Every page that loads
- * this sheet needs its wrapper class in the token list below, or its cards and borders draw nothing.
- */
+/* The Commerce checkout (views/commerce2checkout) and the order page (views/commerce2order).
+ * Tokens and the base components (cb-card, cb-section, cb-option, cb-field, cb-btn, cb-badge, cb-facts,
+ * cb-summary-table, the document lines and cards the quote page shares ...) are storefront.css'; light and
+ * dark come from there. The cart-exit screen is commerce2-exit.css', the payment page payment.css'; both take the
+ * grid and the summary from here. */
 
-.commerce2-checkout-view,
-.commerce2-exit-view,
-.commerce2-order-detail-view {
-	--cb-surface:       #ffffff;
-	--cb-surface-2:      #f7f8fa;
-	--cb-surface-3:      #eef0f4;
-	--cb-text:           #1f2733;
-	--cb-text-muted:     #5b6472;
-	--cb-text-faint:     #8a93a2;
-	--cb-text-inverse:   #ffffff;
-	--cb-border:         #e3e6ec;
-	--cb-border-strong:  #cbd1db;
-	--cb-primary:        #3d5afe;
-	--cb-primary-hover:  #2f49e0;
-	--cb-primary-soft:   #eef1ff;
-	--cb-success:        #10b981;
-	--cb-success-soft:   #e7f7f1;
-	--cb-success-text:   #0b7a55; /* the success green as text on white (readable) */
-	--cb-danger:         #e5484d;
-	--cb-danger-soft:    #fdecec;
-	--cb-input-bg:       #ffffff;
-	--cb-shadow-sm:      0 1px 2px rgba(20, 28, 45, 0.06);
-	--cb-shadow-md:      0 6px 24px rgba(20, 28, 45, 0.10);
-	--cb-shadow-focus:   0 0 0 3px rgba(61, 90, 254, 0.20);
-	--cb-radius:         12px;
-	--cb-radius-sm:      8px;
-	--cb-space:          16px;
+/* ---- Page ---------------------------------------------------------------------------------- */
 
+.cb-content.commerce2-checkout-view,
+.cb-content.commerce2-order-detail-view {
+	--cb-sticky-top: var(--cb-gap-lg);
+	padding: var(--cb-gap-2xl);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-ground);
 	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-base);
 	line-height: 1.5;
 }
 
-/* No dark palette: the storefront has no dark mode. These pages sit inside the shop's own (light)
-   theme, and a palette that followed the visitor's system setting turned the cards black and the
-   heading and buttons pale grey on a white page whenever the computer was set to dark. */
-
-/* ===================================================================== Head + layout */
-
-.commerce2-checkout-view .commerce2-checkout-head {
+.cb-content .commerce2-checkout-head,
+.cb-content .commerce2-order-head {
 	display: flex;
-	align-items: baseline;
+	flex-wrap: wrap;
+	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
-	margin: 0 0 20px;
-	flex-wrap: wrap;
+	gap: var(--cb-gap-md) var(--cb-gap-lg);
+	margin: 0 0 var(--cb-gap-xl);
 }
-.commerce2-checkout-view .commerce2-checkout-title {
+
+.cb-content .commerce2-checkout-head {
+	justify-content: flex-start;
+}
+
+.cb-content .commerce2-checkout-title,
+.cb-content .commerce2-order-heading,
+.cb-content .commerce2-order-title {
 	margin: 0;
-	font-size: calc(1.9 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	letter-spacing: -0.02em;
-}
-.commerce2-checkout-view .commerce2-secure-badge {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	color: var(--cb-success);
-	font-size: calc(0.85 * var(--cbx-rem, 1rem));
+	font-family: var(--cb-font-display);
+	font-size: calc(2.75 * var(--cbx-rem, 1rem));
 	font-weight: 600;
-}
-
-.commerce2-checkout-view .commerce2-checkout-grid {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 360px;
-	align-items: start;
-	gap: 28px;
-}
-
-/* ===================================================================== Steps (accordion cards) */
-
-.commerce2-checkout-view .commerce2-step {
-	background: var(--cb-surface);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-	box-shadow: var(--cb-shadow-sm);
-	margin-bottom: 16px;
-	overflow: hidden;
-	transition: box-shadow 0.2s ease, border-color 0.2s ease;
-}
-.commerce2-checkout-view .commerce2-step.is-open {
-	box-shadow: var(--cb-shadow-md);
-	border-color: var(--cb-border-strong);
-}
-
-.commerce2-checkout-view .commerce2-step-head {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 16px 18px;
-	cursor: default;
-}
-.commerce2-checkout-view .commerce2-step.is-complete .commerce2-step-head {
-	cursor: pointer;
-}
-.commerce2-checkout-view .commerce2-step-num {
-	flex: 0 0 auto;
-	width: 26px;
-	height: 26px;
-	border-radius: 50%;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	background: var(--cb-surface-3);
-	color: var(--cb-text-muted);
-	transition: background 0.2s ease, color 0.2s ease;
-}
-.commerce2-checkout-view .commerce2-step.is-open .commerce2-step-num {
-	background: var(--cb-primary);
-	color: var(--cb-text-inverse);
-}
-.commerce2-checkout-view .commerce2-step.is-complete .commerce2-step-num {
-	background: var(--cb-success);
-	color: var(--cb-text-inverse);
-	font-size: 0;
-}
-.commerce2-checkout-view .commerce2-step.is-complete .commerce2-step-num::after {
-	content: "";
-	width: 12px;
-	height: 7px;
-	border-left: 2px solid currentColor;
-	border-bottom: 2px solid currentColor;
-	transform: rotate(-45deg) translate(1px, -1px);
-}
-.commerce2-checkout-view .commerce2-step-title {
-	margin: 0;
-	font-size: calc(1.05 * var(--cbx-rem, 1rem));
-	font-weight: 600;
-	flex: 1 1 auto;
-}
-.commerce2-checkout-view .commerce2-step-edit {
-	border: 0;
-	background: none;
-	color: var(--cb-primary);
-	font-size: calc(0.85 * var(--cbx-rem, 1rem));
-	font-weight: 600;
-	cursor: pointer;
-	padding: 4px 6px;
-	display: none;
-}
-.commerce2-checkout-view .commerce2-step.is-complete .commerce2-step-edit {
-	display: inline-block;
-}
-
-.commerce2-checkout-view .commerce2-step-body {
-	padding: 4px 18px 20px;
-	display: none;
-}
-.commerce2-checkout-view .commerce2-step.is-open .commerce2-step-body {
-	display: block;
-	animation: cb-step-in 0.24s ease;
-}
-@keyframes cb-step-in {
-	from { opacity: 0.4; transform: translateY(-4px); }
-	to   { opacity: 1; transform: translateY(0); }
-}
-
-/* ===================================================================== Fields */
-
-/* The exit page's forms (commerce2exit + its customer picker) use the same fields as the checkout. */
-.commerce2-checkout-view .commerce2-field,
-.commerce2-exit-view .commerce2-field { margin-bottom: 14px; }
-.commerce2-checkout-view .commerce2-field-row,
-.commerce2-exit-view .commerce2-field-row {
-	display: flex;
-	gap: 12px;
-	flex-wrap: wrap;
-}
-.commerce2-checkout-view .commerce2-field-row .commerce2-field,
-.commerce2-exit-view .commerce2-field-row .commerce2-field {
-	flex: 1 1 160px;
-	min-width: 0;
-}
-.commerce2-checkout-view .commerce2-field-row .commerce2-field-sm { flex: 0 1 130px; }
-
-.commerce2-checkout-view .commerce2-field label,
-.commerce2-exit-view .commerce2-field label,
-.commerce2-checkout-view .commerce2-field-legend {
-	display: block;
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
-	font-weight: 600;
-	color: var(--cb-text-muted);
-	margin: 0 0 6px;
-}
-.commerce2-checkout-view .commerce2-field-legend { margin-top: 4px; }
-
-.commerce2-checkout-view input[type="text"],
-.commerce2-checkout-view input[type="email"],
-.commerce2-checkout-view select,
-.commerce2-exit-view input[type="text"],
-.commerce2-exit-view input[type="email"],
-.commerce2-exit-view select,
-.commerce2-exit-view textarea {
-	width: 100%;
-	max-width: none;
-	margin: 0;
-	line-height: 1.4;
-	box-sizing: border-box;
-	padding: 10px 12px;
-	font-size: calc(0.95 * var(--cbx-rem, 1rem));
+	line-height: 1.05;
+	letter-spacing: -.01em;
 	color: var(--cb-text);
-	background: var(--cb-input-bg);
-	border: 1px solid var(--cb-border-strong);
-	border-radius: var(--cb-radius-sm);
-	transition: border-color 0.15s ease, box-shadow 0.15s ease;
-	appearance: none;
-	-webkit-appearance: none;
-}
-.commerce2-exit-view textarea { min-height: calc(5 * var(--cbx-rem, 1rem)); resize: vertical; font-family: inherit; }
-.commerce2-checkout-view select,
-.commerce2-exit-view select {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238a93a2' d='M6 8 0 0h12z'/%3E%3C/svg%3E");
-	background-repeat: no-repeat;
-	background-position: right 12px center;
-	padding-right: 34px;
-}
-.commerce2-checkout-view input:focus,
-.commerce2-checkout-view select:focus,
-.commerce2-checkout-view input:focus-visible,
-.commerce2-checkout-view select:focus-visible,
-.commerce2-exit-view input:focus-visible,
-.commerce2-exit-view select:focus-visible,
-.commerce2-exit-view textarea:focus-visible {
-	outline: none;
-	border-color: var(--cb-primary);
-	box-shadow: var(--cb-shadow-focus);
-}
-.commerce2-checkout-view .commerce2-field.is-invalid input,
-.commerce2-checkout-view .commerce2-field.is-invalid select {
-	border-color: var(--cb-danger);
-	background: var(--cb-danger-soft);
-}
-.commerce2-checkout-view .commerce2-field-error {
-	display: none;
-	margin-top: 5px;
-	font-size: calc(0.78 * var(--cbx-rem, 1rem));
-	color: var(--cb-danger);
-}
-.commerce2-checkout-view .commerce2-field.is-invalid .commerce2-field-error { display: block; }
-
-/* ===================================================================== Address radio-cards */
-
-.commerce2-checkout-view .commerce2-address-cards {
-	display: grid;
-	gap: 10px;
-	margin-bottom: 12px;
-}
-.commerce2-checkout-view .commerce2-address-card {
-	position: relative;
-	display: flex;
-	align-items: flex-start;
-	gap: 12px;
-	padding: 14px 16px;
-	border: 1.5px solid var(--cb-border);
-	border-radius: var(--cb-radius-sm);
-	cursor: pointer;
-	transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
-}
-.commerce2-checkout-view .commerce2-address-card:hover { border-color: var(--cb-border-strong); }
-.commerce2-checkout-view .commerce2-address-card.is-selected {
-	border-color: var(--cb-primary);
-	background: var(--cb-primary-soft);
-}
-.commerce2-checkout-view .commerce2-address-card input { position: absolute; opacity: 0; pointer-events: none; }
-.commerce2-checkout-view .commerce2-address-card-title {
-	display: block;
-	font-weight: 600;
-	margin-bottom: 3px;
-}
-.commerce2-checkout-view .commerce2-address-card-lines {
-	display: block;
-	font-size: calc(0.85 * var(--cbx-rem, 1rem));
-	color: var(--cb-text-muted);
-	line-height: 1.45;
-}
-.commerce2-checkout-view .commerce2-address-card-check {
-	flex: 0 0 auto;
-	margin-left: auto;
-	width: 20px;
-	height: 20px;
-	border-radius: 50%;
-	border: 2px solid var(--cb-border-strong);
-	transition: border-color 0.15s ease, background 0.15s ease;
-}
-.commerce2-checkout-view .commerce2-address-card.is-selected .commerce2-address-card-check {
-	border-color: var(--cb-primary);
-	background: var(--cb-primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M2.5 6.2 5 8.7l4.5-5'/%3E%3C/svg%3E") center/12px no-repeat;
 }
 
-/* Inline "add new address" disclosure */
-.commerce2-checkout-view .commerce2-newaddress {
-	border: 1px dashed var(--cb-border-strong);
-	border-radius: var(--cb-radius-sm);
-	padding: 0 14px;
-	margin-bottom: 16px;
-}
-.commerce2-checkout-view .commerce2-newaddress > summary {
-	padding: 12px 2px;
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-	font-weight: 600;
-	color: var(--cb-primary);
-	cursor: pointer;
-	list-style: none;
-}
-.commerce2-checkout-view .commerce2-newaddress > summary::-webkit-details-marker { display: none; }
-.commerce2-checkout-view .commerce2-newaddress > summary::before {
-	content: "+ ";
-	font-weight: 700;
-}
-.commerce2-checkout-view .commerce2-newaddress[open] > summary::before { content: "− "; }
-.commerce2-checkout-view .commerce2-newaddress-fields { padding-bottom: 14px; }
-
-/* ===================================================================== "Same as billing" toggle */
-
-.commerce2-checkout-view .commerce2-toggle,
-.commerce2-exit-view .commerce2-toggle {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	font-size: calc(0.92 * var(--cbx-rem, 1rem));
-	font-weight: 500;
-	cursor: pointer;
-	margin-bottom: 12px;
-}
-.commerce2-checkout-view .commerce2-toggle input,
-.commerce2-exit-view .commerce2-toggle input { width: 18px; height: 18px; accent-color: var(--cb-primary); }
-
-/* ===================================================================== Payment methods */
-
-.commerce2-checkout-view .commerce2-payment-methods { display: grid; gap: 10px; margin-bottom: 4px; }
-.commerce2-checkout-view .commerce2-payment-method {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 14px 16px;
-	border: 1.5px solid var(--cb-border);
-	border-radius: var(--cb-radius-sm);
-	cursor: pointer;
-	transition: border-color 0.15s ease, background 0.15s ease;
-}
-.commerce2-checkout-view .commerce2-payment-method input { position: absolute; opacity: 0; pointer-events: none; }
-.commerce2-checkout-view .commerce2-payment-method:hover { border-color: var(--cb-border-strong); }
-.commerce2-checkout-view .commerce2-payment-method.is-selected {
-	border-color: var(--cb-primary);
-	background: var(--cb-primary-soft);
-}
-.commerce2-checkout-view .commerce2-payment-method.is-disabled {
-	cursor: not-allowed;
-	opacity: 0.6;
-	background: var(--cb-surface-2);
-}
-.commerce2-checkout-view .commerce2-payment-name { display: block; font-weight: 600; }
-.commerce2-checkout-view .commerce2-payment-hint {
-	display: block;
-	font-size: calc(0.83 * var(--cbx-rem, 1rem));
-	color: var(--cb-text-muted);
-	margin-top: 2px;
-}
-.commerce2-checkout-view .commerce2-payment-check {
-	flex: 0 0 auto;
-	margin-left: auto;
-	width: 20px;
-	height: 20px;
-	border-radius: 50%;
-	border: 2px solid var(--cb-border-strong);
-}
-.commerce2-checkout-view .commerce2-payment-method.is-selected .commerce2-payment-check {
-	border-color: var(--cb-primary);
-	background: var(--cb-primary) radial-gradient(circle, var(--cb-text-inverse) 0 4px, transparent 5px);
-}
-.commerce2-checkout-view .commerce2-soon-pill {
-	margin-left: auto;
-	flex: 0 0 auto;
-	font-size: calc(0.72 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	color: var(--cb-text-faint);
-	background: var(--cb-surface-3);
-	border-radius: 999px;
-	padding: 3px 9px;
+.cb-content .commerce2-secure-badge {
+	gap: var(--cb-gap-2xs);
 }
 
-/* ===================================================================== Review + place order */
-
-.commerce2-checkout-view .commerce2-review {
-	margin: 0 0 14px;
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius-sm);
-	overflow: hidden;
-}
-.commerce2-checkout-view .commerce2-review-row {
-	display: flex;
-	gap: 14px;
-	padding: 11px 14px;
-	border-bottom: 1px solid var(--cb-border);
-}
-.commerce2-checkout-view .commerce2-review-row:last-child { border-bottom: 0; }
-.commerce2-checkout-view .commerce2-review dt {
-	flex: 0 0 90px;
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
-	font-weight: 600;
-	color: var(--cb-text-muted);
-	margin: 0;
-}
-.commerce2-checkout-view .commerce2-review dd { margin: 0; font-size: calc(0.9 * var(--cbx-rem, 1rem)); }
-
-.commerce2-checkout-view .commerce2-trust-note {
-	display: flex;
-	align-items: flex-start;
-	gap: 8px;
-	font-size: calc(0.83 * var(--cbx-rem, 1rem));
-	color: var(--cb-text-muted);
-	margin: 0 0 16px;
-}
-.commerce2-checkout-view .commerce2-trust-note svg { flex: 0 0 auto; margin-top: 2px; color: var(--cb-success); }
-
-.commerce2-checkout-view .commerce2-place-order,
-.commerce2-checkout-view .btn.btn-primary {
-	background: var(--cb-primary);
-	border-color: var(--cb-primary);
-	color: var(--cb-text-inverse);
-}
-.commerce2-checkout-view .commerce2-place-order {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 10px;
-	width: 100%;
-	padding: 14px 20px;
-	font-size: calc(1.02 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	border: 0;
-	border-radius: var(--cb-radius-sm);
-	cursor: pointer;
-	transition: background 0.15s ease, transform 0.08s ease;
-}
-.commerce2-checkout-view .commerce2-place-order:hover { background: var(--cb-primary-hover); }
-.commerce2-checkout-view .commerce2-place-order:active { transform: translateY(1px); }
-.commerce2-checkout-view .commerce2-place-order[disabled] { opacity: 0.75; cursor: default; }
-.commerce2-checkout-view .commerce2-place-order-spinner { display: none; }
-.commerce2-checkout-view .commerce2-place-order.is-loading .commerce2-place-order-spinner {
-	display: inline-block;
+.cb-content .commerce2-secure-badge .cb-icon,
+.cb-content .commerce2-trust-note .cb-icon {
 	width: 16px;
 	height: 16px;
-	border: 2px solid rgba(255, 255, 255, 0.45);
-	border-top-color: #fff;
-	border-radius: 50%;
-	animation: cb-spin 0.7s linear infinite;
 }
-@keyframes cb-spin { to { transform: rotate(360deg); } }
 
-.commerce2-checkout-view .commerce2-step-continue {
-	margin-top: 4px;
-	padding: 10px 22px;
+.cb-content.commerce2-checkout-view > .commerce2-back-link {
+	margin-bottom: var(--cb-gap-xs);
+}
+
+.cb-content.commerce2-checkout-view > .commerce2-back-link .cb-icon {
+	width: 16px;
+	height: 16px;
+}
+
+/* ---- Checkout: sections and the summary beside them --------------------------------------------- */
+
+.cb-content .commerce2-checkout-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--cb-gap-2xl);
+	align-items: start;
+}
+
+@media (min-width: 992px) {
+	.cb-content .commerce2-checkout-grid {
+		grid-template-columns: minmax(0, 1fr) minmax(calc(20 * var(--cbx-rem, 1rem)), calc(26.25 * var(--cbx-rem, 1rem)));
+		column-gap: var(--cb-gap-3xl);
+	}
+
+	/* Stays in view beside the sections; a host with a pinned header sets --cb-sticky-top */
+	.cb-content .commerce2-summary-rail {
+		position: sticky;
+		top: var(--cb-sticky-top);
+	}
+}
+
+.cb-content .commerce2-checkout-main {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	min-width: 0;
+}
+
+.cb-content .commerce2-section-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+/* A quote's checkout: which quote, at its prices, and the days left to order it */
+.cb-content.commerce2-checkout-view > .commerce2-quote-checkout-note {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-xs) var(--cb-gap-md);
+	margin: 0 0 var(--cb-gap-xl);
+}
+
+.cb-content.commerce2-checkout-view .commerce2-quote-checkout-days {
+	color: var(--cb-text);
 	font-weight: 600;
-	border: 0;
-	border-radius: var(--cb-radius-sm);
-	cursor: pointer;
 }
 
-.commerce2-checkout-view .commerce2-back-link,
-.commerce2-exit-view .commerce2-back-link,
-.commerce2-order-detail-view .commerce2-back-link {
-	display: inline-block;
-	margin-top: 6px;
-	color: var(--cb-text-muted);
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
+/* Why the customer is back from a payment: above the form, so the form below it does not move. It stands on
+ * the page's ground, so it gets the card surface to be seen; a failed payment is marked as such (cb-notice-danger) */
+.cb-content.commerce2-checkout-view > .commerce2-payment-notice {
+	margin-bottom: var(--cb-gap-xl);
+	background: var(--cb-surface);
+	box-shadow: inset 0 0 0 1px var(--cb-border);
+}
+
+.cb-content.commerce2-checkout-view > .commerce2-payment-notice.cb-notice-danger {
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-danger);
+}
+
+/* ---- Checkout: fields ------------------------------------------------------------------------- */
+
+.cb-content.commerce2-checkout-view .commerce2-field {
+	display: flex;
+	flex-direction: column;
+	gap: calc(0.375 * var(--cbx-rem, 1rem));
+	min-width: 0;
+}
+
+.cb-content.commerce2-checkout-view .commerce2-field-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content.commerce2-checkout-view .commerce2-field-row-city {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.cb-content .commerce2-newaddress-fields {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	padding-top: var(--cb-gap-lg);
+}
+
+/* A country without states: the state's place stays (nothing moves when it appears) */
+.cb-content .commerce2-subdivision-field.is-unused {
+	visibility: hidden;
+}
+
+.cb-content.commerce2-checkout-view .commerce2-field.is-invalid .cb-label {
+	color: var(--cb-danger);
+}
+
+.cb-content .commerce2-address-choice {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.cb-content .commerce2-address-choice > legend {
+	float: none;
+	width: auto;
+	margin: 0 0 var(--cb-gap-xs);
+	padding: 0;
+}
+
+/* What the store asks for and the chosen saved address does not have yet */
+.cb-content .commerce2-address-missing {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+	padding-top: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-address-missing[hidden] {
+	display: none;
+}
+
+.cb-content .commerce2-address-missing-title {
+	margin: 0;
+}
+
+/* "Add a new address": a disclosure with its chevron, turned while it is open */
+.cb-content .commerce2-newaddress {
+	padding-top: var(--cb-gap-sm);
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-content .commerce2-newaddress > summary {
+	list-style: none;
 	text-decoration: none;
 }
-.commerce2-checkout-view .commerce2-back-link:hover,
-.commerce2-exit-view .commerce2-back-link:hover,
-.commerce2-order-detail-view .commerce2-back-link:hover { color: var(--cb-primary); }
 
-/* ===================================================================== Summary rail */
-
-.commerce2-checkout-view .commerce2-summary-rail { position: sticky; top: 16px; }
-.commerce2-checkout-view .commerce2-summary-inner {
-	background: var(--cb-surface-2);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-	padding: 20px;
+.cb-content .commerce2-newaddress > summary::-webkit-details-marker {
+	display: none;
 }
-.commerce2-checkout-view .commerce2-summary-title {
+
+.cb-content .commerce2-newaddress > summary::before {
+	content: "";
+	width: calc(0.5 * var(--cbx-rem, 1rem));
+	height: calc(0.5 * var(--cbx-rem, 1rem));
+	margin: 0 var(--cb-gap-xs) 0 var(--cb-gap-2xs);
+	border-right: var(--cb-line-width) solid currentColor;
+	border-bottom: var(--cb-line-width) solid currentColor;
+	transform: rotate(-45deg);
+	transition: transform .15s ease-in-out;
+}
+
+.cb-content .commerce2-newaddress[open] > summary::before {
+	transform: rotate(45deg);
+}
+
+/* It has its own chevron: not the caret that general.css puts after a <summary> link too */
+.cb-content details.commerce2-newaddress > summary.cb-link:not(:has(> .cb-icon))::after {
+	content: none;
+}
+
+/* Nothing saved yet: the fields themselves, no disclosure and no rule above them */
+.cb-content .commerce2-newaddress-only,
+.cb-content .commerce2-newaddress-only > .commerce2-newaddress-fields {
+	padding-top: 0;
+	border-top: 0;
+}
+
+/* ---- Checkout: review ------------------------------------------------------------------------- */
+
+.cb-content .commerce2-review th {
+	width: 30%;
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+.cb-content .commerce2-review tr + tr th,
+.cb-content .commerce2-review tr + tr td {
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-content .commerce2-trust-note:not([hidden]) {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--cb-gap-xs);
+}
+
+/* ---- Checkout: the order summary ------------------------------------------------------------- */
+
+.cb-content .commerce2-summary-head {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: 8px;
-	margin: 0 0 14px;
-	font-size: calc(1.05 * var(--cbx-rem, 1rem));
-	font-weight: 700;
+	gap: var(--cb-gap-md);
 }
-.commerce2-checkout-view .commerce2-summary-count {
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
-	font-weight: 500;
-	color: var(--cb-text-muted);
-}
-.commerce2-checkout-view .commerce2-summary-items { list-style: none; margin: 0 0 14px; padding: 0; }
-.commerce2-checkout-view .commerce2-summary-item {
-	display: grid;
-	grid-template-columns: auto 1fr auto;
-	align-items: center;
-	gap: 10px;
-	padding: 8px 0;
-	border-bottom: 1px solid var(--cb-border);
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-}
-.commerce2-checkout-view .commerce2-summary-item:last-child { border-bottom: 0; }
-.commerce2-checkout-view .commerce2-summary-item-qty {
-	flex: 0 0 auto;
-	min-width: 22px;
-	height: 22px;
-	padding: 0 6px;
-	border-radius: 6px;
-	background: var(--cb-surface-3);
-	color: var(--cb-text-muted);
-	font-size: calc(0.78 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-}
-.commerce2-checkout-view .commerce2-summary-item-title { min-width: 0; }
-.commerce2-checkout-view .commerce2-summary-item-price { font-weight: 600; white-space: nowrap; }
 
-.commerce2-checkout-view .commerce2-summary-totals { margin: 0; }
-/* The summary while it is priced again for another address (commerce2checkout.js refreshSummary) */
-.commerce2-checkout-view .commerce2-summary-figures.is-updating { opacity: .45; transition: opacity .15s; pointer-events: none; }
-.commerce2-checkout-view .commerce2-summary-tax-basis { margin: 6px 0 0; font-size: .85em; color: var(--cb-text-muted); }
-.commerce2-checkout-view .commerce2-summary-tax-note { margin: 12px 0 0; font-size: .85em; color: var(--cb-text-muted); }
-.commerce2-checkout-view .commerce2-summary-line {
+.cb-content .commerce2-summary-items {
 	display: flex;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 5px 0;
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-	color: var(--cb-text-muted);
-}
-.commerce2-checkout-view .commerce2-summary-line dt,
-.commerce2-checkout-view .commerce2-summary-line dd { margin: 0; }
-.commerce2-checkout-view .commerce2-summary-grand {
-	margin-top: 8px;
-	padding-top: 12px;
-	border-top: 1px solid var(--cb-border-strong);
-	font-size: calc(1.15 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	color: var(--cb-text);
-}
-.commerce2-checkout-view .commerce2-summary-trust {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	margin: 14px 0 0;
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
-	color: var(--cb-text-muted);
-}
-.commerce2-checkout-view .commerce2-summary-trust svg { color: var(--cb-success); flex: 0 0 auto; }
-
-
-/* ===================================================================== The exit screen's figures
-   The checkout summary (layout 'summary'), shown on the cart-exit screen for the addresses in its selects
-   and asked for again when one changes (commerce2exit.js) - same look as the checkout's rail. */
-
-.commerce2-exit-summary {
-	max-width: 420px;
-	margin: 12px 0 4px;
-	background: var(--cb-surface-2);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-	padding: 16px 20px;
-}
-.commerce2-exit-summary .commerce2-summary-tax-basis { margin: 8px 0 0; font-size: .85em; color: var(--cb-text-muted); }
-.commerce2-exit-summary .commerce2-summary-items { list-style: none; margin: 0 0 14px; padding: 0; }
-.commerce2-exit-summary .commerce2-summary-item {
-	display: grid;
-	grid-template-columns: auto 1fr auto;
-	align-items: center;
-	gap: 10px;
-	padding: 8px 0;
-	border-bottom: 1px solid var(--cb-border);
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-}
-.commerce2-exit-summary .commerce2-summary-item:last-child { border-bottom: 0; }
-.commerce2-exit-summary .commerce2-summary-item-qty {
-	flex: 0 0 auto;
-	min-width: 22px;
-	height: 22px;
-	padding: 0 6px;
-	border-radius: 6px;
-	background: var(--cb-surface-3);
-	color: var(--cb-text-muted);
-	font-size: calc(0.78 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-}
-.commerce2-exit-summary .commerce2-summary-item-title { min-width: 0; }
-.commerce2-exit-summary .commerce2-summary-item-price { font-weight: 600; white-space: nowrap; }
-
-.commerce2-exit-summary .commerce2-summary-totals { margin: 0; }
-/* The summary while it is priced again for another address (commerce2checkout.js refreshSummary) */
-.commerce2-exit-summary .commerce2-summary-figures.is-updating { opacity: .45; transition: opacity .15s; pointer-events: none; }
-.commerce2-exit-summary .commerce2-summary-tax-note { margin: 12px 0 0; font-size: .85em; color: var(--cb-text-muted); }
-.commerce2-exit-summary .commerce2-summary-line {
-	display: flex;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 5px 0;
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-	color: var(--cb-text-muted);
-}
-.commerce2-exit-summary .commerce2-summary-line dt,
-.commerce2-exit-summary .commerce2-summary-line dd { margin: 0; }
-.commerce2-exit-summary .commerce2-summary-grand {
-	margin-top: 8px;
-	padding-top: 12px;
-	border-top: 1px solid var(--cb-border-strong);
-	font-size: calc(1.15 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	color: var(--cb-text);
-}
-
-/* ===================================================================== The exit screen's layout
-   The cart's figures on top, then one card per path ("For yourself", and for an agent "For a customer"),
-   side by side where there is room. Fields as in the checkout (rules above), buttons in a row at the
-   bottom of each form, each with a busy state while its form is sent (commerce2exit.js). */
-
-.commerce2-exit-view { max-width: 1080px; }
-.commerce2-exit-view .commerce2-exit-title { margin: 0 0 16px; color: var(--cb-text); }
-.commerce2-exit-view .commerce2-cart-recap { margin-bottom: 20px; }
-.commerce2-exit-view .commerce2-cart-recap-count { margin: 0; color: var(--cb-text-muted); font-size: calc(0.95 * var(--cbx-rem, 1rem)); }
-.commerce2-exit-view .commerce2-cart-recap-count strong { color: var(--cb-text); }
-
-.commerce2-exit-view .commerce2-exit-paths {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-	align-items: start;
-	gap: 20px;
-	margin-bottom: 16px;
-}
-.commerce2-exit-view .commerce2-exit-card {
-	background: var(--cb-surface);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-	box-shadow: var(--cb-shadow-sm);
-	padding: 18px 20px 20px;
-	min-width: 0;
-}
-/* A buyer who is no agent has the one card: a readable form width, not the whole page. */
-.commerce2-exit-view .commerce2-exit-card:only-child { max-width: 720px; }
-.commerce2-exit-view .commerce2-exit-card-title {
-	margin: 0 0 14px;
-	font-size: calc(1.15 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	color: var(--cb-text);
-}
-.commerce2-exit-view .commerce2-exit-subtitle {
-	margin: 20px 0 12px;
-	padding-top: 16px;
-	border-top: 1px solid var(--cb-border);
-	font-size: calc(0.95 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	color: var(--cb-text);
-}
-
-/* "Check out" first; the quote form under a rule, so the two choices read as two. */
-.commerce2-exit-view .commerce2-exit-checkout { margin: 0 0 18px; }
-.commerce2-exit-view .commerce2-exit-checkout .btn { width: 100%; }
-.commerce2-exit-view .commerce2-exit-checkout + .commerce2-exit-form,
-.commerce2-exit-view .commerce2-exit-prices-on-request + .commerce2-exit-form {
-	padding-top: 16px;
-	border-top: 1px solid var(--cb-border);
-}
-.commerce2-exit-view .commerce2-exit-prices-on-request { margin: 0 0 16px; color: var(--cb-text-muted); }
-.commerce2-exit-view .commerce2-exit-form { margin: 0; }
-/* The agent's quote form under the customer picker (choose / add a customer) */
-.commerce2-exit-view .commerce2-customer-picker + .commerce2-exit-form,
-.commerce2-exit-view .commerce2-customer-picker + .commerce2-pick-customer-hint {
-	margin-top: 20px;
-	padding-top: 16px;
-	border-top: 1px solid var(--cb-border);
-}
-.commerce2-exit-view .commerce2-exit-form + .commerce2-exit-form-order { margin-top: 10px; }
-.commerce2-exit-view .commerce2-address-fields { margin-bottom: 4px; }
-.commerce2-exit-view .commerce2-manage-addresses,
-.commerce2-exit-view .commerce2-no-addresses a {
-	display: inline-block;
-	margin: 0 0 14px;
-	color: var(--cb-primary);
-	font-size: calc(0.85 * var(--cbx-rem, 1rem));
-	font-weight: 600;
-	text-decoration: none;
-}
-.commerce2-exit-view .commerce2-manage-addresses:hover,
-.commerce2-exit-view .commerce2-no-addresses a:hover { text-decoration: underline; }
-.commerce2-exit-view .commerce2-no-addresses,
-.commerce2-exit-view .commerce2-no-customers,
-.commerce2-exit-view .commerce2-pick-customer-hint {
-	margin: 0 0 14px;
-	color: var(--cb-text-muted);
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-}
-
-.commerce2-exit-view .commerce2-exit-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 10px;
-	margin-top: 4px;
-}
-.commerce2-exit-view .btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	box-sizing: border-box;
-	min-height: 44px;
+	flex-direction: column;
 	margin: 0;
-	padding: 0 20px;
-	border: 1px solid var(--cb-primary);
-	border-radius: var(--cb-radius-sm);
-	font-size: calc(0.95 * var(--cbx-rem, 1rem));
-	font-weight: 600;
-	line-height: 1.2;
-	text-decoration: none;
-	cursor: pointer;
-	transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.commerce2-exit-view .btn.btn-primary {
-	background: var(--cb-primary);
-	border-color: var(--cb-primary);
-	color: var(--cb-text-inverse);
-}
-.commerce2-exit-view .btn.btn-primary:hover,
-.commerce2-exit-view .btn.btn-primary:focus-visible { background: var(--cb-primary-hover); border-color: var(--cb-primary-hover); color: var(--cb-text-inverse); }
-.commerce2-exit-view .btn.btn-outline-secondary {
-	background: var(--cb-surface);
-	border-color: var(--cb-border-strong);
-	color: var(--cb-text);
-}
-.commerce2-exit-view .btn.btn-outline-secondary:hover,
-.commerce2-exit-view .btn.btn-outline-secondary:focus-visible { border-color: var(--cb-primary); color: var(--cb-primary); background: var(--cb-surface); }
-.commerce2-exit-view .btn:focus-visible { outline: none; box-shadow: var(--cb-shadow-focus); }
-.commerce2-exit-view .btn[disabled] { opacity: 0.75; cursor: default; }
-
-/* Busy while the form is sent: a spinner in the button that was pressed. */
-.commerce2-exit-view .commerce2-exit-spinner { display: none; }
-.commerce2-exit-view .btn.is-busy .commerce2-exit-spinner {
-	display: inline-block;
-	width: 14px;
-	height: 14px;
-	border: 2px solid currentColor;
-	border-right-color: transparent;
-	border-radius: 50%;
-	animation: cb-spin 0.7s linear infinite;
+	padding: 0;
+	list-style: none;
 }
 
-.commerce2-exit-view .commerce2-exit-empty {
-	padding: 32px 20px;
-	text-align: center;
-	background: var(--cb-surface-2);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-}
-.commerce2-exit-view .commerce2-exit-empty p { margin: 0 0 16px; color: var(--cb-text-muted); }
-
-@media (max-width: 575.98px) {
-	.commerce2-exit-view .commerce2-exit-paths { grid-template-columns: 1fr; }
-	.commerce2-exit-view .commerce2-field-row { flex-direction: column; gap: 0; }
-	.commerce2-exit-view .commerce2-exit-card { padding: 16px; }
-	.commerce2-exit-view .commerce2-exit-summary { max-width: none; }
-	.commerce2-exit-view .commerce2-exit-actions .btn { width: 100%; }
-}
-
-/* Mobile summary toggle (hidden on desktop) */
-.commerce2-checkout-view .commerce2-summary-toggle { display: none; }
-
-/* ===================================================================== Empty state */
-
-.commerce2-checkout-view .commerce2-checkout-empty {
-	text-align: center;
-	padding: 48px 20px;
-	background: var(--cb-surface-2);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-}
-.commerce2-checkout-view .commerce2-checkout-empty p { color: var(--cb-text-muted); margin: 8px 0 20px; }
-
-/* ===================================================================== Order confirmation */
-
-.commerce2-order-detail-view { max-width: 780px; margin: 0 auto; }
-.commerce2-order-detail-view .commerce2-order-confirmation { text-align: center; padding: 8px 0 24px; }
-.commerce2-order-detail-view .commerce2-confirm-check {
-	display: inline-flex;
-	width: 72px;
-	height: 72px;
-	border-radius: 50%;
-	background: var(--cb-success-soft);
-	align-items: center;
-	justify-content: center;
-	color: var(--cb-success);
-	margin-bottom: 14px;
-}
-.commerce2-order-detail-view .commerce2-check-ring {
-	stroke: var(--cb-success);
-	stroke-width: 2;
-	stroke-dasharray: 151;
-	stroke-dashoffset: 151;
-	animation: cb-ring 0.5s ease forwards;
-}
-.commerce2-order-detail-view .commerce2-check-mark {
-	stroke: var(--cb-success);
-	stroke-width: 3;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-	stroke-dasharray: 40;
-	stroke-dashoffset: 40;
-	animation: cb-mark 0.35s 0.35s ease forwards;
-}
-@keyframes cb-ring { to { stroke-dashoffset: 0; } }
-@keyframes cb-mark { to { stroke-dashoffset: 0; } }
-.commerce2-order-detail-view .commerce2-order-title { margin: 0 0 6px; font-size: calc(1.7 * var(--cbx-rem, 1rem)); font-weight: 700; }
-.commerce2-order-detail-view .commerce2-order-intro { color: var(--cb-text-muted); margin: 0; }
-
-.commerce2-order-detail-view .commerce2-order-meta-bar {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 14px 28px;
-	padding: 16px 18px;
-	background: var(--cb-surface-2);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-	margin-bottom: 18px;
-}
-.commerce2-order-detail-view .commerce2-meta-label {
-	display: block;
-	font-size: calc(0.75 * var(--cbx-rem, 1rem));
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	color: var(--cb-text-faint);
-	margin-bottom: 3px;
-}
-/* Every value - number, date, who ordered, status, paid - plain text on the label's left edge. */
-.commerce2-order-detail-view .commerce2-meta-value { display: block; font-weight: 700; font-size: calc(1.05 * var(--cbx-rem, 1rem)); color: var(--cb-text); }
-.commerce2-order-detail-view .commerce2-order-paid.status-paid { color: var(--cb-success-text); }
-
-/* The title with Back at its right. */
-.commerce2-order-detail-view .commerce2-order-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 12px 20px;
-	margin-bottom: 16px;
-}
-.commerce2-order-detail-view .commerce2-order-head .page-title { margin: 0; color: var(--cb-text); }
-.commerce2-order-detail-view .commerce2-order-head .btn.btn-outline-secondary {
-	display: inline-flex;
-	align-items: center;
-	min-height: 40px;
-	padding: 0 18px;
-	border: 1px solid var(--cb-border-strong);
-	border-radius: var(--cb-radius-sm);
-	background: transparent;
-	color: var(--cb-text);
-	font-weight: 600;
-	text-decoration: none;
-}
-.commerce2-order-detail-view .commerce2-order-head .btn.btn-outline-secondary:hover,
-.commerce2-order-detail-view .commerce2-order-head .btn.btn-outline-secondary:focus {
-	border-color: var(--cb-primary);
-	color: var(--cb-primary);
-	background: transparent;
-}
-
-.commerce2-order-detail-view .commerce2-card-grid {
+.cb-content .commerce2-summary-item {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 14px;
-	margin-bottom: 18px;
-}
-.commerce2-order-detail-view .commerce2-card,
-.commerce2-order-detail-view .commerce2-lines-card {
-	background: var(--cb-surface);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-	padding: 16px 18px;
-}
-.commerce2-order-detail-view .commerce2-lines-card { margin-bottom: 18px; padding: 8px 18px; }
-.commerce2-order-detail-view .commerce2-card-title {
-	margin: 0 0 8px;
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	color: var(--cb-text-faint);
-}
-.commerce2-order-detail-view .commerce2-address-block { font-style: normal; line-height: 1.5; }
-
-.commerce2-order-detail-view .commerce2-lines-table { width: 100%; border-collapse: collapse; }
-.commerce2-order-detail-view .commerce2-lines-table th {
-	text-align: left;
-	font-size: calc(0.75 * var(--cbx-rem, 1rem));
-	text-transform: uppercase;
-	letter-spacing: 0.03em;
-	color: var(--cb-text-faint);
-	padding: 12px 8px;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: baseline;
+	gap: var(--cb-gap-sm);
+	padding: var(--cb-gap-xs) 0;
 	border-bottom: 1px solid var(--cb-border);
+	font-size: var(--cb-text-md);
 }
-.commerce2-order-detail-view .commerce2-lines-table td { padding: 12px 8px; border-bottom: 1px solid var(--cb-border); vertical-align: top; }
-.commerce2-order-detail-view .commerce2-lines-table .col-qty,
-.commerce2-order-detail-view .commerce2-lines-table .col-num { text-align: right; white-space: nowrap; }
-.commerce2-order-detail-view .commerce2-line-config { margin: 6px 0 0; padding-left: 16px; color: var(--cb-text-muted); font-size: calc(0.85 * var(--cbx-rem, 1rem)); }
-.commerce2-order-detail-view .commerce2-lines-table tfoot td { border-bottom: 0; color: var(--cb-text-muted); }
-.commerce2-order-detail-view .commerce2-lines-table .commerce2-total-label { text-align: right; }
-.commerce2-order-detail-view .commerce2-lines-table .commerce2-grand td { color: var(--cb-text); font-size: calc(1.1 * var(--cbx-rem, 1rem)); padding-top: 14px; }
 
-.commerce2-order-detail-view .commerce2-order-actions {
-	display: flex;
-	align-items: center;
-	gap: 18px;
-	flex-wrap: wrap;
+.cb-content .commerce2-summary-item-qty {
+	color: var(--cb-text-muted);
+	font-variant-numeric: tabular-nums;
 }
-.commerce2-order-detail-view .btn.btn-primary {
-	background: var(--cb-primary);
-	border: 0;
-	color: var(--cb-text-inverse);
-	padding: 12px 24px;
-	border-radius: var(--cb-radius-sm);
-	font-weight: 700;
-	text-decoration: none;
-	transition: background 0.15s ease;
-}
-.commerce2-order-detail-view .btn.btn-primary:hover { background: var(--cb-primary-hover); }
 
-/* The buttons under an order: one size for all of them, the secondary ones outlined. */
-.commerce2-order-detail-view .commerce2-doc-buttons {
-	/* Equal columns, each as wide as the longest label needs. */
-	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: 1fr;
-	justify-content: start;
-	width: max-content;
-	max-width: 100%;
-	gap: 12px;
-	margin-top: 20px;
+.cb-content .commerce2-summary-item-qty::after {
+	content: " ×";
 }
-.commerce2-order-detail-view .commerce2-doc-buttons .btn,
-.commerce2-order-detail-view .commerce2-doc-buttons .btn.btn-primary {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	box-sizing: border-box;
-	min-height: 44px;
-	min-width: 150px;
-	margin: 0;
-	padding: 0 20px;
-	border: 1px solid var(--cb-primary);
-	border-radius: var(--cb-radius-sm);
-	font-size: calc(0.95 * var(--cbx-rem, 1rem));
+
+.cb-content .commerce2-summary-item-title {
 	font-weight: 600;
-	line-height: 1.2;
-	text-decoration: none;
 }
-.commerce2-order-detail-view .commerce2-doc-buttons .btn.btn-outline-secondary {
-	background: transparent;
-	border-color: var(--cb-border-strong, var(--cb-border));
+
+.cb-content .commerce2-summary-item-price,
+.cb-content .commerce2-summary-line dd {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .commerce2-summary-figures {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+	transition: opacity .15s ease-in;
+}
+
+/* Priced again for another address: the figures stay where they are, dimmed, until the new ones arrive */
+.cb-content .commerce2-summary-figures.is-updating {
+	opacity: .5;
+}
+
+.cb-content .commerce2-summary-totals {
+	margin: 0;
+}
+
+.cb-content .commerce2-summary-line {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--cb-gap-lg);
+	padding: calc(0.4375 * var(--cbx-rem, 1rem)) 0;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .commerce2-summary-line dt {
+	color: var(--cb-text-muted);
+	font-weight: 400;
+}
+
+.cb-content .commerce2-summary-line dd {
+	margin: 0;
+}
+
+.cb-content .commerce2-summary-grand {
+	align-items: baseline;
+	margin-top: var(--cb-gap-2xs);
+	padding-top: var(--cb-gap-md);
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-content .commerce2-summary-grand dt {
 	color: var(--cb-text);
-}
-.commerce2-order-detail-view .commerce2-doc-buttons .btn.btn-outline-secondary:hover,
-.commerce2-order-detail-view .commerce2-doc-buttons .btn.btn-outline-secondary:focus {
-	border-color: var(--cb-primary);
-	color: var(--cb-primary);
-	background: transparent;
-}
-@media (max-width: 575.98px) {
-	.commerce2-order-detail-view .commerce2-doc-buttons { grid-auto-flow: row; width: 100%; }
+	font-weight: 600;
 }
 
-/* A phone: five columns do not fit, so each line becomes a card - the product and its configuration
-   on top, then one row per figure, labelled with its column heading (the cell's data-label). The
-   totals stay label/amount pairs, right-aligned across the full width. */
-@media (max-width: 575.98px) {
-	.commerce2-order-detail-view .commerce2-lines-table,
-	.commerce2-order-detail-view .commerce2-lines-table tbody,
-	.commerce2-order-detail-view .commerce2-lines-table tfoot,
-	.commerce2-order-detail-view .commerce2-lines-table tbody tr,
-	.commerce2-order-detail-view .commerce2-lines-table tbody td { display: block; }
-	.commerce2-order-detail-view .commerce2-lines-table thead { display: none; }
-	.commerce2-order-detail-view .commerce2-lines-table tbody tr {
-		padding: 12px 0;
-		border-bottom: 1px solid var(--cb-border);
-	}
-	.commerce2-order-detail-view .commerce2-lines-table tbody td { padding: 0; border-bottom: 0; }
-	.commerce2-order-detail-view .commerce2-lines-table tbody td.col-item { padding-bottom: 8px; }
-	.commerce2-order-detail-view .commerce2-lines-table tbody td[data-label] {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: 12px;
-		padding: 3px 0;
-		text-align: right;
-	}
-	.commerce2-order-detail-view .commerce2-lines-table tbody td[data-label]::before {
-		content: attr(data-label);
-		text-align: left;
-		font-size: calc(0.75 * var(--cbx-rem, 1rem));
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-		color: var(--cb-text-faint);
-	}
-	.commerce2-order-detail-view .commerce2-lines-table tbody td[data-label]:empty { display: none; }
-	.commerce2-order-detail-view .commerce2-lines-table tfoot { padding-top: 6px; }
-	.commerce2-order-detail-view .commerce2-lines-table tfoot tr {
-		display: flex;
-		justify-content: flex-end;
-		align-items: baseline;
-		gap: 16px;
-	}
-	.commerce2-order-detail-view .commerce2-lines-table tfoot td { padding: 6px 0; }
-	.commerce2-order-detail-view .commerce2-lines-table tfoot td[colspan] { display: none; }
-	.commerce2-order-detail-view .commerce2-lines-table tfoot .commerce2-total-label { flex: 1 1 auto; }
-	.commerce2-order-detail-view .commerce2-lines-table tfoot td:last-child { flex: none; white-space: nowrap; }
+.cb-content .commerce2-summary-grand dd {
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-lg);
+	font-weight: 600;
+	line-height: 1.1;
 }
 
-/* ===================================================================== Responsive */
+.cb-content .commerce2-summary-tax-note,
+.cb-content .commerce2-summary-tax-basis {
+	margin: 0;
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+}
 
-@media (max-width: 900px) {
-	.commerce2-checkout-view .commerce2-checkout-grid { grid-template-columns: 1fr; }
-	.commerce2-checkout-view .commerce2-summary-rail {
-		position: static;
-		order: -1;
-		display: none;
-	}
-	.commerce2-checkout-view .commerce2-summary-rail.is-open { display: block; margin-bottom: 16px; }
-	.commerce2-checkout-view .commerce2-summary-toggle {
+/* On a phone the summary folds into "Show order summary" with the total */
+.cb-content .commerce2-summary-toggle {
+	display: none;
+}
+
+@media (max-width: 991.98px) {
+	.cb-content .commerce2-summary-toggle {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: var(--cb-gap-md);
 		width: 100%;
-		gap: 8px;
-		padding: 14px 16px;
-		margin-bottom: 16px;
-		background: var(--cb-surface-2);
-		border: 1px solid var(--cb-border);
-		border-radius: var(--cb-radius-sm);
-		font-size: calc(0.92 * var(--cbx-rem, 1rem));
-		font-weight: 600;
+		min-height: var(--cb-control-height);
+		margin: 0 0 var(--cb-gap-lg);
+		padding: 0 var(--cb-gap-lg);
+		border: var(--cb-line-width) solid var(--cb-border);
+		border-radius: var(--cb-radius-control);
+		background: var(--cb-surface);
 		color: var(--cb-text);
+		font: 600 var(--cb-text-md)/1.2 var(--cb-font-text);
 		cursor: pointer;
 	}
-	/* The order summary opens below: a chevron before the label, pointing down while it is open. */
-	.commerce2-checkout-view .commerce2-summary-toggle > span:first-child::before {
+	/* The chevron stands beside the label: a second line starts under the first word, not under the chevron */
+	.cb-content .commerce2-summary-toggle-label {
+		display: flex;
+		align-items: baseline;
+		gap: var(--cb-gap-sm);
+		text-align: left;
+	}
+
+	.cb-content .commerce2-summary-toggle-total {
+		white-space: nowrap;
+	}
+
+	.cb-content .commerce2-summary-toggle:hover {
+		border-color: var(--cb-text-muted);
+	}
+
+	.cb-content .commerce2-summary-toggle:focus-visible {
+		outline: var(--cb-focus-ring);
+		outline-offset: 2px;
+	}
+
+	/* The summary opens below the toggle: a chevron before the label, turned while it is open */
+	.cb-content .commerce2-summary-toggle-label::before {
 		content: "";
-		display: inline-block;
-		width: 7px;
-		height: 7px;
-		margin-right: 10px;
-		vertical-align: 2px;
-		border-right: 2px solid currentColor;
-		border-bottom: 2px solid currentColor;
+		flex: none;
+		width: calc(0.5 * var(--cbx-rem, 1rem));
+		height: calc(0.5 * var(--cbx-rem, 1rem));
+		transform-origin: center;
+		border-right: var(--cb-line-width) solid currentColor;
+		border-bottom: var(--cb-line-width) solid currentColor;
 		transform: rotate(-45deg);
 		transition: transform .15s ease-in-out;
 	}
-	.commerce2-checkout-view .commerce2-summary-toggle[aria-expanded="true"] > span:first-child::before {
+
+	.cb-content .commerce2-summary-toggle[aria-expanded="true"] .commerce2-summary-toggle-label::before {
 		transform: rotate(45deg);
 	}
-	.commerce2-checkout-view .commerce2-summary-toggle:hover { border-color: var(--cb-border-strong); }
-	.commerce2-checkout-view .commerce2-summary-toggle:focus-visible { outline: 0; box-shadow: var(--cb-shadow-focus); }
-	.commerce2-order-detail-view .commerce2-card-grid { grid-template-columns: 1fr; }
-}
 
-/* ===================================================================== Reduced motion */
-
-@media (prefers-reduced-motion: reduce) {
-	.commerce2-checkout-view *,
-	.commerce2-order-detail-view * {
-		animation-duration: 0.001ms !important;
-		animation-iteration-count: 1 !important;
-		transition-duration: 0.001ms !important;
+	.cb-content .commerce2-summary-rail {
+		display: none;
+		order: -1;
 	}
-	.commerce2-order-detail-view .commerce2-check-ring,
-	.commerce2-order-detail-view .commerce2-check-mark { stroke-dashoffset: 0; }
+
+	.cb-content .commerce2-summary-rail.is-open {
+		display: flex;
+	}
 }
 
-/* ===================================================================== Payment bridge (on-page card / 3DS / poll) */
+/* ---- Checkout: empty cart ----------------------------------------------------------------------- */
 
-.commerce2-payment-bridge-view .commerce2-payment-bridge { max-width: 520px; margin: 0 auto; }
-.commerce2-payment-bridge-view .commerce2-bridge-panel {
-	background: var(--cb-surface);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius);
-	box-shadow: var(--cb-shadow-md);
-	padding: 24px;
-}
-.commerce2-payment-bridge-view .commerce2-bridge-order {
-	margin: 0 0 18px;
-	padding-bottom: 14px;
-	border-bottom: 1px solid var(--cb-border);
-	color: var(--cb-text-muted);
-}
-.commerce2-payment-bridge-view .commerce2-bridge-order strong { color: var(--cb-text); }
-
-.commerce2-payment-bridge-view .commerce2-card-fields { margin-bottom: 6px; }
-.commerce2-payment-bridge-view .commerce2-stripe-element { margin-bottom: 14px; }
-
-.commerce2-payment-bridge-view .commerce2-card-testhint {
-	font-size: calc(0.8 * var(--cbx-rem, 1rem));
-	color: var(--cb-text-faint);
-	margin: 4px 0 16px;
+.cb-content .commerce2-checkout-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--cb-gap-lg);
 }
 
-.commerce2-payment-bridge-view .commerce2-pay-button {
+.cb-content .commerce2-checkout-empty p {
+	margin: 0;
+}
+
+/* ---- Order page --------------------------------------------------------------------------------- */
+
+.cb-content .commerce2-order-detail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-order-head {
+	margin: 0;
+}
+
+/* Straight after the checkout: the check mark and "we have received your order" */
+.cb-content .commerce2-order-confirmation {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-lg) var(--cb-gap-xl);
+	margin-bottom: var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-confirm-check {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	justify-content: center;
-	gap: 10px;
-	width: 100%;
-	padding: 13px 20px;
-	font-size: calc(1 * var(--cbx-rem, 1rem));
-	font-weight: 700;
-	border: 0;
-	border-radius: var(--cb-radius-sm);
+	width: 64px;
+	height: 64px;
+	border-radius: 50%;
 	background: var(--cb-primary);
 	color: var(--cb-text-inverse);
-	cursor: pointer;
-	transition: background 0.15s ease;
-}
-.commerce2-payment-bridge-view .commerce2-pay-button:hover { background: var(--cb-primary-hover); }
-.commerce2-payment-bridge-view .commerce2-pay-button[disabled] { opacity: 0.75; cursor: default; }
-.commerce2-payment-bridge-view .commerce2-pay-button .commerce2-place-order-spinner { display: none; }
-.commerce2-payment-bridge-view .commerce2-pay-button.is-loading .commerce2-place-order-spinner {
-	display: inline-block;
-	width: 16px; height: 16px;
-	border: 2px solid rgba(255,255,255,0.45);
-	border-top-color: #fff;
-	border-radius: 50%;
-	animation: cb-spin 0.7s linear infinite;
 }
 
-/* Inline 3DS / challenge container — the SDK drops an iframe/modal here. */
-.commerce2-payment-bridge-view .commerce2-3ds-container {
-	margin-top: 16px;
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius-sm);
-	min-height: 320px;
-	overflow: hidden;
+.cb-content .commerce2-confirm-check .cb-icon {
+	width: 30px;
+	height: 30px;
+	stroke-width: 2.6;
 }
-.commerce2-payment-bridge-view .commerce2-3ds-container iframe { width: 100%; min-height: 320px; border: 0; }
 
-/* Async processing state */
-.commerce2-payment-bridge-view .commerce2-bridge-processing {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 28px 4px;
+.cb-content .commerce2-order-confirmation-text {
+	flex: 1 1 calc(20 * var(--cbx-rem, 1rem));
+	min-width: 0;
+}
+
+.cb-content .commerce2-order-intro {
+	margin: var(--cb-gap-xs) 0 0;
 	color: var(--cb-text-muted);
-	font-size: calc(0.95 * var(--cbx-rem, 1rem));
-}
-.commerce2-payment-bridge-view .commerce2-place-order-spinner.is-shown {
-	display: inline-block;
-	width: 20px; height: 20px;
-	border: 2px solid var(--cb-border-strong);
-	border-top-color: var(--cb-primary);
-	border-radius: 50%;
-	animation: cb-spin 0.7s linear infinite;
 }
 
-.commerce2-payment-bridge-view .commerce2-bridge-error {
-	margin-top: 14px;
-	padding: 11px 14px;
-	background: var(--cb-danger-soft);
-	color: var(--cb-danger);
-	border-radius: var(--cb-radius-sm);
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-}
+/* ---- Phones ----------------------------------------------------------------------------------- */
 
-.commerce2-payment-bridge-view .commerce2-back-link { margin-top: 16px; display: inline-block; }
+@media (max-width: 575.98px) {
+	.cb-content.commerce2-checkout-view,
+	.cb-content.commerce2-order-detail-view {
+		padding: var(--cb-gap-lg);
+	}
+
+	/* A card in the page's panel: one inset, not two, so a phone keeps its width for the content */
+	.cb-content.commerce2-checkout-view .cb-card,
+	.cb-content.commerce2-order-detail-view .cb-card {
+		padding: var(--cb-gap-lg);
+	}
+
+	.cb-content .commerce2-checkout-title,
+	.cb-content .commerce2-order-heading,
+	.cb-content .commerce2-order-title {
+		font-size: calc(2 * var(--cbx-rem, 1rem));
+	}
+
+	.cb-content.commerce2-checkout-view .commerce2-field-row,
+	.cb-content.commerce2-checkout-view .commerce2-field-row-city {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.cb-content .commerce2-subdivision-field.is-unused {
+		display: none;
+	}
+}

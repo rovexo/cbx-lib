@@ -63,8 +63,49 @@ class Commerce2QuoteDocument {
 	 * @throws KenedoNotFoundException
 	 */
 	public static function getHtml($quoteId, $forBuyer = true, $copy = '') {
-		$view = self::getView($quoteId, $forBuyer, $copy);
-		return $view->getViewOutput($view->layout);
+		return self::inCustomerLanguage('quote', $quoteId, function() use ($quoteId, $forBuyer, $copy) {
+			$view = self::getView($quoteId, $forBuyer, $copy);
+			return $view->getViewOutput($view->layout);
+		});
+	}
+
+	/**
+	 * Runs $fn with the language of the document's CUSTOMER switched on - the language of their shop account
+	 * (ConfigboxCommerce2CustomerMail::getLanguageOfParty()) - whoever asks for the document: the customer, the sales
+	 * partner who raised it, the store's staff. Texts, numbers, dates, the tax's name and the store's country follow it.
+	 * A customer without an account language (a partner's customer without an account, an older account) gets the
+	 * page's language, as before. The caches that hold translated texts are forgotten on the way in and out, as
+	 * ConfigboxInvoiceDocument::inOrderLanguage() does for the classic invoice.
+	 *
+	 * @param string   $type quote | order
+	 * @param int      $id
+	 * @param callable $fn
+	 * @return mixed What $fn returns
+	 */
+	public static function inCustomerLanguage($type, $id, $fn) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `customer_party_id` FROM `#__cbx_".(($type === 'order') ? 'order' : 'quote')."` WHERE `id` = :id", array('id' => (int) $id));
+		$customerPartyId = (int) $db->loadResult();
+
+		$customerLanguage = $customerPartyId ? ConfigboxCommerce2CustomerMail::getLanguageOfParty($customerPartyId) : '';
+		$originalLanguage = KText::getLanguageTag();
+		$switch = ($customerLanguage !== '' && $customerLanguage !== $originalLanguage && in_array($customerLanguage, (array) KenedoLanguageHelper::getActiveLanguageTags(), true));
+
+		if ($switch) {
+			KText::setLanguage($customerLanguage);
+			ConfigboxStoreHelper::forgetStoreRecords();
+		}
+
+		try {
+			return $fn();
+		}
+		finally {
+			if ($switch) {
+				KText::setLanguage($originalLanguage);
+				ConfigboxStoreHelper::forgetStoreRecords();
+			}
+		}
 	}
 
 	/**
@@ -143,18 +184,24 @@ class Commerce2QuoteDocument {
 	}
 
 	/**
-	 * @param int $orderId
+	 * @param int    $orderId
+	 * @param string $copy    See getOrderView()
 	 * @return string The order confirmation's HTML.
 	 */
-	public static function getOrderHtml($orderId) {
-		return self::getOrderView($orderId)->getViewOutput('order');
+	public static function getOrderHtml($orderId, $copy = '') {
+		return self::inCustomerLanguage('order', $orderId, function() use ($orderId, $copy) {
+			return self::getOrderView($orderId, $copy)->getViewOutput('order');
+		});
 	}
 
 	/**
-	 * @param int $orderId
+	 * @param int    $orderId
+	 * @param string $copy    '' the copy for whoever reads it (a sales partner's customer gets the partner's prices);
+	 *                        'store' the confirmation as the store's buyer got it (the back office); 'customer' a sales
+	 *                        partner's order at the partner's prices to its customer (the back office)
 	 * @return ConfigboxViewCommerce2Quotepdf The order confirmation's view, prepared.
 	 */
-	public static function getOrderView($orderId) {
+	public static function getOrderView($orderId, $copy = '') {
 
 		/** @var ConfigboxViewCommerce2Quotepdf $view */
 		$view = KenedoView::getView('ConfigboxViewCommerce2Quotepdf');
@@ -171,7 +218,11 @@ class Commerce2QuoteDocument {
 		$charges = ConfigboxStorefrontCommerceHelper::hostOrderCharges(array($row), array($row->id => $view->hostOrderRef), $readerId ?: null);
 		$view->hostCharges = isset($charges[$row->id]) ? $charges[$row->id] : null;
 
-		if ($readerId) {
+		if ($copy === 'customer') {
+			$view->quote = ConfigboxLinePrices::atCustomerPrices($view->quote, 'order');
+			$view->quote['isForACustomer'] = false;
+		}
+		elseif ($copy === '' && $readerId) {
 			if (ConfigboxLinePrices::viewerOf($row, $readerId) === ConfigboxLinePrices::VIEWER_PARTNER_CUSTOMER) {
 				$view->quote = ConfigboxLinePrices::atCustomerPrices($view->quote, 'order');
 				// Addressed to the customer, not to the sales partner the store sold to.
@@ -186,29 +237,33 @@ class Commerce2QuoteDocument {
 	}
 
 	/**
-	 * @param int $orderId
+	 * @param int    $orderId
+	 * @param string $copy    See getOrderView()
 	 * @return string The order confirmation's PDF bytes.
 	 */
-	public static function getOrderPdf($orderId) {
-		$view = self::getOrderView($orderId);
-		return ConfigboxDomPdfHelper::render($view->getViewOutput('order'), $view)->output();
+	public static function getOrderPdf($orderId, $copy = '') {
+		return self::inCustomerLanguage('order', $orderId, function() use ($orderId, $copy) {
+			$view = self::getOrderView($orderId, $copy);
+			return ConfigboxDomPdfHelper::render($view->getViewOutput('order'), $view)->output();
+		});
 	}
 
 	/**
 	 * Sends the order confirmation as a PDF (`document_format=html`: its HTML) and ends the request.
 	 *
-	 * @param int $orderId
+	 * @param int    $orderId
+	 * @param string $copy    See getOrderView()
 	 */
-	public static function sendOrder($orderId) {
+	public static function sendOrder($orderId, $copy = '') {
 
 		if (KRequest::getString('document_format') === 'html') {
 			header('Content-Type: text/html; charset=utf-8');
-			echo self::getOrderHtml($orderId);
+			echo self::getOrderHtml($orderId, $copy);
 			KenedoPlatform::p()->endRequest();
 			return;
 		}
 
-		$pdf = self::getOrderPdf($orderId);
+		$pdf = self::getOrderPdf($orderId, $copy);
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("SELECT `order_number` FROM `#__cbx_order` WHERE `id` = ".(int) $orderId);
@@ -235,9 +290,10 @@ class Commerce2QuoteDocument {
 	 */
 	public static function getPdf($quoteId, $forBuyer = true, $copy = '') {
 
-		$view = self::getView($quoteId, $forBuyer, $copy);
-
-		return ConfigboxDomPdfHelper::render($view->getViewOutput($view->layout), $view)->output();
+		return self::inCustomerLanguage('quote', $quoteId, function() use ($quoteId, $forBuyer, $copy) {
+			$view = self::getView($quoteId, $forBuyer, $copy);
+			return ConfigboxDomPdfHelper::render($view->getViewOutput($view->layout), $view)->output();
+		});
 	}
 
 	/**

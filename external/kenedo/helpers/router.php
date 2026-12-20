@@ -6,6 +6,26 @@ class KenedoRouterHelper {
 	/** @var array Memoized answers of getAnyProductListMenuItemId(), keyed by language tag (an answer may be NULL) */
 	protected static $anyProductListMenuItemIds = array();
 
+	/** @var array[] Memoized answers of getMenuItemsOnPaths(), keyed by the query */
+	protected static $menuItemsOnPaths = array();
+
+	/**
+	 * The menu items on the current URL's parent paths - the query getParentListMenuItemId() and
+	 * getParentProductMenuItemId() share. Memoized like getMenuItems(): building a page's URLs asks it
+	 * for every link, with the same answer each time (up to a dozen queries on a configurator page).
+	 *
+	 * @param string $query
+	 * @return array[] id and link of each item, deepest first
+	 */
+	protected static function getMenuItemsOnPaths($query) {
+		if (!isset(self::$menuItemsOnPaths[$query])) {
+			$db = KenedoPlatform::getDb();
+			$db->setQuery($query);
+			self::$menuItemsOnPaths[$query] = $db->loadAssocList() ?: array();
+		}
+		return self::$menuItemsOnPaths[$query];
+	}
+
 	/**
 	 *
 	 * Gets all published Joomla menu items in a deep array, grouped by language.
@@ -225,6 +245,80 @@ class KenedoRouterHelper {
 
 	}
 
+	/**
+	 * @var bool Whether the address of this request named its product list by a URL segment. The list's
+	 *      controller compares it with the list's address then (an old segment, another path).
+	 */
+	public static $listReachedBySegment = false;
+
+	/**
+	 * Which product list an address word means, where the word is no product's.
+	 *
+	 * Asked by the router for the one word behind a list menu item (/products/workshop) or without any
+	 * (/component/configbox/workshop): the product that has the word comes first, then the list that has it,
+	 * then whoever gave it up last (ConfigboxModelProduct::fixLabels() redirects to a product), then whoever
+	 * has it in another language.
+	 *
+	 * @param string $segment
+	 * @return int 0 for none - the router takes the word for a product's, as it always did
+	 */
+	static function getListIdForAddress($segment) {
+
+		$tag = KenedoPlatform::p()->getLanguageTag();
+
+		if (ConfigboxUrlSegmentHelper::findRecordId(ConfigboxUrlSegmentHelper::TYPE_PRODUCT, $segment, $tag)) {
+			return 0;
+		}
+
+		$listId = ConfigboxUrlSegmentHelper::findRecordId(ConfigboxUrlSegmentHelper::TYPE_LIST, $segment, $tag);
+
+		if ($listId) {
+			return $listId;
+		}
+
+		$former = ConfigboxUrlSegmentHelper::findFormerOwner(array(ConfigboxUrlSegmentHelper::TYPE_PRODUCT, ConfigboxUrlSegmentHelper::TYPE_LIST), $segment, $tag);
+
+		if ($former) {
+			return ($former[0] === ConfigboxUrlSegmentHelper::TYPE_LIST) ? $former[1] : 0;
+		}
+
+		// Another language's word: a link from before the visitor switched the language
+		if (self::findRecordIdInOtherLanguages(ConfigboxUrlSegmentHelper::TYPE_PRODUCT, $segment, $tag)) {
+			return 0;
+		}
+
+		return self::findRecordIdInOtherLanguages(ConfigboxUrlSegmentHelper::TYPE_LIST, $segment, $tag);
+	}
+
+	/**
+	 * @param int    $type One of ConfigboxUrlSegmentHelper's TYPE_ constants
+	 * @param string $segment
+	 * @param string $languageTag The language that does not count
+	 * @return int 0 for none
+	 */
+	protected static function findRecordIdInOtherLanguages($type, $segment, $languageTag) {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `key` FROM `#__configbox_strings` WHERE `type` = :type AND `text` = :segment AND `language_tag` != :languageTag ORDER BY `key` LIMIT 1",
+			array('type' => (int) $type, 'segment' => (string) $segment, 'languageTag' => (string) $languageTag));
+		return (int) $db->loadResult();
+	}
+
+	/**
+	 * The menu item of the store's main product list: the one set in "Product List for continue shopping"
+	 * if it has a menu item in that language, else the first product list page in the menu. The addresses of
+	 * lists without a menu item of their own hang off it (/products/workshop).
+	 *
+	 * @param string|null $languageTag The current language if not given
+	 * @return int|NULL
+	 */
+	static function getMainListMenuItemId($languageTag = NULL) {
+
+		$listId = (int) CbSettings::getInstance()->get('continue_list_id');
+		$id = $listId ? self::getItemIdByLink('index.php?option=com_configbox&view=productlist&list_id='.$listId, $languageTag) : NULL;
+
+		return $id ? (int) $id : self::getAnyProductListMenuItemId($languageTag);
+	}
+
 	static function getPageId($prodLabelOrId,$pageLabel) {
 
 		$db = KenedoPlatform::getDb();
@@ -316,8 +410,7 @@ class KenedoRouterHelper {
 
 		// Get all menu items with matching path (note that we sort by level descending, level is the depth of the menu item)
 		$query = "SELECT `id`, `link` FROM `#__menu` WHERE `published` = '1' AND `path` IN (".implode(',', $parentPaths).") AND `language` IN ('*', '".$languageTag."') ORDER BY `level` DESC";
-		$db->setQuery($query);
-		$possibleItems = $db->loadAssocList();
+		$possibleItems = self::getMenuItemsOnPaths($query);
 
 		// Check links for a product list with a matching listing id
 		$match = NULL;
@@ -377,8 +470,7 @@ class KenedoRouterHelper {
 
 		// Get all menu items with matching path (note that we sort by level descending, level is the depth of the menu item)
 		$query = "SELECT `id`, `link` FROM `#__menu` WHERE `published` = '1' AND `path` IN (".implode(',', $parentPaths).") AND `language` IN ('*', '".$languageTag."') ORDER BY `level` DESC";
-		$db->setQuery($query);
-		$possibleItems = $db->loadAssocList();
+		$possibleItems = self::getMenuItemsOnPaths($query);
 
 		// Check links for a product list with a matching listing id
 		$match = NULL;

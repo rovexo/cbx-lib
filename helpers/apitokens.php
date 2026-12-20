@@ -501,6 +501,8 @@ class ConfigboxApiTokenHelper {
 			// Outbound webhooks: integration configuration, read and written with the store.
 			'webhook'          => self::AREA_STORE,
 			'webhook-delivery' => self::AREA_STORE,
+			// Customer groups: what a group may do and its discount levels - set up in Settings.
+			'customer-group'   => self::AREA_STORE,
 
 			// People.
 			'customer'           => self::AREA_CUSTOMERS,

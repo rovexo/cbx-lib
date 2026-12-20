@@ -3,7 +3,7 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * "Connect your purchasing or ERP system" - the part of the AI agents section where a company's administrator
  * (a sales partner's person, a customer for themselves) asks for or sets up an access for software
- * that works without a person, and finds the values to enter in it. Included by content.php; reads
+ * that works without a person, and finds the values to enter in it. Rendered by content.php (renderView(), so it can be overridden alone); reads
  * what it needs itself (ConfigboxMachineAccess), so the view stays as it is.
  *
  * Nothing is shown where the store does not allow AI agents for the account's kind of customer.
@@ -30,7 +30,7 @@ $formValue = function($name, $default = '') use ($form) { return isset($form[$na
 $money = function($value) { return ($value === null) ? '' : number_format((float) $value, 2, '.', ''); };
 $url = function($task) { return KLink::getRoute(ConfigboxMachineAccess::getTaskLink($task), false); };
 $checkUrl = KLink::getRoute(ConfigboxMachineAccess::getTaskLink('check').'&output_mode=view_only&format=raw', false);
-$badge = array('pending' => 'c2p-badge-pending', 'active' => 'c2p-badge-ok', 'declined' => 'c2p-badge-declined', 'revoked' => 'c2p-badge-cancelled');
+$badge = array('active' => 'cb-badge-strong', 'declined' => 'cb-badge-quiet', 'revoked' => 'cb-badge-quiet');
 $currency = isset($this->currency) ? (string) $this->currency : '';
 
 // How long a replaced secret keeps working, as the company chooses when it creates the new one.
@@ -44,11 +44,14 @@ $overlaps = array(
 $overlapSelect = function($id) use ($overlaps) {
 	?>
 	<label class="visually-hidden" for="<?php echo hsc($id);?>"><?php echo KText::_('MACHINE_ACCESS_OVERLAP_LABEL', 'The secret it replaces');?></label>
-	<select name="overlap" id="<?php echo hsc($id);?>" class="form-select form-select-sm machine-access-overlap">
-		<?php foreach ($overlaps as $seconds => $label) { ?>
-			<option value="<?php echo (int) $seconds;?>"<?php echo ($seconds === 86400) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
-		<?php } ?>
-	</select>
+	<span class="cb-select">
+		<select name="overlap" id="<?php echo hsc($id);?>" class="cb-field machine-access-overlap">
+			<?php foreach ($overlaps as $seconds => $label) { ?>
+				<option value="<?php echo (int) $seconds;?>"<?php echo ($seconds === 86400) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
+			<?php } ?>
+		</select>
+		<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+	</span>
 	<?php
 };
 $isFuture = function($datetime) { return !empty($datetime) && strcmp((string) $datetime, KenedoTimeHelper::getFormattedOnly('now', 'datetime')) > 0; };
@@ -56,12 +59,12 @@ $copyField = function($cls, $value, $label) {
 	?>
 	<div class="c2p-agent-address c2p-machine-value">
 		<input type="text" readonly="readonly" class="<?php echo hsc($cls);?>" value="<?php echo hsc($value);?>" aria-label="<?php echo hsc($label);?>" />
-		<button type="button" class="btn btn-outline-secondary button-machine-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
+		<button type="button" class="cb-btn cb-btn-outline button-machine-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
 	</div>
 	<?php
 };
 ?>
-<section class="c2p-card c2p-machine-access" id="machine-access" data-check-url="<?php echo hsc($checkUrl);?>">
+<section class="cb-card c2p-card c2p-machine-access" id="machine-access" data-check-url="<?php echo hsc($checkUrl);?>">
 
 	<h2><?php echo KText::_('MACHINE_ACCESS_TITLE_CONNECT', 'Connect your purchasing or ERP system');?></h2>
 	<?php if (count($punchoutChoices) > 1) { ?>
@@ -86,7 +89,7 @@ $copyField = function($cls, $value, $label) {
 			<div class="c2p-agent-connection-head">
 				<div>
 					<strong class="machine-access-name"><?php echo hsc($access->name);?></strong>
-					<span class="c2p-badge <?php echo hsc(isset($badge[$access->status]) ? $badge[$access->status] : '');?> machine-access-status"><?php echo hsc(isset($statuses[$access->status]) ? $statuses[$access->status] : $access->status);?></span>
+					<span class="cb-badge c2p-badge <?php echo hsc(isset($badge[$access->status]) ? $badge[$access->status] : '');?> machine-access-status"><?php echo hsc(isset($statuses[$access->status]) ? $statuses[$access->status] : $access->status);?></span>
 					<div class="c2p-muted"><?php echo hsc(isset($powers[$access->powers]) ? $powers[$access->powers] : $access->powers);?><?php echo $access->software ? ' · '.hsc($access->software) : '';?></div>
 					<div class="c2p-muted">
 						<?php echo KText::_('MACHINE_ACCESS_FIELD_REQUESTED_BY', 'Asked by');?> <?php echo hsc($access->requested_by_name);?>, <?php echo hsc(KenedoTimeHelper::getFormatted($access->requested_at, 'date'));?>
@@ -99,8 +102,7 @@ $copyField = function($cls, $value, $label) {
 					<form method="post" action="<?php echo hsc($url('revoke'));?>" class="c2p-inline-form machine-access-revoke-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('machine-revoke-'.$aid, sprintf(KText::_('MACHINE_ACCESS_REVOKE_CONFIRM', 'End the access of %s? The system cannot sign in any more.'), $access->name));?>>
 						<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 						<input type="hidden" name="access_id" value="<?php echo $aid;?>" />
-						<button type="submit" class="btn btn-outline-secondary button-machine-revoke">
-							<span class="c2p-spinner" aria-hidden="true"></span>
+						<button type="submit" class="cb-btn cb-btn-outline button-machine-revoke">
 							<?php echo ($access->status === ConfigboxMachineAccess::STATUS_PENDING) ? KText::_('MACHINE_ACCESS_WITHDRAW', 'Withdraw the request') : KText::_('MACHINE_ACCESS_REVOKE', 'End access');?>
 						</button>
 					</form>
@@ -184,8 +186,7 @@ $copyField = function($cls, $value, $label) {
 						<input type="hidden" name="access_id" value="<?php echo $aid;?>" />
 						<input type="hidden" name="which" value="client" />
 						<?php if (!empty($access->secret_set_at)) { $overlapSelect('machine-overlap-'.$aid); } ?>
-						<button type="submit" class="btn <?php echo empty($access->secret_set_at) ? 'btn-primary' : 'btn-outline-secondary';?> button-machine-secret">
-							<span class="c2p-spinner" aria-hidden="true"></span>
+						<button type="submit" class="cb-btn <?php echo empty($access->secret_set_at) ? 'cb-btn-primary' : 'cb-btn-outline';?> button-machine-secret">
 							<?php echo empty($access->secret_set_at) ? KText::_('MACHINE_ACCESS_CREATE_SECRET', 'Create the secret') : KText::_('MACHINE_ACCESS_NEW_SECRET', 'New secret');?>
 						</button>
 					</form>
@@ -194,8 +195,7 @@ $copyField = function($cls, $value, $label) {
 						<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 						<input type="hidden" name="access_id" value="<?php echo $aid;?>" />
 						<input type="hidden" name="which" value="api_key" />
-						<button type="submit" class="btn btn-outline-secondary button-machine-api-key">
-							<span class="c2p-spinner" aria-hidden="true"></span>
+						<button type="submit" class="cb-btn cb-btn-outline button-machine-api-key">
 							<?php echo KText::_('MACHINE_ACCESS_NEW_API_KEY', 'New API key');?>
 						</button>
 					</form>
@@ -206,14 +206,12 @@ $copyField = function($cls, $value, $label) {
 							<input type="hidden" name="access_id" value="<?php echo $aid;?>" />
 							<input type="hidden" name="which" value="punchout" />
 							<?php $overlapSelect('machine-po-overlap-'.$aid); ?>
-							<button type="submit" class="btn btn-outline-secondary button-machine-punchout-secret">
-								<span class="c2p-spinner" aria-hidden="true"></span>
+							<button type="submit" class="cb-btn cb-btn-outline button-machine-punchout-secret">
 								<?php echo KText::_('MACHINE_ACCESS_NEW_PUNCHOUT_SECRET', 'New PunchOut secret');?>
 							</button>
 						</form>
 					<?php } ?>
-					<button type="button" class="btn btn-outline-secondary button-machine-check" data-access-id="<?php echo $aid;?>" data-busy="<?php echo hsc(KText::_('MACHINE_ACCESS_CHECKING', 'Checking...'));?>">
-						<span class="c2p-spinner" aria-hidden="true"></span>
+					<button type="button" class="cb-btn cb-btn-outline button-machine-check" data-access-id="<?php echo $aid;?>" data-busy="<?php echo hsc(KText::_('MACHINE_ACCESS_CHECKING', 'Checking...'));?>">
 						<span class="button-label"><?php echo KText::_('MACHINE_ACCESS_CHECK', 'Check the setup');?></span>
 					</button>
 				</div>
@@ -238,11 +236,14 @@ $copyField = function($cls, $value, $label) {
 						); ?>
 						<div class="c2p-field">
 							<label for="machine-signin-<?php echo $aid;?>"><?php echo KText::_('MACHINE_ACCESS_SIGNIN_FIELD', 'Sign in with');?></label>
-							<select id="machine-signin-<?php echo $aid;?>" name="auth_method" class="form-select machine-access-signin-method">
-								<?php foreach ($methods as $method => $text) { ?>
-									<option value="<?php echo hsc($method);?>"<?php echo ($access->auth_method === $method) ? ' selected="selected"' : '';?>><?php echo hsc($text[0]);?></option>
-								<?php } ?>
-							</select>
+							<span class="cb-select">
+								<select id="machine-signin-<?php echo $aid;?>" name="auth_method" class="cb-field machine-access-signin-method">
+									<?php foreach ($methods as $method => $text) { ?>
+										<option value="<?php echo hsc($method);?>"<?php echo ($access->auth_method === $method) ? ' selected="selected"' : '';?>><?php echo hsc($text[0]);?></option>
+									<?php } ?>
+								</select>
+								<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+							</span>
 							<ul class="c2p-muted machine-access-signin-methods">
 								<?php foreach ($methods as $method => $text) { ?>
 									<li><strong><?php echo hsc($text[0]);?>:</strong> <?php echo hsc($text[1]);?></li>
@@ -256,8 +257,7 @@ $copyField = function($cls, $value, $label) {
 							<input type="url" id="machine-jwks-<?php echo $aid;?>" name="jwks_url" class="machine-access-jwks" placeholder="https://" />
 						</div>
 						<div class="c2p-form-actions">
-							<button type="submit" class="btn btn-primary button-machine-signin">
-								<span class="c2p-spinner" aria-hidden="true"></span>
+							<button type="submit" class="cb-btn cb-btn-primary button-machine-signin">
 								<?php echo KText::_('MACHINE_ACCESS_SIGNIN_SAVE', 'Switch');?>
 							</button>
 						</div>
@@ -292,8 +292,7 @@ $copyField = function($cls, $value, $label) {
 							<label for="machine-ip-<?php echo $aid;?>"><?php echo KText::_('MACHINE_ACCESS_FIELD_IP', 'Only from these addresses');?> <span class="c2p-optional"><?php echo KText::_('COMMERCE2_PARTNER_OPTIONAL', 'optional');?></span></label>
 							<textarea id="machine-ip-<?php echo $aid;?>" name="ip_allowlist" rows="2" class="machine-access-ip" placeholder="203.0.113.7&#10;198.51.100.0/24"><?php echo hsc((string) $access->ip_allowlist);?></textarea>
 						</div>
-						<button type="submit" class="btn btn-primary button-machine-save-settings">
-							<span class="c2p-spinner" aria-hidden="true"></span>
+						<button type="submit" class="cb-btn cb-btn-primary button-machine-save-settings">
 							<?php echo KText::_('MACHINE_ACCESS_SAVE', 'Save');?>
 						</button>
 					</div>
@@ -306,7 +305,7 @@ $copyField = function($cls, $value, $label) {
 
 	<?php if ($context['mayManage']) { ?>
 		<details class="c2p-agent-fold c2p-panel-toggle machine-access-request"<?php echo $form ? ' open="open"' : '';?>>
-			<summary class="btn btn-outline-primary machine-access-request-toggle"><?php echo $instant ? KText::_('MACHINE_ACCESS_SET_UP', 'Set up a system') : KText::_('MACHINE_ACCESS_ASK', 'Ask for an access for a system');?></summary>
+			<summary class="cb-btn cb-btn-outline machine-access-request-toggle"><?php echo $instant ? KText::_('MACHINE_ACCESS_SET_UP', 'Set up a system') : KText::_('MACHINE_ACCESS_ASK', 'Ask for an access for a system');?></summary>
 
 			<form method="post" action="<?php echo hsc($url('request'));?>" class="c2p-form machine-access-request-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('machine-request');?>>
 				<?php echo ConfigboxXhrFormHelper::getSummaryHtml();?>
@@ -339,12 +338,15 @@ $copyField = function($cls, $value, $label) {
 					</div>
 					<div class="c2p-field c2p-col-6">
 						<label for="machine-powers"><?php echo KText::_('MACHINE_ACCESS_FIELD_POWERS', 'What it may do');?></label>
-						<select id="machine-powers" name="machine_powers">
-							<?php foreach ($powers as $key => $label) {
-								if ($key === ConfigboxMachineAccess::POWER_ORDERS && !$context['mayOrder']) { continue; } ?>
-								<option value="<?php echo hsc($key);?>"<?php echo ($formValue('powers', 'quotes') === $key) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
-							<?php } ?>
-						</select>
+						<span class="cb-select">
+							<select class="cb-field" id="machine-powers" name="machine_powers">
+								<?php foreach ($powers as $key => $label) {
+									if ($key === ConfigboxMachineAccess::POWER_ORDERS && !$context['mayOrder']) { continue; } ?>
+									<option value="<?php echo hsc($key);?>"<?php echo ($formValue('powers', 'quotes') === $key) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
+								<?php } ?>
+							</select>
+							<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+						</span>
 					</div>
 					<div class="c2p-field c2p-col-6">
 						<label for="machine-volume"><?php echo KText::_('MACHINE_ACCESS_FIELD_VOLUME', 'Expected volume');?> <span class="c2p-optional"><?php echo KText::_('COMMERCE2_PARTNER_OPTIONAL', 'optional');?></span></label>
@@ -361,11 +363,14 @@ $copyField = function($cls, $value, $label) {
 					<?php if (count($punchoutChoices) > 1) { ?>
 					<div class="c2p-field c2p-col-6">
 						<label for="machine-punchout"><?php echo KText::_('MACHINE_ACCESS_FIELD_PUNCHOUT', 'PunchOut');?></label>
-						<select id="machine-punchout" name="machine_punchout">
-							<?php foreach ($punchoutChoices as $key => $label) { ?>
-								<option value="<?php echo hsc($key);?>"<?php echo ($formValue('punchout') === $key) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
-							<?php } ?>
-						</select>
+						<span class="cb-select">
+							<select class="cb-field" id="machine-punchout" name="machine_punchout">
+								<?php foreach ($punchoutChoices as $key => $label) { ?>
+									<option value="<?php echo hsc($key);?>"<?php echo ($formValue('punchout') === $key) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
+								<?php } ?>
+							</select>
+							<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+						</span>
 					</div>
 					<?php } ?>
 					<div class="c2p-field c2p-col-6">
@@ -375,11 +380,10 @@ $copyField = function($cls, $value, $label) {
 				</div>
 
 				<div class="c2p-form-actions">
-					<button type="submit" class="btn btn-primary button-machine-request">
-						<span class="c2p-spinner" aria-hidden="true"></span>
+					<button type="submit" class="cb-btn cb-btn-primary button-machine-request">
 						<?php echo $instant ? KText::_('MACHINE_ACCESS_SET_UP_SEND', 'Set up the access') : KText::_('AGENT_REQUEST_SEND', 'Send request');?>
 					</button>
-					<button type="button" class="btn btn-outline-secondary c2p-panel-close machine-access-request-close"><?php echo KText::_('AGENT_PANEL_CLOSE', 'Close');?></button>
+					<button type="button" class="cb-btn cb-btn-outline c2p-panel-close machine-access-request-close"><?php echo KText::_('AGENT_PANEL_CLOSE', 'Close');?></button>
 				</div>
 			</form>
 		</details>

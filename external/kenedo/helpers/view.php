@@ -170,6 +170,44 @@ class KenedoViewHelper {
 		return !in_array((string) $value, array('', 'all'), true);
 	}
 
+	/**
+	 * A state as a badge - the one way lists and records show one (KenedoPropertyDropdown's `badges`).
+	 *
+	 * @param string $kind     Bootstrap's: primary | secondary | success | danger | warning | info
+	 * @param string $label    As is, escaped here
+	 * @param string $cssClass More classes
+	 * @return string HTML
+	 */
+	static function getBadgeHtml($kind, $label, $cssClass = '') {
+		return '<span class="badge text-bg-'.hsc($kind).($cssClass !== '' ? ' '.hsc($cssClass) : '').'">'.hsc($label).'</span>';
+	}
+
+	/**
+	 * What a list without rows says in their place: that nothing matches its filters, with a way to lift
+	 * them, or that there is nothing here yet.
+	 *
+	 * @param bool   $isFiltered Whether a filter the reader can lift narrows the list
+	 * @param string $resetUrl   The address that lifts them, for a list filtered by controls of its own;
+	 *                           '' = the list's own filters, which kenedo.js empties (resetListFilters)
+	 * @return string HTML
+	 */
+	static function getEmptyListHtml($isFiltered, $resetUrl = '') {
+
+		ob_start();
+		?>
+		<div class="cb-list-empty<?php echo $isFiltered ? ' cb-list-empty--filtered' : '';?>">
+			<p class="cb-list-empty-text"><?php echo $isFiltered ? KText::_('LIST_EMPTY_FILTERED', 'Nothing matches these filters.') : KText::_('LIST_EMPTY', 'Nothing here yet.');?></p>
+			<?php if ($isFiltered && $resetUrl !== '') { ?>
+				<a class="btn btn-sm btn-outline-secondary cb-list-empty-reset" href="<?php echo hsc($resetUrl);?>"><?php echo KText::_('LIST_FILTERS_RESET', 'Reset filters');?></a>
+			<?php } elseif ($isFiltered) { ?>
+				<button type="button" class="btn btn-sm btn-outline-secondary cb-list-empty-reset trigger-reset-list-filters"><?php echo KText::_('LIST_FILTERS_RESET', 'Reset filters');?></button>
+			<?php } ?>
+		</div>
+		<?php
+		return ob_get_clean();
+
+	}
+
     /**
      * @param $itemCount
      * @param $listInfo

@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/materials-kit-item.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/materials-kit-item.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one materials-kit-item record. `required` applies to creation; an update may send any subset.",
@@ -18,7 +18,7 @@
             "x-configbox-references": {
                 "entity": "materials-kit",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/materials-kit.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-kit.json"
             }
         },
         "ordering": {
@@ -34,7 +34,7 @@
             "x-configbox-references": {
                 "entity": "part",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/part.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/part.json"
             }
         },
         "quantity": {
@@ -58,7 +58,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-kit-item.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-kit-item.json",
         "readOnly": [
             "id"
         ]

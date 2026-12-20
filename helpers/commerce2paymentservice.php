@@ -48,8 +48,8 @@ class Commerce2PaymentService {
 		$ctx->returnUrl   = isset($urls['returnUrl']) ? $urls['returnUrl'] : '';
 		$ctx->webhookUrl  = isset($urls['webhookUrl']) ? $urls['webhookUrl'] : '';
 		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
-		$ctx->billing     = self::decodeSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
-		$ctx->shipping    = self::decodeSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+		$ctx->billing     = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
+		$ctx->shipping    = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
 
 		try {
 			$result = $provider->startPayment($ctx);
@@ -83,6 +83,62 @@ class Commerce2PaymentService {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * The sentence of an order's payment method on how it is paid (Commerce2PaymentProvider getPaymentNote(), "You
+	 * will receive an invoice..."), as the customer's order page and the back office's show it. Read when it is
+	 * shown, so a changed text holds for orders that exist. A store words it per method and order with the event
+	 * onCbxPaymentNote(&$note, $providerKey, $order), or says nothing ('').
+	 *
+	 * @param object $order A cbx_order row
+	 * @return string '' where the method has none or is gone
+	 */
+	public static function getPaymentNote($order) {
+
+		$providerKey = (string) $order->payment_provider_key;
+		$provider = ($providerKey !== '') ? Commerce2PaymentProviderRegistry::getProvider($providerKey) : null;
+		$note = '';
+
+		if ($provider && method_exists($provider, 'getPaymentNote')) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_payment_provider` WHERE `provider_key` = :key ORDER BY `published` DESC, `id` LIMIT 1",
+				array('key' => $providerKey));
+			$row = $db->loadObject();
+			$note = (string) $provider->getPaymentNote($row ? self::settingsOf($row) : new KStorage(array()));
+		}
+
+		KenedoObserver::triggerEvent('onCbxPaymentNote', array(&$note, $providerKey, $order));
+
+		return $note;
+	}
+
+	/**
+	 * Marks an order paid by hand - the one door for it. The order screen's "Mark paid", the order
+	 * form's Paid box, the API (`paid: true` on a sales order or an order) and the assistants all end
+	 * here, so a by-hand payment is what a provider's is: a settled ledger row, pending moved on to
+	 * confirmed, the transaction id, order.paid and the purchasing system's documents
+	 * (applyOutcome()).
+	 *
+	 * @param int $orderId
+	 * @return bool False when the order is missing or the outcome was refused (the log says why)
+	 */
+	public static function markPaidByHand($orderId) {
+
+		$orderId = (int) $orderId;
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `#__cbx_order` WHERE `id` = ".$orderId);
+		$order = $db->loadObject();
+
+		if (!$order) {
+			return false;
+		}
+
+		$providerKey = $order->payment_provider_key ? $order->payment_provider_key : 'manual';
+		$raw = array('manual' => true, 'markedBy' => (int) KenedoPlatform::p()->getUserId());
+		$outcome = Commerce2PaymentOutcome::paid('manual-'.$orderId, (float) $order->total_gross, (string) $order->currency, $raw);
+
+		return self::applyOutcome($orderId, $outcome, $providerKey);
 	}
 
 	/**
@@ -144,10 +200,27 @@ class Commerce2PaymentService {
 			return false;
 		}
 
+		$promoted = false;
+
 		$db->startTransaction();
 		try {
 
 			$now = self::now();
+
+			// 0. Claimed first: of two outcomes arriving at once (the return and the webhook) only one marks the
+			//    order paid, so the number, the events and the promotion happen once.
+			$db->setPreparedQuery("UPDATE `#__cbx_order` SET `paid` = '1' WHERE `id` = :id AND `paid` != '1'", array('id' => $orderId));
+			$db->query();
+			if ((int) $db->getAffectedRows() !== 1) {
+				$db->commitTransaction();
+				return true;
+			}
+
+			// An order that waited for its online payment becomes the order now: its number, placed now
+			// (ConfigboxCommerce2Provisional). A paid outcome always promotes - money never stays without its order.
+			if (ConfigboxCommerce2Provisional::isProvisional($order)) {
+				$promoted = ConfigboxCommerce2Provisional::claim($orderId);
+			}
 
 			// 1. The order becomes paid; pending advances to confirmed (payment is orthogonal to fulfilment,
 			//    but a paid pending order is confirmed).
@@ -180,11 +253,19 @@ class Commerce2PaymentService {
 			return false;
 		}
 
+		if ($promoted) {
+			ConfigboxCommerce2Provisional::finishPromotion($orderId);
+		}
+
 		$changes = array('paid' => array(false, true));
 		if ($order->status === 'pending') {
 			$changes['status'] = array('pending', 'confirmed');
 		}
-		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_PAID, $orderId, $changes, array('providerKey' => (string) $providerKey, 'transactionId' => $outcome->transactionId), 'paid');
+		$meta = array('providerKey' => (string) $providerKey, 'transactionId' => $outcome->transactionId);
+		if (is_array($outcome->raw) && !empty($outcome->raw['manual'])) {
+			$meta['markedByHand'] = true;
+		}
+		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_PAID, $orderId, $changes, $meta, 'paid');
 		if ($order->status === 'pending') {
 			ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_STATUS_CHANGED, $orderId, array('status' => array('pending', 'confirmed')), array(), 'confirmed:'.$now);
 		}
@@ -192,8 +273,40 @@ class Commerce2PaymentService {
 		// An order from a purchasing system: the confirmation and the invoice go back to it.
 		ConfigboxPunchoutDocuments::onOrderChanged((int) $orderId, (string) $order->status, ($order->status === 'pending') ? 'confirmed' : (string) $order->status, false, true);
 
+		// The payment mails - none of their own for an order that came with its payment (promoted above)
+		ConfigboxCommerce2OrderMail::paymentReceived((int) $orderId, (string) $providerKey);
+
 		KLog::log('Commerce 2 order '.$orderId.' marked paid via "'.$providerKey.'" (txn '.$outcome->transactionId.').', 'payment');
 		return true;
+	}
+
+	/**
+	 * The customer cancelled at the provider (its cancel link, nonce-checked by the caller): the order's open
+	 * attempt (initiated or pending) is cancelled in the ledger, with who did it. A settled or closed attempt is left
+	 * as it is - a cancel never undoes money.
+	 *
+	 * @param int    $orderId
+	 * @param string $actor return (the customer's browser) - what the ledger row records as the cause
+	 * @return int The ledger row cancelled now, 0 for none
+	 */
+	public static function cancelOpenAttempt($orderId, $actor = 'return') {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_payment` WHERE `order_id` = :order AND `status` IN ('initiated', 'pending') ORDER BY `id` DESC LIMIT 1", array('order' => (int) $orderId));
+		$payment = $db->loadObject();
+
+		if (!$payment) {
+			return 0;
+		}
+
+		$previous = json_decode((string) $payment->raw_response, true);
+		$outcome = Commerce2PaymentOutcome::cancelled('Customer cancelled at the provider');
+		$outcome->raw = array_merge(is_array($previous) ? $previous : array(), array('cancelled' => array('actor' => (string) $actor, 'at' => self::now())));
+		self::updateLedger((int) $payment->id, $outcome, 'cancelled');
+
+		KLog::log('Commerce payment '.(int) $payment->id.' of order '.(int) $orderId.' cancelled by the customer at "'.$payment->provider_key.'".', 'payment');
+
+		return (int) $payment->id;
 	}
 
 	// ================================================================================================
@@ -367,8 +480,8 @@ class Commerce2PaymentService {
 		$ctx->returnUrl   = isset($urls['returnUrl']) ? $urls['returnUrl'] : '';
 		$ctx->webhookUrl  = isset($urls['webhookUrl']) ? $urls['webhookUrl'] : '';
 		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
-		$ctx->billing     = self::decodeSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
-		$ctx->shipping    = self::decodeSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+		$ctx->billing     = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
+		$ctx->shipping    = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
 		return $ctx;
 	}
 
@@ -385,6 +498,23 @@ class Commerce2PaymentService {
 			return (int) round((float) $amount);
 		}
 		return (int) round((float) $amount * 100);
+	}
+
+	/**
+	 * The idempotency key of a request to a payment service provider: the same whenever this payment sends this request,
+	 * never the same in another store. The payment's id alone would not do - two stores on one provider account, or a copy
+	 * of a store, reach the same id, and the provider takes the second payment for a repetition of the first.
+	 *
+	 * @param int    $paymentId #__cbx_payment id
+	 * @param string $request   What is asked for: pay, capture, refund, ...
+	 * @return string At most 45 characters for a request name of up to 12
+	 */
+	public static function getRequestKey($paymentId, $request = 'pay') {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `request_key` FROM `#__cbx_payment` WHERE `id` = :id", array('id' => (int) $paymentId));
+		$random = (string) $db->loadResult();
+		// Without one: a payment from before 3.8.374, which keeps the key it was sent with
+		return 'cbx-'.$request.'-'.(int) $paymentId.($random !== '' ? '-'.$random : '');
 	}
 
 	// ================================================================================================
@@ -407,6 +537,7 @@ class Commerce2PaymentService {
 		$row->raw_response = null;
 		$row->created_at = self::now();
 		$row->updated_at = self::now();
+		$row->request_key = bin2hex(random_bytes(8));
 		$db->insertObject('#__cbx_payment', $row, 'id');
 		// A payment of the order started: the order changed.
 		ConfigboxCommerceTouch::order((int) $order->id);
@@ -432,6 +563,7 @@ class Commerce2PaymentService {
 		$row->raw_response = ($outcome->raw !== null) ? json_encode($outcome->raw, JSON_UNESCAPED_SLASHES) : null;
 		$row->created_at = self::now();
 		$row->updated_at = self::now();
+		$row->request_key = bin2hex(random_bytes(8));
 		$db->insertObject('#__cbx_payment', $row, 'id');
 		ConfigboxCommerceTouch::order((int) $orderId);
 		self::ledgerChanged((int) $row->id, null, 'paid');
@@ -515,6 +647,13 @@ class Commerce2PaymentService {
 		if ($from === $to) {
 			return;
 		}
+		// The payments of an order that waits for its online payment are nobody's business yet: the store hears of
+		// the one that settles it, once the order exists (ConfigboxCommerce2Provisional)
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT o.`awaiting_payment` FROM `#__cbx_payment` AS p JOIN `#__cbx_order` AS o ON o.`id` = p.`order_id` WHERE p.`id` = :id", array('id' => (int) $paymentId));
+		if ((int) $db->loadResult() === 1) {
+			return;
+		}
 		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::PAYMENT_STATUS_CHANGED, (int) $paymentId, array('status' => array($from, (string) $to)), array(), (string) $to);
 	}
 
@@ -585,8 +724,8 @@ class Commerce2PaymentService {
 		$ctx->returnUrl   = isset($urls['returnUrl']) ? $urls['returnUrl'] : '';
 		$ctx->webhookUrl  = isset($urls['webhookUrl']) ? $urls['webhookUrl'] : '';
 		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
-		$ctx->billing     = self::decodeSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
-		$ctx->shipping    = self::decodeSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+		$ctx->billing     = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
+		$ctx->shipping    = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
 
 		// The latest attempt's ledger id, so confirm can resolve the right row.
 		$db->setQuery("SELECT `id` FROM `#__cbx_payment` WHERE `order_id` = ".(int) $order->id." ORDER BY `id` DESC LIMIT 1");
@@ -605,12 +744,6 @@ class Commerce2PaymentService {
 			}
 		}
 		return new KStorage($data);
-	}
-
-	protected static function decodeSnapshot($json) {
-		if (empty($json)) { return null; }
-		$decoded = json_decode((string) $json, true);
-		return is_array($decoded) ? $decoded : null;
 	}
 
 	protected static function now() {

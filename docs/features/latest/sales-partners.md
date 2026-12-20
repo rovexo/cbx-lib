@@ -38,6 +38,9 @@ sees at a glance who sells where.
   need be - or decline with a message, and the partner hears either way.
 - Regional sales managers see and manage only their own partners.
 - A world map shows who sells where and how much — through partners and direct.
+- A public **dealer locator** sends buyers to the partner near them: a map, search by country and postal
+  code or the browser's location, each partner's logo and details, and a contact form whose message
+  goes to the partner's team. The store's AI assistant and customers' own agents find partners too.
 
 **Proof points:**
 - **Commission and overage resolved over five levels** — store, partner, product, product for a
@@ -80,10 +83,6 @@ checkout; the partner quote page renders.
 - [Account requests on the dashboard](../../admin-guide/getting-started/img/dashboard-account-requests.jpeg) — dark version too
 - [A regional sales manager's home page](../../admin-guide/commerce/img/regional-manager-home.jpeg)
 - [The sales partner settings](../../admin-guide/commerce/img/sales-partner-settings.jpeg) — dark version too
-- Visual wanted: a change request on the company record (the panel above the prefilled form) and
-  the request's status on the partner area's Company tab.
-- Visual wanted: the partner area on the storefront (overview and earnings), the "Add to a quote"
-  button in the configurator, and the partner quote page with "Your unit price" and the commission.
 
 ![The Sales territories screen: a world map coloured by sales partner, with the figures per territory](img/sales-territories-map.jpeg)
 
@@ -270,6 +269,29 @@ the area's menu entry, in each language of the shop, and documents open as PDF i
   against the period before, and a **Trend** view. A territory can be assigned from the map, and a
   company opened from it, without leaving the screen.
 
+### Send buyers to the partner near them: the dealer locator
+
+A public page, **Find a dealer**, lists your approved sales partners on a map - a world map the store
+draws itself (no third party involved) or Google Maps with your API key. Visitors search by country and
+postal code or let their browser say where they are; the nearest partners come first with their
+distance, and partners that sell in that country without sitting there are marked. Each partner's
+details show its logo (uploaded on the company record and resized for the page), address, route
+planner, phone and website, and a **Send a message** dialog whose message is e-mailed to every
+non-suspended employee of the partner - the visitor's address is never shown to anybody else, and
+the partner answers them directly.
+
+- **On or off in Settings**, off by default. Off, every address of the page answers "not found" and its
+  menu entries are unpublished; on, a **Find a dealer** entry appears in every language's main menu.
+- **Per partner:** *Show on the dealer locator*, the logo, and coordinates set by hand where the
+  address lookup (OpenStreetMap, Google or none, made by your server and cached) would miss.
+- **Measurable:** stable element ids, `data-cb-track` attributes, DOM events and Google Tag Manager
+  `dataLayer` entries for search, open, contact and sent - with nothing the visitor typed in them.
+- **AI:** the store's assistant answers "is there a dealer near Linz?" and, once the visitor confirms,
+  passes their message on (`find_dealers`, `get_dealer`, `contact_dealer`); customers' own agents get
+  the same through the [storefront MCP server](mcp-server.md). The partner's e-mail says when a
+  message came that way.
+- **Anti-spam:** rate limits on search and contact, a hidden trap field, the form token.
+
 ### See whose customer is whose
 
 **Commerce › All customers** lists every customer of the store with a **Customer of** column and filter:
@@ -311,6 +333,9 @@ direct customers, customers of sales partners, or the customers of one partner.
 - **Platforms.** Built and tested on **Joomla**. The feature is in the shared CBX application, but it
   has **not been verified on WordPress**, and on **Magento 2** the cart, checkout and orders belong to
   Magento, so CBX's own shop screens are not shown there.
+- **The dealer locator** is verified on Joomla; its menu entries are switched with it on Joomla only
+  (on WordPress remove the entry by hand when you switch it off). Google Maps needs your own API key;
+  without one, or when Google refuses it, the page uses the built-in map.
 - **Storefront pages need a menu entry** each to get a clean address (for example
   `/become-a-partner` and `/partner-area`).
 - **Commission is bookkeeping.** CBX calculates and records what a partner earns; it does not pay out,
@@ -342,6 +367,8 @@ direct customers, customers of sales partners, or the customers of one partner.
 - [Admin Guide: fill a demo store](../../admin-guide/getting-started/fill-a-demo-store.md) — the
   Fjordholm sample store, with partners in several regions and currencies, their regional managers,
   territories, customers, and quotes and orders in every state, to try the channel before you set it up
+- [Admin Guide: set up the dealer locator](../../admin-guide/commerce/set-up-the-dealer-locator.md) —
+  switching it on, the map, the place lookup, partner logos and pins, the tracking hooks
 - [Webhooks: the events and their payloads](../../technical/com_configbox_webhooks.md)
 - [API tokens and scopes](../../technical/com_configbox_api_tokens_and_scopes.md) — the `customers`
   area holds companies, territories and regional sales managers

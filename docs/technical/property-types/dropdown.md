@@ -20,6 +20,7 @@ method computes the options and the stored value is a string key.
 | `default` | Pre-selected value on a new record |
 | `searchable` | `true` puts the type-to-search box (Tom Select, via `.chosen-dropdown`) on the form's select — for a long list such as the time zones |
 | `badges` | `value => bootstrap colour` map (`'ok' => 'success'`): the list cell and a read-only record show the chosen label as a badge of that colour. An outcome column reads at a glance |
+| `retiredChoices` | `value => label` map of values a feature that is being given up leaves in records. Not offered in the form, but a record that has one shows it as its value and keeps it on save; `check()`, the list cell and the generated `enum` still know it. A store's property customization offers one again by moving it into `choices`/`items` (example: `../../customization/com_configbox_custom_properties.md`, "Retired choices and hidden fields") |
 
 ## Static versus dynamic sets
 

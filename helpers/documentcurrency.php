@@ -118,7 +118,7 @@ class ConfigboxDocumentCurrency {
 	/**
 	 * Why a quote's currency cannot be changed any more - '' while it can (see the class comment).
 	 *
-	 * @param object $quote The cbx_quote row
+	 * @param object $quote The cbx_quote row, or a quote model's record (it has no approval columns: they are read here)
 	 * @return string
 	 */
 	public static function getQuoteFrozenReason($quote) {
@@ -127,9 +127,16 @@ class ConfigboxDocumentCurrency {
 			return '';
 		}
 
+		if (property_exists($quote, 'approval_status') == false && !empty($quote->id)) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = :id", array('id' => (int) $quote->id));
+			$row = $db->loadObject();
+			$quote = $row ? $row : $quote;
+		}
+
 		$open = ((string) $quote->status === 'draft')
 			&& empty($quote->converted_order_id)
-			&& (string) $quote->approval_status !== ConfigboxCommerce2Mandate::APPROVAL_PENDING
+			&& (empty($quote->approval_status) || (string) $quote->approval_status !== ConfigboxCommerce2Mandate::APPROVAL_PENDING)
 			&& (empty($quote->store_approval_status) || (string) $quote->store_approval_status !== ConfigboxAgentAccess::STORE_PENDING);
 
 		if ($open) {

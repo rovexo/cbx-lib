@@ -55,7 +55,7 @@
 	padding:5pt 4pt;
 	border:none;
 	border-bottom:0.6pt solid #ccc;
-	vertical-align: bottom;
+	vertical-align: top;
 	line-height:1.35;
 }
 
@@ -65,7 +65,10 @@
 	width:18pt;
 }
 
-.view-orderslip .order-overview .position-tax-rate {
+.view-orderslip .order-overview .position-unit-price,
+.view-orderslip .order-overview .position-tax-rate,
+.view-orderslip .order-overview .delivery-tax,
+.view-orderslip .order-overview .payment-tax {
 	color:#666;
 	font-size:9pt;
 }

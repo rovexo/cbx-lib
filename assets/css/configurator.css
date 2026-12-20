@@ -1,1148 +1,2218 @@
-/* PRICE BLOCK - START */
+/* The configurator page: layout, questions, the selections overview and the price bar.
+ * Tokens and the base components (cb-btn, cb-field, cb-tile ...) are storefront.css'. */
 
-.view-blockpricing ul,
-.view-blockpricing li {
-	margin: 0px;
-	padding: 0px;
-	list-style: none;
-	background: none;
-	clear: right;
+/* ---- Page ---------------------------------------------------------------------------------- */
+
+.cb-content.view-configuratorpage {
+	/* Where a sticky column stops and where anything scrolled to lands: below the host's pinned
+	 * header - --cb-sticky-top where the template sets it (anywhere up the tree), else the header
+	 * configbox/stickytop measured (--cb-host-header-height, on the root) plus a gap */
+	--cb-sticky-at: var(--cb-sticky-top, calc(var(--cb-host-header-height, 0px) + var(--cb-gap-lg)));
+	position: relative;
+	padding: var(--cb-gap-2xl) var(--cb-gap-2xl) 0;
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-ground);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-base);
+	line-height: 1.5;
 }
 
-.view-blockpricing .question-item {
-	clear: right;
-	margin: 2px 0;
+.cb-content .configurator-agent-handoff {
+	margin-bottom: var(--cb-gap-xl);
 }
 
-.view-blockpricing ul {
-	margin-left: 0px !important;
+/* ---- Layout (ConfigboxPageLayout, chosen per product) --------------------------------------------
+ *
+ * Bootstrap 5 columns (helpers/pagelayout.php writes the classes): .cb-configurator is a .row, its
+ * areas - top / left / right, as on desktop - are columns (col-12, col-md-N, col-lg-N), and in each
+ * area every block - the picture, the overview (#cb-configurator-summary), the questions
+ * (.cb-configurator-main) - has a column div of its own (.cb-layout-block). Hidden is d-*-none,
+ * order is order-* / order-md-*.
+ *
+ * What Bootstrap has no class for, and so stays here:
+ *   - the gutters, from the tokens (none on a phone, where there is one column);
+ *   - an area stacks its blocks (a flex column) from 768 px up; on a phone, and on a tablet arranged
+ *     unlike the desktop (.cb-layout-tablet-flat), the areas dissolve (display: contents) so the
+ *     blocks' columns are the row's - in the order their order-* classes give;
+ *   - the sticky column: beside the questions, an area without them (.cb-layout-sticky) stays in
+ *     view while they scroll - only where two columns stand side by side (.cb-layout-<size>-split).
+ *     The row's align-items-start keeps it from being stretched to the row's height. The questions'
+ *     column is never sticky, so scrolling a question into view always scrolls the page. It stops
+ *     below the host's pinned header (--cb-sticky-at, above). On a flat tablet the one block beside
+ *     the questions sticks instead (.cb-layout-tablet-sticky);
+ *   - the reading order: the questions' area comes first in the DOM, order-* puts it on the right;
+ *   - the tiles follow the questions' column, not the screen (container query, under Answers);
+ *   - a block across the page's full width (.cb-layout-wide-<size>): the picture keeps to a height,
+ *     the overview to a readable width. */
+.cb-content .cb-layout {
+	--bs-gutter-x: 0;
+	row-gap: var(--cb-gap-2xl);
+	padding-bottom: var(--cb-gap-3xl);
 }
 
-.view-blockpricing .item-price {
-	float: right;
+.cb-content .cb-layout-area {
+	display: contents;
 }
 
-.view-blockpricing h4,
-.view-blockpricing h5,
-.view-blockpricing h6 {
-	font-size: 100%;
-	margin-top: .5em;
-	margin-bottom: .5em;
-	font-weight: bold;
+.cb-content .cb-layout-block {
+	min-width: 0;
 }
 
-.view-blockpricing .pricing-title {
-	font-size: 16px;
-	font-weight: bold;
-}
-
-.view-blockpricing .buttons {
-	margin-top: 10px;
-}
-
-.view-blockpricing .buttons .button-frontend-small {
-	margin-bottom: 5px;
-}
-
-.view-blockpricing .total-per-item {
-	margin-top: .5em;
-	margin-bottom: .5em;
-	font-weight: bold;
-	border-bottom: 1px solid #ccc;
-	padding-bottom: 6px;
-}
-
-.view-blockpricing .totals-b2b .total-gross {
-	font-weight: bold;
-	margin-top: .5em;
-	margin-bottom: .5em;
-	border-top: 1px solid #ccc;
-	padding-top: 6px;
-}
-
-.view-blockpricing .totals-b2c .total-gross {
-	font-weight: bold;
-}
-
-.view-blockpricing .total-plus-extras {
-	border-top: 1px solid #ccc;
-	padding-top: 7px;
-}
-
-.view-blockpricing .configurator-page-title {
-	cursor: pointer;
-}
-
-.view-blockpricing .configurator-page-title[role="button"]:hover .item-name {
-	color: var(--bs-link-color);
-}
-
-.view-blockpricing .configurator-page-title[role="button"]:focus {
-	outline: none;
-}
-
-.view-blockpricing .configurator-page-title[role="button"]:focus-visible {
-	outline: 2px solid var(--bs-link-color);
-	outline-offset: 2px;
-}
-
-.view-blockpricing .configurator-page.no-questions .configurator-page-title {
-	cursor: default;
-	background: none;
-}
-
-/* Nothing to open: no caret (it promised a list that is not there), the space kept so titles align.
- * Also a page whose questions have no selection yet - their rows are .hidden-item until answered. */
-.view-blockpricing .configurator-page.no-questions .configurator-page-title:before,
-.view-blockpricing .configurator-page:not(:has(.question-list > li:not(.hidden-item))) .configurator-page-title:before {
-	visibility: hidden;
-}
-
-.view-blockpricing .configurator-page:not(:has(.question-list > li:not(.hidden-item))) .configurator-page-title {
-	cursor: default;
-}
-
-.view-blockpricing .configurator-page-expanded .pricing-configurator-page {
-	display: none;
-}
-
-.view-blockpricing .pricing .question-list {
-	display: none;
-	padding-left: 15px;
-}
-
-.view-blockpricing .configurator-page-expanded .question-list {
-	display: block;
-	margin-bottom: .5em;
-}
-
-.view-blockpricing .configurator-page-expanded .configurator-page-title:before {
-	content: "\f0d7";
-}
-
-.view-blockpricing .configurator-page-title:before {
-	font-family: "Font Awesome 5 Free";
-	font-weight: 900;
-	content: "\f0da";
-	width: 10px;
-	margin-right: 5px;
-	display: block;
-	float: left;
-	text-align: center;
-}
-
-.view-blockpricing .question-item-outputvalue {
-	font-weight: bold;
-}
-
-.view-blockpricing .configurator-page.no-questions .pricing-configurator-page {
-	display: inline;
-}
-
-.view-blockpricing .hidden-item {
-	display: none;
-}
-
-/* PRICE BLOCK - END */
-
-/* TAB NAVIGATION - START */
-
-.view-configuratorpage .block-navigation {
-	margin: 20px 0;
-}
-
-.view-configuratorpage .block-navigation .nav-link {
-	text-decoration: none!important;
-	text-align: center;
-}
-
-/* Underline tabs: no boxes, the page you are on in the accent colour with a bar under it, the
-   others muted. One hairline runs under the whole bar. From 768px up the tabs wrap; on a phone
-   the bar scrolls sideways with a chevron at each edge that has more tabs behind it
-   (configurator.js keeps the current tab in view and adds the chevrons).
-
-   Host templates bring their own .nav-tabs look - Joomla's Cassiopeia a grey boxed bar with
-   inset shadows and a gradient on the active tab, at up to 0,6,0 specificity - so every rule
-   here is scoped to .cb-content.block-navigation.tab-style (+ .nav.nav-tabs) and resets
-   background, border, radius and shadow explicitly. The lines are drawn INSIDE each box (an
-   inset shadow on the bar, an absolutely positioned bar in the link), because the classic
-   "-1px margin over the bar's border" trick is clipped by the scroll container.
-
-   Theming: --cb-configurator-tab-accent (defaults to --cb-primary, the token the component's
-   .btn-primary uses), --cb-configurator-tab-muted and --cb-configurator-tab-line. */
-.cb-content.block-navigation.tab-style {
-	--cb-configurator-tab-accent: var(--cb-primary, #337ab7);
-	--cb-configurator-tab-muted: var(--bs-secondary-color, #6c757d);
-	--cb-configurator-tab-line: var(--bs-border-color, #dee2e6);
-	margin: calc(1.25 * var(--cbx-rem, 1rem)) 0;
-}
-
-.cb-content.block-navigation.tab-style .nav.nav-tabs {
-	display: flex;
-	flex-wrap: nowrap;
-	gap: calc(0.25 * var(--cbx-rem, 1rem));
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	overflow-x: auto;
-	overflow-y: hidden;
-	scrollbar-width: none;
-	-webkit-overflow-scrolling: touch;
-	background: none;
-	border: 0;
-	border-radius: 0;
-	box-shadow: inset 0 -1px 0 var(--cb-configurator-tab-line);
-}
-
-.cb-content.block-navigation.tab-style .nav.nav-tabs::-webkit-scrollbar {
-	display: none;
-}
-
-/* From a tablet's width up the tabs wrap onto a second row rather than hiding behind an edge: a
-   long page title ("Fittings and certificates") stays readable in full next to the configurator's
-   side column. A label longer than the bar wraps inside its tab. */
 @media (min-width: 768px) {
-	.cb-content.block-navigation.tab-style .nav.nav-tabs {
-		flex-wrap: wrap;
+	.cb-content .cb-layout {
+		--bs-gutter-x: var(--cb-gap-3xl);
+	}
+
+	.cb-content .cb-layout-area {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cb-gap-xl);
+	}
+}
+
+/* Tablet */
+@media (min-width: 768px) and (max-width: 991.98px) {
+	.cb-content .cb-layout-tablet-flat > .cb-layout-area {
+		display: contents;
+	}
+
+	/* The row's own columns get their gutter from Bootstrap (.row > *); these are one level down */
+	.cb-content .cb-layout-tablet-flat .cb-layout-block {
+		padding-right: calc(var(--bs-gutter-x) * .5);
+		padding-left: calc(var(--bs-gutter-x) * .5);
+	}
+
+	.cb-content .cb-layout-tablet-split:not(.cb-layout-tablet-flat) > .cb-layout-sticky,
+	.cb-content .cb-layout-tablet-flat .cb-layout-tablet-sticky {
+		position: sticky;
+		top: var(--cb-sticky-at);
+	}
+}
+
+/* Desktop */
+@media (min-width: 992px) {
+	.cb-content .cb-layout-desktop-split > .cb-layout-sticky {
+		position: sticky;
+		top: var(--cb-sticky-at);
+	}
+
+	/* The overview across the page reads like a receipt, not a table the page's width */
+	.cb-content .cb-layout-wide-desktop > .cb-configurator-summary {
+		max-width: calc(45 * var(--cbx-rem, 1rem));
+	}
+}
+
+/* The picture across the page (on top, or a layout of one column): the picture itself, centred on the
+ * page's ground - no panel behind it, so no seam beside a picture with a backdrop of its own - all of
+ * it in view at about 40 % of the screen's height, its corners rounded as the panels'. The height is
+ * fixed, so the page does not move when the picture comes in; the width follows the picture's own
+ * proportions (contain only where the column is the narrower). Every layer of a composite picture has
+ * the same size, so they stay aligned. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+	.cb-content .cb-layout-wide-tablet > .cb-configurator-visual {
 		overflow: visible;
+		border-radius: 0;
+		background: none;
 	}
 
-	.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item {
-		flex: 0 1 auto;
-		min-width: 0;
+	.cb-content .cb-layout-wide-tablet > .cb-configurator-visual .visualization img {
+		width: auto;
+		max-width: 100%;
+		height: clamp(calc(15 * var(--cbx-rem, 1rem)), 40vh, calc(26.25 * var(--cbx-rem, 1rem)));
+		margin: 0 auto;
+		border-radius: var(--cb-radius-panel);
+		object-fit: contain;
 	}
 
-	.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link {
-		white-space: normal;
+	.cb-content .cb-layout-wide-tablet > .cb-configurator-main .cb-page-nav {
+		justify-content: flex-start;
+	}
+
+	.cb-content .cb-layout-wide-tablet > .cb-configurator-main .cb-page-nav-prev {
+		margin-right: 0;
 	}
 }
 
-/* On a phone the bar scrolls sideways. More tabs behind an edge (configurator.js sets
-   .cb-tabs-more-start / -end on the wrapper while the bar overflows): a chevron button stands at
-   that edge - it says there is more and scrolls the bar a step when tapped. The tabs themselves stay
-   the keyboard's way through (the buttons are skipped by Tab and hidden from screen readers). */
-.cb-content.block-navigation.tab-style {
-	position: relative;
+@media (min-width: 992px) {
+	.cb-content .cb-layout-wide-desktop > .cb-configurator-visual {
+		overflow: visible;
+		border-radius: 0;
+		background: none;
+	}
+
+	.cb-content .cb-layout-wide-desktop > .cb-configurator-visual .visualization img {
+		width: auto;
+		max-width: 100%;
+		height: clamp(calc(15 * var(--cbx-rem, 1rem)), 40vh, calc(26.25 * var(--cbx-rem, 1rem)));
+		margin: 0 auto;
+		border-radius: var(--cb-radius-panel);
+		object-fit: contain;
+	}
+
+	/* The questions across the page: Back and Next stay with them at the start of the line, as the
+	 * questions and the overview below do - not Next alone at the far right */
+	.cb-content .cb-layout-wide-desktop > .cb-configurator-main .cb-page-nav {
+		justify-content: flex-start;
+	}
+
+	.cb-content .cb-layout-wide-desktop > .cb-configurator-main .cb-page-nav-prev {
+		margin-right: 0;
+	}
 }
 
-.cb-content.block-navigation.tab-style .cb-tabs-scroll {
-	position: absolute;
-	top: 0;
-	bottom: 1px;
-	z-index: 1;
-	display: none;
-	align-items: center;
-	width: calc(2.25 * var(--cbx-rem, 1rem));
-	margin: 0;
-	padding: 0;
-	color: var(--cb-configurator-tab-muted);
-	background: var(--bs-body-bg, #fff);
-	border: 0;
-	border-radius: 0;
-	box-shadow: none;
-	cursor: pointer;
-}
-
-.cb-content.block-navigation.tab-style .cb-tabs-scroll::before {
-	content: "";
-	display: block;
-	width: calc(0.55 * var(--cbx-rem, 1rem));
-	height: calc(0.55 * var(--cbx-rem, 1rem));
-	border-top: 2px solid currentColor;
-	border-right: 2px solid currentColor;
-}
-
-.cb-content.block-navigation.tab-style .cb-tabs-scroll:hover {
-	color: var(--bs-body-color, #212529);
-}
-
-.cb-content.block-navigation.tab-style .cb-tabs-scroll-start {
-	left: 0;
-	justify-content: flex-start;
-	padding-left: calc(0.35 * var(--cbx-rem, 1rem));
-	box-shadow: calc(0.75 * var(--cbx-rem, 1rem)) 0 calc(0.75 * var(--cbx-rem, 1rem)) calc(-0.25 * var(--cbx-rem, 1rem)) var(--bs-body-bg, #fff);
-}
-
-.cb-content.block-navigation.tab-style .cb-tabs-scroll-start::before {
-	transform: rotate(-135deg);
-}
-
-.cb-content.block-navigation.tab-style .cb-tabs-scroll-end {
-	right: 0;
-	justify-content: flex-end;
-	padding-right: calc(0.35 * var(--cbx-rem, 1rem));
-	box-shadow: calc(-0.75 * var(--cbx-rem, 1rem)) 0 calc(0.75 * var(--cbx-rem, 1rem)) calc(-0.25 * var(--cbx-rem, 1rem)) var(--bs-body-bg, #fff);
-}
-
-.cb-content.block-navigation.tab-style .cb-tabs-scroll-end::before {
-	transform: rotate(45deg);
-}
-
-.cb-content.block-navigation.tab-style.cb-tabs-more-start .cb-tabs-scroll-start,
-.cb-content.block-navigation.tab-style.cb-tabs-more-end .cb-tabs-scroll-end {
+/* The questions' column: heading, steps, questions, navigation */
+.cb-content .cb-configurator-main {
 	display: flex;
+	flex-direction: column;
+	gap: calc(2.25 * var(--cbx-rem, 1rem));
 }
 
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item {
-	flex: 0 0 auto;
-	margin: 0;
-	padding: 0;
-	background: none;
-	border: 0;
-	list-style: none;
+/* A page template from before the layouts (a customization's copy of the old default.php: no cb-layout
+ * classes, .cb-configurator-aside around picture and overview): the arrangement it was written for -
+ * picture and overview left in one sticky column, questions right, on a phone picture, questions,
+ * overview. */
+.cb-content .cb-configurator:not(.cb-layout) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--cb-gap-2xl);
+	padding-bottom: var(--cb-gap-3xl);
 }
 
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link {
-	position: relative;
-	display: block;
-	margin: 0;
-	padding: calc(0.7 * var(--cbx-rem, 1rem)) calc(0.85 * var(--cbx-rem, 1rem));
-	color: var(--cb-configurator-tab-muted);
-	font-weight: 500;
-	line-height: 1.4;
-	white-space: nowrap;
-	text-align: left;
-	background: none;
-	border: 0;
-	border-radius: 0;
-	box-shadow: none;
-	transition: color .15s ease-in-out;
+.cb-content .cb-configurator:not(.cb-layout) > .cb-configurator-aside {
+	display: contents;
 }
 
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link::after {
-	content: "";
-	position: absolute;
-	left: calc(0.5 * var(--cbx-rem, 1rem));
-	right: calc(0.5 * var(--cbx-rem, 1rem));
-	bottom: 0;
-	height: 3px;
-	border-radius: 3px 3px 0 0;
-	background: transparent;
-	transition: background-color .15s ease-in-out;
+.cb-content .cb-configurator:not(.cb-layout) .cb-configurator-main {
+	min-width: 0;
+	order: 1;
 }
 
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link:hover {
-	color: var(--bs-body-color, #212529);
-	background: none;
-	box-shadow: none;
+.cb-content .cb-configurator:not(.cb-layout) .cb-configurator-summary {
+	order: 2;
 }
 
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link:hover::after {
-	background: var(--cb-configurator-tab-line);
-}
+@media (min-width: 768px) {
+	.cb-content .cb-configurator:not(.cb-layout) {
+		grid-template-columns: minmax(0, 14fr) minmax(0, 11fr);
+		align-items: start;
+		column-gap: var(--cb-gap-3xl);
+	}
 
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link.active {
-	color: var(--cb-configurator-tab-accent);
-	font-weight: 600;
-	background: none;
-	box-shadow: none;
-}
+	.cb-content .cb-configurator:not(.cb-layout) > .cb-configurator-aside {
+		position: sticky;
+		top: var(--cb-sticky-at);
+		display: flex;
+		flex-direction: column;
+		gap: var(--cb-gap-xl);
+	}
 
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link.active::after {
-	background: var(--cb-configurator-tab-accent);
-}
-
-/* Inside the box: the scroll container would clip an outline drawn outside it. */
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link:focus {
-	outline: none;
-	box-shadow: none;
-}
-
-.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link:focus-visible {
-	outline: 2px solid var(--cb-configurator-tab-accent);
-	outline-offset: -2px;
-	border-radius: calc(0.25 * var(--cbx-rem, 1rem));
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link,
-	.cb-content.block-navigation.tab-style .nav.nav-tabs .nav-item .nav-link::after {
-		transition: none;
+	.cb-content .cb-configurator:not(.cb-layout) .cb-configurator-main {
+		max-width: calc(37.5 * var(--cbx-rem, 1rem));
 	}
 }
 
-/* TAB NAVIGATION - END */
-
-.popover-content p:last-child {
-	margin-bottom: 0;
+.cb-content .cb-configurator-visual {
+	overflow: hidden;
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-surface);
 }
 
-#ui-datepicker-div {
-	z-index: 30000 !important;
-}
-
-.view-configuratorpage .overviews .wrapper-visualization,
-.view-configuratorpage .overviews .wrapper-selections {
-	display: none;
-}
-
-.view-configuratorpage .overviews.show-visualization .wrapper-visualization {
+.cb-content .cb-configurator-visual img {
 	display: block;
-	padding-top: 69px;
-
-}
-
-/* The picture spans the full column, so its edges line up with the selections overview
-   below it (it used to be inset by 50px on each side from 992px up). The visualization's
-   layers are width:100% (see .view-blockvisualization); a plain product image keeps
-   max-width:100%, so a small one is never blown up. */
-.view-configuratorpage .overviews.show-visualization .wrapper-visualization img {
 	max-width: 100%;
 	height: auto;
+	margin: 0 auto;
 }
 
-.view-configuratorpage .overviews.show-visualization .trigger-show-visualization {
-	display: none;
-}
-
-.view-configuratorpage .overviews.show-selections .trigger-show-selections {
-	display: none;
-}
-
-.view-configuratorpage .overviews.show-selections .wrapper-selections {
-	display: block;
-	padding-top: 79px;
-}
-
-.view-configuratorpage .overviews .view-picker {
-	margin: 20px auto;
-	text-align: center;
-}
-
-.view-configuratorpage .overviews .view-picker a {
-	cursor:pointer;
-}
-
-.view-configuratorpage .overviews .selections-title {
-	font-size: 1.2em;
-	padding-bottom: 5px;
-	border-bottom: 1px solid #ccc;
-	margin-top: 0;
-}
-
-@media (min-width: 768px) {
-	.view-configuratorpage .col-md-6.top-part {
-		order:2;
-	}
-
-	.view-configuratorpage .col-md-6.bottom-part {
-		order:1;
-	}
-}
-
-.view-configuratorpage .page-navigation {
+.cb-content .cb-configurator-head {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
-	margin-top: 20px;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
 }
 
-/* Add-to-cart (when shown on non-last pages) sits on the left; prev/next group on
-   the right. margin-left:auto keeps the pages group hard right even when the cart
-   slot is empty (last page, or add-to-cart configured for the last page only). */
-.view-configuratorpage .page-navigation-cart,
-.view-configuratorpage .page-navigation-pages {
-	display: flex;
-	gap: 10px;
-}
-
-.view-configuratorpage .page-navigation-pages {
-	margin-left: auto;
-}
-
-.view-configuratorpage .configurator-page-questions {
-	display: flex;
-	flex-wrap: wrap;
-	margin-left:-15px;
-	margin-right:-15px;
-	margin-bottom:20px;
-	gap:20px;
-}
-
-.view-configuratorpage .question {
-	padding-left:15px;
-	padding-right:15px;
-}
-
-.view-configuratorpage .configurator-page-questions .question:not([class*='col-']) {
-	flex: 0 0 100%;
-	clear: both;
-}
-
-.cb-content .question,
-.cb-content .answer {
-	position: relative;
-}
-
-.cb-content .question.non-applying-question.hide-non-applying {
-	display: none;
-}
-
-.cb-content .question .answer.non-applying-answer.hide-non-applying {
-	display: none;
-}
-
-.cb-content .question.non-applying-question.grey-out-non-applying .answer,
-.cb-content .answer.non-applying-answer.grey-out-non-applying {
-	color: #ccc;
-}
-
-.cb-content .question .radio,
-.cb-content .question .checkbox {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	column-gap: 6px;
-	margin: 5px 0;
-}
-
-.cb-content .question .radio + .radio,
-.cb-content .question .checkbox + .checkbox {
-	margin: 5px 0;
-}
-
-.cb-content .question .radio input[type=radio] {
-	margin-right:3px;
-}
-
-.cb-content .question .answer label {
-	margin-bottom:0;
-}
-
-/* On a touch screen a choice is a row a finger can hit: 44px high, the whole label tappable, the
-   radio or checkbox a little larger. (With a mouse the compact list stays.) */
-@media (pointer: coarse) {
-	.cb-content .question .answer.radio,
-	.cb-content .question .answer.checkbox {
-		align-items: center;
-		margin: 0;
-	}
-	.cb-content .question .answer.radio > label,
-	.cb-content .question .answer.checkbox > label {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-height: 44px;
-	}
-	.cb-content .question .answer.radio > label input[type=radio],
-	.cb-content .question .answer.checkbox > label input[type=checkbox] {
-		flex: 0 0 auto;
-		width: 1.15em;
-		height: 1.15em;
-		margin-top: 0;
-	}
-}
-
-.cb-content .question .validation-message-target {
-	display: none;
-	color: var(--bs-form-invalid-color);
-}
-
-.cb-content .question .answer.radio,
-.cb-content .question .answer.checkbox {
-	padding-left: 1px;
-}
-
-.cb-content .question .question-heading {
-	display: flex;
-	align-items: baseline;
-	column-gap: 10px;
-	border-bottom: 1px solid #ccc;
-	margin: 0 0 10px;
-}
-
-.cb-content .question .question-title {
-	font-size: 1.2em;
-	padding-bottom: 5px;
+.cb-content .cb-configurator-title {
 	margin: 0;
-	flex: 1;
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-xl);
+	font-weight: 600;
+	line-height: 1.1;
+	letter-spacing: -.01em;
+	color: var(--cb-text);
 }
 
-.cb-content .question .question-heading .cb-popover {
-	font-size: 17px;
-	margin-top: 2px;
+/* A page template with no head (magento.php) has the steps straight in the view: the same distance
+ * to the questions as in the head */
+.cb-content.view-configuratorpage > .block-navigation {
+	margin-bottom: var(--cb-gap-2xl);
 }
 
-.cb-content .question button.question-modal-icon,
-.cb-content .question button.cb-popover {
-	appearance: none;
-	border:none;
-	background:none;
-}
-
-.cb-content .question button.question-modal-icon:focus,
-.cb-content .question button.cb-popover:focus {
-	outline:none;
-
-}
-
-.cb-content .question .question-heading .pull-right {
-	order: 1;
-}
-
-.cb-content .question .question-modal-icon {
-	font-size: 17px;
-	margin-top: 2px;
-}
-
-.cb-content .question label .question-modal-icon {
-	font-size:inherit;
-	margin:0;
-	padding:0;
-	position:relative;
-	top:-1px;
-}
-
-.cb-content .question .question-description-tooltip {
-	position: absolute;
-	top: 0;
-	right: 0;
-}
-
-.cb-content .question .question-description-tooltip .fa {
-	text-decoration: none;
-	color: inherit;
-}
-
-.cb-content .question .question-description-tooltip .fa:before {
-	font-size: 18px;
-}
-
-/* Answer price sits hard-right of the answer row (order:1 keeps it after the
-   answer label/description in the flex flow; margin-left:auto pushes it right). */
-.cb-content .question .answer-price-display {
-	order: 1;
-	margin-left: auto;
-}
-
-.cb-content .question .question-was-price,
-.cb-content .question .question-was-price-recurring,
-.cb-content .question .answer-was-price,
-.cb-content .question .answer-was-price-recurring {
-	text-decoration: line-through;
-}
-
-.cb-content .question.type-calendar .ui-datepicker-trigger {
-	display: none;
-}
-
-.cb-content .question.type-calendar.non-applying-question.grey-out-non-applying .trigger-show-calendar {
-	color: #ccc;
-}
-
-.cb-content .question.type-calendar .ui-datepicker-inline {
-	box-shadow: none;
-	margin:5px 0;
-	max-width:100%;
-}
-/*
-.cb-content .question.type-colorpicker .pseudo-text-field {
-	height: 34px;
-	padding: 6px 12px;
-	font-size: 14px;
-	line-height: 1.42857143;
-	color: #555;
-	background: #fff none;
-	border: 1px solid #ccc;
-	border-radius: 4px 0 0 4px;
-}
-
-.cb-content .question.type-colorpicker .trigger-show-colorpicker {
-	height: 34px;
-}
-*/
-
-.cb-content .question.type-colorpicker .input-group .btn {
-	border-color:var(--bs-border-color);
-}
-
-.cb-content .question.type-colorpicker .sp-container {
-	display:flex;
-}
-
-.cb-content .question.type-colorpicker .sp-picker-container {
-	width:100%;
-	max-width:500px;
-}
-
-.cb-content .question.type-ralcolorpicker .pseudo-text-field {
-	color: #000000;
-	background: #fff none;
-	border: 1px solid #ccc;
-	border-radius: 4px 0 0 4px;
-	cursor: pointer;
-	margin-bottom:0;
-}
-
-.cb-content .question.type-ralcolorpicker .pseudo-text-field.is-dark {
-	color: #ffffff;
-}
-
-.cb-content .question.type-ralcolorpicker .modal-content a.close-modal {
-	font-size: 11px;
-	color: #666;
-	font-weight: 300;
-	position: absolute;
-	top: 3px;
-	right: 12px;
-	text-decoration: none;
-}
-
-.cb-content .question.type-ralcolorpicker.non-applying-question .trigger-show-ralcolorpicker .fa {
-	color: #ccc;
-}
-
-.cb-content .question.type-ralcolorpicker .modal-content {
-	padding: 10px;
-}
-
-.cb-content .question.type-ralcolorpicker .modal-content .ral-color-group {
-	margin-top: 5px;
-	margin-bottom: 5px;
-}
-
-.cb-content .question.type-ralcolorpicker .modal-content .ral-color {
-	margin-top: 5px;
-	margin-bottom: 5px;
-	padding: 15px;
-	border-radius: 15px;
-	font-size: 14px;
-	color: #000;
-	text-decoration: none;
-	display: block;
-	cursor: pointer;
-}
-
-.cb-content .question.type-ralcolorpicker .modal-content .ral-color.is-dark {
-	color: #ffffff;
-}
-
-.cb-content .question.type-ralcolorpicker .ral-color-input {
-	display: none;
-}
-
-.cb-content .question.type-colorpicker .wrapper-flat-spectrum {
-	margin: 10px 0;
-	display: none;
-}
-/*
-.cb-content .question.type-colorpicker .sp-container {
-	border: 1px solid #ccc;
-	display: block;
-}
-
-.cb-content .question.type-colorpicker .sp-container.sp-flat {
-	z-index:0;
-}
-
-.cb-content .question.type-colorpicker .sp-palette-container,
-.cb-content .question.type-colorpicker .sp-picker-container {
-	width: 50%;
-	box-sizing: border-box;
-}
-
-.cb-content .question.type-colorpicker .sp-palette .sp-thumb-el {
-	width: 20px;
-	height: 20px;
-}
-
-.cb-content .question.type-colorpicker .sp-input {
+.cb-content .configurator-page-description > :last-child {
 	margin-bottom: 0;
-	border: none;
 }
 
-.cb-content .question.type-colorpicker .sp-input:focus {
-	border: none;
-}
-
-.cb-content .question.type-colorpicker .sp-button-container {
+/* Steps: the numbered list from 768px up, "Step 1 of 4" with a bar below */
+.cb-content .cb-configurator-progress {
 	display: none;
 }
 
-.cb-content .question.type-colorpicker .cb-replacer .sp-dd {
-	display: none;
-}
-*/
-.cb-content .question.type-colorpicker.non-applying-question.grey-out-non-applying .trigger-show-colorpicker {
-	color: #ccc;
+/* A step's name never breaks inside a word: each step is at least as wide as its longest word - not
+ * a fixed width, so four steps still fit the standard preset's questions' column (5 of 12) - and a
+ * row that does not fit scrolls sideways (storefront.css, Numbered steps). A narrow questions'
+ * column (a tablet) otherwise split "certificates" over two lines. */
+.cb-content.view-configuratorpage .cb-steps {
+	grid-auto-columns: minmax(min-content, 1fr);
 }
 
-.cb-content .question.type-dropdown .configbox-dropdown-trigger {
+.cb-content.view-configuratorpage .cb-step-title {
+	hyphens: manual;
+}
+
+/* A questions' column under 400 px (the standard preset at 1024 and 768): less room beside the names, least
+ * with four steps, which then still fit, and three have their numbers above their names as four do - German names
+ * ("Beschriftung", "Befestigung und Lieferung") ran out of the row beside them. In px: a container query
+ * cannot read --cbx-rem. */
+.cb-content .cb-configurator-head {
+	container: cb-head / inline-size;
+}
+
+@container cb-head (max-width: 400px) {
+	.cb-content.view-configuratorpage .cb-step {
+		padding-right: var(--cb-gap-sm);
+		padding-left: var(--cb-gap-sm);
+	}
+
+	.cb-content.view-configuratorpage .cb-steps:has(> li:nth-child(4)) .cb-step {
+		padding-right: var(--cb-gap-xs);
+		padding-left: var(--cb-gap-xs);
+	}
+
+	.cb-content.view-configuratorpage .cb-steps:has(> li:nth-child(3)):not(:has(> li:nth-child(4))) .cb-step {
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: flex-start;
+		gap: var(--cb-gap-2xs);
+	}
+}
+
+@media (max-width: 767.98px) {
+	.cb-content.view-configuratorpage {
+		padding: var(--cb-gap-lg) var(--cb-gap-lg) 0;
+	}
+
+	.cb-content .cb-configurator-title {
+		font-size: var(--cb-title-lg);
+	}
+
+	.cb-content .cb-configurator-head:has(.cb-configurator-progress) .cb-steps {
+		display: none;
+	}
+
+	.cb-content .cb-configurator-progress {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cb-gap-sm);
+	}
+
+	.cb-content .cb-card {
+		padding: var(--cb-gap-xl);
+	}
+}
+
+/* ---- Page navigation under the questions --------------------------------------------------- */
+
+.cb-content .cb-page-nav {
 	display: flex;
-	align-items: center;
-	border: 1px solid #ccc;
-	padding: 5px 10px;
-	border-radius: 5px;
-	cursor: pointer;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--cb-gap-sm);
 }
 
-.cb-content .question.type-dropdown .configbox-dropdown-trigger:before {
-	font-family: "Font Awesome 5 Free";
-	font-weight: 900;
-	content: "\f0d7";
-	order: 2;
-	line-height: inherit;
-	color: #333;
-	padding-left: 10px;
-	margin-right: 2px;
+/* The last question's error slot is part of the space above the buttons */
+.cb-content .configurator-page-questions + .cb-page-nav {
+	margin-top: calc(-1 * var(--cb-gap-sm));
 }
 
-/* Exactly ONE auto margin in the trigger, and it belongs to the TITLE.
-
-   The free space has to be claimed by something, and whichever element claims it
-   ends up deciding the layout. Giving it to the caret (its old margin-left:auto)
-   forced the price to margin-left:0, which butted the price straight against the
-   title - measured at a 0px gap, reading "1,800 mm€ 190.00", while 496px sat
-   empty to its right. Giving it to the PRICE instead is no better on its own:
-   two auto margins split the free space between them and strand the caret in
-   the middle.
-
-   So the title absorbs it, and everything after the title is pushed to the right
-   edge in source order: price, then caret. That also makes the closed state
-   agree with the open list, where .answer-price-display right-aligns via the
-   shared rule's own margin-left:auto.
-
-   Holds for all three states, each checked: a priced selection (price right-
-   aligned, caret outside it), a zero-price selection (the price element is still
-   there but empty, so the caret keeps the edge), and the untouched "Please
-   choose" default, which has no price element at all. */
-.cb-content .question.type-dropdown .configbox-dropdown-trigger label,
-.cb-content .question.type-dropdown .configbox-dropdown-trigger .configbox-dropdown-trigger-default {
+.cb-content .cb-page-nav .cb-page-nav-prev {
 	margin-right: auto;
 }
 
-.cb-content .question.type-dropdown .configbox-dropdown-trigger .answer-price-display {
-	order: 1;
-	margin-left: 0;
-}
-
-.cb-content .question.type-dropdown .configbox-dropdown-trigger label {
-	margin-bottom: 0;
-	font-weight: normal;
-}
-
-.cb-content .question.type-dropdown .configbox-dropdown {
+/* "Add to a quote" on a phone's last step (navigation.php; shown by the price bar's rules) - a
+ * navigation that holds nothing else is not there at all on larger screens */
+.cb-content .cb-page-nav-phone-finish,
+.cb-content .cb-page-nav:has(> .cb-page-nav-phone-finish:only-child) {
 	display: none;
-	margin-left: -10px;
-	margin-right: -10px;
-	padding: 0px 10px;
-	border: 1px solid #ccc;
-	border-radius: 5px;
 }
 
-.cb-content .question.type-dropdown.non-applying-question.grey-out-non-applying .configbox-dropdown-trigger {
-	color: #ccc;
-	border-color: #ccc;
+/* Next and Add to cart while required answers on the page are missing (configurator.js) */
+.cb-content .configbox-disabled {
+	opacity: .45;
 }
 
-.cb-content .question.type-dropdown.non-applying-question.grey-out-non-applying .configbox-dropdown-trigger-default {
-	visibility: hidden;
+/* ---- Questions ------------------------------------------------------------------------------ */
+
+.cb-content .configurator-page-questions {
+	display: flex;
+	flex-wrap: wrap;
+	/* Each question ends with its error slot (validation_feedback.php), which is part of the space to the
+	 * next heading: 8px, the slot's line, this gap */
+	row-gap: var(--cb-gap-md);
+	margin: 0 calc(-1 * var(--cb-gap-md));
 }
 
-.cb-content .question.type-dropdown.non-applying-question.grey-out-non-applying .configbox-dropdown-trigger:before {
-	color: #ccc;
+/* A question takes the whole row unless the page's admin classes give it a Bootstrap column */
+.cb-content .configurator-page-questions > .question {
+	flex: 0 0 100%;
+	padding: 0 var(--cb-gap-md);
 }
 
-.cb-content .question.type-slider label {
-	display: block;
+.cb-content .configurator-page-questions > .question[class*='col-'] {
+	flex: 0 0 auto;
 }
 
-.cb-content .question.type-slider .form-group {
+.cb-content .question {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	/* Heading, description, control and error slot (validation_feedback.php). The slot is always there,
+	 * empty or not, so a message of one line never moves what is below. */
+	gap: var(--cb-gap-xs);
+	min-width: 0;
+}
+
+/* A question with an error: its choices take the error colour, as a field does (aria-invalid).
+ * The border is there already, so nothing changes size. */
+.cb-content .question.has-error .cb-tile:not(:has(input:checked)):not(:has(input:disabled)),
+.cb-content .question.has-error .cb-chip:not(:has(input:checked)):not(:has(input:disabled)),
+.cb-content .question.has-error .configbox-dropdown-trigger,
+.cb-content .question.has-error .cb-field-btn {
+	border-color: var(--cb-danger);
+}
+
+/* A field's line is thinner than a tile's: in an error it is drawn as strong (storefront.css) */
+.cb-content .question.has-error .configbox-dropdown-trigger,
+.cb-content .question.has-error .cb-field-btn {
+	box-shadow: inset 0 0 0 1px var(--cb-danger);
+}
+
+.cb-content .question.non-applying-question.hide-non-applying,
+.cb-content .answer.non-applying-answer.hide-non-applying {
+	display: none;
+}
+
+/* An unanswered question keeps its row in the overview, with a dash: answering fills it in instead
+ * of making the card grow. */
+.cb-content .cb-summary-table .hidden-item .question-item-outputvalue::before {
+	content: "–";
+	color: var(--cb-text-muted);
+}
+
+.cb-content .question.non-applying-question.grey-out-non-applying {
+	color: var(--cb-text-muted);
+}
+
+.cb-content .question-heading {
 	display: flex;
 	align-items: center;
-	gap:10px;
+	gap: var(--cb-gap-xs);
 }
 
-.cb-content .question.type-slider .form-group .wrapper-slider {
-	flex:1
+.cb-content .question-heading .question-title {
+	margin: 0;
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-sm);
+	font-weight: 600;
+	line-height: 1.25;
+	color: inherit;
 }
 
-.cb-content .question.type-slider .form-group .wrapper-input {
-	width:150px;
-	flex-shrink: 0;
+/* The info button keeps its 44px target without pushing the title's line apart */
+.cb-content .question-heading .cb-icon-btn,
+.cb-content .answer .cb-icon-btn {
+	margin: calc(-1 * var(--cb-gap-sm)) 0;
 }
 
-.cb-content .question.type-slider .slider {
-	width:100%;
+.cb-content .question-description {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-md);
 }
 
-.cb-content .question.type-upload.grey-out-non-applying.non-applying-question .answers {
-	color: #ccc;
+.cb-content .question-description > :last-child {
+	margin-bottom: 0;
 }
 
-.cb-content .question.type-upload .upload-drop-zone {
-	text-align: center;
-	border: 3px dashed #ccc;
-	position: relative;
-	border-radius: 2px;
-	padding: 20px;
-}
-
-.cb-content .question.type-upload.applying-question .upload-drop-zone.is-dragover {
-	border-color: #70bc52;
-}
-
-.cb-content .question.type-upload .upload-drop-zone .drop-zone-note-pre {
-	text-transform: uppercase;
-	text-shadow: 1px 1px #fff;
-	font-weight: bold;
-	margin-bottom: 10px;
-}
-
-.cb-content .question.type-upload .upload-drop-zone .drop-zone-note-post {
-	display: none;
-}
-
-.cb-content .question.type-upload .upload-current-file {
-	margin: 10px 10px 0;
-}
-
-.cb-content .question.type-upload .upload-current-file .file-list {
-	display: none;
-}
-
-.cb-content .question.type-upload .upload-current-file.has-file .file-list {
+.cb-content .question-decoration {
 	display: block;
-}
-
-.cb-content .question.type-upload .upload-current-file.has-file .no-file-text {
-	display: none;
-}
-
-.cb-content .question.type-upload .trigger-show-file-browser {
-	text-transform: uppercase;
-}
-
-.cb-content .question.type-upload .trigger-remove-file {
-	text-decoration: none;
-	font-size: 120%;
-	margin-right: 5px;
-}
-
-.cb-content .question.type-upload .validation-message-target:not(:empty) {
-	margin:10px 0;
-}
-
-.cb-content .question.type-images label {
-	display: block;
-}
-
-/* Image answers stack inside a block label (not a flex row), so the shared
-   answer-price rule's margin-left:auto is inert here — right-align the price
-   on its own line under the tile instead. */
-.cb-content .question.type-images .answer-price-display {
-	display: block;
-	text-align: right;
-}
-
-.cb-content .question.type-images .configbox-image-button-image {
 	width: 100%;
+	height: auto;
+	border-radius: var(--cb-radius-control);
 }
 
-/* The info icon rides at the end of the title (views/question_images puts it inside
-   .answer-title with no whitespace before it). display:inline, not Font Awesome's
-   inline-block: an inline glyph after a word has no line-break opportunity before it, so
-   on a two-line title the icon stays with the last word instead of wrapping alone. */
-/* Air between the rows of tiles (the icon's own line used to provide some). Zero
-   specificity, so a theme's or customization's own grid/gap wins. */
-:where(.cb-content .question.type-images .answers > .form-group.row) {
-	row-gap: calc(0.75 * var(--cbx-rem, 1rem));
+.cb-content .question .cb-required {
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+	color: var(--cb-text-muted);
 }
 
-.cb-content .question.type-images .answer-title .answer-info-icon {
-	display: inline;
-	margin-left: calc(0.3 * var(--cbx-rem, 1rem));
-	text-decoration: none;
-	cursor: pointer;
-	vertical-align: baseline;
+/* ---- Answers -------------------------------------------------------------------------------- */
+
+/* Up to --cb-tiles in a row (set by the width of the questions' column, see .cb-answers-frame);
+ * fewer answers than that share the row. Each track's minimum is its share of the row less a pixel,
+ * so rounding never costs a column. */
+.cb-content .cb-answers {
+	--cb-tiles: 1;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(calc((100% - (var(--cb-tiles) - 1) * var(--cb-gap-sm)) / var(--cb-tiles) - 1px), 1fr));
+	gap: var(--cb-gap-sm);
 }
 
-.cb-content .question.type-images .answer-title .answer-info-icon:hover {
-	opacity: .8;
+.cb-content .cb-answers-pictures {
+	--cb-tiles: 2;
 }
 
-/* On a touch screen the small (i) gets a 44px tap area around it - padding the negative margin takes
-   back, so the title's line does not move. */
+/* An answer: the tile, and beside it what must not be inside a label (the info button) */
+.cb-content .answer {
+	position: relative;
+	display: flex;
+	align-items: stretch;
+	min-width: 0;
+}
+
+.cb-content .answer > .cb-tile {
+	flex: 1;
+	min-width: 0;
+}
+
+/* The (i) button, one rule for every kind of tile, moved by tokens (storefront.css; custom.css may set them on .cb-content,
+ * a question or an .answer):
+ *   --cb-info-size   the button and its visible circle (24px); on a touch screen it answers a 44px tap around it
+ *   --cb-info-inset  its distance from the tile's right edge where nothing else stands there (the tile's padding)
+ * Text tiles: beside the first line of the name, left of the check mark's column, so a chosen tile has the two side
+ * by side; the name keeps only the button's width free and the price stands under the name. Check boxes and lists:
+ * at the inset. Picture tiles and swatches: over the picture's top-right corner, as far in from the top and the right
+ * as the check mark from the top and the left (--cb-info-inset, like every other tile). Nothing moves when an answer is chosen. */
+.cb-content .answer > .cb-answer-info {
+	position: absolute;
+	top: calc(var(--cb-line-width) + var(--cb-gap-sm) + (1.35 * var(--cb-text-md) - var(--cb-info-size)) / 2);
+	right: calc(var(--cb-line-width) + var(--cb-info-inset));
+	width: var(--cb-info-size);
+	height: var(--cb-info-size);
+	margin: 0;
+}
+
+.cb-content .answer > .cb-answer-info > svg {
+	flex: none;
+	width: calc(var(--cb-info-size) * 20 / 17);
+	height: calc(var(--cb-info-size) * 20 / 17);
+}
+
+/* On a touch screen the button answers a 44px tap around its circle */
 @media (pointer: coarse) {
-	.cb-content .question.type-images .answer-title .answer-info-icon {
-		display: inline-block;
-		padding: 14px;
-		margin: -14px -14px -14px calc(0.3 * var(--cbx-rem, 1rem) - 14px);
+	.cb-content .answer > .cb-answer-info::after {
+		content: "";
+		position: absolute;
+		inset: calc((var(--cb-target) - var(--cb-info-size)) / -2);
 	}
 }
 
-.cb-content .question.type-images .answer-title .answer-info-icon:focus {
-	outline: none;
+/* Beside the name's first line (configbox/tilelayout measures where its middle is), also while the line why the
+ * answer cannot be chosen moves the name */
+.cb-content :is(.cb-answers, .question) > .answer:has(> .cb-tile:not(.cb-tile-stacked)) > .cb-answer-info {
+	top: calc(var(--cb-info-line-middle, calc(var(--cb-line-width) + var(--cb-gap-sm) + 0.675 * var(--cb-text-md))) - var(--cb-info-size) / 2);
 }
 
-.cb-content .question.type-images .answer-title .answer-info-icon:focus-visible {
-	outline: 2px solid currentColor;
-	outline-offset: 2px;
-	border-radius: 50%;
+.cb-content .answer:has(> .cb-tile:not(.cb-tile-stacked) .cb-tile-text > .cb-answers-note):where(:not(.cb-answer-layout-compact .answer)) > .cb-answer-info {
+	margin-top: calc(var(--cb-note-line) / 2);
 }
 
-.cb-content .question.type-images .answer-popover {
-	position: absolute;
-	top: 10px;
-	right: 20px;
-}
-
-.cb-content .question.type-images .configbox-image-button-wrapper {
-	margin-bottom: 5px;
-	display:block;
-}
-
-.cb-content .question.type-images input[type=radio] {
-	position: relative;
-	top: -2px;
+.cb-content .applying-question .answer.non-applying-answer:has(> .cb-tile:not(.cb-tile-stacked) input:disabled):has(.cb-tile-text > .cb-answers-note) > .cb-answer-info {
 	margin-top: 0;
-	margin-right: 2px;
 }
 
-.cb-content .question.type-images input[type=checkbox] {
-	position: relative;
-	top: -2px;
-	margin-top: 0;
-	margin-right: 2px;
+/* Left of the check mark's column */
+.cb-content :is(.cb-answers, .question) > .answer:has(> .cb-tile:not(.cb-tile-stacked) > .cb-tile-check) > .cb-answer-info {
+	right: calc(var(--cb-line-width) + var(--cb-info-inset) + var(--cb-icon) + var(--cb-gap-xs));
 }
 
-.cb-content .question.type-checkbox .form-group {
-	margin-bottom: 0;
-}
-
-.cb-content .question.type-checkbox .checkbox {
-	margin: 5px 0;
-}
-
-.cb-content .question.type-checkbox.title-display-heading + .question.type-checkbox.title-display-none {
-	margin-top: -15px;
-}
-
-.cb-content .question.type-checkbox.title-display-none {
-	margin-top: 0;
-	margin-bottom: 0;
-}
-
-.cb-content .question.type-choices .radio,
-.cb-content .question.type-choices .radio label {
-	margin-bottom:0;
-}
-
-.view-blockvisualization .visualization-frame:before {
-	content: " ";
-	display: table;
-}
-
-.view-blockvisualization .visualization-frame:after {
-	display: table;
+/* Room for the button. Where the price stands under the name (stacked tiles, check boxes) only the name's first line
+ * leaves the button's width free, so the name wraps no earlier than it must; where the price stands beside the name
+ * the text ends before the button. */
+.cb-content :is(.cb-answers, .question) > .answer:has(> .cb-answer-info):where(:not(.cb-answer-layout-compact .answer)) > .cb-tile:not(.cb-tile-stacked) .answer-title::before {
 	content: "";
-	clear: both;
+	float: right;
+	width: calc(var(--cb-info-size) + var(--cb-gap-xs));
+	height: 1lh; /* the first line only: the button, a little taller, reaches into the next line box but not its letters */
 }
 
-.view-blockvisualization .visualization-frame .base-image,
-.view-blockvisualization .visualization-frame .visualization-image {
-	float: left;
-	margin-right: -100%;
+.cb-content .cb-answers:not(.is-stacked) > .answer:has(> .cb-answer-info) > .cb-tile:not(.cb-tile-stacked) .answer-title::before {
+	content: none;
+}
+
+.cb-content .cb-answers:not(.is-stacked):where(:not(.cb-answer-layout-compact .cb-answers)) > .answer:has(> .cb-answer-info) > .cb-tile:not(.cb-tile-stacked) .cb-tile-text {
+	--cb-note-reach-info: calc(var(--cb-info-size) + var(--cb-gap-xs)); /* the line why may run under the button: see .cb-answers-note */
+	margin-right: calc(var(--cb-info-size) + var(--cb-gap-xs));
+}
+
+/* A check box tile has no check mark column: the button stands at the inset */
+.cb-content .question > .answer:has(> .cb-answer-info) > .cb-tile:not(.cb-tile-stacked, :has(> .cb-tile-check)) .answer-title::before {
+	width: calc(var(--cb-info-size) + var(--cb-gap-xs) + var(--cb-info-inset) - var(--cb-gap-lg));
+}
+
+/* An answer's name is hyphenated only where one of its words is wider than a tile as wide as the question
+ * (.is-hyphenated, configbox/tilelayout; a check box has such a tile always): in the view's language (its lang
+ * attribute, so the host page's does not matter), only words of twelve letters and more, at least five to
+ * either side - and it breaks anywhere where the browser has no hyphenation for the language. In any other
+ * tile a word moves to the next line whole. */
+.cb-content .cb-tile .answer-title {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	hyphens: auto;
+	hyphenate-limit-chars: 12 5 5;
+	-webkit-hyphenate-limit-before: 5;
+	-webkit-hyphenate-limit-after: 5;
+}
+
+/* Elsewhere a word is never divided: one that does not fit beside the (i) goes to the next line whole (a word wider
+ * than its tile gives the question one tile in a row first, configbox/tilelayout) */
+.cb-content .cb-answers:not(.is-hyphenated) .answer-title {
+	overflow-wrap: normal;
+	hyphens: manual;
+}
+
+/* A price goes under the name where the two do not fit side by side: a monthly price with its label in
+ * a check box on a phone, or a price a rule sets once the tiles are laid out (configbox/tilelayout
+ * does not decide again then - that would move the whole question). A figure never breaks, its label
+ * ("per month") may. */
+.cb-content .cb-tile:not(.cb-tile-stacked) .cb-tile-text {
+	flex-wrap: wrap;
+	row-gap: 0;
+}
+
+.cb-content .cb-tile .cb-tile-aside {
+	flex: 0 1 auto;
+	white-space: normal;
+}
+
+.cb-content .question.type-checkbox .cb-tile-aside {
+	text-align: left;
+}
+
+.cb-content .cb-tile :is(.answer-price, .answer-was-price, .answer-price-recurring, .answer-was-price-recurring) {
+	white-space: nowrap;
+}
+
+/* While configbox/tilelayout measures: name and price side by side (under each other where the question is
+ * stacked), and a word that does not fit runs over instead of breaking */
+.cb-content .cb-answers.is-measured .cb-tile-text {
+	flex-wrap: nowrap;
+}
+
+.cb-content .cb-answers.is-measured .cb-tile-aside {
+	flex: none;
+	white-space: nowrap;
+}
+
+.cb-content .cb-answers.is-measured .answer-title {
+	overflow-wrap: normal;
+}
+
+/* A question with a title that does not fit beside its price on one line (configbox/tilelayout
+ * decides per question, so its tiles stay alike): title on its line, the price under it. */
+.cb-content .cb-answers.is-stacked .cb-tile-text {
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 0;
+}
+
+.cb-content .cb-answers.is-stacked .cb-tile-aside {
+	text-align: left;
+}
+
+/* The check mark keeps its column at the right, centred as in every text tile; the names get what they
+ * can of the space before it. */
+.cb-content .cb-answers.is-stacked .cb-tile:not(.cb-tile-single) {
+	--cb-check-gap: var(--cb-gap-xs); /* see .cb-answers-note */
+	column-gap: var(--cb-check-gap);
+}
+
+.cb-content .cb-answers-pictures .answer > .cb-answer-info,
+.cb-content .answer:has(> .cb-tile-stacked) > .cb-answer-info {
+	top: calc(var(--cb-line-width) + var(--cb-info-inset));
+	right: calc(var(--cb-line-width) + var(--cb-info-inset));
+	background: var(--cb-surface);
+}
+
+.cb-content .cb-answers-pictures .cb-tile-picture {
+	height: calc(4.5 * var(--cbx-rem, 1rem));
+}
+
+/* The tiles follow the width of the questions' column, not the screen's. Text tiles: one in a row
+ * under 340 px, two from 340, three from 620. Picture tiles: two under 420, three from 420, four from
+ * 620 - but only while every title fits two lines (configbox/tilelayout: has-long-titles), else
+ * three. A question with a text tile whose title does not fit beside its price takes the stacked form
+ * (is-stacked, above); where a word is wider than its tile, the question has one tile in a row
+ * (has-long-words), text or picture. The frame is the container (views/question_radiobuttons, question_images); the
+ * page-switch skeleton does the same (below), so its tiles match the page that comes. In px: a
+ * container query cannot read --cbx-rem. */
+.cb-content .cb-answers-frame {
+	container: cb-answers / inline-size;
+}
+
+@container cb-answers (min-width: 340px) {
+	.cb-content .cb-answers {
+		--cb-tiles: 2;
+	}
+}
+
+@container cb-answers (min-width: 420px) {
+	.cb-content .cb-answers-pictures {
+		--cb-tiles: 3;
+	}
+}
+
+@container cb-answers (min-width: 620px) {
+	.cb-content .cb-answers {
+		--cb-tiles: 3;
+	}
+
+	.cb-content .cb-answers-pictures:not(.has-long-titles) {
+		--cb-tiles: 4;
+	}
+}
+
+.cb-content .cb-answers.has-long-words {
+	--cb-tiles: 1;
+}
+
+/* ---- Answer layouts ------------------------------------------------------------------------ *
+ * The question's "How the answers are laid out" (answer_layout) is a class on its wrapper:
+ * cb-answer-layout-grid (the tiles above), -row, -compact or -pictures. configbox/tilelayout lays out
+ * the grid only. A store styles a layout of its own the same way, as .cb-answer-layout-<name>.
+ *
+ * One per row: the price at the right edge, so prices can be compared down the column; a picture
+ * 56 x 56 at the left. Under 340 px the price goes under the name. Where one answer has an (i), every
+ * answer keeps its room, so the prices line up. */
+.cb-content .cb-answer-layout-row .cb-answers {
+	--cb-tiles: 1;
+}
+
+.cb-content .cb-answer-layout-row .cb-tile-stacked {
+	flex-direction: row;
+	align-items: center;
+	gap: var(--cb-gap-md);
+	padding: var(--cb-gap-xs) var(--cb-gap-lg) var(--cb-gap-xs) var(--cb-gap-xs);
+}
+
+.cb-content .cb-answer-layout-row .cb-tile-stacked .cb-tile-picture {
+	flex: none;
+	width: 56px;
+	height: 56px;
+}
+
+.cb-content .cb-answer-layout-row .cb-tile-stacked .cb-tile-text {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0 var(--cb-gap-md);
+	padding: 0;
+}
+
+.cb-content .cb-answer-layout-row .cb-tile-stacked .cb-tile-aside {
+	text-align: right;
+}
+
+/* The name takes what the price leaves (a basis of 0: the two never wrap apart); the line why an answer
+ * cannot be chosen still goes under them */
+.cb-content .cb-answer-layout-row .cb-tile-text > .answer-title {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.cb-content .cb-answer-layout-row .cb-tile-stacked .cb-tile-check {
+	position: static;
+	box-shadow: none;
+}
+
+.cb-content .cb-answer-layout-row .cb-answers:has(.cb-answer-info) .cb-tile-text {
+	margin-right: calc(var(--cb-info-size) + var(--cb-gap-xs));
+}
+
+.cb-content .cb-answer-layout-row .answer:has(> .cb-tile-stacked) > .cb-answer-info {
+	top: calc(50% - var(--cb-info-size) / 2);
+	right: calc(var(--cb-line-width) + var(--cb-gap-lg) + var(--cb-icon) + var(--cb-gap-md));
+	background: none;
+}
+
+@container cb-answers (max-width: 339.98px) {
+	.cb-content .cb-answer-layout-row .cb-tile-text,
+	.cb-content .cb-answer-layout-row .cb-tile-stacked .cb-tile-text {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0;
+	}
+
+	.cb-content .cb-answer-layout-row .cb-tile-aside,
+	.cb-content .cb-answer-layout-row .cb-tile-stacked .cb-tile-aside {
+		text-align: left;
+	}
+}
+
+/* Compact: for many short answers. Each is as wide as its text and at least 44 px high, a picture
+ * 24 x 24; the chosen one is filled, so it needs no check mark and keeps its width. The (i) is a button
+ * of its own after the answer. With surcharge prices the price part is as wide as the question's longest
+ * price text (.answer-surcharge-sizer), so no answer moves to another row when the choice changes. */
+.cb-content .cb-answer-layout-compact .cb-answers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .cb-answer-layout-compact .answer {
+	flex: none;
+	align-items: center;
+	gap: var(--cb-gap-2xs);
+	max-width: 100%;
+}
+
+.cb-content .cb-answer-layout-compact .cb-tile,
+.cb-content .cb-answer-layout-compact .cb-tile-stacked {
+	flex-direction: row;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-md);
+}
+
+.cb-content .cb-answer-layout-compact .cb-tile:has(.cb-tile-picture) {
+	padding-left: var(--cb-gap-sm);
+}
+
+.cb-content .cb-answer-layout-compact .cb-tile .cb-tile-text {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: flex-start;
+	gap: 0 var(--cb-gap-xs);
+	padding: 0;
+}
+
+.cb-content .cb-answer-layout-compact .cb-tile .cb-tile-aside {
+	text-align: left;
+}
+
+.cb-content .cb-answer-layout-compact .cb-tile .cb-tile-picture {
+	flex: none;
+	width: 24px;
+	height: 24px;
+	border-radius: var(--cb-radius-inner);
+}
+
+.cb-content .cb-answer-layout-compact .cb-tile .cb-tile-check {
+	display: none;
+}
+
+.cb-content .cb-answer-layout-compact .cb-tile:has(input:checked) {
+	border-color: var(--cb-primary);
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+}
+
+.cb-content .cb-answer-layout-compact .cb-tile:has(input:checked) .cb-tile-aside {
+	color: inherit;
+}
+
+/* In the row, after the answer: static, so the grid's placement does not apply (the rules for the note's margin and
+ * the name's room leave compact answers out) */
+.cb-content .cb-answer-layout-compact .answer > .cb-answer-info {
+	position: static;
+	flex: none;
+	margin: 0;
+}
+
+/* Answer prices as surcharges (answer_pricing.php): the visible text is short ("+ € 370.00"), a sentence
+ * is read out instead ("€ 370.00 more than your choice"). The sizer holds the question's longest text and
+ * shares the price's cell, so the price part keeps its width whatever is chosen: nothing in the tile moves,
+ * and a compact answer never moves to another row. Same muted colour as a price: no green or red. */
+.cb-content .answer-surcharge-spoken {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.cb-content .answer-surcharge {
+	display: inline-grid;
+	justify-items: start;
+}
+
+.cb-content .answer-surcharge > * {
+	grid-area: 1 / 1;
+}
+
+.cb-content .answer-surcharge > .answer-price-recurring-wrapper {
+	grid-area: 2 / 1;
+}
+
+/* Only the monthly prices differ: the monthly line takes the first one */
+.cb-content .answer-surcharge:has(> .answer-price-wrapper[hidden]) > .answer-price-recurring-wrapper {
+	grid-area: 1 / 1;
+}
+
+.cb-content .answer-surcharge {
+	max-width: 100%;
+}
+
+.cb-content .answer-surcharge > .answer-surcharge-sizer {
+	visibility: hidden;
+}
+
+/* A compact answer is as wide as its content: keep the room on one line */
+.cb-content .cb-answer-layout-compact .answer-surcharge > .answer-surcharge-sizer {
+	white-space: nowrap;
+}
+
+/* One per row: the price at the right edge, so the texts end at the edge; under the name (narrow) they start left */
+@container cb-answers (min-width: 340px) {
+	.cb-content .cb-answer-layout-row .answer-surcharge {
+		justify-items: end;
+	}
+}
+
+/* In a drop-down's open list the prices stand at the right edge too */
+.cb-content .configbox-dropdown .answer-surcharge {
+	justify-items: end;
+}
+
+/* Large pictures: when the picture decides. One in a row under 420 px, two from 420, three from 620;
+ * the picture in the format 4:3, shown whole. */
+.cb-content .cb-answer-layout-pictures .cb-answers {
+	--cb-tiles: 1;
+}
+
+.cb-content .cb-answer-layout-pictures .cb-tile-picture {
+	height: auto;
+	aspect-ratio: 4 / 3;
+}
+
+.cb-content .cb-answer-layout-pictures .cb-tile-picture img {
+	object-fit: contain;
+}
+
+@container cb-answers (min-width: 420px) {
+	.cb-content .cb-answer-layout-pictures .cb-answers {
+		--cb-tiles: 2;
+	}
+}
+
+@container cb-answers (min-width: 620px) {
+	.cb-content .cb-answer-layout-pictures .cb-answers {
+		--cb-tiles: 3;
+	}
+}
+
+/* An image question with one answer is an on/off choice: picture left, box right */
+.cb-content .cb-tile-single {
+	align-items: stretch;
+	padding: var(--cb-gap-xs);
+}
+
+.cb-content .cb-tile-single .cb-tile-picture {
+	flex: none;
+	width: calc(6 * var(--cbx-rem, 1rem));
+	min-height: calc(4.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-tile-single .cb-tile-text {
+	flex-direction: column;
+	justify-content: center;
+}
+
+.cb-content .cb-tile-single .cb-tile-box {
+	align-self: center;
+	margin-right: var(--cb-gap-xs);
+}
+
+/* Why an answer cannot be chosen (answer_note.php): the last line of its tile. It keeps its place in every tile
+ * a rule can grey out and shows its text while one does, so no tile and no row changes its height. One line always:
+ * configbox/tilelayout takes the short form where the sentence does not fit. */
+.cb-content .cb-tile .cb-answers-note {
+	flex: none;
 	width: 100%;
+	overflow: hidden;
+	font-size: var(--cb-text-xs);
+	font-weight: 400;
+	line-height: var(--cb-note-line);
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	visibility: hidden;
 }
 
-.view-blockvisualization .visualization-frame .base-image img,
-.view-blockvisualization .visualization-frame .visualization-image img {
-	width:100%;
-	max-width:none;
+.cb-content .cb-answers-note:not(.is-short) > .cb-answers-note-short,
+.cb-content .cb-answers-note.is-short > .cb-answers-note-full {
+	display: none;
 }
 
-.cb-content .view-sdvisualization #shapediver-vis {
-	width: 100%;
-	border:none;
-	background-color: transparent;
+/* In a text tile it runs to the padding at the right: a greyed-out tile has no check mark, and the (i) stands at the
+ * name's first line */
+.cb-content .cb-tile:not(.cb-tile-stacked) .cb-answers-note {
+	--cb-note-reach: var(--cb-note-reach-info, 0rem);
+	width: calc(100% + var(--cb-note-reach));
+	margin-right: calc(-1 * var(--cb-note-reach));
 }
 
-.cb-content .view-sdvisualization .current-images {
-	display:none;
+/* Under a picture it may use the text's own padding: "Nicht verfügbar" in two tiles on a 320px phone */
+.cb-content .cb-tile-stacked .cb-answers-note {
+	width: calc(100% + var(--cb-gap-2xs));
+	margin-right: calc(-1 * var(--cb-gap-2xs));
 }
 
-/* Quick-Edit on configurator pages */
-.view-configuratorpage {
+.cb-content .cb-tile:not(.cb-tile-stacked):has(> .cb-tile-check) .cb-answers-note {
+	--cb-note-reach: calc(var(--cb-icon) + var(--cb-check-gap, var(--cb-gap-md)) + var(--cb-note-reach-info, 0rem));
+}
+
+.cb-content .question.applying-question .answer.non-applying-answer .cb-tile:has(input:disabled) .cb-answers-note {
+	visibility: visible;
+}
+
+/* While the line is not shown, a text tile has its name and price in the middle: half the line's height lower. Only
+ * they move when it appears. */
+.cb-content :is(.answer, .cb-tile) {
+	--cb-note-line: calc(1.35 * var(--cb-text-xs));
+}
+
+.cb-content .cb-tile:not(.cb-tile-stacked) .cb-tile-text:has(> .cb-answers-note) {
 	position: relative;
+	top: calc(var(--cb-note-line) / 2);
 }
 
-.view-configuratorpage .quick-edit-buttons-page {
+.cb-content .question.applying-question .answer.non-applying-answer .cb-tile:not(.cb-tile-stacked):has(input:disabled) .cb-tile-text:has(> .cb-answers-note) {
+	top: 0;
+}
+
+/* Pictures side by side: names start at one height and prices stand at one height, so a row lines up. In a question
+ * with such a line every tile keeps its place, also those no rule touches. */
+.cb-content .cb-answers-pictures .cb-tile-stacked .cb-tile-text {
+	justify-content: flex-start;
+}
+
+.cb-content .cb-answers-pictures .cb-tile-stacked .answer-title + .cb-tile-aside {
+	margin-top: auto;
+}
+
+.cb-content .cb-answers-pictures .cb-tile-stacked .cb-answers-note:nth-child(2) {
+	margin-top: auto;
+}
+
+.cb-content .cb-answers-pictures:has(.cb-answers-note) .cb-tile-stacked .cb-tile-text:not(:has(> .cb-answers-note))::after {
+	content: "";
+	flex: none;
+	height: var(--cb-note-line);
+}
+
+/* The name and the price are laid out without it (configbox/tilelayout) */
+.cb-content .cb-answers.is-measured .cb-answers-note {
+	display: none;
+}
+
+/* The whole sentence in the description of an answer whose tile has the short one */
+.cb-content .cb-answer-unavailable-note {
+	margin-bottom: var(--cb-gap-xs);
+}
+
+.cb-content .answer:not(.non-applying-answer) > .modal .cb-answer-unavailable-note,
+.cb-content .answer:not(:has(.cb-answers-note.is-short)) > .modal .cb-answer-unavailable-note,
+.cb-content .non-applying-question .answer > .modal .cb-answer-unavailable-note {
+	display: none;
+}
+
+/* The line under the tiles, where a store's own template still renders it (answers_note.php). It shares the line
+ * of the question's error, which is always there (the negative margin takes its own height back). */
+.cb-content .configurator-page-questions .question > .cb-answers-note {
+	margin: 0 0 calc(-1.4em - var(--cb-gap-xs));
+	line-height: 1.4;
+	visibility: hidden;
+}
+
+.cb-content .configurator-page-questions .question.applying-question:not(.has-error):has(.answer:not(.not-available) .cb-tile-input:disabled) > .cb-answers-note {
+	visibility: visible;
+}
+
+/* A sentence, not a figure: the tile's text face (no tabular figures) and it may wrap between its
+ * words - the date itself does not break (views/question) */
+.cb-content .xref-available {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+	font-variant-numeric: normal;
+	white-space: normal;
+}
+
+.cb-content .answer-was-price,
+.cb-content .answer-was-price-recurring {
+	text-decoration: line-through;
+}
+
+.cb-content .answer-price-recurring-wrapper {
+	display: block;
+}
+
+/* Quick-edit buttons for signed-in managers */
+.cb-content .quick-edit-buttons-question {
 	position: absolute;
 	top: 0;
-	right: 0;
+	right: var(--cb-gap-md);
+	z-index: 2;
+}
+
+.cb-content .quick-edit-buttons-answer {
+	position: absolute;
+	top: var(--cb-gap-2xs);
+	left: var(--cb-gap-2xs);
+	z-index: 2;
+}
+
+.cb-content .quick-edit-buttons a,
+.cb-content .quick-edit-buttons a:hover {
+	cursor: pointer;
+	text-decoration: none;
+}
+
+.cb-content.view-configuratorpage .quick-edit-buttons-page {
+	position: absolute;
+	top: var(--cb-gap-xs);
+	right: var(--cb-gap-xs);
 	z-index: 20;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
 }
 
-.view-configuratorpage .page-edit-buttons {
-	display: none;
-	background: #fff;
-	padding: 10px;
-	box-shadow: 3px 5px 20px 0px rgba(0, 0, 0, 0.2);
+.cb-content .page-edit-buttons {
+	padding: var(--cb-gap-sm);
+	border: 1px solid var(--cb-border);
+	border-radius: var(--cb-radius-inner);
+	background: var(--cb-surface);
 }
 
-.view-configuratorpage .trigger-show-page-edit-buttons {
-	align-self: flex-end;
+/* ---- Dropdown: a field that opens a list ----------------------------------------------------- */
+
+.cb-content .configbox-dropdown-trigger {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-md);
+	width: 100%;
+	min-height: var(--cb-control-height);
+	margin: 0;
+	padding: var(--cb-gap-xs) var(--cb-gap-lg);
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font: 500 var(--cb-text-md)/1.35 var(--cb-font-text);
+	text-align: left;
+	cursor: pointer;
 }
 
-.view-configuratorpage .quick-edit-buttons .fa-pencil-square-o:before {
+.cb-content .configbox-dropdown-trigger:hover {
+	border-color: var(--cb-text-muted);
+}
+
+.cb-content .configbox-dropdown-trigger:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .configbox-dropdown-trigger[aria-expanded="true"] {
+	border-color: var(--cb-text);
+}
+
+.cb-content .configbox-dropdown-trigger:disabled {
+	border-style: dashed;
+	border-color: var(--cb-border);
+	color: var(--cb-text-muted);
+	cursor: not-allowed;
+}
+
+.cb-content .configbox-dropdown-value {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.cb-content .configbox-dropdown-trigger .cb-icon {
+	width: calc(var(--cb-icon) - 4px);
+	height: calc(var(--cb-icon) - 4px);
+	stroke-width: 2;
+}
+
+.cb-content .configbox-dropdown-trigger[aria-expanded="true"] .cb-icon {
+	transform: rotate(180deg);
+}
+
+/* The field and its list: the list opens over what is below, it does not push it down */
+.cb-content .configbox-dropdown-field {
 	position: relative;
-	top: 1px;
 }
 
-.view-configuratorpage .page-edit-buttons .fa {
-	margin-right: 5px;
-	width: 15px;
-}
-
-/* Answer row is a flex container, so float is inert; order:2 trails the price
-   (order:1) at the right edge. The type-images rule below re-positions these
-   absolutely and is unaffected by order. */
-.view-configuratorpage .quick-edit-buttons-answer {
-	order: 2;
-	margin-left: 5px;
-}
-
-/* Corner-pinned per-question edit badge, rendered before the heading. Kept as
-   float:right on purpose: absolute-positioning it to the question's top-right
-   collides with the page-level edit badge (same corner) on the first question,
-   and the parent .question is a plain block so the float is well-behaved. */
-.view-configuratorpage .quick-edit-buttons-question {
-	float: right;
-	margin-left: 5px;
-}
-
-.view-configuratorpage .question.type-images .quick-edit-buttons-answer {
+.cb-content .configbox-dropdown {
 	position: absolute;
-	top: 5px;
-	left: 20px;
+	top: calc(100% + var(--cb-gap-2xs));
+	left: 0;
+	right: 0;
+	z-index: 25;
+	max-height: min(calc(24 * var(--cbx-rem, 1rem)), 60vh);
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: var(--cb-gap-xs);
+	border: var(--cb-line-width) solid var(--cb-text);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
 }
 
-.view-configuratorpage .question-description-modal .modal-content,
-.view-configuratorpage .answer-description-modal .modal-content {
-	padding:20px;
+.cb-content .configbox-dropdown[hidden] {
+	display: none;
 }
 
-.view-configuratorpage .configbox-disabled,
-.view-configuratorpage .configbox-disabled:hover {
-	background:#ccc;
-	border-color:#bbb;
-	cursor:default;
+.cb-content .configbox-dropdown-search {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-sm);
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-sm);
+	border-bottom: 1px solid var(--cb-border);
+	color: var(--cb-text-muted);
 }
 
-#sdv-container-canvas {
-	height:400px!important;
+.cb-content .configbox-dropdown-search input {
+	flex: 1;
+	min-width: 0;
+	min-height: calc(var(--cb-target) - 4px);
+	border: 0;
+	background: none;
+	color: var(--cb-text);
+	font: inherit;
+	outline-offset: -2px;
 }
 
-.woocommerce-product-gallery__wrapper .view-blockvisualization,
-.woocommerce-product-gallery__wrapper .view-blockpricing {
-	margin-top:10px;
+.cb-content .configbox-dropdown .cb-tile {
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-sm);
+	border: 0;
+	border-radius: var(--cb-radius-inner);
 }
 
-.cb-popover-actual {
+.cb-content .configbox-dropdown .cb-tile:hover {
+	background: var(--cb-ground);
+}
+
+.cb-content .configbox-dropdown .cb-tile:has(input:checked) {
+	background: var(--cb-ground);
+	font-weight: 600;
+}
+
+/* The option the arrow keys (or the pointer) are on: the list keeps the focus and names it in
+ * aria-activedescendant (questions.js), so it is drawn like a focused row */
+.cb-content .configbox-dropdown:focus {
+	outline: none;
+}
+
+.cb-content .configbox-dropdown .answer.is-active > .cb-tile {
+	background: var(--cb-ground);
+}
+
+.cb-content .configbox-dropdown:is(:focus-visible, :has(input[type=search]:focus-visible)) .answer.is-active > .cb-tile {
+	outline: var(--cb-focus-ring);
+	outline-offset: -3px;
+}
+
+.cb-content .configbox-dropdown .cb-tile-check {
+	display: none;
+}
+
+/* A list row is one line: the (i) at its end, centred */
+.cb-content .configbox-dropdown .answer > .cb-answer-info {
+	top: 50%;
+	right: calc(var(--cb-line-width) + var(--cb-info-inset));
+	margin-top: calc(var(--cb-info-size) / -2);
+}
+
+.cb-content .configbox-dropdown .answer:has(> .cb-answer-info) > .cb-tile {
+	padding-right: calc(var(--cb-info-inset) + var(--cb-info-size) + var(--cb-gap-xs));
+}
+
+/* ---- Slider ---------------------------------------------------------------------------------- */
+
+.cb-content .cb-slider-row {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .cb-slider {
+	flex: 1;
+	min-width: 0;
+	height: var(--cb-target);
+	margin: 0;
+	accent-color: var(--cb-primary);
+}
+
+.cb-content .cb-slider-limits {
+	display: flex;
+	justify-content: space-between;
+}
+
+/* ---- Upload ----------------------------------------------------------------------------------- */
+
+.cb-content .upload-drop-zone {
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--cb-gap-2xs);
+	min-height: calc(7 * var(--cbx-rem, 1rem));
+	border-style: dashed;
+	text-align: center;
+}
+
+.cb-content .upload-drop-zone.is-dragover {
+	border-color: var(--cb-primary);
+	background: var(--cb-ground);
+}
+
+.cb-content .upload-drop-zone:focus-within {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+.cb-content .upload-drop-zone .cb-link {
+	text-decoration: underline;
+}
+
+.cb-content .upload-progress,
+.cb-content .upload-current-file {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--cb-gap-xs);
+	cursor: default;
+}
+
+/* The stored file: a plain row (1px line, the padding takes the other pixel), the check in front
+ * of its name - it is done, not a choice that is selected */
+.cb-content .upload-current-file {
+	flex-direction: row;
+	align-items: center;
+	border-width: 1px;
+	padding: calc(var(--cb-gap-sm) + 1px) calc(var(--cb-gap-xs) + 1px) calc(var(--cb-gap-sm) + 1px) calc(var(--cb-gap-lg) + 1px);
+}
+
+.cb-content .upload-current-file:hover {
+	border-color: var(--cb-border);
+}
+
+.cb-content .upload-current-file .cb-tile-check {
+	visibility: visible;
+}
+
+.cb-content .upload-current-file .file-name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.cb-content .cb-progressbar {
+	height: 6px;
+	overflow: hidden;
+	border-radius: 3px;
+	background: var(--cb-border);
+}
+
+.cb-content .cb-progressbar > span {
+	display: block;
+	width: 0;
+	height: 100%;
+	background: var(--cb-primary);
+}
+
+/* ---- Calendar: jQuery UI's datepicker in the storefront's look --------------------------------- */
+
+.cb-content .question.type-calendar .ui-datepicker {
+	width: 100%;
+	max-width: calc(22.5 * var(--cbx-rem, 1rem));
+	padding: var(--cb-gap-md);
+	border: var(--cb-line-width) solid var(--cb-text);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font: inherit;
+	box-shadow: none;
+}
+
+.cb-content .question.type-calendar .ui-datepicker-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0 0 var(--cb-gap-xs);
+	border: 0;
+	background: none;
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+.cb-content .question.type-calendar .ui-datepicker-title {
+	order: 2;
+	margin: 0;
+}
+
+.cb-content .question.type-calendar .ui-datepicker-prev,
+.cb-content .question.type-calendar .ui-datepicker-next {
+	position: static;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--cb-target);
+	height: var(--cb-target);
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background: none;
+	color: var(--cb-text);
+	cursor: pointer;
+}
+
+.cb-content .question.type-calendar .ui-datepicker-prev {
+	order: 1;
+}
+
+.cb-content .question.type-calendar .ui-datepicker-next {
+	order: 3;
+}
+
+.cb-content .question.type-calendar .ui-datepicker-prev span,
+.cb-content .question.type-calendar .ui-datepicker-next span {
+	position: static;
+	margin: 0;
+	text-indent: 0;
+	overflow: visible;
+	background: none;
+	font-size: 0;
+}
+
+.cb-content .question.type-calendar .ui-datepicker-prev span::before,
+.cb-content .question.type-calendar .ui-datepicker-next span::before {
+	content: "";
+	display: block;
+	width: 8px;
+	height: 8px;
+	border-left: var(--cb-line-width) solid currentColor;
+	border-bottom: var(--cb-line-width) solid currentColor;
+	transform: translateX(2px) rotate(45deg);
+}
+
+.cb-content .question.type-calendar .ui-datepicker-next span::before {
+	transform: translateX(-2px) rotate(-135deg);
+}
+
+.cb-content .question.type-calendar .ui-datepicker table {
+	width: 100%;
+	margin: 0;
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .question.type-calendar .ui-datepicker th {
+	padding: var(--cb-gap-2xs) 0;
+	color: var(--cb-text-muted);
+	font-weight: 500;
+}
+
+.cb-content .question.type-calendar .ui-datepicker td {
+	padding: 2px;
+}
+
+.cb-content .question.type-calendar .ui-datepicker td a,
+.cb-content .question.type-calendar .ui-datepicker td span {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: calc(2.25 * var(--cbx-rem, 1rem));
+	padding: 0;
+	border: 0;
+	border-radius: var(--cb-radius-inner);
+	background: none;
+	color: var(--cb-text);
+	text-align: center;
+	text-decoration: none;
+}
+
+.cb-content .question.type-calendar .ui-datepicker td a:hover {
+	background: var(--cb-ground);
+}
+
+.cb-content .question.type-calendar .ui-datepicker .ui-state-disabled span {
+	color: var(--cb-text-muted);
+	opacity: .6;
+}
+
+.cb-content .question.type-calendar .ui-datepicker td a.ui-state-active {
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+	font-weight: 600;
+}
+
+/* ---- Colour pickers --------------------------------------------------------------------------- */
+
+.cb-content .question.type-colorpicker .wrapper-flat-spectrum[hidden] {
+	display: none;
+}
+
+.cb-content .question.type-colorpicker .sp-container {
+	display: flex;
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+}
+
+.cb-content .question.type-colorpicker .sp-picker-container {
+	width: 100%;
+	max-width: calc(31.25 * var(--cbx-rem, 1rem));
+	border: 0;
+}
+
+.cb-content .question.type-colorpicker .sp-input-container {
+	display: none;
+}
+
+.cb-content .ral-color-picker-output {
+	justify-content: space-between;
+	width: 100%;
+}
+
+.cb-content .ral-color-picker-output .cb-swatch-preview {
+	width: calc(2 * var(--cbx-rem, 1rem));
+	height: calc(2 * var(--cbx-rem, 1rem));
+	border-radius: var(--cb-radius-inner);
+}
+
+.cb-content .ral-color-picker-value {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .ral-color-input {
+	display: none;
+}
+
+.cb-content .ral-color-group-colors {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(var(--cb-target), 1fr));
+	gap: var(--cb-gap-xs);
+	margin-top: var(--cb-gap-lg);
+}
+
+.cb-content .ral-color[hidden] {
+	display: none;
+}
+
+.cb-content .ral-color-name {
+	min-height: 1.5em;
+	margin-top: var(--cb-gap-md);
+}
+
+/* ---- Visualization (stacked layers) ----------------------------------------------------------- */
+
+.cb-content .view-blockvisualization .visualization-frame {
+	display: grid;
+}
+
+.cb-content .view-blockvisualization .visualization-frame > * {
+	grid-area: 1 / 1;
+}
+
+.cb-content .view-blockvisualization .visualization-frame img {
+	display: block;
+	width: 100%;
+	max-width: none;
+}
+
+/* ---- Selections overview ---------------------------------------------------------------------- */
+
+.cb-content .cb-summary-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--cb-gap-lg);
+	margin-bottom: var(--cb-gap-md);
+}
+
+.cb-content .cb-summary-head .cb-title {
+	font-size: var(--cb-title-sm);
+}
+
+.cb-content .cb-configurator-summary .pricing + .pricing {
+	margin-top: var(--cb-gap-xl);
+}
+
+.cb-content .cb-configurator-summary .pricing-title {
+	margin: var(--cb-gap-md) 0 var(--cb-gap-2xs);
+}
+
+.cb-content .cb-summary-group-price {
+	margin-left: auto;
+	font-weight: 600;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The question rows of every page group share their columns: the title a third, the price as
+ * narrow as its figure, the value the rest - also when no question of the group is answered yet
+ * (an empty value column would otherwise shrink to the dash and leave it beside the price). */
+.cb-content .cb-summary-table.question-list th {
+	width: 34%;
+}
+
+.cb-content .cb-summary-table.question-list .cb-summary-price {
+	width: 1%;
+}
+
+/* A phone's overview is narrow: the titles get more of it, or "Delivery not before" takes three lines */
+@media (max-width: 767.98px) {
+	.cb-content .cb-summary-table.question-list th {
+		width: 45%;
+	}
+}
+
+.cb-content .cb-summary-group-panel {
+	padding-bottom: var(--cb-gap-xs);
+}
+
+.cb-content .cb-summary-totals {
+	margin-top: var(--cb-gap-md);
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-content .cb-summary-totals tbody tr:first-child > * {
+	padding-top: var(--cb-gap-lg);
+}
+
+.cb-content .cb-summary-totals .cb-summary-grand > * {
+	padding-top: var(--cb-gap-md);
+	font-size: calc(1.0625 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-summary-totals .cb-summary-grand .cb-summary-price {
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-md);
+}
+
+.cb-content .cb-configurator-summary .cb-prices-on-request {
+	margin-top: var(--cb-gap-lg);
+}
+
+/* A narrow overview (a tablet's side column, a small phone) - by its own width, so in any layout:
+ * the question's name above its value, the value beside its price; the totals' labels on one line
+ * ("Gross total"), a price that no longer fits beside one on the next; a group's price stays on its
+ * title's line, the title wraps and keeps its distance to the lines above and below. The card holds
+ * nothing positioned fixed (a container would trap it). */
+.cb-content .cb-configurator-summary {
+	container: cb-overview / inline-size;
+}
+
+.cb-content .cb-configurator-summary .configurator-page-title .item-name {
+	min-width: 0;
+}
+
+@container cb-overview (max-width: 300px) {
+	.cb-content .cb-configurator-summary .cb-disclosure-row.configurator-page-title {
+		padding-top: calc(0.4375 * var(--cbx-rem, 1rem));
+		padding-bottom: calc(0.4375 * var(--cbx-rem, 1rem));
+	}
+
+	.cb-content .cb-summary-table.question-list tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		padding: calc(0.4375 * var(--cbx-rem, 1rem)) 0;
+	}
+
+	.cb-content .cb-summary-table.question-list th,
+	.cb-content .cb-summary-table.question-list td {
+		width: auto;
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	.cb-content .cb-summary-table.question-list th {
+		grid-column: 1 / -1;
+		padding-right: 0;
+	}
+
+	.cb-content .cb-summary-totals tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		column-gap: var(--cb-gap-md);
+	}
+
+	.cb-content .cb-summary-totals th {
+		padding-right: 0;
+	}
+
+	/* "Net price", "Gross total" - not "Gross total for 12 items", which may need two lines */
+	.cb-content .cb-summary-totals .pricing-label-one {
+		white-space: nowrap;
+	}
+
+	/* As wide as its figure (a cell's width rules would squeeze it to nothing in a flex row) */
+	.cb-content .cb-summary-totals .cb-summary-price {
+		flex: none;
+		width: auto;
+		margin-left: auto;
+		padding-left: 0;
+	}
+}
+
+/* ---- Price bar (its row, amount and actions: storefront.css' bottom bar) ------------------------- */
+
+.cb-content .cb-pricebar {
+	position: sticky;
+	bottom: 0;
+	z-index: 30;
+	margin: 0 calc(-1 * var(--cb-gap-2xl));
+	border-top: 1px solid var(--cb-border);
+	border-radius: 0 0 var(--cb-radius-panel) var(--cb-radius-panel);
+	background: var(--cb-surface);
+}
+
+/* "Price bar stays at the bottom of the screen" off (Settings > Configurator): in the page after the questions */
+.cb-content .cb-pricebar.cb-pricebar-inflow {
+	position: relative;
+	z-index: auto;
+}
+
+/* The details and "Updating price..." share one cell: the bar keeps its size while it waits */
+.cb-content .cb-pricebar-status {
+	display: inline-grid;
+}
+
+.cb-content .cb-pricebar-meta,
+.cb-content .cb-pricebar-busy {
+	grid-area: 1 / 1;
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .cb-pricebar-busy,
+.cb-content .cb-pricebar.is-busy .cb-pricebar-meta {
 	visibility: hidden;
+}
+
+.cb-content .cb-pricebar.is-busy .cb-pricebar-busy {
+	visibility: visible;
+}
+
+.cb-content .cb-pricebar.is-busy .cb-pricebar-amount {
+	color: var(--cb-text-muted);
+}
+
+/* The finishing buttons are the row's own items; on a phone they make way for Next (below) */
+.cb-content .cb-pricebar-finish {
+	display: contents;
+}
+
+.cb-content .cb-pricebar-phone-line,
+.cb-content .cb-pricebar-next {
+	display: none;
+}
+
+/* From a tablet up: one row while the buttons fit beside the price. Next to them the price needs the
+ * longer of its two lines only (the amount, the details): where both do not fit side by side, the
+ * details go under the amount, the two together no taller than a button - a price that grows moves
+ * nothing. Where the buttons still take a row of their own, they share it: both rows grow, the price a
+ * thousand times as eagerly, so beside it the buttons keep their size. */
+@media (min-width: 768px) {
+	.cb-content .cb-pricebar .cb-pricebar-price {
+		flex: 1000 1 0;
+		min-width: min-content;
+		row-gap: 0;
+	}
+
+	.cb-content .cb-pricebar .cb-pricebar-amount {
+		line-height: 1.1;
+		white-space: nowrap;
+	}
+
+	.cb-content .cb-pricebar .cb-pricebar-meta,
+	.cb-content .cb-pricebar .cb-pricebar-busy {
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+
+	.cb-content .cb-pricebar .cb-pricebar-actions,
+	.cb-content .cb-pricebar-finish > .cb-btn {
+		flex: 1 1 auto;
+	}
+}
+
+/* What stands in the finish buttons' place where this customer gets neither */
+.cb-content .cb-finish-blocked {
+	max-width: calc(24 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+	line-height: 1.35;
+}
+
+.cb-content .cb-finish-blocked .cb-link {
+	min-height: 1.5em;
+	font-size: inherit;
+}
+
+/* Up to a small desktop the buttons are tighter, so the bar is one row at 1024 px also in German. A
+ * finish button is as wide as its name, not as its longer busy label, which takes two lines in it
+ * (they share the cell: the button keeps its size in both states). */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+	.cb-content .cb-pricebar .cb-btn {
+		padding: 0 var(--cb-gap-lg);
+	}
+
+	.cb-content .cb-pricebar .cb-btn.is-busy::before {
+		left: var(--cb-gap-xs);
+	}
+
+	.cb-content .cb-pricebar-finish > .cb-btn {
+		justify-content: stretch;
+		min-width: calc(12 * var(--cbx-rem, 1rem));
+	}
+
+	.cb-content .cb-pricebar-finish .cb-btn-label-busy {
+		width: 0;
+		min-width: 100%;
+		padding: 0 var(--cb-gap-xs);
+		font-size: var(--cb-text-xs);
+		white-space: normal;
+	}
+}
+
+@media (max-width: 767.98px) {
+	.cb-content .cb-pricebar {
+		margin: 0 calc(-1 * var(--cb-gap-lg));
+	}
+
+	.cb-content .cb-pricebar-inner {
+		flex-wrap: nowrap;
+		padding: var(--cb-gap-md) var(--cb-gap-lg) var(--cb-gap-lg);
+	}
+
+	/* The amount, and under it one line: "net · View selections", or "Updating price…" in its place */
+	.cb-content .cb-pricebar-price {
+		display: grid;
+		grid-template-columns: minmax(0, auto);
+		justify-content: start;
+		gap: 0;
+		min-width: 0;
+	}
+
+	.cb-content .cb-pricebar-status,
+	.cb-content .cb-pricebar-phone-line {
+		grid-area: 2 / 1;
+	}
+
+	.cb-content .cb-pricebar.is-busy .cb-pricebar-phone-line {
+		visibility: hidden;
+	}
+
+	.cb-content .cb-pricebar-amount {
+		font-size: var(--cb-title-md);
+	}
+
+	.cb-content .cb-pricebar-meta {
+		display: none;
+	}
+
+	/* "net · View selections" on one line */
+	.cb-content .cb-pricebar-phone-line {
+		display: flex;
+		gap: var(--cb-gap-2xs);
+		font-size: var(--cb-text-xs);
+		color: var(--cb-text-muted);
+		white-space: nowrap;
+	}
+
+	.cb-content .cb-pricebar-summary-link {
+		color: inherit;
+		text-decoration: underline;
+	}
+
+	.cb-content .cb-pricebar-actions {
+		flex-wrap: nowrap;
+	}
+
+	/* Before the last page a phone's bar leads on: Next instead of the finishing buttons */
+	.cb-content .cb-pricebar-next {
+		display: inline-flex;
+	}
+
+	.cb-content .cb-pricebar:has(.cb-pricebar-next) .cb-pricebar-finish {
+		display: none;
+	}
+
+	/* The last page: "Add to a quote" stands under the questions beside Back (navigation.php), so
+	 * the bar keeps one row - the price and Add to cart, as Next on the other steps. The price takes
+	 * what Add to cart leaves; where not even its figure fits beside the button (a long price on the
+	 * narrowest phones), the button goes to a row of its own under it rather than out of the
+	 * screen. */
+	.cb-content .cb-pricebar:not(:has(.cb-pricebar-next)) .cb-pricebar-inner {
+		flex-wrap: wrap;
+		column-gap: var(--cb-gap-md);
+	}
+
+	/* "net" over "View selections": Add to cart is wider than Next */
+	.cb-content .cb-pricebar:not(:has(.cb-pricebar-next)) .cb-pricebar-phone-line {
+		flex-direction: column;
+		gap: 0;
+	}
+
+	.cb-content .cb-pricebar:not(:has(.cb-pricebar-next)) .cb-pricebar-phone-line > [aria-hidden="true"] {
+		display: none;
+	}
+
+	.cb-content .cb-pricebar:not(:has(.cb-pricebar-next)) .cb-pricebar-price {
+		flex: 1 1 0%;
+		grid-template-columns: minmax(min-content, auto);
+		min-width: min-content;
+	}
+
+	.cb-content .cb-pricebar:not(:has(.cb-pricebar-next)) .cb-pricebar-actions {
+		margin-left: auto;
+	}
+
+	.cb-content .cb-pricebar-amount {
+		white-space: nowrap;
+	}
+
+	.cb-content .cb-page-nav-phone-finish,
+	.cb-content .cb-page-nav:has(> .cb-page-nav-phone-finish:only-child) {
+		display: flex;
+	}
+
+	.cb-content .cb-page-nav-phone-finish {
+		flex: 1 1 auto;
+	}
+
+	.cb-content .cb-page-nav-phone-finish > .cb-btn {
+		flex: 1;
+	}
+
+	/* On a phone a finish button is as wide as its name: the longer busy label wraps inside that
+	 * width (it shares the cell, so the button keeps its size in both states) */
+	.cb-content .cb-pricebar-finish .cb-btn-label-busy,
+	.cb-content .cb-page-nav-phone-finish .cb-btn-label-busy {
+		width: 0;
+		min-width: 100%;
+		white-space: normal;
+	}
+
+	.cb-content.view-configuratorpage:has(.cb-page-nav-phone-finish) .cb-pricebar .add-to-quote-button {
+		display: none;
+	}
+
+	/* A page navigation without that copy (a template override) leaves both buttons in the bar: they
+	 * take a row of their own above the price, side by side where both fit, one above the other on
+	 * the narrowest phones */
+	.cb-content.view-configuratorpage:not(:has(.cb-page-nav-phone-finish)) .cb-pricebar:not(:has(.cb-pricebar-next)):has(.cb-pricebar-finish > .cb-btn + .cb-btn) .cb-pricebar-inner {
+		flex-wrap: wrap;
+	}
+
+	.cb-content.view-configuratorpage:not(:has(.cb-page-nav-phone-finish)) .cb-pricebar:not(:has(.cb-pricebar-next)):has(.cb-pricebar-finish > .cb-btn + .cb-btn) .cb-pricebar-actions {
+		display: contents;
+	}
+
+	.cb-content.view-configuratorpage:not(:has(.cb-page-nav-phone-finish)) .cb-pricebar:not(:has(.cb-pricebar-next)):has(.cb-pricebar-finish > .cb-btn + .cb-btn) .cb-pricebar-finish {
+		display: flex;
+		flex: 1 0 100%;
+		flex-wrap: wrap;
+		order: -1;
+		gap: var(--cb-gap-xs);
+	}
+
+	.cb-content.view-configuratorpage:not(:has(.cb-page-nav-phone-finish)) .cb-pricebar:not(:has(.cb-pricebar-next)):has(.cb-pricebar-finish > .cb-btn + .cb-btn) .cb-pricebar-finish > .cb-btn {
+		flex: 1 0 auto;
+		padding: 0 var(--cb-gap-md);
+	}
+
+	.cb-content.view-configuratorpage:not(:has(.cb-page-nav-phone-finish)) .cb-pricebar:not(:has(.cb-pricebar-next)):has(.cb-pricebar-finish > .cb-btn + .cb-btn) .cb-pricebar-price {
+		flex: 1;
+		min-width: 0;
+	}
+
+	/* "Add to a quote" alone has a longer name than "Add to cart": it may take two lines, and never
+	 * leaves the bar */
+	.cb-content .cb-pricebar:not(:has(.cb-pricebar-next)) .cb-pricebar-actions {
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.cb-content .cb-pricebar-finish > .cb-btn:only-of-type {
+		flex: 0 1 auto;
+		min-width: 0;
+		padding: 0 var(--cb-gap-md);
+		white-space: normal;
+	}
+}
+
+/* The bar owns the viewport's bottom corners: Joomla Cassiopeia's back-to-top button stands above
+ * it (configurator.observePriceBar publishes the height; another host reads the same property) */
+html:has(.view-configuratorpage .cb-pricebar) .back-to-top-link {
+	bottom: calc(max(var(--cb-pricebar-height, 0px), var(--cbadv-button-top, 0px)) + var(--cbx-rem, 1rem));
+}
+
+/* On a phone the answers are as wide as the screen: a button floating above the bar would stand over their
+ * right edge, so "back to top" gives way while the bar is there (the advisor's button stands in the bar,
+ * chatadvisor.css) */
+@media (max-width: 767.98px) {
+	html:has(.view-configuratorpage .cb-pricebar) .back-to-top-link {
+		display: none;
+	}
+}
+
+/* Anything scrolled to (a question with a missing answer, the overview) stops clear of a host's
+ * pinned header - the same offset as the sticky column's (--cb-sticky-at) */
+.cb-content .question,
+.cb-content .cb-configurator-summary {
+	scroll-margin-top: var(--cb-sticky-at);
+}
+
+/* ---- Details below the configurator (product detail panes) ------------------------------------ */
+
+.cb-content .product-detail-panes-wrapper {
+	margin-bottom: var(--cb-gap-3xl);
+}
+
+/* ---- Panels a field opens (calendar, colour picker): over what is below, never pushing it ---- */
+
+.cb-content .cb-panel-field {
+	position: relative;
+}
+
+.cb-content .cb-panel-field > .cb-panel {
+	position: absolute;
+	top: calc(100% + var(--cb-gap-2xs));
+	left: 0;
+	z-index: 25;
+	width: min(100%, calc(31.25 * var(--cbx-rem, 1rem)));
+}
+
+/* ---- "Other" opens its field ------------------------------------------------------------------ */
+
+.cb-content .configbox-choice-custom {
+	display: grid;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows .18s ease-out;
+}
+
+.cb-content .configbox-choice-custom.is-open {
+	grid-template-rows: 1fr;
+}
+
+.cb-content .configbox-choice-custom-inner {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+	min-height: 0;
+	overflow: hidden;
+}
+
+.cb-content .configbox-choice-custom.is-open .configbox-choice-custom-inner {
+	padding: 2px 0 calc(var(--cb-gap-2xs) + 2px);
+}
+
+/* ---- Switching pages (configbox/pageloader) ---------------------------------------------------- */
+
+/* The step that was pressed: its number turns into a spinner ring */
+.cb-content .cb-step.is-busy .cb-step-number {
+	border: var(--cb-line-width) solid var(--cb-primary);
+	border-top-color: transparent;
+	background: none;
+	color: transparent;
+	animation: cb-spin .8s linear infinite;
+}
+
+/* The questions column while the next page loads: the skeleton in place of the questions; the
+ * heading with the steps, the picture and the overview stay */
+.cb-content .cb-page-skeleton {
+	display: none;
+	flex-direction: column;
+	gap: calc(2.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-configurator-main.is-loading > :not(.cb-configurator-head):not(.cb-page-skeleton) {
+	display: none;
+}
+
+.cb-content .cb-configurator-main.is-loading > .cb-page-skeleton {
+	display: flex;
+}
+
+.cb-content .cb-skeleton-question {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .cb-skeleton-title,
+.cb-content .cb-skeleton-tiles > span {
+	display: block;
+	background-color: var(--cb-surface);
+	background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--cb-border) 60%, transparent) 50%, transparent 100%);
+	background-size: 200% 100%;
+	background-repeat: no-repeat;
+	animation: cb-shimmer 1.4s ease-in-out infinite;
+}
+
+.cb-content .cb-skeleton-title {
+	width: 40%;
+	height: var(--cb-title-sm);
+	border-radius: var(--cb-radius-inner);
+}
+
+/* The tiles' grid as the text tiles' (.cb-answers): one, two or three in a row by the column's width */
+.cb-content .cb-skeleton-tiles {
+	--cb-tiles: 1;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(calc((100% - (var(--cb-tiles) - 1) * var(--cb-gap-sm)) / var(--cb-tiles) - 1px), 1fr));
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .cb-skeleton-question {
+	container: cb-answers / inline-size;
+}
+
+@container cb-answers (min-width: 340px) {
+	.cb-content .cb-skeleton-tiles {
+		--cb-tiles: 2;
+	}
+}
+
+@container cb-answers (min-width: 620px) {
+	.cb-content .cb-skeleton-tiles {
+		--cb-tiles: 3;
+	}
+}
+
+.cb-content .cb-skeleton-tiles > span {
+	height: var(--cb-control-height);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+}
+
+.cb-content .cb-page-skeleton-slow {
+	visibility: hidden;
+}
+
+.cb-content .cb-configurator-main.is-loading-long .cb-page-skeleton-slow {
+	visibility: visible;
+}
+
+/* The new page comes in */
+.cb-content .cb-configurator-main.cb-page-enter {
+	animation: cb-page-enter .18s ease-out;
+}
+
+.cb-content .cb-configurator-title:focus {
+	outline: none;
+}
+
+/* cb-shimmer: storefront.css (shared with the cart's and checkout's skeletons) */
+
+@keyframes cb-page-enter {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .cb-skeleton-title,
+	.cb-content .cb-skeleton-tiles > span,
+	.cb-content .cb-configurator-main.cb-page-enter {
+		animation: none;
+	}
+
+	.cb-content .configbox-choice-custom {
+		transition: none;
+	}
+
+	.cb-content .cb-step.is-busy .cb-step-number {
+		animation-duration: 2.4s;
+	}
+}
+
+/* The page switch's announcement (configbox/pageloader): outside the view, which is replaced */
+.cb-live-region {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Magento's own "Add to Cart" while it waits for the questions' script (configbox/m2) */
+#product_addtocart_form [type="submit"].cb-is-waiting {
+	opacity: .6;
+	cursor: progress;
+}
+#product_addtocart_form .cb-not-carted {
+	margin-top: 16px;
+}
+
+/* Magento's product page: ConfigBox's buying block (layout block cbx.product.buying, Rovexo_Cbx's
+   product/view/buying.phtml, ConfigboxBuyingOptions) with "Add to a quote", or the sentence for somebody who may do
+   neither. Wherever a store puts the block, Magento's quantity and "Add to Cart" are not there for somebody who may
+   not order the product; configbox/m2 sets data-may-order after a sign-in. */
+:where(body:has([data-cb-m2-buying][data-may-order="0"])) .box-tocart :is(.field.qty, .action.tocart) {
+	display: none;
+}
+.cb-m2-buying {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: calc(0.75 * var(--cbx-rem, 1rem));
+	margin-block: calc(1 * var(--cbx-rem, 1rem));
+}
+.cb-m2-buying [hidden] {
+	display: none;
+}
+/* Moved into the product info column (a store's <move>): on its own line, below Luma's floated review summary */
+.product-info-main > .cb-m2-buying {
+	clear: both;
+}
+/* Its default place: inside Magento's .box-tocart .actions, under "Add to Cart" and as wide */
+.box-tocart .actions:has(> .cb-m2-buying) {
+	display: inline-grid;
+	gap: calc(0.75 * var(--cbx-rem, 1rem));
+}
+/* Stacked, one column; :where() so that a store's own rule always wins (side by side: repeat(2, max-content)) */
+:where(.box-tocart .actions:has(> .cb-m2-buying)) {
+	grid-template-columns: fit-content(100%);
+}
+.box-tocart .actions:has(> .cb-m2-buying) > .action.tocart {
+	width: auto;
+	margin-bottom: 0;
+}
+.box-tocart .actions > .cb-m2-buying {
+	align-items: stretch;
+	margin: 0;
+}
+.box-tocart .cb-m2-add-to-quote {
+	margin: 0;
+	padding: calc(0.875 * var(--cbx-rem, 1rem)) calc(1.0625 * var(--cbx-rem, 1rem));
+	font-size: calc(1.125 * var(--cbx-rem, 1rem));
+	line-height: calc(1.375 * var(--cbx-rem, 1rem));
+}
+.cb-m2-add-to-quote .cb-btn-label-busy:empty {
+	display: none;
 }

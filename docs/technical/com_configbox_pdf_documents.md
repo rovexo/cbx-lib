@@ -168,6 +168,30 @@ sv Utfärdandedatum - the wording of § 14 (4) No. 3 UStG, § 11 (1) UStG and Ar
 | Invoice | `released_on` of the invoice row, passed to the renderer by `generateInvoice()` (`writeInvoice()` has no "now" default any more) |
 | Legacy quotation | the moment `ConfigboxModelQuotation::createQuotation()` made the stored file, the same value as the record's `created_on` (`$view->issuedOn`) |
 
+### The language of a Commerce quote or order
+
+A Commerce 2 quote (every copy: the buyer's, the store's, the partner's copy for its customer) and an
+order confirmation are written in the language of the document's **customer**, whoever asks for it: the
+customer, the sales partner who raised it ("PDF for me" included), the store's staff in the back office or
+on the pricing page. Texts, numbers, dates, the tax's name and the store's country follow that language.
+
+`Commerce2QuoteDocument::inCustomerLanguage($type, $id, $fn)` (`helpers/commerce2quotedocument.php`)
+does it, around `getHtml()`, `getPdf()`, `getOrderHtml()` and `getOrderPdf()`, so the HTML answer
+(`document_format=html`) and the PDF agree:
+
+1. It reads the document's `customer_party_id` (`#__cbx_quote` or `#__cbx_order`).
+2. It takes the language of that party's shop account (`ConfigboxCommerce2CustomerMail::getLanguageOfParty()`:
+   the first `language_tag` of the party's `#__configbox_users` rows that is not empty).
+3. It switches with `KText::setLanguage()` only when that language is one of the store's active languages
+   (`KenedoLanguageHelper::getActiveLanguageTags()`) and differs from the current one, and it forgets the
+   store records (`ConfigboxStoreHelper::forgetStoreRecords()`) on the way in and out, as
+   `ConfigboxInvoiceDocument::inOrderLanguage()` does for the invoice.
+
+A customer without an account language - a partner's customer, who has no login, or an older account -
+and a language the store no longer offers leave the document in the language of the page it was asked
+from, as before December 2026. A template of `commerce2quotepdf` reads its texts with `KText` as usual and
+gets them in that language.
+
 ### The invoice
 
 The invoice of a classic-checkout order (`#__cbcheckout_order_records`) is a Commerce document: one

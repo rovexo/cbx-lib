@@ -47,6 +47,13 @@ class ConfigboxControllerCheckout extends KenedoController {
 
 	function display() {
 
+		// The checkout's address (the menu item "Checkout", or .../checkout) on a store with the Commerce checkout:
+		// that checkout, for the visitor's cart. A classic checkout names its order, so nothing of it changes.
+		if (ConfigboxStepAddresses::opensCommerceCheckout()) {
+			$this->openCommerceCheckout();
+			return;
+		}
+
 		header('Access-Control-Allow-Origin: *', true);
 
 		$orderId = KRequest::getInt('order_id');
@@ -64,13 +71,51 @@ class ConfigboxControllerCheckout extends KenedoController {
 			return;
 		}
 
-		// Many things still depend on the session order ID, so we set it now
-		$orderModel->setSessionOrderId($orderId);
+		$orderRecord = $orderModel->getOrderRecord($orderId);
+
+		if (!$orderRecord) {
+			echo 'This order does not belong to your user account.';
+			return;
+		}
+
+		if ($this->mayCheckOut($orderRecord) == false) {
+			echo hsc(ConfigboxBuyingOptions::getNoCheckoutSentence($orderRecord));
+			return;
+		}
+
+		// Many things still depend on the session order ID, so we set it now - for this request too: the page's parts
+		// read it from the model, also where the page is opened by its address
+		$orderModel->setId($orderId);
+
+		// Opened before the update that changed how the tax is rounded: the new rule from here on
+		ConfigboxOrderTaxRounding::adoptForOpenCheckout($orderId);
 
 		$view = KenedoView::getView('ConfigboxViewCheckout');
 		$view->setOrderId($orderId);
 		echo $view->getHtml();
 
+	}
+
+	/**
+	 * Shows the Commerce checkout at this address (ConfigboxStepAddresses::opensCommerceCheckout()).
+	 */
+	protected function openCommerceCheckout() {
+		KRequest::setVar('view', 'commerce2checkout');
+		KenedoController::getController(KenedoController::getControllerClass('com_configbox', 'commerce2checkout', ''))->display();
+	}
+
+	/**
+	 * Whether the visitor may check this record out. The question the cart's Checkout button asks
+	 * (ConfigboxPermissionHelper::isPermittedAction()): a saved cart or a quotation has a record of its own
+	 * and would otherwise be ordered here by a customer who may not check out. An order that is placed
+	 * already stays open, as its payment may still be due.
+	 *
+	 * @param ConfigboxOrderData $orderRecord
+	 * @return bool
+	 */
+	protected function mayCheckOut($orderRecord) {
+		return ConfigboxPermissionHelper::isPermittedAction('placeOrder', $orderRecord) == false
+			|| ConfigboxPermissionHelper::isPermittedAction('checkoutOrder', $orderRecord);
 	}
 
 	/**
@@ -101,6 +146,12 @@ class ConfigboxControllerCheckout extends KenedoController {
 		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
 		$orderId = $orderModel->getId();
 		$orderRecord = $orderModel->getOrderRecord($orderId);
+
+		// The checkout is gone already (the link followed a second time, in another tab): the cart is where it leads
+		if (!$orderRecord) {
+			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+			return;
+		}
 		
 		// See if the current state of affairs permits going back
 		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
@@ -128,7 +179,7 @@ class ConfigboxControllerCheckout extends KenedoController {
 		$model = KenedoModel::getModel('ConfigboxModelCustomers');
 
 		// Make a normalized customer data object from HTTP request data
-		$data = $model->getDataFromRequest();
+		$data = $model->getDataFromRequest(KRequest::getKeyword('form_type', 'checkout'));
 
 		// The visitor's own record, host account link and customer group - never the form's
 		ConfigboxUserHelper::pinCustomerDataToCurrentUser($data);
@@ -173,6 +224,8 @@ class ConfigboxControllerCheckout extends KenedoController {
 		// Get the order record ID
 		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
 		$orderId = $orderModel->getId();
+
+		ConfigboxOrderTaxRounding::adoptForOpenCheckout($orderId);
 
 		// Get the new customer data
 		ConfigboxUserHelper::resetUserCache();
@@ -254,6 +307,7 @@ class ConfigboxControllerCheckout extends KenedoController {
 		$model = KenedoModel::getModel('ConfigboxModelOrderrecord');
 		$orderId = $model->getId();
 		$deliveryId = KRequest::getInt('id', null);
+		ConfigboxOrderTaxRounding::adoptForOpenCheckout($orderId);
 		
 		if (empty($deliveryId)) {
 			$response = new stdClass();
@@ -291,6 +345,7 @@ class ConfigboxControllerCheckout extends KenedoController {
 		$model = KenedoModel::getModel('ConfigboxModelOrderrecord');
 		$orderId = $model->getId();
 		$paymentId = KRequest::getInt('id');
+		ConfigboxOrderTaxRounding::adoptForOpenCheckout($orderId);
 		
 		if (empty($paymentId)) {
 			$response = new stdClass();
@@ -331,7 +386,14 @@ class ConfigboxControllerCheckout extends KenedoController {
 		
 		$response = new stdClass();
 		$response->errors = array();
-		
+
+		if ($this->mayCheckOut($orderRecord) == false) {
+			$response->success = false;
+			$response->errors[] = ConfigboxBuyingOptions::getNoCheckoutSentence($orderRecord);
+			echo json_encode($response);
+			return;
+		}
+
 		$orderAddressComplete = ConfigboxUserHelper::orderAddressComplete($orderRecord->orderAddress);
 				
 		if (!$orderAddressComplete) {

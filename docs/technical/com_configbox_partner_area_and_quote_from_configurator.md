@@ -14,7 +14,7 @@ a quote without going through the cart page. For the admin's view see the guide'
 | Route parsing for the area | `router.php` (`ConfigboxParseRoute`, the `SEGMENT_AREA` branch) |
 | Line freezing | `helpers/commerce2freeze.php` (`Commerce2FreezeService`) |
 | Quote rules | `helpers/commerce2quote.php` (`Commerce2QuoteService`) |
-| The dialog | `views/commerce2partner/tmpl/quotedialog.php`, `assets/javascript/commerce2quotedialog.js` |
+| The dialog | `views/commerce2partner/tmpl/quotedialog.php` with its parts `quotedialog_customer.php` and `quotedialog_reference.php` (each loaded with `renderView()`), `assets/javascript/commerce2quotedialog.js` |
 | The buttons | `views/configuratorpage/tmpl/{default,navigation}.php`, `views/blockpricing/tmpl/default.php` |
 
 ## Addresses
@@ -106,8 +106,8 @@ invitation landing page (`invitation`); read them in `PATH_WORDS` itself.
   Anything else gets the fallback (the area's list for a partner, the quotes page otherwise).
 - **The product list.** `partner_area_list_id` in the Commerce settings store (`cbx_commerce2_sysvar`),
   edited as a `pseudojoin` setting in `models/config.php` (group `partner_area_start`, inside
-  Sales partners). `getProductListUrl()` returns the list's routed address, or `''` for none or a
-  list that is gone or unpublished - the template prints the button only for a non-empty address.
+  Sales partners). `getProductListUrl()` returns the list's routed address; without one chosen that of the
+  shop's "continue shopping" list (`continue_list_id`), and `''` for neither or a list that is gone or unpublished - the template prints the button only for a non-empty address.
 
 ## The customer form's place fields
 
@@ -124,24 +124,99 @@ again.
 
 ### Who gets which button
 
-`ConfigboxCommerce2Partner::getConfiguratorFinishOptions()` answers `quote` and `cart`:
+`ConfigboxBuyingOptions` (`helpers/buyingoptions.php`) is the one place that decides, for the configurator's
+finish buttons, *Buy* in the product list, *Buy as shown* on the product page, the cart's exit, its phone bar
+and the checkout-and-quotes screen:
 
-- somebody who is not of an approved partner: cart only (they raise quotes from the cart, as before);
-- somebody of an approved partner: quote always; cart only when the company's `may_place_orders`
-  is on (`mayPlaceOrders()`).
+| Method | For |
+|---|---|
+| `forConfigurator($productId)` | CBX's finish buttons: `quote`, `cart`, `quoteNeedsLogin`, `message` (the sentence where there is neither) |
+| `forCart($cart)` | `mayOrder`, `mayQuote`, `orderBlocker`, `quoteBlocker`, `blockedMessage` (where neither applies), `known` (signed in), `needsLogin` (the quote button signs the visitor in first) |
+| `forProduct($productId)` | one product, no cart involved, the same answer as `forCart()`: for a product page, the host's own too (see below) |
+| `offersBuying($productId)` | whether *Buy* applies |
+| `getCartExitLabel()`, `getNoTotalSentence($cart)` | the words on the cart's button; why a cart has no total |
 
-The customer group plays no part in this. It decides the price level and whether prices are shown;
-a group that may not see prices makes every quote a request (`Commerce2QuoteService::resolvePricingMode()`:
-group first, then the company's `pricing_mode`, then the store's).
+It asks what the requests themselves ask, so a button and its address never disagree:
+`ConfigboxCommerce2DirectOrder::getBlocker()` (group's *Enable checkout*, automatic prices, a partner's *May
+place orders*) and `getQuoteRequestBlocker()` (group's *Enable Quotation Request*).
+
+- **Not signed in:** the default customer group decides - the group `ConfigboxUserHelper::getGroupId()` gives a
+  visitor, which decides about their prices too. After a sign-in on the page `configuratorpage / getFinishOptions`
+  tells what the person's own group allows, and `commerce2quotedialog.js` (`updateFinishButtons`) takes buttons away
+  or brings them, from the `<template class="cb-finish-after-sign-in">` the view printed (event
+  `cbFinishButtonsUpdated`).
+- **Signed in:** the quote button where quotes may be requested; the cart button where the person may order, or
+  the classic cart still offers something (its buttons are shown and the group may save carts, check out or
+  request a quotation).
+- **A product that hides its prices**, with Commerce on, is not ordered straight away: the quote button alone where quotes may be requested, else the sentence (the classic cart's Add to cart aside). With Commerce off, its hidden prices close only the classic checkout.
+- A visit from a purchasing system has the cart only.
+
+**The classic cart** asks the same helper, in one method: `needsStorePrice($cart)` - the visitor sees no prices, or a
+product in the cart hides its price. Then `ConfigboxPermissionHelper::isPermittedAction('checkoutOrder')` is false (button,
+`cart/checkoutCart`, checkout page, placing), and a classic quotation is not made by itself: with Commerce on the
+request belongs to the Commerce quote, with Commerce off the order record waits at status 14 (controllers `rfq`,
+`quotation`). For an order record it follows `mayShowRecordPrices()`, so a quotation that was sent and a placed order are
+not touched. Event `onConfigBoxCartNeedsStorePrice` overrules it.
+
+#### On the host's own product page (Magento)
+
+`ConfigboxBuyingOptions::forProduct($productId)` is plain PHP and knows no exception for a host that runs its own
+checkout: `mayOrder` is for the host's cart button, `mayQuote` for a quote button, `blockedMessage` for neither.
+What the answer depends on:
+
+| Who | What counts |
+|---|---|
+| Store | Commerce off, on trial or live; sales partners on; *Pricing of new quotes* |
+| Product | *Show Prices* of the one-off price, with the store's setting it may follow |
+| Visitor | signed in or not; inside a PunchOut session or not |
+| Customer group | price display, checkout, quotation request, *Prices in quotes*: the default group for everybody not signed in; else the company's, for somebody of a company with one; else the person's own |
+| Sales partner company | approved, *May place orders*, *Pricing* (signed in only) |
+| Observers | `onConfigBoxGetOrderBlocker`, `onConfigBoxGetQuoteBlocker` |
+| Language | the sentences only |
+
+Nothing else: not the cart, not the configuration, not the currency. So everybody who is not signed in gets the
+same answer for a product, and a page cache may keep it - until one of the records above is saved. A cart has its own method, `forCart($cart)`.
+
+A quote button outside the configurator's markup carries the attribute `data-cb-add-to-quote`. The configurator
+has to be on the page (it holds the configuration); with Commerce on it registers the handler on the document, so a
+button put in later works too. The button need not know who the visitor is: the server asks for the sign-in where one is
+missing, and the same step goes on afterwards. From a script:
+`cbrequire(['configbox/commerce2quotedialog'], (dialog) => dialog.addToQuote(button))`.
+
+After a sign-in on the page the native event `cbFinishButtonsUpdated` is sent from the configurator and bubbles to
+the document. Its `detail`:
+
+| Key | For |
+|---|---|
+| `mayOrder`, `mayQuote`, `needsLogin`, `blockedMessage` | buttons the host draws itself: the answer of `forProduct()` for the product on the page |
+| `quote`, `cart`, `message` | CBX's own two buttons, which are updated already. `cart` can be true where `mayOrder` is false (the classic cart still offers something): a host goes by `mayOrder`. |
+
+```js
+document.addEventListener('cbFinishButtonsUpdated', (event) => {
+	hostCartButton.hidden = !event.detail.mayOrder;
+});
+```
+
+Buttons with the attribute `data-cb-add-to-quote` are removed where no quote applies.
+
+How a quote gets its prices: `Commerce2QuoteService::pickPricingMode()` - a group that may not see prices makes
+every quote a request, then the company's `pricing_mode`, then the customer group's `quote_pricing_mode`, then
+the store's.
 
 ### The round trip
 
 1. **Add to a quote** (`.trigger-add-to-quote`) checks for missing selections exactly as *Add to
    cart* does, then asks `commerce2partner / getQuoteDialog` for the dialog's HTML.
-2. The dialog lists `Commerce2QuoteService::getQuotesOpenForLines()` and the company's customers.
+2. The dialog lists `Commerce2QuoteService::getQuotesOpenForLines()` (the 200 newest, with a search field
+   above ten) and, for a new quote, asks somebody of a sales partner who it is for (`quotedialog_customer.php`,
+   while `$dialogAsksCustomer`) and everybody else for a reference and a note (`quotedialog_reference.php`,
+   while `$dialogAsksReference`). The select is `ConfigboxCustomerSelectHelper::getSelectHtml()`: up to 50
+   customers are printed, more are searched on the server (`commerce2partner / findCustomers`) by name,
+   company and e-mail address - each person among the customers of their own company only.
 3. Submitting posts to `commerce2partner / putConfigurationInQuote` with `cartPositionId` and
    either `quote_id` or, for a new quote, `customer_id` (an id, `new` with `customer_name`, or `0`
-   for no customer where the store allows it).
+   for no customer where the store allows it). A direct customer's new quote is for themselves, with
+   `customer_reference` and `buyer_note`; a customer sent along is ignored.
 4. The endpoint marks the position finished, then either
    `Commerce2QuoteService::createFromCart()` with `positionIds` (a new quote of that one position)
    or `Commerce2QuoteService::addPositionToQuote()`; removes the position from the cart; leaves a
@@ -151,12 +226,14 @@ group first, then the company's `pricing_mode`, then the store's).
 
 A quote takes further lines when all of this holds:
 
-- it is a quote of the person's sales partner company (`sales_partner_id`);
+- it is a quote of the person's sales partner company (`sales_partner_id`), or for everybody else one they
+  raised for themselves (author and customer are the person, no sales partner) - not a colleague's;
 - its status is `draft` under *Automatic pricing* (`pricing_mode` `auto`), `requested` under *Manual
   pricing* (`on_request`, the store names the prices) - and its `pricing_mode` is the one a quote raised now would get;
 - it has not expired;
 - nobody is being asked to approve it.
 
+`resolveLinePricingMode()` is the mode the line would get: a product that hides its prices makes it `on_request`.
 `addPositionToQuote()` re-checks this against the same list, so a quote id from the request that is
 not open is refused.
 

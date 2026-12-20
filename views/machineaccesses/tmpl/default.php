@@ -8,7 +8,7 @@ $badges = array(
 	ConfigboxMachineAccess::STATUS_DECLINED => 'text-bg-secondary',
 	ConfigboxMachineAccess::STATUS_REVOKED  => 'text-bg-secondary',
 );
-$money = function($value) { return ($value === null) ? KText::_('MACHINE_ACCESS_NO_LIMIT', 'no limit') : number_format((float) $value, 2, '.', ''); };
+$money = function($value) { return ($value === null) ? KText::_('MACHINE_ACCESS_NO_LIMIT', 'no limit') : ConfigboxCurrencyHelper::getFormattedWithSymbol($value, ConfigboxCurrencyHelper::getBaseCurrency()->symbol); };
 $date = function($value) { return $value ? KenedoTimeHelper::getFormatted($value, 'date') : ''; };
 ?>
 <div <?php echo $this->getViewAttributes();?>>

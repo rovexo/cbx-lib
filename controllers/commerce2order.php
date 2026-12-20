@@ -82,7 +82,7 @@ class ConfigboxControllerCommerce2Order extends KenedoController {
 			return false;
 		}
 
-		return (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		return (int) ConfigboxCommerce2Party::getCurrentPartyId();
 	}
 
 }

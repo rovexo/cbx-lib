@@ -14,7 +14,8 @@ defined('CB_VALID_ENTRY') or die();
  *  - signed in: who, Log out (it ends the platform's session too) and their area(s)
  *
  * The form posts to the loginUser task, which answers JSON; the script sends it and goes where the
- * answer says. Field problems come back as validationIssues and are put next to their field by
+ * answer says. The forms of the second step and of the forgotten password are shown by the script, so
+ * only it sends them; their method keeps a code or password out of the address all the same. Field problems come back as validationIssues and are put next to their field by
  * configbox/formissues.
  *
  * @var $this ConfigboxViewUser
@@ -69,7 +70,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 				<div class="alert alert-danger cb-login-summary" role="alert" data-form-issues-summary hidden></div>
 
 				<div class="cb-login-field">
-					<label class="form-label" for="<?php echo $idPrefix;?>email"><?php echo KText::_('Email Address');?></label>
+					<label class="form-label" for="<?php echo $idPrefix;?>email"><?php echo KText::_('Email address');?></label>
 					<?php // Asks for the e-mail address, but a text field: a username is tolerated too (ConfigboxLoginHelper::signIn() takes either), so an older website account still gets in. ?>
 					<input class="form-control" id="<?php echo $idPrefix;?>email" type="text" inputmode="email" name="email" value="" autocomplete="username" autocapitalize="off" spellcheck="false" required />
 				</div>
@@ -122,7 +123,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 
 			<<?php echo $headingTag;?> class="cb-login-title" id="<?php echo $idPrefix;?>second_title"><?php echo KText::_('LOGIN_SECOND_STEP_TITLE', 'Confirm it is you');?></<?php echo $headingTag;?>>
 
-			<form class="cb-login-second-form" novalidate aria-labelledby="<?php echo $idPrefix;?>second_title">
+			<form class="cb-login-second-form" method="post" novalidate aria-labelledby="<?php echo $idPrefix;?>second_title">
 				<p class="cb-login-lead cb-login-second-lead" data-text-authenticator="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_APP', 'Open your authenticator app and enter the six-digit code it shows for this shop.'));?>" data-text-backup_code="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_BACKUP', 'Enter one of your backup codes. Each code works once.'));?>" data-text-passkey="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_PASSKEY', 'Use your passkey to confirm it is you.'));?>"></p>
 				<div class="alert alert-danger cb-login-second-error" role="alert" hidden></div>
 				<div class="cb-login-field cb-login-second-code">
@@ -158,11 +159,11 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 
 			<<?php echo $headingTag;?> class="cb-login-title"><?php echo KText::_('LOGIN_RECOVER_TITLE', 'Set a new password');?></<?php echo $headingTag;?>>
 
-			<form class="cb-login-recover-request" novalidate>
+			<form class="cb-login-recover-request" method="post" novalidate>
 				<p class="cb-login-lead"><?php echo KText::_('LOGIN_RECOVER_LEAD', 'Enter the e-mail address of your account. We will send you a code to set a new password with.');?></p>
 				<div class="alert alert-danger cb-login-recover-error" role="alert" hidden></div>
 				<div class="cb-login-field">
-					<label class="form-label" for="<?php echo $idPrefix;?>recover_email"><?php echo KText::_('Email Address');?></label>
+					<label class="form-label" for="<?php echo $idPrefix;?>recover_email"><?php echo KText::_('Email address');?></label>
 					<input class="form-control" id="<?php echo $idPrefix;?>recover_email" type="email" name="recover_email" autocomplete="username" inputmode="email" required />
 				</div>
 				<button type="submit" class="btn btn-primary cb-login-submit">
@@ -171,16 +172,17 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 				</button>
 			</form>
 
-			<form class="cb-login-recover-change" novalidate hidden>
+			<form class="cb-login-recover-change" method="post" novalidate hidden>
 				<p class="cb-login-lead"><?php echo KText::_('We have sent a verification code to your email address. Please enter the code and pick a new password.');?></p>
 				<div class="alert alert-danger cb-login-recover-error" role="alert" hidden></div>
 				<div class="cb-login-field">
-					<label class="form-label" for="<?php echo $idPrefix;?>verification_code"><?php echo KText::_('Verification Code');?></label>
+					<label class="form-label" for="<?php echo $idPrefix;?>verification_code"><?php echo KText::_('Verification code');?></label>
 					<input class="form-control" id="<?php echo $idPrefix;?>verification_code" type="text" name="verification_code" autocomplete="one-time-code" required />
 				</div>
 				<div class="cb-login-field">
 					<label class="form-label" for="<?php echo $idPrefix;?>new_password"><?php echo KText::_('LOGIN_NEW_PASSWORD', 'New password');?></label>
-					<input class="form-control" id="<?php echo $idPrefix;?>new_password" type="password" name="new_password" autocomplete="new-password" required />
+					<input class="form-control" id="<?php echo $idPrefix;?>new_password" type="password" name="new_password" autocomplete="new-password" aria-describedby="<?php echo $idPrefix;?>new_password_hint" required />
+					<p class="cb-hint" id="<?php echo $idPrefix;?>new_password_hint"><?php echo hsc(ConfigboxPasswordRules::getHint());?></p>
 				</div>
 				<button type="submit" class="btn btn-primary cb-login-submit">
 					<span class="spinner-border spinner-border-sm cb-login-spinner" aria-hidden="true" hidden></span>

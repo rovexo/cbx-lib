@@ -1,74 +1,57 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewQuestion_Radiobuttons */
-?>
+/**
+ * The question's choices as chips. A choice written as `custom` is the chip "Other": it shows a
+ * text field for the customer's own value, and that value is the selection.
+ *
+ * @var $this ConfigboxViewQuestion_Choices
+ */
+$questionId = intval($this->question->id);
+$choices = array_values(array_filter(array_map('trim', explode("\n", (string) $this->question->choices)), 'strlen'));
+$hasCustom = in_array('custom', $choices, true);
 
-<?php
-$choices = explode("\n", $this->question->choices);
-foreach ($choices as &$choice) {
-	$choice = trim($choice);
-}
-unset($choice);
-
-$choiceMade = trim((string)$this->selection);
-
+$choiceMade = trim((string) $this->selection);
 $customValue = '';
 
-if ($choiceMade != '') {
-	// If the entered text isn't one of the choices, but there is a custom field, make sure it's filled in right
-	if (array_search($choiceMade, $choices) === false && array_search('custom', $choices)) {
-		$customValue = $choiceMade;
-		$choiceMade  = 'custom';
-	}
+// A selection that is none of the choices is the customer's own value
+if ($choiceMade !== '' && $hasCustom && !in_array($choiceMade, $choices, true)) {
+	$customValue = $choiceMade;
+	$choiceMade = 'custom';
 }
 ?>
-
 <div id="<?php echo hsc($this->questionCssId);?>" class="<?php echo hsc($this->questionCssClasses);?>" <?php echo $this->questionDataAttributes;?>>
 
 	<?php echo $this->getViewOutput('question_edit_buttons');?>
 
 	<?php echo $this->getViewOutput('question_heading');?>
 
-	<div class="answers">
+	<?php echo $this->getViewOutput('question_decoration');?>
 
-		<?php echo $this->getViewOutput('question_decoration');?>
-
-		<div class="form-group">
-
-			<?php foreach ($choices as $key=>$choice) { ?>
-
-				<div class="radio<?php echo ($choiceMade == $choice) ? ' selected' : '';?>">
-
-					<label>
-
-						<input
-							class="configbox-choice-field"
-							data-choice="<?php echo $choice;?>"
-							<?php echo ($this->disableControl) ? 'disabled="disabled"' : '';?>
-							<?php echo ($this->question->isValidValue($choice) !== true) ? 'disabled="disabled"' : '';?>
-							<?php echo ($choiceMade == $choice) ? ' checked="checked" ':' ';?>
-							type="radio"
-							id="choice-<?php echo intval($this->question->id).'-'.$key;?>"
-							name="choice-<?php echo intval($this->question->id);?>"
-							value="<?php echo hsc($choice);?>"
-						/>
-
-						<?php if (trim($choice) == 'custom') { ?>
-							<input class="configbox-choice-custom-field" type="text" value="<?php echo hsc($customValue);?>" <?php echo ($this->disableControl) ? 'disabled="disabled"' : '';?> />
-						<?php } else { ?>
-							<span class="answer-title"><?php echo hsc($choice);?></span>
-						<?php } ?>
-
-					</label>
-
-				</div>
-
-			<?php } ?>
-
-			<div class="help-block validation-message-target">
-				<?php echo ($this->hasValidationMessage) ? hsc($this->validationMessage) : '';?>
-			</div>
-
-		</div>
+	<div class="cb-chips" role="radiogroup" <?php echo $this->getGroupLabelAttributes();?>>
+		<?php foreach ($choices as $key => $choice) { ?>
+			<label class="cb-chip" for="choice-<?php echo $questionId.'-'.intval($key);?>">
+				<input class="cb-tile-input configbox-choice-field"
+					type="radio"
+					id="choice-<?php echo $questionId.'-'.intval($key);?>"
+					name="choice-<?php echo $questionId;?>"
+					value="<?php echo hsc($choice);?>"
+					<?php echo ($choiceMade === $choice) ? 'checked' : '';?>
+					<?php echo ($this->disableControl || $this->question->isValidValue($choice) !== true && $choice !== 'custom') ? 'disabled' : '';?>
+				/>
+				<?php echo hsc(($choice === 'custom') ? KText::_('CHOICE_OTHER', 'Other') : $choice);?>
+			</label>
+		<?php } ?>
 	</div>
+
+	<?php if ($hasCustom) { ?>
+		<div class="configbox-choice-custom<?php echo ($choiceMade === 'custom') ? ' is-open' : '';?>"<?php echo ($choiceMade === 'custom') ? '' : ' inert';?>>
+			<div class="configbox-choice-custom-inner">
+				<label class="cb-label" for="choice-custom-<?php echo $questionId;?>"><?php echo hsc(KText::_('CHOICE_OTHER_LABEL', 'Your own value'));?></label>
+				<input class="cb-field configbox-choice-custom-field" type="text" id="choice-custom-<?php echo $questionId;?>" value="<?php echo hsc($customValue);?>" aria-describedby="question-error-<?php echo $questionId;?>" <?php echo ($this->disableControl) ? 'disabled' : '';?> />
+			</div>
+		</div>
+	<?php } ?>
+
+	<?php echo $this->getViewOutput('validation_feedback');?>
+
 </div>

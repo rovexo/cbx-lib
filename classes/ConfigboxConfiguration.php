@@ -22,6 +22,9 @@ class ConfigboxConfiguration {
 			$positionId = $positionModel->getId();
 		}
 
+		// No position yet is NULL, which PHP 8.5 refuses as an array key.
+		$positionId = (int) $positionId;
+
 		if (!isset(self::$instances[$positionId]) ) {
 			self::$instances[$positionId] = new self($positionId);
 		}

@@ -15,13 +15,16 @@ defined('CB_VALID_ENTRY') or die();
 
 $conversation = $this->conversation;
 $isStale = ($conversation->lessons_learned && $conversation->lessons_learned_at < $conversation->updated_at);
+$failure = ConfigboxChatReviewAttemptsHelper::getState((int) $conversation->id);
 ?>
-<div class="cadv-lessons <?php echo $conversation->lessons_learned ? '' : 'cadv-lessons-empty';?> <?php echo $isStale ? 'cadv-lessons-stale' : '';?>" data-cadv-lessons>
+<div class="cadv-lessons <?php echo $conversation->lessons_learned ? '' : 'cadv-lessons-empty';?> <?php echo $isStale ? 'cadv-lessons-stale' : '';?> <?php echo $failure ? 'cadv-lessons-failed' : '';?>" data-cadv-lessons>
 
 	<div class="cadv-lessons-header">
 		<h2><?php echo KText::_('CHAT_LESSONS_HEADING', 'Lessons learned');?></h2>
 		<?php // Both labels ship server-side; the module only toggles .cadv-running. ?>
-		<form method="post" action="<?php echo hsc(KLink::getRoute('index.php?option=com_configbox', false));?>" data-cadv-analyze-form>
+		<?php // The address names controller and task, too: wp-admin opens an empty page without them. A click before the
+		      // script listens is an ordinary submit. ?>
+		<form method="post" action="<?php echo hsc(KLink::getRoute('index.php?option=com_configbox&controller=adminchatconversations&task=analyze', false));?>" id="cadv-analyze-form" data-cadv-analyze-form>
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 			<input type="hidden" name="option" value="com_configbox">
 			<input type="hidden" name="controller" value="adminchatconversations">
@@ -45,12 +48,26 @@ $isStale = ($conversation->lessons_learned && $conversation->lessons_learned_at 
 	      // has to find their place in again. ?>
 	<p class="cadv-analyze-error" role="alert"></p>
 
+	<?php // A review that failed: why, whether it is tried again on its own, and the way to try now
+	      // (the one button then: the header's shows up only while the analysis runs) ?>
+	<?php if ($failure) { ?>
+		<div class="cadv-lessons-staleness cadv-review-failed" data-cadv-review-failed="<?php echo $failure['givenUp'] ? 'given-up' : 'waiting';?>">
+			<span>
+				<?php echo hsc($failure['givenUp']
+					? sprintf(KText::_('CHAT_REVIEW_GIVEN_UP', 'The review failed %s times and is not tried again automatically.'), $failure['attempts'])
+					: KText::_('CHAT_REVIEW_WAITING', 'The last review failed. The scheduled analysis tries again later.'));?>
+				<?php echo hsc($failure['reason']);?>
+			</span>
+			<button type="submit" form="cadv-analyze-form" class="cadv-button-quiet"><?php echo KText::_('CHAT_REVIEW_TRY_AGAIN', 'Try again');?></button>
+		</div>
+	<?php } ?>
+
 	<?php if ($conversation->lessons_learned) { ?>
 
 		<?php // OUT OF DATE, AND SOMETHING TO DO ABOUT IT. This used to be a bold sentence telling
 		      // the reader to re-analyse, with the control that does it in the header above and no
 		      // hint that they were the same thing. It is a banner with the button in it now. ?>
-		<?php if ($isStale) { ?>
+		<?php if ($isStale && !$failure) { ?>
 			<div class="cadv-lessons-staleness">
 				<span><?php echo KText::_('The conversation carried on after this review, so it does not describe the whole of it.');?></span>
 				<button type="button" class="cadv-button-quiet" data-cadv-analyze-again>

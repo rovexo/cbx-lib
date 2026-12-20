@@ -38,7 +38,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $billing_email                        Billing email — Contact email for invoicing. [varchar(255) NOT NULL; form-required]
  * @property string  $billing_first_name                   Billing first name — First name on the invoice. [varchar(255) NOT NULL; form-required]
  * @property string  $billing_last_name                    Billing last name — Last name on the invoice. [varchar(255) NOT NULL; form-required]
- * @property string  $billing_phone                        Billing phone — Contact phone for invoicing. [varchar(255) NOT NULL]
+ * @property string  $billing_phone                        Billing phone — Contact phone for invoicing. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. [varchar(255) NOT NULL]
  * @property string  $billing_postal_code                  Billing postal code — Postal code for the invoice. [varchar(255) NOT NULL]
  * @property ?int    $billing_salutation_id                Billing salutation — Form of address on the invoice. [int unsigned NULL; form-required; references salutation]
  * @property ?string $billing_salutation_id_display_value  derived; display value of the referenced record, NULL when unset
@@ -48,7 +48,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property ?string $custom_2                             Custom field 2 — Free-text slot for integrations. Not interpreted by ConfigBox. [varchar(255) NULL]
  * @property ?string $custom_3                             Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox. [varchar(255) NULL]
  * @property ?string $custom_4                             Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox. [varchar(255) NULL]
- * @property ?int    $group_id                             Customer group — Group deciding which price overrides and payment methods apply to this customer. [int unsigned NULL; form-required; references ConfigboxModelCustomerGroups]
+ * @property ?int    $group_id                             Customer group — Group deciding which price overrides and payment methods apply to this customer. [int unsigned NULL; form-required; references customer-group]
  * @property ?string $group_id_display_value               derived; display value of the referenced record, NULL when unset
  * @property int     $id                                   ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property string  $is_temporary                         Temporary record — Whether this customer was created by a guest checkout rather than a registration. Temporary customers are removed by the cleanup task once their carts expire. [int unsigned NOT NULL; logical: boolean]
@@ -67,7 +67,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $shipping_email                       Delivery email — Contact email for the delivery. [varchar(255) NOT NULL]
  * @property string  $shipping_first_name                  Delivery first name — Recipient's first name for delivery. [varchar(255) NOT NULL]
  * @property string  $shipping_last_name                   Delivery last name — Recipient's last name for delivery. [varchar(255) NOT NULL]
- * @property string  $shipping_phone                       Delivery phone — Contact phone for the delivery. [varchar(255) NOT NULL]
+ * @property string  $shipping_phone                       Delivery phone — Contact phone for the delivery. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. [varchar(255) NOT NULL]
  * @property string  $shipping_postal_code                 Delivery postal code — Postal code for delivery. [varchar(255) NOT NULL]
  * @property ?int    $shipping_salutation_id               Delivery salutation — Form of address for the delivery recipient. [int unsigned NULL; references salutation]
  * @property ?string $shipping_salutation_id_display_value derived; display value of the referenced record, NULL when unset

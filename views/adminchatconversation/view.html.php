@@ -69,6 +69,9 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 		'remove_cart_line'    => 'remove_cart_line',
 		'copy_cart_line'      => 'copy_cart_line',
 		'ask_which_cart_line' => 'ask_which_cart_line',
+		// The product finder's two acting tools write their own rows too (ConfigboxChatAdvisorHelper::executeTool)
+		'open_configurator'   => 'open_configurator',
+		'add_product_to_cart' => 'add_product_to_cart',
 	);
 
 	/**

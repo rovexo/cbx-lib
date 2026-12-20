@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<layout title="Dealer locator">
+		<message><![CDATA[A page where visitors find your sales partners near them - by country and postal code, or by their own location - see them on a map and send one a message. It only exists while the dealer locator is switched on in ConfigBox's settings (Sales partners > Dealer locator); otherwise the page answers "not found".]]></message>
+	</layout>
+</metadata>

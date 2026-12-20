@@ -38,14 +38,14 @@ defined('CB_VALID_ENTRY') or die();
  * @property string|null     $shopdesc_en_US        en-US text of `shopdesc`; NULL when the request did not carry it
  * @property string          $shopemailsales        Email Sales — The sales e-mail address: shown to customers and used as the sender of the store's e-mails.
  * @property string          $shopemailsupport      Email Support — The support e-mail address shown to customers.
- * @property string          $shopfax               Fax — The fax number, printed on documents when set.
+ * @property string          $shopfax               Fax — The fax number, printed on documents when set. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.
  * @property string          $shopiban              IBAN — The IBAN of the store's bank account, printed on invoices.
  * @property string          $shoplegalvenue        Legal Venue — The place of jurisdiction, printed in the legal notice of documents.
  * @property string          $shoplogo              Logo — The store's logo image, used on documents and e-mails. The file name; `shoplogo_href` is its URL. Server-set: replaced with the stored filename, or with the uploaded file's name on save.
  * @property string          $shopname              Shop Name — The shop name appears in various places like invoices, email and PDF footers, sender name of emails etc.
  * @property string          $shopowner             Company Owner — The name of the person who owns or represents the company, as printed in the legal notice of documents.
- * @property string          $shopphonesales        Phone Sales — The sales phone number shown to customers.
- * @property string          $shopphonesupport      Phone Support — The support phone number shown to customers.
+ * @property string          $shopphonesales        Phone Sales — The sales phone number shown to customers. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.
+ * @property string          $shopphonesupport      Phone Support — The support phone number shown to customers. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.
  * @property string          $shopuid               VAT IN — The store's VAT identification number, printed on invoices.
  * @property string          $shopwebsite           Shop Website — The URL will be displayed in email and PDF footers. The scheme (http or https) is optional.
  * @property string          $shopzipcode           ZIP Code — Postal code of the store's address.

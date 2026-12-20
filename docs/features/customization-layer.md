@@ -41,8 +41,6 @@ a year of changes made directly in the core collides with a new release.
 ships (folder `configbox-customization/` next to the plugin) · Magento 2: ships.
 
 **Visuals:**
-- Visual wanted: a simple diagram — the core package that updates replace, and the customization
-  folder beside it that they never touch.
 
 ---
 

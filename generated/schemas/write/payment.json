@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/payment.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/payment.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one payment record. `required` applies to creation; an update may send any subset.",
@@ -88,7 +88,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/payment.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/payment.json",
         "readOnly": [
             "id"
         ]

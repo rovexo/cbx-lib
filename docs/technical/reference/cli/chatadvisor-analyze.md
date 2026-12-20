@@ -25,7 +25,7 @@ php cli/joomla.php configbox:chatadvisor:analyze [--idle-minutes=<idle-minutes>]
 
 ## Details
 
-The `configbox:chatadvisor:analyze` command reviews finished chat advisor conversations: one Claude call per conversation over the full transcript and tool trace, producing a compact lessons-learned text with the capability wishes judged in context. The review lands on the conversation row (visible in the admin journal and readable through the MCP `chat-conversation` entity) and in the cumulative `custom_chatadvisor_lessons.log` stream.
+The `configbox:chatadvisor:analyze` command reviews finished chat advisor conversations: one AI model call per conversation over the full transcript and tool trace, producing a compact lessons-learned text with the capability wishes judged in context. The review lands on the conversation row (visible in the admin journal and readable through the MCP `chat-conversation` entity) and in the cumulative `custom_chatadvisor_lessons.log` stream.
 
 ```
 php cli/joomla.php configbox:chatadvisor:analyze
@@ -35,7 +35,7 @@ php cli/joomla.php configbox:chatadvisor:analyze --source=agent --max=5
 
 `--source` picks whose are reviewed: `human` - the conversations visitors had with the store's assistant; `agent` - the sessions of customers' own AI agents (what was refused, where the agent went in circles, the feedback it gave and the problems it reported); `both` (default). An agent session is reviewed only when it has something to say - a refusal, a failure, a dead end, a report or feedback. Agent sessions need the API key only, not the store's own assistant to be switched on.
 
-Run it from cron. A conversation is analyzed once; re-analysis happens only from the admin journal's detail page (the Re-analyze button).
+Run it from cron. A review that fails is tried again after a growing pause, three times at most; then it is given up (the admin journal shows which and why). A conversation is analyzed once; re-analysis happens only from the admin journal's detail page (the Re-analyze button).
 
 ## Exit codes
 

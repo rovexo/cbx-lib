@@ -11,7 +11,7 @@ $outcomeLabels = array(
 
 	<div class="c2p-portal-head cb-approvals-head">
 		<h1><?php echo KText::_('APPROVALS_PAGE_TITLE', 'Approvals');?></h1>
-		<span class="c2p-badge <?php echo $this->total ? 'c2p-badge-pending' : '';?> cb-approvals-total"><?php echo (int) $this->total;?></span>
+		<span class="cb-badge c2p-badge <?php echo $this->total ? '' : 'cb-badge-quiet';?> cb-approvals-total"><?php echo (int) $this->total;?></span>
 	</div>
 	<p class="c2p-lede"><?php echo KText::_('APPROVALS_PAGE_INTRO', 'Everything that waits for your decision. Others may have been told as well - whoever decides first decides, and the person who asked is told by e-mail.');?></p>
 
@@ -25,18 +25,18 @@ $outcomeLabels = array(
 	<?php } ?>
 
 	<?php if (!$this->groups) { ?>
-		<section class="c2p-card cb-approvals-empty">
+		<section class="cb-card c2p-card cb-approvals-empty">
 			<p class="c2p-empty"><?php echo KText::_('APPROVALS_NOTHING_WAITS', 'Nothing waits for your decision.');?></p>
 		</section>
 	<?php } ?>
 
 	<?php foreach ($this->groups as $type => $group) { ?>
-		<section class="c2p-card cb-approvals-group" data-kind="<?php echo hsc($type);?>">
+		<section class="cb-card c2p-card cb-approvals-group" data-kind="<?php echo hsc($type);?>">
 			<div class="c2p-card-head">
 				<h2><?php echo hsc($group['label']);?></h2>
-				<span class="c2p-badge c2p-badge-pending"><?php echo count($group['items']);?></span>
+				<span class="cb-badge c2p-badge"><?php echo count($group['items']);?></span>
 				<?php if ($type === ConfigboxApprovals::TYPE_PRICE_RELEASE && $this->urlPricingList !== '') { ?>
-					<a class="cb-approvals-pricing-list" href="<?php echo hsc($this->urlPricingList);?>"><?php echo KText::_('APPROVALS_ALL_QUOTES_WAITING', 'All quotes waiting for prices');?></a>
+					<a class="cb-link cb-approvals-pricing-list" href="<?php echo hsc($this->urlPricingList);?>"><?php echo KText::_('APPROVALS_ALL_QUOTES_WAITING', 'All quotes waiting for prices');?></a>
 				<?php } ?>
 			</div>
 
@@ -96,7 +96,7 @@ $outcomeLabels = array(
 									? KText::_('COMMERCE2_PARTNER_CHOICE_WORKS_FOR', 'Approve as an employee of')
 									: KText::_('APPROVALS_COMPANY_JOINS', 'Approve for the company account');?></label>
 								<?php // Searchable (configbox/approvals): the list grows with the store's companies. ?>
-								<select id="<?php echo hsc($selectId);?>" name="existing_partner_id" class="form-select cb-approval-company-select" data-always-search="1">
+								<select id="<?php echo hsc($selectId);?>" name="existing_partner_id" class="cb-field cb-approval-company-select" data-always-search="1">
 									<option value="0" selected="selected"><?php echo hsc(sprintf(KText::_('APPROVALS_COMPANY_NEW', 'A new company: %s'), $item->subtitle));?></option>
 									<?php foreach ($companies as $companyId => $companyName) { ?>
 										<option value="<?php echo (int) $companyId;?>"><?php echo hsc($companyName);?></option>
@@ -109,7 +109,9 @@ $outcomeLabels = array(
 
 						<?php if ($adjust && $adjust['detail']) {
 							// "Adjust before deciding": the quote's prices, discount and note (adjust.php).
-							require(__DIR__.'/adjust.php');
+							$this->adjustItem = $item;
+							$this->adjustEntry = $adjust;
+							$this->renderView('adjust');
 						} ?>
 
 						<?php if ($canDecline) { ?>
@@ -117,24 +119,24 @@ $outcomeLabels = array(
 								<label for="<?php echo hsc('cb-approval-note-'.$item->key);?>"><?php echo $isQuoteRequest
 									? KText::_('APPROVALS_NOTE_LABEL_QUOTE', 'Message to the customer (needed to return or decline)')
 									: KText::_('APPROVALS_NOTE_LABEL', 'Message to the person who asked (optional)');?></label>
-								<textarea id="<?php echo hsc('cb-approval-note-'.$item->key);?>" name="decision_note" rows="2" class="form-control"></textarea>
+								<textarea id="<?php echo hsc('cb-approval-note-'.$item->key);?>" name="decision_note" rows="2" class="cb-field"></textarea>
 							</div>
 						<?php } ?>
 
 						<?php if ($isQuoteRequest && $adjust) { ?>
 							<div class="cb-approval-valid-until">
 								<label for="<?php echo hsc('cb-approval-valid-'.$item->key);?>"><?php echo KText::_('COMMERCE2_QUOTE_LABEL_VALID_UNTIL', 'Valid until');?></label>
-								<input type="date" class="form-control cb-approval-valid-until-input" id="<?php echo hsc('cb-approval-valid-'.$item->key);?>" name="valid_until" value="<?php echo hsc($adjust['suggestedValidUntil']);?>" />
+								<input type="date" class="cb-field cb-approval-valid-until-input" id="<?php echo hsc('cb-approval-valid-'.$item->key);?>" name="valid_until" value="<?php echo hsc($adjust['suggestedValidUntil']);?>" />
 							</div>
 						<?php } ?>
 
 						<div class="c2p-form-actions cb-approval-actions">
-							<button type="submit" name="decision" value="approve" class="btn btn-primary cb-approval-approve"><span class="c2p-spinner" aria-hidden="true"></span><?php echo $isQuoteRequest ? KText::_('COMMERCE2_QUOTE_RELEASE_BUTTON', 'Release prices to the customer') : KText::_('COMMERCE2_PARTNER_APPROVE', 'Approve');?></button>
+							<button type="submit" name="decision" value="approve" class="cb-btn cb-btn-primary cb-approval-approve"><?php echo $isQuoteRequest ? KText::_('COMMERCE2_QUOTE_RELEASE_BUTTON', 'Release prices to the customer') : KText::_('COMMERCE2_PARTNER_APPROVE', 'Approve');?></button>
 							<?php if ($canDecline && $isQuoteRequest) { ?>
-								<button type="submit" name="decision" value="return" class="btn btn-outline-secondary cb-approval-return"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('QUOTE_DECLINE_RETURN', 'Return for changes');?></button>
+								<button type="submit" name="decision" value="return" class="cb-btn cb-btn-outline cb-approval-return"><?php echo KText::_('QUOTE_DECLINE_RETURN', 'Return for changes');?></button>
 							<?php } ?>
 							<?php if ($canDecline) { ?>
-								<button type="submit" name="decision" value="decline" class="btn btn-outline-secondary cb-approval-decline"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('APPROVALS_DECLINE', 'Decline');?></button>
+								<button type="submit" name="decision" value="decline" class="cb-btn cb-btn-outline cb-approval-decline"><?php echo KText::_('APPROVALS_DECLINE', 'Decline');?></button>
 							<?php } ?>
 						</div>
 					</form>
@@ -144,7 +146,7 @@ $outcomeLabels = array(
 	<?php } ?>
 
 	<?php if ($this->history) { ?>
-		<section class="c2p-card cb-approvals-history">
+		<section class="cb-card c2p-card cb-approvals-history">
 			<div class="c2p-card-head">
 				<h2><?php echo KText::_('APPROVALS_HISTORY_TITLE', 'Decided lately');?></h2>
 			</div>
@@ -175,7 +177,7 @@ $outcomeLabels = array(
 									<?php } ?>
 									<?php echo ($entry->subtitle !== '') ? ' <span class="c2p-muted">'.hsc($entry->subtitle).'</span>' : '';?>
 								</td>
-								<td><span class="c2p-badge <?php echo ($entry->outcome === 'approved') ? 'c2p-badge-completed' : 'c2p-badge-cancelled';?>"><?php echo hsc($outcomeLabels[$entry->outcome]);?></span></td>
+								<td><span class="cb-badge c2p-badge <?php echo ($entry->outcome === 'approved') ? '' : 'cb-badge-quiet';?>"><?php echo hsc($outcomeLabels[$entry->outcome]);?></span></td>
 								<td><?php echo hsc($entry->decidedBy);?></td>
 								<td><?php echo hsc($entry->decidedAt !== '' ? KenedoTimeHelper::getFormatted($entry->decidedAt) : '');?></td>
 							</tr>

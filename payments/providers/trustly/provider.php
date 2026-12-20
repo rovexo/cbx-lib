@@ -201,7 +201,6 @@ class ConfigboxPaymentProviderTrustly extends ConfigboxPaymentProvider {
 		));
 		$answer = curl_exec($ch);
 		$code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-		curl_close($ch);
 
 		if ($answer === false || $code >= 400) {
 			KLog::log('Trustly API '.$method.' answered '.$code.': '.substr((string) $answer, 0, 500), 'error', '', 'payments');

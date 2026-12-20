@@ -128,7 +128,7 @@ class ConfigboxAgentJournalHelper {
 		$source = self::cleanSource($source);
 
 		$settings = ConfigboxChatAdvisorHelper::getSettings();
-		$hasKey = !empty($settings['apiKey']);
+		$hasKey = ConfigboxAiGateway::isUsable($settings['analysisModel']);
 		$advisorOn = (ConfigboxChatAdvisorHelper::isConfigured('configurator') || ConfigboxChatAdvisorHelper::isConfigured('productlist'));
 
 		if (!$hasKey) {
@@ -283,8 +283,11 @@ class ConfigboxAgentJournalHelper {
 	 * off - without it there is no record of which lines came with feedback, and asking twice for
 	 * every line would be worse than not asking here.
 	 *
+	 * Where the host owns the cart, a quote is made of one configuration: that one, finished or not (asking for
+	 * the quote finishes it), as ConfigboxStorefrontCommerceHelper::resolveQuotablePosition() chooses it.
+	 *
 	 * @param int   $cbUserId
-	 * @param array $args The quote request's arguments (cart_id).
+	 * @param array $args The quote request's arguments (cart_id, cart_position_id).
 	 * @return int[]
 	 */
 	public static function getPositionsOwingFeedback($cbUserId, array $args) {
@@ -296,6 +299,30 @@ class ConfigboxAgentJournalHelper {
 		try {
 
 			$db = KenedoPlatform::getDb();
+
+			if (KenedoPlatform::p()->hostOwnsCart()) {
+
+				if (!empty($args['cart_position_id'])) {
+					$db->setPreparedQuery("SELECT p.`id`, p.`cart_id` FROM `#__configbox_cart_positions` AS p JOIN `#__configbox_carts` AS c ON c.`id` = p.`cart_id`
+						WHERE p.`id` = ? AND c.`user_id` = ?", array((int) $args['cart_position_id'], (int) $cbUserId));
+				}
+				else {
+					// The newest line of the newest cart. Not getOpenCartId(): it may start a cart, and this only reads.
+					$db->setPreparedQuery("SELECT p.`id`, p.`cart_id` FROM `#__configbox_cart_positions` AS p
+						WHERE p.`cart_id` = (SELECT MAX(c.`id`) FROM `#__configbox_carts` AS c WHERE c.`user_id` = ?)
+						ORDER BY p.`id` DESC LIMIT 1", array((int) $cbUserId));
+				}
+
+				$position = $db->loadObject();
+
+				// Nothing to quote, or quoted already: the request itself says so.
+				if (!$position || Commerce2FreezeService::getCartClosure((int) $position->cart_id)) {
+					return array();
+				}
+
+				return self::hasFeedback((int) $position->id) ? array() : array((int) $position->id);
+
+			}
 
 			if (!empty($args['cart_id'])) {
 				$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `id` = ? AND `user_id` = ?", array((int) $args['cart_id'], (int) $cbUserId));
@@ -518,15 +545,32 @@ class ConfigboxAgentJournalHelper {
 
 		$db = KenedoPlatform::getDb();
 
+		// The number as text takes the connection's collation, which need not be the table's: MySQL then refuses to compare.
+		$positionAsText = 'CAST(p.`id` AS CHAR CHARACTER SET '.ConfigboxUpdateHelper::TARGET_CHARSET.') COLLATE '.ConfigboxUpdateHelper::TARGET_COLLATION;
+
 		$db->setPreparedQuery("
 			SELECT p.`id` FROM `#__configbox_cart_positions` AS p
 			WHERE p.`cart_id` = ? AND p.`finished` = '1'
 				AND NOT EXISTS (
 					SELECT 1 FROM `#__configbox_chat_events` AS e
-					WHERE e.`event_type` IN ('agent_feedback', 'agent_rebuilt') AND e.`selection` = CAST(p.`id` AS CHAR)
+					WHERE e.`event_type` IN ('agent_feedback', 'agent_rebuilt') AND e.`selection` = ".$positionAsText."
 				)", array((int) $cartId));
 
 		return array_map('intval', (array) $db->loadResultList());
+	}
+
+	/**
+	 * @param int $positionId
+	 * @return bool Whether an agent gave feedback for this line, or rebuilt it
+	 */
+	protected static function hasFeedback($positionId) {
+
+		$db = KenedoPlatform::getDb();
+
+		$db->setPreparedQuery("SELECT 1 FROM `#__configbox_chat_events`
+			WHERE `event_type` IN ('agent_feedback', 'agent_rebuilt') AND `selection` = ? LIMIT 1", array((string) (int) $positionId));
+
+		return (bool) $db->loadResult();
 	}
 
 	// ================================================================================================

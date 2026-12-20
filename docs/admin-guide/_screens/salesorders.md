@@ -6,8 +6,9 @@ article: orders/process-an-order.md
 Orders in Commerce, alongside the classic Orders screen. Press **Filters** to narrow the list by
 **Status** or **Paid**.
 
-An order that came through a sales partner names the **Sales partner** above the form, with what
-**The sales partner earns**, its **Commission** and **Overage share**.
+Above the form are the order's **Amounts** - discount, net total, the tax per rate, total and how it is
+taxed - and, for an order that came through a sales partner, the **Sales partner** with its
+**Commission**, its **Overage share** and what **The sales partner earns**.
 
 The form has three sections:
 

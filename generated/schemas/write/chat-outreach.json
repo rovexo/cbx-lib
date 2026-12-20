@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/chat-outreach.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/chat-outreach.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one chat-outreach record. `required` applies to creation; an update may send any subset.",
@@ -62,7 +62,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/chat-outreach.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-outreach.json",
         "readOnly": [
             "id"
         ]

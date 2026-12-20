@@ -6,6 +6,8 @@
  *   selects of the forms below them;
  * - "Add a customer", "Add an address", "Edit" and "Change" bring their form into view below the
  *   site's sticky header and put the focus on the form's heading;
+ * - "Show more" adds the next quotes or orders under the list, and on a phone the filters fold behind one
+ *   "Filter" button (event cbx:list-rows-added on window, detail {table, firstRow}, after new rows came in);
  * - the tab row fits the width it has: the tabs that do not fit go into a "More" menu, and on a
  *   phone one button names the current tab and opens the list of all.
  *
@@ -13,7 +15,7 @@
  *
  * @module configbox/storefrontarea
  */
-define(['configbox/tomselect'], function(tomselect) {
+define(['cbj', 'configbox/tomselect'], function(cbj, tomselect) {
 
 	"use strict";
 
@@ -62,7 +64,10 @@ define(['configbox/tomselect'], function(tomselect) {
 				window.scrollBy({ top: now - wanted, behavior: 'instant' });
 			}
 			const heading = form.querySelector('h2');
-			if (heading) {
+			if (form.matches('details')) {
+				form.querySelector('summary').focus({ preventScroll: true });
+			}
+			else if (heading) {
 				heading.setAttribute('tabindex', '-1');
 				heading.focus({ preventScroll: true });
 			}
@@ -186,6 +191,20 @@ define(['configbox/tomselect'], function(tomselect) {
 				item.appendChild(copy);
 				menu.appendChild(item);
 			});
+			// The one button of a phone: Log out comes last; the one on the Account tab hides meanwhile (.c2p-area-signed-in)
+			// (configbox/signout handles every .cb-sign-out)
+			if (nav.classList.contains('is-compact') && nav.dataset.signOutLabel) {
+				const item = document.createElement('li');
+				item.className = 'c2p-tabs-menu-sign-out';
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'c2p-tabs-menu-link cb-sign-out';
+				button.dataset.return = nav.dataset.signOutReturn;
+				button.dataset.busyLabel = nav.dataset.signOutBusy;
+				button.textContent = nav.dataset.signOutLabel;
+				item.appendChild(button);
+				menu.appendChild(item);
+			}
 		}
 
 		/**
@@ -267,7 +286,7 @@ define(['configbox/tomselect'], function(tomselect) {
 		}
 
 		function menuLinks() {
-			return Array.from(menu.querySelectorAll('a'));
+			return Array.from(menu.querySelectorAll('a, button'));
 		}
 
 		toggle.addEventListener('click', () => {
@@ -344,9 +363,143 @@ define(['configbox/tomselect'], function(tomselect) {
 	}
 
 	/**
+	 * Brings a section of the page into view, unfolded.
+	 *
+	 * @param {string} id of a section the page has
+	 */
+	const showSection = (id) => {
+		const section = document.getElementById(id);
+		if (section.matches('details')) {
+			section.open = true;
+		}
+		jumpTo(section);
+	};
+
+	let sectionLinksReady = false;
+
+	/**
+	 * "Show more" under a quotes or orders list (commerce2customer/tmpl/list_paging.php): the longer list is fetched
+	 * (the view only), its rows that are not on the page yet go under the list, the count and the button are
+	 * replaced, the focus goes to the first new row's link and the status line says how many are shown now.
+	 * Anything that goes wrong opens the longer list as a page.
+	 *
+	 * @param {HTMLAnchorElement} button
+	 */
+	const showMoreRows = async function(button) {
+
+		if (button.classList.contains('is-busy')) {
+			return;
+		}
+
+		const view = button.closest('.commerce2-partner-view');
+		const more = button.closest('.c2p-list-more');
+		const table = view?.querySelector('table[data-list]');
+		const url = new URL(button.href, window.location.href);
+		url.hash = '';
+
+		if (!view || !more || !table) {
+			window.location.href = button.href;
+			return;
+		}
+
+		button.classList.add('is-busy');
+		button.setAttribute('aria-disabled', 'true');
+
+		try {
+			const target = new URL(url.toString());
+			target.searchParams.set('output_mode', 'view_only');
+			const response = await fetch(target.toString(), { credentials: 'same-origin' });
+			if (!response.ok) {
+				throw new Error('ConfigBox: the list answered ' + response.status);
+			}
+			const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+			const freshTable = doc.querySelector('table[data-list="' + table.dataset.list + '"]');
+			const freshMore = doc.querySelector('.c2p-list-more');
+			if (!freshTable || !freshMore) {
+				throw new Error('ConfigBox: no list in the answer');
+			}
+
+			const body = table.tBodies[0];
+			let firstNew = null;
+			Array.from(freshTable.tBodies[0]?.rows ?? []).forEach((row) => {
+				if (row.id && document.getElementById(row.id)) {
+					return;
+				}
+				const imported = document.importNode(row, true);
+				body.appendChild(imported);
+				firstNew = firstNew ?? imported;
+			});
+
+			const newMore = document.importNode(freshMore, true);
+			more.replaceWith(newMore);
+			window.history.replaceState(window.history.state, '', url.toString());
+
+			const link = firstNew?.querySelector('a[href]');
+			if (link) {
+				link.focus({ preventScroll: true });
+				link.scrollIntoView({ block: 'nearest' });
+			}
+			const status = view.querySelector('.c2p-list-more-status');
+			const text = newMore.querySelector('.c2p-list-count')?.textContent.trim() ?? '';
+			if (status && text) {
+				status.textContent = (status.textContent === text) ? text + '\u00A0' : text;
+			}
+			// Bubbles: the new rows' own scripts (selection lists, Tom Selects) set themselves up
+			window.dispatchEvent(new CustomEvent('cbx:list-rows-added', { detail: { table: table, firstRow: firstNew } }));
+			cbj(document).trigger('cbViewInjected');
+		}
+		catch (error) {
+			window.location.href = button.href;
+		}
+	};
+
+	let listMoreReady = false;
+
+	/**
 	 * @exports configbox/storefrontarea
 	 */
 	const module = {
+
+		/**
+		 * "Show more" under the quotes and orders lists adds the next rows without loading the page (showMoreRows).
+		 * One listener on the document, so it works on rows and buttons put in later, too.
+		 */
+		initListMoreEach: function() {
+			if (listMoreReady) {
+				return;
+			}
+			listMoreReady = true;
+			document.addEventListener('click', (event) => {
+				const button = event.target.closest?.('.commerce2-partner-view .c2p-list-more-btn');
+				if (!button || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+					return;
+				}
+				event.preventDefault();
+				showMoreRows(button);
+			});
+		},
+
+		/**
+		 * On a phone the filters fold behind one "Filter" button (it shows how many are in use); a filter in use does
+		 * not open the fold by itself, the count says so. Without the script the fields stay open. Idempotent per bar.
+		 */
+		initFilterFoldEach: function() {
+			document.querySelectorAll('.commerce2-partner-view form.c2p-filters').forEach((form) => {
+				const toggle = form.querySelector(':scope > .c2p-filter-toggle');
+				if (!toggle || form.classList.contains('has-fold')) {
+					return;
+				}
+				form.classList.add('has-fold');
+				toggle.addEventListener('click', () => {
+					const open = !form.classList.contains('is-open');
+					form.classList.toggle('is-open', open);
+					toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+					if (open) {
+						form.querySelector('.c2p-filters-fields input, .c2p-filters-fields select')?.focus();
+					}
+				});
+			});
+		},
 
 		/**
 		 * Makes the selects of the lists' filter bars searchable Tom Selects. Idempotent, like the
@@ -371,7 +524,10 @@ define(['configbox/tomselect'], function(tomselect) {
 
 			document.querySelectorAll('.commerce2-partner-view form.c2p-form[id]').forEach((form) => {
 
-				if (form.classList.contains('is-wanted') && window.location.hash === '#' + form.id && !form.dataset.jumpedTo) {
+				// What a save just changed (data-xhr-focus, configbox/xhrforms) keeps the view and the focus: the
+				// address still ends in the form's id after "Change", but the form is no longer what is wanted
+				const changed = form.closest('.cb-content')?.querySelector('[data-xhr-focus]');
+				if (form.classList.contains('is-wanted') && window.location.hash === '#' + form.id && !form.dataset.jumpedTo && !changed) {
 					form.dataset.jumpedTo = '1';
 					jumpTo(form);
 				}
@@ -398,6 +554,39 @@ define(['configbox/tomselect'], function(tomselect) {
 					});
 				});
 			});
+		},
+
+		/**
+		 * Links to a section of the same page (data-jump-to-section has its id). They carry the page's whole
+		 * address, which may differ from the one it was opened with - and loading it again would lose what is
+		 * shown once, like a new webhook's secret. An address that ends in a section's id opens its fold.
+		 */
+		initSectionLinksEach: function() {
+
+			if (sectionLinksReady) {
+				return;
+			}
+			sectionLinksReady = true;
+
+			document.addEventListener('click', (event) => {
+				const link = event.target.closest?.('a[data-jump-to-section]');
+				if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+					return;
+				}
+				const id = link.dataset.jumpToSection;
+				if (document.getElementById(id)) {
+					event.preventDefault();
+					// Goes by the page's address, not by the <base> tag, and "Back" leads to where one was
+					window.location.hash = id;
+					showSection(id);
+				}
+			});
+
+			const wanted = window.location.hash.slice(1);
+			const section = wanted ? document.getElementById(wanted) : null;
+			if (section?.matches('.agent-access details, .agent-access section')) {
+				showSection(wanted);
+			}
 		},
 
 		/**

@@ -48,6 +48,7 @@ back into the pages below.
 | [MVC tasks in depth](com_configbox_mvc_tasks.md) | What each base task really does, including `copy()`'s two-pass id mapping |
 | [Property definition settings](com_configbox_property_definition_settings.md) | Every key a `getPropertyDefinitions()` entry accepts |
 | [Property types](com_configbox_property_types.md) | The type system — with [one page per type](property-types/README.md) |
+| [Phone numbers](com_configbox_phone_numbers.md) | One text with the country code first — the parser, the form field, the calling codes, migration 3.8.335 |
 | [Time zones](com_configbox_time_zones.md) | Every time stored in UTC, shown in the reader's zone — writing "now", showing, whose zone, the 3.8.97 conversion |
 
 ## APIs and integration
@@ -57,7 +58,7 @@ back into the pages below.
 | [The four ways in](com_configbox_api_surfaces.md) | The map — surfaces, auth, convergence |
 | [Reference: MCP, webhooks, CLI](reference/README.md) | **Generated per item:** each MCP tool (back office and storefront) with its input table, output fields, scope or customer permission level and an example; each webhook event with its payload and example body; each CLI command with its options, exit codes and examples |
 | [API contract](com_configbox_api_contract.md) | The response-shape contract and its migration ledger |
-| [API tokens and scopes](com_configbox_api_tokens_and_scopes.md) | **The credential every API caller presents** — the seven areas, the four rules, presets, where tokens are minted |
+| [API tokens and scopes](com_configbox_api_tokens_and_scopes.md) | **The credential every API caller presents** — the areas, the four rules, presets, where tokens are minted |
 | [Entity API](com_configbox_entity_api.md) | REST CRUD over every registered entity — for API clients |
 | [HTTP API internals](com_configbox_http_api.md) | How the HTTP surface is built — for component developers |
 | [Runtime API](com_configbox_runtime_api.md) | The headless configurator and cart — sessions, selections, checkout |
@@ -135,6 +136,7 @@ back into the pages below.
 | [CLI commands](com_configbox_cli_commands.md) | Every `configbox:*` console command |
 | [Language tooling](com_configbox_language_tooling.md) | How a text becomes an ini key (`KText::getIniKey()`: `__QUOT__`, `__EQ__`, `__WORD__YES` …) and `build/language-audit.py`, which finds what a language lacks and merges translations |
 | [Chat advisor](com_configbox_chat_advisor.md) | The in-product AI assistant's architecture |
+| [AI providers](com_configbox_ai_providers.md) | The model registry, the gateway to every provider, keys, the mock and admitting a model |
 | [Authoring assistant](com_configbox_authoring_assistant.md) | The back-office chat panel that builds catalogs — a client of the MCP tool layer |
 | [Host stylesheets](com_configbox_host_stylesheets.md) | How host-platform styling reaches component views |
 | [Admin theming](com_configbox_admin_theming.md) | Light / dark / auto: the `--cb-*` token layer and how each platform resolves the scheme |

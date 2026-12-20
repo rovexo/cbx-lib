@@ -296,9 +296,18 @@ Back office: *Orders → Agent orders waiting for approval* (`controller=salesor
 menu entry with a badge, a banner above the order list). `decideStoreApproval($quoteId, $approve,
 $note, $byUserId)`:
 
-- **approve** - the quote becomes the order (`accept(…, $mandateChecked = true, $storeApproved = true)`);
-  the order carries the note, the time and who decided. If it cannot become an order any more (the
-  quote ran out), it waits again and staff read why.
+- **approve** - where the customer orders on account, the quote becomes the order (`accept(…,
+  $mandateChecked = true, $storeApproved = true)`); the order carries the note, the time and who
+  decided. If it cannot become an order any more (the quote ran out), it waits again and staff read
+  why. Where the customer **pays first** (`ConfigboxAgentAccess::requesterChecksOut()`, which follows
+  `ConfigboxBuyingOptions::ordersOnAccount()` and its event `onConfigboxCommerceOrderOnAccount`) no
+  unpaid order is made: the quote is `store_approval_status = approved` and stays open, the customer is
+  mailed the link into its checkout (`AGENT_MAIL_ORDER_APPROVED_CHECKOUT_*`), `cbx_shop_get_quote` gives
+  the agent `checkoutUrl`, and the next accept - the customer's checkout or the agent's
+  `cbx_shop_accept_quote` with a payment method - is not held again (`clearForOrder()` counts the store's
+  approval). The order then carries the store's note and decision (`Commerce2ConvertService`). Should the
+  quote's prices or customer change before it is ordered, the store's approval is taken back
+  (`Commerce2QuoteService::withdrawApproval()`) and the next agent accept waits for the store again.
 - **decline** - nothing is ordered, the quote says `declined` with the note, and an agent accepting
   it again is refused with that note. The person can still accept the quote themselves.
 

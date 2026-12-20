@@ -1115,7 +1115,6 @@ class ConfigboxPartRestClient {
 		$status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
 		$headerSize = (int) curl_getinfo($handle, CURLINFO_HEADER_SIZE);
 		$error = curl_error($handle);
-		curl_close($handle);
 
 		if ($raw === false) {
 			return array('status' => 0, 'headers' => array(), 'raw' => $error, 'cookies' => '');

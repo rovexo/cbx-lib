@@ -255,7 +255,10 @@ selected colour/group.
 
   <!-- getViewOutput('question_edit_buttons')  -->
   <!-- getViewOutput('question_heading')       -->
-  <div class="answers"> … <div class="validation-message-target"></div> … </div>
+  <!-- getViewOutput('question_decoration')    -->
+  … the type's control: <div class="cb-answers"> tiles, a field row, … …
+  <!-- getViewOutput('validation_feedback'): <p class="cb-error-text validation-message-target"
+       id="question-error-<id>"> - fields point at it with aria-describedby -->
 </div>
 ```
 
@@ -267,27 +270,46 @@ The registered type names (`questions.js:1758-1769`) are: `calendar`, `colorpick
 
 | Type | Control | Notes |
 |---|---|---|
-| **checkbox** (`question_checkbox`) | one `<input type="checkbox">` | Renders **only the first answer** (`$answer = reset($this->question->answers)` — `tmpl/default.php:4`); a boolean toggle bound to that answer's id. |
-| **radiobuttons** (`question_radiobuttons`) | `<input type="radio">` per answer | Each in a `.radio` wrapper; loops all answers. |
-| **dropdown** (`question_dropdown`) | radio inputs inside a custom dropdown | Same radio markup, wrapped in `.configbox-dropdown-trigger` + `.configbox-dropdown`. Not a native `<select>`. |
-| **images** (`question_images`) | image buttons | radios, **or a checkbox when there is exactly one answer**. Picker image via `pickerImageSrc`. |
+| **checkbox** (`question_checkbox`) | one `<input type="checkbox">` in a `.cb-tile` | Renders **only the first answer**; a boolean toggle bound to that answer's id. |
+| **radiobuttons** (`question_radiobuttons`) | `<input type="radio">` per answer, each in a `.cb-tile` `<label>` | Tiles in `.cb-answers`; with an answer image (`option_image`) on any answer they are picture tiles (`.cb-answers-pictures`, `.cb-tile-stacked`). |
+| **dropdown** (`question_dropdown`) | radio inputs in a list opened by a button | `<button class="configbox-dropdown-trigger" aria-haspopup="listbox" aria-expanded aria-controls>` over `.configbox-dropdown` (`role="listbox"`, `[hidden]` while closed), each answer a `role="option"` with `aria-selected`: the arrows, Home and End move a highlight (`.is-active`, `aria-activedescendant`), Enter or Space chooses, Escape closes without choosing, a letter jumps to the next answer starting with it; from ten answers a search field filters the rows and keeps the focus. Not a native `<select>`. |
+| **images** (`question_images`) | picture tiles | radios, **or a checkbox when there is exactly one answer**. Picture: `option_picker_image`, else `option_image`. |
 
-All four share the per-answer pricing (`.answer-price-display` with `.answer-price-<id>` etc.),
-description (`desc_display_method` → tooltip popover or Bootstrap modal), and availability
-(`.xref-available`) blocks. Answer wrappers are `#answer-<answerId>`, inputs `#answer-input-<answerId>`.
+All four share the per-answer pricing (`answer_pricing.php`: `.answer-price-display` with
+`.answer-price-<id>` etc., hidden with the `hidden` attribute at 0), the description button and dialog
+(`answer_extras.php` → `description_button.php` / `description_dialog.php`: a Bootstrap 5 popover or
+modal opened by a 44px button beside the tile, never inside the `<label>`; a popover opens and closes
+on click or tap, Escape or a click elsewhere closes it), and availability (`.xref-available`, the
+engine's "Not available" / "Available on …" in the tile). Where a rule can
+grey an answer out (`ConfigboxAnswerPresentation::$canBecomeUnavailable`), its radio, image or check box
+tile ends with `answer_note.php`: `.cb-answers-note`, "Not available with your selection", or "Not
+available" where `ConfigboxViewQuestion::hasNarrowTiles()` (pictures side by side) and where the sentence
+does not fit on one line (`configbox/tilelayout` puts `.is-short` on the lines of that question). The line
+always takes its place and is visible while the answer does not apply, so no tile changes its height; until
+then a text tile has its name and price in the middle. The input's
+`aria-describedby` names the whole sentence (`#answer-note-<id>`) for that time
+(`getAnswerInputDescription()`, `configurator.describeAnswerInput()`), and an answer's description starts
+with it where the tile has the short form. These layout decisions are made per question by
+`configbox/tilelayout`, from title lengths at the tiles' width and never from what is chosen: as soon
+as one text tile's title does not fit on one line beside its price, or a word of it not at all, every price and
+check mark of the question goes under its title (`.is-stacked`);
+picture tiles go four in a row only while every title fits two lines (`.has-long-titles`); a question with a word
+wider than its tile, or a first word that does not fit beside the (i), has one tile in a row (`.has-long-words`). Only a word wider than that tile is
+hyphenated (`.is-hyphenated`), in the view's own language (`lang` on the configurator page's view). Answer wrappers are `#answer-<answerId>`, inputs `#answer-input-<answerId>` (kept
+in the tile, visually hidden, so keyboard and change events are the input's own).
 
 ### Free-value and special types
 
 | Type | Control | Field id / name | Value carried |
 |---|---|---|---|
-| **choices** (`question_choices`) | radios from the question's `choices` (newline-split), plus an optional free-text field when a choice is literally `custom` | `name="choice-<id>"`, class `.configbox-choice-field` (+ `.configbox-choice-custom-field`), `data-choice` | the **choice text** |
-| **slider** (`question_slider`) | `<input type="range" class="form-range">` mirrored to a text box | `#cb-slider-<id>` + `.wrapper-input input` | a number; min/max/step from question settings |
-| **textbox** (`question_textbox`) | `<input type="text" class="form-control">` | `#input-question-<id>` | free text/number, optional `unit`. With `drives_cart_quantity` the entry is the cart line's quantity (`providesCartQuantity()`: a whole number of at least 1, kept in step by `ConfigboxConfiguration::setSelection()` and the cart's quantity edit; on Magento the entry becomes the Magento line's quantity, and a quantity changed there goes back through the question - module `Observer/CartQuantityChanged`) |
+| **choices** (`question_choices`) | chips (`.cb-chip` with a radio) from the question's `choices` (newline-split); a choice literally `custom` is the chip "Other", which opens `.configbox-choice-custom` | `name="choice-<id>"`, class `.configbox-choice-field` (+ `.configbox-choice-custom-field`) | the **choice text** |
+| **slider** (`question_slider`) | `<input type="range" class="cb-slider">` mirrored to a number box, limits under it | `#cb-slider-<id>` + `.cb-slider-input` (`#input-question-<id>`), `.cb-slider-min/-max` | a number; min/max/step from question settings |
+| **textbox** (`question_textbox`) | `<input type="text" class="cb-field">` (with `drives_cart_quantity`: − and + buttons, `.trigger-step-down/-up`) | `#input-question-<id>` | free text/number, optional `unit`. With `drives_cart_quantity` the entry is the cart line's quantity (`providesCartQuantity()`: a whole number of at least 1, kept in step by `ConfigboxConfiguration::setSelection()` and the cart's quantity edit; on Magento the entry becomes the Magento line's quantity, and a quantity changed there goes back through the question - module `Observer/CartQuantityChanged`) |
 | **textarea** (`question_textarea`) | `<textarea>` | `#input-question-<id>` | free text |
-| **calendar** (`question_calendar`) | readonly display + hidden value div, opened by `.trigger-show-calendar` | `#input-<id>` (with `data-selection`), `#input-display-<id>` | normalized date string |
-| **colorpicker** (`question_colorpicker`) | Spectrum picker + `.color-picker-output` swatch | `.spectrum-input` / `.color-picker-input` | colour string (e.g. `#aabbcc`) |
-| **ralcolorpicker** (`question_ralcolorpicker`) | RAL swatch + modal grid of `.trigger-pick-ral-color` | `.ral-color-input` (wrapper adds `data-selection-group-id`) | `"RAL <code>"` |
-| **upload** (`question_upload`) | `.upload-drop-zone` + `<input type="file">` fallback | `.trigger-show-file-browser`, `.trigger-remove-file`, `.has-file` | JSON file descriptor |
+| **calendar** (`question_calendar`) | readonly field + calendar button (`.trigger-show-calendar`, `aria-expanded`) opening jQuery UI's datepicker under it | `#input-<id>` (with `data-selection`), `#input-display-<id>` | normalized date string |
+| **colorpicker** (`question_colorpicker`) | swatch button (`.color-picker-output`, opens Spectrum in `.wrapper-flat-spectrum`), hex field `.color-picker-hex`, eyedropper `.trigger-pick-screen-color` where the browser has `EyeDropper` | `.spectrum-input` | colour string (e.g. `#aabbcc`) |
+| **ralcolorpicker** (`question_ralcolorpicker`) | a field button (`.trigger-show-ralcolorpicker`) opening a dialog: group chips `.trigger-filter-ral-colors`, swatches `.trigger-pick-ral-color` (`aria-pressed`) | `.ral-color-input` (wrapper adds `data-selection-group-id`) | the bare RAL code |
+| **upload** (`question_upload`) | `.upload-drop-zone` - the file field's `<label>`, so a click opens the chooser and a drop hands the file over; `.upload-progress` while it uploads | `.trigger-remove-file`, `.upload-current-file` (`[hidden]` without a file) | JSON file descriptor |
 
 > **Contract note.** Choice types post their value under a real input `name` (`question-<id>` /
 > `choice-<id>`); the free-value types carry their value only in a field addressed by **CSS id** and
@@ -299,17 +321,24 @@ description (`desc_display_method` → tooltip popover or Bootstrap modal), and 
 Pulled in with `$this->getViewOutput('<name>')`, which runs through the same 5-slot precedence chain
 as the main template (§ next):
 
-- **`question_heading.php`** — `<h2 class="question-title">` when `title_display == 'heading'`, plus
-  the description icon/inline block per `desc_display_method` (1 = inline, 2 = popover, 3 = modal).
+- **`question_heading.php`** — the title as `<h2 class="question-title" id="question-title-<id>">`
+  (`title_display` heading) or as the `<label>` of the field named by `$this->labelFor` (label), with
+  the description button (popover or dialog) or the inline description (`desc_display_method` 1 / 2 / 3).
 - **`question_decoration.php`** — the element image (`<img class="question-decoration …">`) when
   `el_image` is set.
-- **`question_edit_buttons.php` / `answer_edit_buttons.php`** — quick-edit buttons when
-  `ConfigboxPermissionHelper::canQuickEdit()`.
-- **`validation_feedback.php`** — a static `<div class="validation-feedback">` placeholder; the live
-  message goes into the inline `.validation-message-target` instead.
-- **`loading_symbol.php`** — the spinner markup.
-- **`question_pricing.php` / `answer_pricing.php`** — the question-level / answer-level price blocks.
-- **`question_desc_modal.php`** — the Bootstrap modal `#question-description-<id>`.
+- **`question_edit_buttons.php`** — quick-edit buttons when `ConfigboxPermissionHelper::canQuickEdit()`.
+- **`validation_feedback.php`** — `<p class="cb-error-text validation-message-target"
+  id="question-error-<id>">`, filled by `configurator.showQuestionError()`.
+- **`answer_pricing.php` / `answer_extras.php`** — an answer's prices and availability, and what sits
+  beside its tile (description button and dialog, quick-edit). Both read `$this->currentAnswer`.
+- **`answer_note.php`** — the last line of a tile a rule can grey out (see above); reads
+  `$this->currentAnswer`. `answers_note.php`, the line under all tiles it replaces, is there only for
+  stores' own question templates that still render it.
+- **`description_button.php` / `description_dialog.php`** — the (i) button and the description dialog,
+  reading `$this->describedItem` (`describe('question'|'answer')` prepares it).
+
+Gone since the storefront design (2026-12): `loading_symbol.php`, `question_pricing.php`,
+`question_desc_modal.php`, `answer_edit_buttons.php` and the slider's `descriptions.php`.
 
 ### How type → view → template resolves
 
@@ -371,6 +400,21 @@ cbj(this).on('cbValidationMessageCleared',questionType.onValidationMessageCleare
 
 if (first time this type is seen) questionType.init();     // once per type per page
 ```
+
+Once all are bound the view gets `.questions-init-done`, and `replayEarlyEntries()` hands the types what
+the visitor chose or typed before that: a short script in the page itself
+(`ConfigboxViewConfiguratorpage::getEarlyEntriesJs()`; on WordPress and Magento the shell view prints it) notes the `input` and `change` events of the
+questions' fields from the start, and they are dispatched again on their fields - once per field and kind,
+for types bound just now, not for a disabled field or a radio button no longer chosen. A type that listens
+to its fields' `input` / `change` (custom ones too) therefore gets an early answer like any other. The same
+script keeps the fields at what the server sent when the browser fills in its own last state (Back): the
+stored configuration wins, and nothing is sent.
+
+It also holds a click on `.trigger-switch-page`, `.trigger-add-to-cart` or `.trigger-add-to-quote` until the view
+has both `.view-init-done` and `.questions-init-done`: the control gets `.is-busy` and `aria-busy` at once, and is
+clicked again when the page is ready, so the normal handlers send the early answers first. Only the last held
+click counts. After ten seconds without the scripts a link is followed and a button without a URL given back
+(the early answers are lost then). A click with a modifier key on a link is left to the browser.
 
 So a question of an **unknown type throws** — every type on a page must be registered. `init()` runs
 once per type; `initEach()` runs for every question of that type on every paint. The eight `cb*`
@@ -434,6 +478,24 @@ the whole queue is empty (immediately when it already is) - used for **add to ca
 navigation** and the quote dialog, so those never act on a configuration that is still being
 stored. Requests are not aborted or sequence-numbered; the queue keeps them in order.
 
+### 4.5a When a request fails
+
+A request that fails (no connection, a 5xx, an answer that is no JSON) is repeated once after a second, inside
+its place in the queue. When that fails too, the answer is **unsaved**: the server may or may not have it.
+
+- The answer stays on the screen; its question says "This answer is not saved yet…" (the same message element
+  as a refused entry) and `cbSelectionRequestFailed` fires with `[questionId, selection]`.
+- It is sent again after the next request that works, and before anything that needs the stored configuration
+  (`queueRequest()`: add to cart, the quote dialog, page navigation).
+- `prepareToFinish()` answers false while an answer is unsaved. Magento's own button checks the same in
+  `configbox/m2` (`hasUnsavedSelections()`, `resendUnsavedSelections()`, `reportUnsavedSelections()`).
+- After three rounds, and at once when trying again cannot help (a 4xx, a session or configuration that is
+  gone), nothing is sent any more and the question asks to reload the page.
+- A newer answer to the same question replaces the failed one, which is then neither repeated nor reported.
+
+The round-trip counts as ended when `cbSelectionRequestFailed` fires; no `serverResponseReceived` follows. The
+event also ends a resend that is no longer needed because a newer answer took its place.
+
 ### 4.6 What *does* fetch HTML
 
 Two flows fetch server-rendered markup rather than instructions:
@@ -467,6 +529,8 @@ server.makeRequest('configuratorpage', 'makeSelection', {
     cbj(document).trigger('serverResponseReceived', [response]);
 });
 ```
+
+(Shortened: a failed request is repeated and then reported, §4.5a.)
 
 `server.makeRequest(controller, task, data)` (`server.js:93`) POSTs to the generic API endpoint —
 `server.endpointUrl(controller, task)`, which yields `/{lang}/cbx-api/configuratorpage/makeSelection.html`
@@ -537,7 +601,7 @@ of **instructions**, applied in this order:
 | Response key | Client action |
 |---|---|
 | `error` | `showValidationError(requestedChange.questionId, error)` and stop |
-| `confirmationText` (+ `originalValue`) | `window.confirm(...)`; if OK, re-send with `confirmed=true`; if cancelled, `updateSelection(...originalValue..., 'system')` to revert |
+| `confirmationText` (+ `originalValue`) | The rule-change dialog (`configbox/dialog`, `cb-dialog-rule-change`, `assets/javascript/configurator.js`); if confirmed, re-send with `confirmed=true`; if cancelled, `updateSelection(...originalValue..., 'system')` to revert |
 | `requestedChange` | `updateSelection(questionId, selection, outputValue, 'user')` |
 | `validationValues` | `processValidationUpdate(...)` → per-question `cbValidationChange` |
 | `itemVisibility` (`{questions:{qid:bool}, answers:{qid:{aid:bool}}}`) | `processItemVisibility(...)` → `cbQuestionActivation`/`Deactivation`, `cbAnswerActivation`/`Deactivation`. An answer's event fires when its state changed - and for EVERY answer of a question that becomes visible in this response: a type's `onQuestionActivation` enables all of the question's inputs, and an answer a rule still rules out had the same state (false) while the question was hidden, so without that it stayed clickable until a reload |
@@ -723,9 +787,6 @@ customization can `.on(...)` any of these globally:
   it, and keep its `X-Requested-With` header (Magento refuses the upload without it).
 - **Every type on a page must be registered**, and a registered object must implement all nine
   required methods or registration throws. Stub the ones you don't need.
-- **The `slider` template includes a `descriptions` sub-template** (`question_slider/tmpl/default.php:14`,
-  file `question_slider/tmpl/descriptions.php`) — a type-specific sub-template that has no base
-  counterpart. Custom slider overrides should account for it.
 
 ---
 

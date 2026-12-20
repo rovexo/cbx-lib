@@ -294,7 +294,6 @@ class ConfigboxClientAssertion {
 		));
 		$body = curl_exec($handle);
 		$status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-		curl_close($handle);
 
 		$jwks = ($body !== false && $status === 200 && strlen((string) $body) < 65536) ? json_decode((string) $body, true) : null;
 

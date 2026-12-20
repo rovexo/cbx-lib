@@ -144,6 +144,89 @@ your banner survives.
 > minimal (ideally a small diff from core) to make this easy. This is the inherent cost of "replace"
 > mechanisms noted in the overview.
 
+### 2.5 Parts: overriding one piece of a screen
+
+A large screen is split into **parts**: files in the same `tmpl/` folder that the main template loads
+with `$this->renderView('<part>')`. `renderView()` looks a part up through the same three slots as the
+main template, so `data/customization/templates/<view>/<part>.php` replaces that one part and the screen's
+other parts stay core's. Copy the part you change, not its parent. The customer area is an example:
+`default.php` renders `tab_<tab>.php`, `tab_quotes.php` renders `list_filters.php`, `list_quotes.php`,
+`list_paging.php` ([Customer area](storefront/customer-area.md#parts-and-what-they-read)).
+
+A part runs inside the view object, like the main template, but **local variables do not travel**:
+`renderView()` includes the file in its own scope. What a part needs is a property of the view, set right
+before the part is rendered:
+
+```php
+<?php // tab_quotes.php
+$this->listTab = 'quotes';
+$this->listStatuses = $this->quoteStatusLabels;
+$this->renderView('list_filters');   // reads $this->listTab, $this->listStatuses
+```
+
+An override that renders a part sets the same properties first. Never load a part with
+`require(__DIR__.'/part.php')` or a path into core: such a part cannot be overridden, and a copied parent
+runs from the customization folder, where `__DIR__` finds nothing.
+
+Three more methods of `KenedoView` (`external/kenedo/classes/KenedoView.php`) cover the cases
+`renderView()` does not:
+
+**`renderPartOf($viewName, $template)`: a part that lives with another view.** Two views that show the
+same block keep it in one place. The partner area's Company tab shows the customer area's currency card:
+
+```php
+<?php // views/commerce2partner/tmpl/tab_company.php
+$this->renderPartOf('commerce2customer', 'currency_card');
+```
+
+The part is looked up as if `commerce2customer` rendered it (the platform's template override, then
+`data/customization/templates/commerce2customer/currency_card.php`, then core's
+`views/commerce2customer/tmpl/currency_card.php`), but `$this` in it is the calling view: it reads what the
+caller set. So one override changes both screens. It may read only properties that every view rendering it
+sets. A missing part throws, as `renderView()` does.
+
+**`KenedoView::findPartPath($component, $viewName, $template)`: a part printed by code outside a view.**
+Static. It answers the path of the file to include, in the same order (template override, customization
+folder, core), or `''` where there is none. A helper that prints markup uses it, so a store can override
+that markup too:
+
+```php
+public static function renderAreaTabs(array $tabs, array $urls, $active, array $counts, $label) {
+	$id = 'c2p-tabs-1';   // simplified: the helper counts its instances
+	ob_start();
+	include KenedoView::findPartPath('com_configbox', 'commerce2partner', 'tabs');
+	return ob_get_clean();
+}
+```
+
+Such a part has no `$this` of a view: it reads the helper's local variables (here `$tabs`, `$urls`,
+`$active`, `$counts`, `$label`, `$id`). Its doc comment lists them, and an override keeps to that list.
+In the component these work this way: `ConfigboxStorefrontCommerceHelper::renderAreaTabs()` (`commerce2partner/tabs.php`)
+and `renderAddressPlaceFields()` (`commerce2partner/address_place.php`), `ConfigboxAddressStoreFields::renderFields()`
+(`commerce2customer/address_store_fields.php`), `ConfigboxAgentLogHelper` (`agentactivity/entries.php`, `checkmenu.php`),
+the licence notices and the help panel's content.
+
+`build/check-template-includes.py` in the component fails on a part loaded by its path instead; run it over your own
+code the same way you run it over core's.
+
+**`getEmbeddedViewAttributes()`: a view's content inside another view.** Some views are shown both as a
+page of their own and inside another view (the AI agents and Account security content inside the tabs of
+the customer and the partner area). Inside, the content has no wrapper `div.cb-content` of its own, so
+`configbox/main` would not run its init calls. The content's root prints these attributes together with the
+class `kenedo-embedded-view`:
+
+```php
+<?php // views/accountsecurity/tmpl/content.php ?>
+<div class="cb-account-security<?php echo $this->embedded ? ' kenedo-embedded-view' : '';?>"<?php echo $this->embedded ? ' '.$this->getEmbeddedViewAttributes() : '';?>>
+```
+
+The method answers `data-view-id`, `data-stylesheets="[]"`, `data-init-calls-once` and
+`data-init-calls-each` (the view's `getJsInitCallsOnce()` / `getJsInitCallsEach()`, with its properties'
+calls), HTML-escaped. `main.js` treats `.kenedo-embedded-view` like `.cb-content`: it runs the calls on a
+full page load and after an XHR injection, and fires `cbx:view-ready` with the embedded view's name. The
+host view's classes and stylesheets are not repeated. An override of such a content template keeps the
+class and the attributes on its root, or the content's scripts do not start.
+
 ### Page layouts: an OPT-IN template in the page form's dropdown
 
 The configurator page has a second, gentler mechanism besides replacing its `default.php`: put an
@@ -174,6 +257,155 @@ a marker class the layout's CSS/JS scope to, and let everything else — questio
 cbx-joomla site customization: `accordion.php` (a wizard flow) and `betacalco.php` (a brand design
 with a live product-code bar).
 
+#### The finish buttons: place them, don't build them
+
+"Add to cart" and "Add to a quote" are the component's. A template calls
+
+```php
+<?php echo $this->getFinishButtonsHtml(); ?>                                        // Bootstrap btn / btn-primary / btn-outline-secondary
+<?php echo $this->getFinishButtonsHtml('my-primary', 'my-btn', 'my-secondary'); ?>  // your own classes
+```
+
+and a view rendered inside the configurator page (a summary card, say) renders the same thing with
+`KenedoView::getView('ConfigboxViewFinishbuttons')->setButtonClasses(…)->setShowIcons(true)->getHtml()`.
+A template that places the two buttons in different spots asks for one of them with a fourth argument,
+`getFinishButtonsHtml(…, 'quote')` (or `->setOnly('quote')`); it renders nothing where that button is
+not offered, and the quote button keeps the secondary classes wherever the cart is offered. The stock
+page does that on a phone's last step: "Add to a quote" beside Back (`navigation.php`), the cart in
+the price bar.
+
+That output already decides **which** buttons this visitor gets — the cart, a quote, both, or the sentence why there is none, and whether
+the quote asks a visitor to sign in first (`ConfigboxBuyingOptions::forConfigurator()`; change the decision with
+the events `onConfigBoxGetOrderBlocker` and `onConfigBoxGetQuoteBlocker`) — and carries the trigger classes the
+component's scripts act on. Everything the buttons *do* is the component's too, and the same for both:
+`configurator.prepareToFinish()` sends answers still inside their typing delay, reports a missing answer
+or an entry the server refused on its question, and brings that question into view through the reveal
+contract (`cbQuestionRevealRequest` — a flow that collapses its questions answers it by opening the
+step); then the cart or the quote dialog (with the sign-in) takes over.
+
+So a custom template or view never hand-writes a finish button, its JavaScript, or a check of who may
+order. Two things keep a custom question type inside this: debounce its stores with
+`configurator.scheduleSelectionSend()` (a bare `setTimeout` is invisible to the flush, and a quick click
+on a finish button then carts the entry before the last one), and leave the trigger classes alone.
+
+**On Magento** the configurator draws no finish buttons: Magento's **Add to Cart** and CBX's "Add to a
+quote" sit in Magento's product page, and a store places them with Magento's layout XML, a theme template or
+CSS. See [Moving CBX's buttons on the product page](../platform/magento2/com_configbox_magento2_platform_guide.md#moving-cbxs-buttons-on-the-product-page).
+
+The agent hand-off notice is a sub-template as well: `<?php echo $this->getViewOutput('agenthandoff'); ?>`.
+
+#### The page layout: what a configurator page template must keep
+
+Since 3.8.325 a product picks its **page layout** (product form › *Page layout*, the store's default in
+*Settings › Configurator*): where the picture, the overview and the questions go, per screen size. The
+view resolves it into `$this->pageLayout`, a `ConfigboxPageLayout` (`helpers/pagelayout.php`), and the
+stock `default.php` is little more than a loop over it:
+
+```php
+<div class="<?php echo hsc($this->pageLayout->getContainerClasses());?>">
+	<?php foreach ($this->pageLayout->getAreas() as $area => $blocks) { ?>
+		<div class="<?php echo hsc($this->pageLayout->getAreaClasses($area));?>">
+			<?php foreach ($blocks as $block) { ?>
+				<div class="<?php echo hsc($this->pageLayout->getBlockClasses($block));?>">
+					<?php echo $this->getViewOutput('block_'.$block);?>
+				</div>
+			<?php } ?>
+		</div>
+	<?php } ?>
+</div>
+```
+
+**It is Bootstrap 5's grid.** The container is a `.row` (with `align-items-start`), each area - top,
+left, right, as on desktop - is a column (`col-12`, `col-md-N` on a tablet, `col-lg-N` on a desktop;
+N is the layout's 3-9 of 12), and each block has a column div of its own inside it, carrying the rest:
+`order-N` for the phone's order (only where it differs from the DOM's), `d-none` / `d-md-none` /
+`d-lg-none` where the layout hides it, and on a tablet arranged unlike the desktop its own `col-md-N` /
+`order-md-N` / `offset-md-N` (the one block beside the questions there is sticky:
+`.cb-layout-tablet-sticky`). Keep the
+row and the columns inside `.cb-content` - the storefront's Bootstrap is scoped to it. configurator.css
+adds only what Bootstrap has no class for: the gutters from the tokens, the areas stacking their blocks
+from 768 px (and dissolving - `display: contents` - on a phone and on such a tablet, so the blocks'
+columns are the row's), the sticky side column, and `.cb-layout-wide-<size>` (a block across the page:
+the picture itself, centred on the page's ground with rounded corners and no panel behind it, keeps all
+of itself in view at about 40 % of the screen's height - a fixed height, so nothing moves as it loads; the overview keeps to 45 rem; Back and Next
+stay at the start of the line, with the questions).
+
+**Reading order.** The DOM is what a keyboard and a screen reader follow, so the questions come before
+the overview: `getAreas()` returns the top area first, then the side holding the questions, then the
+other side, and `getAreaClasses()` adds `order-md-N` / `order-lg-N` to put a left area back on the left.
+The standard preset (questions on the right) therefore reads heading, steps, questions, picture,
+overview, and still shows picture and overview on the left. A template that renders the page itself
+keeps that order - render the areas in the order `getAreas()` gives them, not top/left/right.
+
+**A pinned host header: `--cb-sticky-top`.** Sticky columns stop, and questions and the overview are
+scrolled to (`scroll-margin-top`), below the host's pinned header. The component measures it:
+`configbox/stickytop` (an init call of the configurator and the product page) looks for a header, nav or
+a bar whose class says sticky/fixed - outside `.cb-content`, `position: sticky` or `fixed` with a `top`,
+at least half the viewport wide, at most half its height - and publishes its bottom edge on `<html>` as
+`--cb-host-header-height`, again whenever that bar changes size and on window resize. The offset used is
+
+```css
+--cb-sticky-at: var(--cb-sticky-top, calc(var(--cb-host-header-height, 0px) + var(--cb-gap-lg)));
+```
+
+so a template that knows better sets **`--cb-sticky-top`** itself, anywhere up the tree (`:root` is
+fine) - for a header that only becomes pinned on scroll, or one the measurement cannot see.
+`data-cb-obstruction="top"` on a bar makes it count whatever its size, `"none"` (or `"bottom"`) leaves it
+out; `window.stickyHeaderHeight` (a number, or a function returning one) is a floor.
+
+The three blocks are sub-templates of their own - `block_visualization.php`, `block_overview.php`,
+`block_configurator.php` - so a template that only wants to change one block overrides that one file
+(`templates/configuratorpage/block_overview.php` in the customization folder) and keeps the layout. The
+`_` keeps them out of the page form's template dropdown.
+
+The contract, for a template that renders the page itself:
+
+- **Ask before rendering a block.** `getAreas()` lists only the blocks the layout shows at some screen
+  size; `$this->pageLayout->showsBlock('overview')` answers the same per block. A block switched off
+  everywhere is not even prepared: `$this->visualizationHtml` is empty and `$this->selectionsHtml` is
+  not rendered (`$this->pricingView->pricing` is still there - the price bar needs the totals).
+- **Keep the hooks the scripts look for:** `.cb-configurator-main` (the questions; the page loader
+  swaps it to the skeleton, and the page switch scrolls to it), `#cb-configurator-summary` /
+  `.wrapper-selections` (the price bar's "View your configuration" link, and `blockPricing` updates it by
+  its `.pricing-*` classes), `.wrapper-visualization .visualization` (the composite picture's layers).
+  All of them may be absent - the scripts update what is there - but when present they keep their names.
+- **The questions' column must not be sticky, nor scroll on its own.** The advisor, the finish
+  buttons and the page switch bring a question into view by scrolling the PAGE (with the pinned bars
+  measured - `data-cb-obstruction`). A question inside a sticky or `overflow: auto` column is out of
+  reach of that scroll. A column beside the questions may be sticky (`.cb-layout-sticky`).
+- **A flow that hides questions** (accordion, wizard) answers `cbQuestionRevealRequest` as described
+  above - that is what the advisor's "show this question" goes through first, in every layout.
+- **Classes, not inline styles.** The arrangement is all in the classes `getContainerClasses()`,
+  `getAreaClasses()` and `getBlockClasses()` return - Bootstrap's grid classes plus `.cb-layout-*` -
+  and no style attribute. A custom stylesheet keys on them (`.cb-layout-preset-standard`,
+  `.cb-layout-area-right`, `.cb-layout-block-overview`, `.cb-layout-wide-desktop` …); it should not set
+  `display` or `grid` on the row.
+- **The tiles follow the questions' column.** The stock radio-button and picture templates wrap
+  `.cb-answers` in `.cb-answers-frame`, a CSS container: text tiles go one per row under 340 px, two
+  from 340, three from 620; picture tiles two under 420, three from 420, four from 620 (three while a
+  title takes more than two lines), whatever the screen. The count is the custom property `--cb-tiles`
+  on `.cb-answers`; a stylesheet may set it. An override of those templates keeps the frame (without it
+  the tiles stand one per row, pictures two) and must not put it around the question's dialogs - a container
+  holds `position: fixed` inside it.
+- **Magento** keeps its own `magento.php` and does not read the layout.
+
+### Prices a template may print
+
+Whether a price shows is decided once, by the customer group and the product's switches. A template that
+prints prices asks the view, never the product record or the group:
+
+| Template | Ask |
+|---|---|
+| `question/*` (answers) | `$this->showRegularPrices`, `$this->showRecurringPrices`; `$this->showPricing` = either. Hidden prices are 0 on the answer |
+| `cart/positions.php`, per line | `$this->shownPrices[$positionId]` with `regular`, `recurring`, `questions`, `questionsRecurring` |
+| `cart/summary.php`, `cart/phonebar.php` (totals) | `$this->displayPricing`, `$this->displayRecurringPricing` |
+| `blockcart/default.php` | `$this->shownPrices[$positionId]` per line, `$this->showPricing` / `$this->showRecurringPricing` for the totals |
+| `record/withoutprices.php` | nothing: it is the order overview for a customer who may not see the prices of a cart that is not ordered yet. `record/default.php` is the one with prices |
+| anywhere else | `ConfigboxConfiguratorApiHelper::getShownPrices($productId)`, `mayShowCartTotal($cartDetails)`, `mayShowRecordPrices($orderRecord)` |
+
+Data you hand to a script of your own goes through `withoutHiddenPrices($data, $productId)`, or the page
+source still names the price.
+
 ### The product page slideshow
 
 The product page's media gallery is its own view, `productmedia`, rendered INTO the product page
@@ -185,17 +417,45 @@ first:
   stylesheet, e.g. `.cb-gallery { --cb-gallery-ratio: 16 / 9; }`. All other rules are scoped under
   `.cb-gallery` in `assets/css/productmedia.css`.
 - **Where it sits on the product page** — override `product/default.php` and move
-  `<?php echo $this->productMedia; ?>` (the stock template puts it in `.product-hero-media`, left of
+  `<?php echo $this->productMedia; ?>` (the stock template puts it in `.cb-product-media`, left of
   the title and buttons). Leaving it out removes the slideshow, and with it the product picture.
 - **Its markup** — override `productmedia/default.php`. Keep the `data-cb-gallery` root and the
   class names the module looks for (`.cb-gallery-viewport`, `.cb-gallery-slide`, `.cb-gallery-prev`,
-  `.cb-gallery-next`, `.cb-gallery-thumb`, `.cb-gallery-expand`, `.cb-gallery-embed` /
-  `.cb-gallery-play`), or the navigation, the large view and the stop-on-leave stop working.
+  `.cb-gallery-next`, `.cb-gallery-thumb`, `.cb-gallery-expand`, `.cb-gallery-image`,
+  `.cb-gallery-embed` / `.cb-gallery-play`) and the `<template id="…-dialog">` of the large view
+  (with `.cb-gallery-dialog-image`, `.cb-gallery-dialog-caption`, `.cb-gallery-dialog-counter` and,
+  for its small pictures, `.cb-gallery-dialog-thumb[data-index]`), or the navigation, the large view
+  and the stop-on-leave stop working.
 
 The same view renders the gallery anywhere else, e.g. in a custom page:
 `KenedoView::getView('ConfigboxViewProductmedia')->setProduct($product)->getViewOutput()`. Script
 reacting to slide changes listens for the bubbling `cbGallerySlideChange` event. Details:
 `docs/technical/com_configbox_product_media.md`.
+
+---
+
+### The phone number field
+
+Every phone number field, storefront and back office, is the view `phonefield`: override
+`phonefield/default.php`. Keep `data-cb-phone` on the frame and `.cb-phone-number` on the input inside it. The
+view's methods, the texts, an example and what else can be changed:
+[Phone numbers, Customizing](../technical/com_configbox_phone_numbers.md#customizing).
+
+---
+
+### The browser title
+
+A view with `public $setsDocumentTitle = true` sets the browser tab's title (`<title>`) when it is shown as a
+storefront page: `KenedoView::display()` passes `getDocumentTitleText()` to
+`KenedoPlatform::p()->setDocumentTitle()`, and the platform adds the site's name as it always does. The
+default is `getPageTitle()`. These views set it: `commerce2customer`, `commerce2partner`, `partnerlocator`,
+`approvals`, `quotepricing`, `commerce2company`, `user` (per layout: Sign in, Register, Your account, Your
+delivery and billing information), `commerce2order` ("Order O-…") and `commerce2quote` ("Quote Q-…").
+`accountsecurity` and `agentaccess` leave it alone inside an area's tab.
+
+A store changes the words through the page title's `KText` key in `overrides.ini`; for another title, a view
+class of its own overrides `getDocumentTitleText()` (return `''` to keep the host's title), or sets
+`$setsDocumentTitle = false`.
 
 ---
 
@@ -229,9 +489,10 @@ elseif (is_file($customPath)) { $path = $customPath; }
 > - To **change an existing core view's data**, you cannot shadow it via the customization `views/` folder.
 >   Use one of these instead: (a) a **template override** if markup is all you need; (b) **add/tweak
 >   fields** on the model via `model_property_customization/` (data shape — see the stock-models guide); (c)
->   change the view's data or the **controller** behind it via a `system_overrides/` class override; or
->   (d) as a last resort, a `system_overrides/` class override of the view itself (see the boot-hooks
->   guide). Note that the customization `models/` and `controllers/` folders will **not** help here
+>   change the view's data or the **controller** behind it with a whole copy of that class in
+>   `system_overrides/`; or (d) as a last resort, a whole copy of the view class there (see the boot-hooks
+>   guide; needs the Joomla package 4.0.1, WordPress 4.0.2, Magento 4.0.3 or later). The view keeps using
+>   core's `tmpl/` folder and your template overrides. Note that the customization `models/` and `controllers/` folders will **not** help here
 >   (core-first, new-only). Confirm the precedence against `getView()` for your component version before
 >   relying on it.
 
@@ -312,7 +573,9 @@ data/customization/
   core beats customization (regular path first, `:202`) — the customization `views/` slot is for *new*
   views only. This is the single most surprising thing in this area (§3.1).
 - **Copy only the layout you change.** A view can have several templates; overriding `default.php` does not
-  affect `notfound.php` etc.
+  affect `notfound.php` etc. The same holds for parts (§2.5): override the part, not the template that loads it.
+- **Parts read `$this`, not locals.** `renderView()` and `renderPartOf()` pass no local variables on; a part
+  that `findPartPath()` includes reads the including function's locals instead (§2.5).
 - **`$this` is the view, not the model.** Read `$this->record`, `$this->records`, `$this->properties`,
   `$this->pageTitle`. The properties are `KenedoProperty` objects — render through them, don't hand-roll
   field HTML from raw columns where a property already does it.
@@ -338,4 +601,5 @@ data/customization/
   `.view-<viewname>` CSS-isolation convention your override templates should follow.
 - `../platform/joomla/com_configbox_sef_urls.md` — giving a new custom view its own clean URL.
 - `external/kenedo/classes/KenedoView.php` — `getView()` (`:181`), `renderView()` (`:459`),
-  `prepareTemplateVars*()` (`:282`, `:295`, `:375`).
+  `prepareTemplateVars*()` (`:282`, `:295`, `:375`), `renderPartOf()`, `findPartPath()`,
+  `getEmbeddedViewAttributes()` (§2.5).

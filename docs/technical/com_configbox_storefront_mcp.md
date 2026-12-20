@@ -235,7 +235,8 @@ gate sits in the runtime API, so it holds for products, answers, configurations 
 for the browser's runtime API, the storefront tools and the assistant's briefing; the assistant's
 prompt then says that prices are given in a quote. The storefront's own pages are not changed by
 it. A product card whose product has no price of its own shows what its starting configuration
-costs ("from ...") or "Price on request" (`getCardPriceText()`).
+costs ("from ...") or "Price on request" (`ConfigboxStorefrontCatalogHelper::getPriceDisplay()`,
+which applies both gates).
 
 **The last two are the store's own knowledge, not ConfigBox's.** A configurator describes what can be
 *chosen*; it says nothing about how a product performs or how it is installed. Sites contribute that
@@ -378,16 +379,30 @@ sales partners. All need `storefront:write`, except the three marked **order**, 
 | `get_account` | Who the connection acts as and what it may do: the customer, `orders.mandate` (limits), `company` (their company and role), `salesPartner` (where a sales partner stands, `customerDisclosure`, commission and overage rates), how quotes are priced and how orders can be paid. |
 | `apply_as_sales_partner` | Asks for a sales partner account for this customer. The input schema is the company details the store's settings ask for. The answer is `pending` until the store decides. |
 | `list_customers`, `save_customer` | Sales partners: the customers the company keeps - a name and contact details, no login. `save_customer` takes `kind` (`person` / `organization`), `name`, `email`, `phone`, `tax_id` and an optional `address`. |
-| `list_addresses`, `save_address` | The addresses a quote or order can use - the customer's own, or with `customer_id` those of a partner's customer. `save_address` requires `line1`, `city`, `country_code`. |
+| `list_addresses`, `save_address` | The addresses a quote or order can use - the customer's own and their company's (`isCompanyAddress`: used, not changed here), or with `customer_id` those of a partner's customer. `save_address` requires `line1`, `city`, `country_code`. |
 | `request_quote` | The cart becomes a quote: priced at once, or `requested` without prices where the store prices on request. Not binding. Optional `customer_id`, `billing_address_id`, `shipping_address_id`, `customer_reference`, `cost_center`, `note`. |
 | `list_quotes`, `get_quote` | The quotes this customer can see; `list_quotes` filters by `status` (`returned`: sent back for changes; `declined`: final). `pricesReleased: false` means the money keys are absent. Since 3.8.190 a quote also carries `requestedAt`, `revision`, `storeMessage` and `declinedAt` (the store's answer, while returned or declined) and `mayAmend`; never the store's internal note. `url` is the quote's page and `documentUrl` its PDF, as readable addresses inside the customer's area of the shop (`.../customer-area/quotes/12`, `.../partner-area/quotes/12/pdf`; the words are the language's own) on the address the store is configured for (`live_site`, else the host the request came to) - `ConfigboxCommerce2Partner::getDocumentLinkForParty()`. The customer signs in there; orders the same. A quote or order an assistant made reads "You, via <assistant>" in the customer's and the partner's area (`ConfigboxAgentAccess::getAuthorLine()`). |
 | `amend_quote` | A quote the store **returned for changes** (`quote_id`): its lines go into the cart and the cart amends it - the next `request_quote` sends the same quote as the next revision. Answers like `revise_quote`, plus `amends` (`quoteId`, `quoteNumber`, `nextRevision`, `storeMessage`) and `next`. Refused for any other status. Withheld wherever `request_quote` is. |
 | `set_customer_prices` | Sales partners: what the partner charges its customer per line of one of its quotes (`quote_id`, `prices[]` of `line_id` + `unit_price_net`; null takes a price off). A price below the store's is refused. |
-| `accept_quote` (**order**) | The quote becomes an order at the quote's prices. Optional `payment_method_id`, `customer_reference`, `cost_center`. Where the shop places agent orders itself (Magento, `agent_host_orders`), the answer adds `shopOrderNumber` (the shop's own order number) and `payment.state` `arranged_by_shop`. |
+| `accept_quote` (**order**) | Accepts the quote at its prices. A customer who orders on account (a sales partner; a company whose group allows ordering without paying first), or a `payment_method_id` that does not pay online (invoice, bank transfer), gets the **order** now, as before. Anybody else pays first, as in the shop's checkout of a quote: the answer is `ordered: false, awaitingPayment: true` with the `quote`, `checkoutUrl` (the quote's checkout, where the customer picks addresses and pays) and `next`; with a `payment_method_id` that pays online also `payment` (`state` `awaiting_customer`, `paymentUrl`). No order exists and the quote stays open until the payment went through; then `cbx_shop_get_quote` shows its `orderId`. A cancelled payment leaves the quote open and unchanged; it can be accepted again until its validity date. An agent platform's checkout (ACP, UCP) stays order-first. Optional `payment_method_id`, `customer_reference`, `cost_center`. Where the shop places agent orders itself (Magento, `agent_host_orders`), the answer adds `shopOrderNumber` (the shop's own order number) and `payment.state` `arranged_by_shop`. |
 | `place_order` (**order**) | Orders the cart without a quote first. Requires `billing_address_id`. Refused where the customer may not see prices or the store prices on request. |
 | `list_approvals` | The orders waiting for an approval that this customer can see, each with `mayDecide` and `whyNot`. |
-| `decide_approval` (**order**) | `decision`: `approve` (places the order) or `decline`; optional `note`. |
+| `decide_approval` (**order**) | `decision`: `approve` (places the order - or, where the person who asked pays first, answers `ordered: false` with `checkoutUrl`: they pay in the quote's checkout) or `decline`; optional `note`. |
 | `list_orders`, `get_order` | The orders this customer can see, and one in full. A quote's and an order's `totals.taxes` is its tax per rate (`{name, rate, amount}`, from the rates the document was frozen with): show the rate wherever you show the tax. |
+
+### Finding a dealer — while the store runs its dealer locator
+
+The store's sales partners as the dealer locator page shows them (`ConfigboxDealerTools`, the same
+code the storefront's own AI advisor runs as `find_dealers` / `get_dealer` / `contact_dealer`).
+Listed only while the locator is switched on (Settings > Sales partners > Dealer locator) and refused
+by name otherwise. Only listed partners, only their public details - never an employee's e-mail
+address.
+
+| Tool | Does |
+|---|---|
+| `find_dealers` (**public tier**) | The partners nearest to a place: `country` (ISO code or a name in any of the store's languages), `postal_code` and/or `city`, `limit` (default 3, at most 10). Nearest first, each with `address`, `addressText`, `phone`, `website`, `distanceKm` (straight line; null without a place), `inCountry` (sits or sells in the country searched), `canContact` and `pageUrl` - the locator page with that partner's details, map and contact form open. `origin` is where the place was found, null when it could not be (then ranked by country). Rate-limited like the page's own search (`locator_search`). |
+| `get_dealer` (**public tier**) | One partner by `dealer_id`: the same, plus `sellsIn` (sales territories), `directionsUrl` and `logoUrl`. |
+| `contact_dealer` (`storefront:write`, customer-bound) | Sends the partner a message in the customer's name - the locator's contact form: `dealer_id`, `name`, `email` (the customer's own), `message`, optional `phone`, `postal_code`. E-mailed to the partner's active employees, who answer the customer directly. Not binding. A message with something to correct comes back `sent: false` with `issues` per field (not a tool error); 5 messages an hour per customer (`locator_contact`). Permission level *Request quotes* (`ConfigboxAgentPermission`). |
 
 **Plus whatever the site declared.** A store's own tools (`onConfigboxGetCustomTools`) are merged
 into this registry by `getTools()`, which is what carries them into the scope table, the annotations,
@@ -536,6 +551,10 @@ because the settings load was rebuilt on `KenedoModel`: the old implementation r
 key silently returned `NULL`. `CbSettings::loadExternalSettings()` now asks the model which keys are
 external and where each lives, so nothing has to be kept in step by hand — see that method for the
 three failure modes it has to survive (re-entrancy, a schema behind the code, and a fresh install).
+What it asks the model is kept in the ConfigBox cache as a read plan (`getExternalReadPlan()`: the keys,
+the side tables and the query), so a request builds the settings form's ~350 property definitions only
+when the cache was purged or the model's files changed; the values themselves are read fresh on every
+request.
 
 ## 9a. Finding, specifying, limits (since 3.8.43)
 
@@ -647,6 +666,7 @@ that owns cart or checkout the matching tools are not offered.
 | Catalogue search and projection, JSON-LD, `llms.txt`, the server card | `helpers/storefrontcatalog.php`, `controllers/discovery.php` |
 | Batch selections, codes, comparison, reorder | `helpers/storefrontspec.php` |
 | Roles, limits, approvals | `helpers/commerce2mandate.php`, `controllers/commerce2company.php` |
+| The dealer tools (also the advisor's) | `helpers/dealertools.php` (`ConfigboxDealerTools`), on `helpers/partnerlocator.php` |
 | Rate limits | `helpers/ratelimit.php` |
 | PunchOut (OCI / cXML) | `helpers/punchout.php`, `controllers/punchout.php` - see `com_configbox_punchout.md` |
 | Their storage | `helpers/updates/3.8.22.php` (`#__configbox_config_storefront_mcp`) |

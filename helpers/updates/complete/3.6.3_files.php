@@ -77,14 +77,14 @@ foreach ($publicFolders as $folder) {
 $defaultImageDir = KenedoPlatform::p()->getDirDataStore().'/public/default_images';
 
 // In case the default product image is not there, copy it from the system's image folder
-if (!is_file($defaultImageDir.'/default_prod_image.jpg')) {
-	$src = KenedoPlatform::p()->getDirAssets().'/images/default_prod_image.jpg';
+if (!is_file($defaultImageDir.'/default_prod_image.png')) {
+	$src = KenedoPlatform::p()->getDirAssets().'/images/default_prod_image.png';
 	if (!is_dir($defaultImageDir)) {
 		@mkdir($defaultImageDir, 0775, true);
 		clearstatcache(true, $defaultImageDir);
 	}
 	if (is_file($src) && is_dir($defaultImageDir)) {
-		$copied = @copy($src, $defaultImageDir.'/default_prod_image.jpg');
+		$copied = @copy($src, $defaultImageDir.'/default_prod_image.png');
 		if ($copied == false) {
 			KLog::log('Fresh install files step: Could not copy default product image to '.$defaultImageDir, 'upgrade_errors');
 		}

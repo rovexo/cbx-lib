@@ -729,6 +729,11 @@ class ConfigboxCommerce2Territory {
 		// A regional sales manager's figures are those of their own sales partners.
 		$sql .= " AND ".ConfigboxCommerce2ManagerScope::getPartnerCondition('d.`sales_partner_id`');
 
+		// An order that waits for its online payment is no order yet (ConfigboxCommerce2Provisional)
+		if ($table === '#__cbx_order') {
+			$sql .= " AND ".ConfigboxCommerce2Provisional::sqlVisible('d.');
+		}
+
 		$params = array('left_out' => $leftOut);
 
 		if ($since !== null) {
@@ -964,7 +969,8 @@ class ConfigboxCommerce2Territory {
 
 			if (!isset($countries[$countryCode])) {
 				$countries[$countryCode] = array(
-					'name' => isset($names[$countryCode]) ? $names[$countryCode] : $countryCode,
+					// A country the store does not keep (Serbia, Kosovo, Jersey): the map has a name with its outline.
+					'name' => isset($names[$countryCode]) ? $names[$countryCode] : '',
 					'partners' => array(), 'regions' => array(),
 				);
 			}

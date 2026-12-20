@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/county.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/county.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one county record. `required` applies to creation; an update may send any subset.",
@@ -61,7 +61,7 @@
             "x-configbox-references": {
                 "entity": "state",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/state.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/state.json"
             }
         }
     },
@@ -79,7 +79,7 @@
         "writtenBySiblingKeys": {
             "tax_class_rates": "taxclassrates — harvests `tax_rate_tcr_<taxClassId>` and `tax_code_tcr_<taxClassId>` from the request"
         },
-        "readSchema": "https://rovexo.com/configbox/schemas/read/county.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/county.json",
         "readOnly": [
             "id"
         ]

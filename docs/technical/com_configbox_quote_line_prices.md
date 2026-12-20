@@ -86,10 +86,10 @@ AI agent use. The group read is the partner COMPANY's group, as for the commissi
 ## Rules
 
 - **No negative prices**, at most 999 999 999 999 per unit, a comma counts as the decimal point.
-- **Approver below list:** allowed - Martin: "allowed to approvers, but not sales partners. Issue a warning on
-  save." The save happens; its answer is the warning (`getBelowListWarning()`: "Saved - note that these prices
-  are below the list price: {product}: 75.00 instead of 100.00 EUR - 25.00 less per piece, 25.00 less on the
-  line", a `warning` message in the back office), and the pricing page and the back-office quote show the box
+- **Approver below list:** allowed to approvers, not to sales partners, with a warning on
+  save. The save happens; its answer is the warning (`getBelowListWarning()`: "Saved - note that these prices
+  are below the list price: {product}: € 75.00 instead of € 100.00 - € 25.00 less per piece, € 25.00 less on
+  the line", a `warning` message in the back office), and the pricing page and the back-office quote show the box
   **Below the list price** (`getBelowListLines()` / `describeBelowList()`) while any line is below it. The line
   keeps its marker "Own price, below the list price". `figures()['belowList']` and the staff REST layers
   (`prices.approver.belowList`, `belowListBy` per unit) carry the same.
@@ -133,10 +133,9 @@ a percentage follows new prices; the result is split over the tax rates by net s
 prices, or the record's own field) and over REST (`line-prices` with `discountPercent`) - under the same
 setting and state as the line prices. The order copies `cart_discount` and `discount_pct`.
 
-Martin's rule: starting with the cart, discounts apply everywhere; the configurator shows none yet.
+The rule: starting with the cart, discounts apply everywhere; the configurator shows none yet.
 
-**The partner's customer copy passes the discount on** (since 3.8.230; Martin: "The discounts on partners
-are passed through to their customers. They see the discount and all."). `ConfigboxLinePrices::customerCopy()`
+**The partner's customer copy passes the discount on** (the customer sees the discount). `ConfigboxLinePrices::customerCopy()`
 - the one place for the pages (`customerPricedRows()`), the projections (`atCustomerPrices()`: storefront MCP,
 the buyer PDF, the order PDF, `projectQuoteForParty()`) and REST / `/v1/my` (`atPartnerCustomerPrices()`):
 the customer's lines (partner price, else the store's), discount = the customer-group part (`cart_discount`,
@@ -153,7 +152,7 @@ partner pays 1800 − 180 = 1620 net; its customer: subtotal 2300, discount 230 
 2070, tax 376.20 + 6.30, gross 2452.50. The partner's earnings do **not** change with it: overage
 (1100 − 850) × 2 × 20 % = 100 and commission on the buy price, both before any discount - the rule as
 defined. (The partner's real margin after passing 10 % on is 2070 − 1620 = 450 = 500 × 90 %; the overage
-share is still taken from the undiscounted difference. Kept as defined; flagged for Martin.)
+share is still taken from the undiscounted difference. Kept as defined.)
 
 Quotes that carried a `discount_pct` before 3.8.205 keep their totals; the migration logs their numbers, and
 the percentage applies from their next change of prices on.

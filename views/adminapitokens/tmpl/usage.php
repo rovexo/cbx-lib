@@ -1,13 +1,17 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 /**
- * "How to use the API" - shown on the API keys list and on a key's form (required by both templates).
- * $mintedToken: the key just created, if any - then the example uses it, since this is the one moment
+ * "How to use the API" - shown on the API keys list and on a key's form (both render this part:
+ * renderView('usage') and renderPartOf('adminapitokens', 'usage')).
+ * $this->mintedToken: the key just created, if any - then the example uses it, since this is the one moment
  * it is shown anyway; otherwise a placeholder.
+ *
+ * @var $this ConfigboxViewAdminapitokens|ConfigboxViewAdminapitoken
  *
  * The admin's reference and downloads go through this admin controller. The OpenAPI document and the
  * Swagger UI page under /cbx-api/v1/ are public as well (no key), so the Swagger UI button links there.
  */
+$mintedToken = (string) $this->mintedToken;
 $apiSite = rtrim(KenedoPlatform::p()->getUrlBase(), '/');
 $apiBase = $apiSite.'/cbx-api/v1';
 $exampleKey = !empty($mintedToken) ? $mintedToken : KText::_('API_USAGE_KEY_PLACEHOLDER', 'YOUR-API-KEY');
@@ -22,8 +26,8 @@ $copyButton = function($text) {
 };
 $exampleCommand = 'curl -H "Authorization: Bearer '.$exampleKey.'" \\'."\n     ".$apiBase.'/product';
 ?>
-<details class="card mb-3 cb-api-usage"<?php echo !empty($mintedToken) ? ' open' : '';?>>
-	<summary class="card-header fw-semibold cb-api-usage-summary"><span class="cb-api-usage-chevron" aria-hidden="true"></span><?php echo KText::_('API_USAGE_TITLE', 'How to use the API');?></summary>
+<details class="card mb-3 cb-fold cb-api-usage"<?php echo !empty($mintedToken) ? ' open' : '';?>>
+	<summary class="card-header fw-semibold cb-fold-summary cb-api-usage-summary" aria-expanded="<?php echo !empty($mintedToken) ? 'true' : 'false';?>"><span class="cb-fold-chevron" aria-hidden="true"></span><?php echo KText::_('API_USAGE_TITLE', 'How to use the API');?></summary>
 	<div class="card-body">
 
 		<p><?php echo KText::_('API_USAGE_INTRO', 'Software talks to this store over HTTPS and JSON. Every request carries an API key; what it may read or change is what the key\'s areas allow.');?></p>

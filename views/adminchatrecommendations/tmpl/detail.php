@@ -331,7 +331,7 @@ foreach ($rec->evidence as $evidence) {
 				<section class="cbr-card">
 					<h4 class="cbr-card-title"><?php echo KText::_('RECOMMENDATION_PAYOFF_TITLE', 'Payoff');?></h4>
 					<div class="cbr-score" title="<?php echo hsc(KText::_('Effect: how much fixing this helps visitors (1-5). Effort: how much work it looks like (1-5). Payoff is effect divided by effort - what one unit of work buys. Higher = do first.'));?>">
-						<div class="cbr-score-ratio"><?php echo number_format((float) $rec->ratio, 1);?>&times;</div>
+						<div class="cbr-score-ratio"><?php echo hsc(ConfigboxCurrencyHelper::getFormattedDecimal($rec->ratio, 1, false));?>&times;</div>
 						<div class="cbr-meter-row">
 							<span><?php echo KText::_('effect');?> <?php echo (int) $rec->effect;?>/5</span>
 							<span class="cbr-meter"><span style="width: <?php echo (int) $rec->effect * 20;?>%"></span></span>

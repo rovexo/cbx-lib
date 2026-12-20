@@ -23,7 +23,8 @@ except what you skipped, which waits on the dashboard. You can open the assistan
 - Have your **licence key** to hand — it is in your account on the CBX website.
 - Know which **country** your business operates from and whether you sell mainly **B2B** or
   **B2C**.
-- For the AI assistant, have the **API key** of your Anthropic account.
+- For the AI assistant, have the **API key** of your account with an AI provider. Which one:
+  [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md).
 - For the scheduled jobs, know who administers your web server (or your hosting provider's support).
 
 ## Part 1: The first steps
@@ -121,7 +122,7 @@ rates by country and region** in the Settings.
 | **Sales partners** | sales partners | commission, whether partners must name their customers, sales territories, the automatic welcome e-mail |
 | **Company accounts** | company accounts | whether a company account is given at once or on request |
 | **Customers' AI agents** | AI agents | who may connect an agent, and whether agent orders wait for your approval |
-| **AI assistant** | AI assistant | the **Anthropic API key**, and where the assistant shows (configurator, product lists) |
+| **AI assistant** | AI assistant | where the assistant shows (configurator, product lists), its model, and the API key of that model's provider |
 | **Payment and shipping** | online shop | your payment and shipping methods; **Add or change ...** opens their lists in a window - at least one payment method must be published |
 | **Purchasing systems** | purchasing systems | the addresses a customer's purchasing system needs, with **Copy**, and whether purchase orders are taken; **PunchOut and purchase orders** for each connection's settings |
 | **Menu items for the shop's pages** | online shop, quotes, sales partners, company accounts | **Create the missing menu items** - cart, sign-in, the partner and customer areas, Approvals, in every language - and a link to see them on your website |
@@ -237,5 +238,7 @@ ones come in their place.
 - **"Needs you" on the jobs step after you added the lines.** The server has not run the job yet -
   wait until its time has come (the hourly ones run at a few minutes past the hour), then **Check
   again**.
-- **The licence key is rejected.** Keys are bound to a domain. A staging or development hostname
-  needs to be whitelisted for your key — contact Rovexo with the hostname.
+- **The licence key is rejected.** Keys are bound to a domain. Your licence covers one
+  live address and three test addresses; add a test address to the licence in your account on the CBX website.
+  Local development addresses need no registration. See
+  [Test and development sites](../settings/your-licence-and-add-ons.md#test-and-development-sites).

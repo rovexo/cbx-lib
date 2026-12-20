@@ -62,13 +62,8 @@ screens and behaviour are the same on all three.
 - [A form with collapsible groups](img/admin-form-groups.jpeg) — dark version too
 - [The rule editor](img/admin-rule-editor.jpeg) — dark version too
 - [The Commerce panel on the dashboard](../../admin-guide/getting-started/img/dashboard-commerce.jpeg)
-- Visual wanted: the same screen side by side in light and dark (both pictures exist; a composed
-  pair does not).
 - [The setup assistant: what will the store use?](../../admin-guide/getting-started/img/setup-assistant-features.jpeg) — dark version too
 - [A setup assistant step: who prices quotes](../../admin-guide/getting-started/img/setup-assistant-fields-quotes.jpeg) — dark version too
-- Visual wanted: the Settings screen with its section headings.
-- Visual wanted: CBX in the WordPress and Magento admins in their new look (the existing WordPress
-  and Magento screenshots show the old look).
 
 ---
 

@@ -17,6 +17,15 @@ define(['tomselect'], function(TomSelect) {
 	/** Options above this count are worth searching. Mirrors the disable_search_threshold of the Chosen setup. */
 	const SEARCH_THRESHOLD = 10;
 
+	/** What an option is found by: its text and the line under it (data-detail). */
+	const SEARCH_FIELDS = ['text', 'detail'];
+
+	/** The score of an option that stays whatever is typed (data-keep): below every match. */
+	const KEPT_SCORE = 1e-9;
+
+	/** Pixels between a field and its list over a dialog, and between the list and the screen's edge. */
+	const GAP = 4;
+
 	/** One level of a tree in an option's text. */
 	const TREE_INDENT = '— ';
 
@@ -57,6 +66,246 @@ define(['tomselect'], function(TomSelect) {
 	}
 
 	/**
+	 * An option with a second line (data-detail): a customer's contact person and e-mail address under the name.
+	 *
+	 * @param {Object} settings
+	 * @returns {void}
+	 */
+	function renderDetail(settings) {
+		const plain = settings.render?.option ?? ((data, escape) => `<div>${escape(data.text)}</div>`);
+		settings.render = Object.assign(settings.render || {}, {
+			option: (data, escape) => (data.detail
+				? `<div>${escape(data.text)}<span class="ts-dropdown-detail">${escape(data.detail)}</span></div>`
+				: plain(data, escape))
+		});
+	}
+
+	/**
+	 * Options marked data-keep are choices, not finds ("A new customer"): they stay at the list's end, below
+	 * what scrolls, whatever is typed. The arrow keys reach them after the last match.
+	 *
+	 * @param {HTMLSelectElement} el
+	 * @param {Object} settings
+	 * @returns {void}
+	 */
+	function scoreKept(el, settings) {
+		if (el.querySelector('option[data-keep]')) {
+			settings.score = function(query) {
+				const score = this.getScoreFunction(query);
+				return (option) => (option.keep ? KEPT_SCORE : score(option));
+			};
+			// Every match is listed: a cut would take the kept ones, which come last.
+			settings.maxOptions = null;
+		}
+	}
+
+	/**
+	 * The other half of scoreKept(), once the instance is there.
+	 *
+	 * @param {TomSelect} instance
+	 * @param {HTMLSelectElement} el
+	 * @param {Map<string, {more: boolean, problem: string}>} answers What the server said, by what was typed
+	 * @returns {void}
+	 */
+	function placeKept(instance, el, answers) {
+
+		const kept = Object.values(instance.options).filter((option) => option.keep);
+
+		if (!kept.length) {
+			return;
+		}
+
+		// After every option that is still to come from the server.
+		kept.forEach((option, index) => { option.$order = Number.MAX_SAFE_INTEGER - kept.length + index; });
+
+		const list = instance.dropdown_content;
+		const footer = document.createElement('div');
+		footer.className = 'ts-dropdown-kept';
+		footer.id = `${list.id}-kept`;
+		footer.setAttribute('role', 'group');
+		list.setAttribute('aria-owns', footer.id);
+		instance.dropdown.append(footer);
+
+		const note = (text) => {
+			const line = document.createElement('div');
+			line.className = 'ts-dropdown-note';
+			line.setAttribute('role', 'status');
+			line.textContent = text;
+			list.append(line);
+		};
+
+		instance.hook('after', 'refreshOptions', () => {
+
+			footer.replaceChildren(...Array.from(list.querySelectorAll('[data-selectable]')).filter((node) => instance.options[node.dataset.value]?.keep));
+
+			// Enter takes what is marked: a match before a kept choice, and none of these while the server is
+			// still looking. Only an untouched list starts on the kept choice that is selected.
+			const active = instance.activeOption;
+			const isSelected = !instance.lastQuery && active?.dataset.value === instance.getValue();
+			const match = list.querySelector('[data-selectable]');
+			if (active && footer.contains(active) && !isSelected) {
+				if (match) {
+					instance.setActiveOption(match);
+				}
+				else if (instance.loading) {
+					instance.clearActiveOption();
+				}
+			}
+
+			const answer = answers.get(instance.lastQuery ?? '');
+
+			if (!list.children.length) {
+				note(answer?.problem || el.dataset.textNoResults || '');
+			}
+			else if (answer?.more && el.dataset.textMore) {
+				note(el.dataset.textMore);
+			}
+
+			instance.positionDropdown();
+		});
+
+		// Tom Select looks for its options in the part that scrolls only.
+		instance.selectable = () => instance.dropdown.querySelectorAll('[data-selectable]');
+		instance.canSelect = (option) => instance.isOpen && !!option && instance.dropdown.contains(option);
+
+		const getAdjacent = instance.getAdjacent;
+		instance.getAdjacent = (option, direction, type) => {
+			if (type === 'item') {
+				return getAdjacent.call(instance, option, direction, type);
+			}
+			const all = Array.from(instance.selectable());
+			return option ? (all[all.indexOf(option) + direction] ?? null) : null;
+		};
+
+		const scrollToOption = instance.scrollToOption;
+		instance.scrollToOption = (option, behavior) => {
+			if (!footer.contains(option)) {
+				scrollToOption.call(instance, option, behavior);
+			}
+		};
+	}
+
+	/**
+	 * A select in a dialog (data-over-dialog): its list lies over the dialog instead of inside the part that
+	 * scrolls, which would cut it off. It sits below its field, or above it where there is more room, and is
+	 * no higher than the room on the screen - what a phone's keyboard leaves of it.
+	 *
+	 * @param {TomSelect} instance
+	 * @param {Element} dialog The .modal
+	 * @param {boolean} isRemote The options come from the server
+	 * @returns {void}
+	 */
+	function placeOverDialog(instance, dialog, isRemote) {
+
+		const list = instance.dropdown_content;
+		const dropdown = instance.dropdown;
+		let isAbove = null;
+
+		instance.positionDropdown = () => {
+
+			if (!instance.isOpen) {
+				return;
+			}
+
+			const field = instance.control.getBoundingClientRect();
+			const screenTop = window.visualViewport?.offsetTop ?? 0;
+			const screenBottom = screenTop + (window.visualViewport?.height ?? window.innerHeight);
+			const below = screenBottom - field.bottom - 2 * GAP;
+			const above = field.top - screenTop - 2 * GAP;
+
+			dropdown.style.setProperty('--cb-list-room', '100vh');
+			// Decided when it opens: a list that gets shorter while somebody types stays on its side.
+			const around = dropdown.offsetHeight - list.offsetHeight;
+			// One that is still to come from the server gets as high as the stylesheet lets it.
+			const wanted = isRemote ? around + parseFloat(getComputedStyle(list).maxHeight) : dropdown.offsetHeight;
+			isAbove ??= (wanted > below && above > below);
+
+			dropdown.classList.toggle('is-above', isAbove);
+			dropdown.style.setProperty('--cb-list-room', `${Math.max((isAbove ? above : below) - around, 0)}px`);
+			dropdown.style.left = `${field.left}px`;
+			dropdown.style.width = `${field.width}px`;
+			dropdown.style.top = isAbove ? 'auto' : `${field.bottom + GAP}px`;
+			dropdown.style.bottom = isAbove ? `${window.innerHeight - field.top + GAP}px` : 'auto';
+		};
+
+		const onScroll = (event) => {
+			if (!dropdown.contains(event.target)) {
+				instance.positionDropdown();
+			}
+		};
+
+		// A phone's keyboard came or went: there is another amount of room.
+		const onResize = () => {
+			isAbove = null;
+			instance.positionDropdown();
+		};
+
+		instance.on('dropdown_open', () => {
+			dialog.addEventListener('scroll', onScroll, { capture: true, passive: true });
+			window.visualViewport?.addEventListener('resize', onResize);
+		});
+
+		instance.on('dropdown_close', () => {
+			isAbove = null;
+			dropdown.classList.remove('is-above');
+			dialog.removeEventListener('scroll', onScroll, { capture: true });
+			window.visualViewport?.removeEventListener('resize', onResize);
+		});
+
+		// The list is at the end of the dialog's markup: without this, Tab went on from there.
+		instance.control_input.addEventListener('keydown', (event) => {
+			if (event.key === 'Tab' && instance.isOpen) {
+				instance.close();
+			}
+		}, true);
+	}
+
+	/**
+	 * @param {HTMLSelectElement} el
+	 * @param {Object} settings
+	 * @param {Object} [overrides]
+	 * @param {Map<string, {more: boolean, problem: string}>} [answers]
+	 * @returns {void}
+	 */
+	function build(el, settings, overrides, answers = new Map()) {
+
+		const dialog = (el.dataset.overDialog === '1') ? el.closest('.modal') : null;
+
+		if (dialog) {
+			settings.dropdownParent = dialog;
+		}
+
+		renderNoResults(el, settings);
+		renderDetail(settings);
+		scoreKept(el, settings);
+
+		// Tom Select points the label to its control and leaves it there when the instance goes: pointed back
+		// first, a select enhanced a second time has its name too.
+		document.querySelector(`label[for="${CSS.escape(`${el.id}-ts-control`)}"]`)?.setAttribute('for', el.id);
+
+		const instance = new TomSelect(el, Object.assign(settings, overrides || {}));
+
+		// It copies the select's autocomplete token to the search field: the browser would offer, or fill in,
+		// the customer's country where the list is searched.
+		if (el.hasAttribute('autocomplete')) {
+			instance.control_input?.setAttribute('autocomplete', 'off');
+		}
+
+		tomselect.syncAria(el);
+
+		// Tom Select puts the select's empty option ("Choose a customer") into the search field as well.
+		if (tomselect.hasSearch(el) && searchPlaceholder(el)) {
+			instance.control_input.placeholder = searchPlaceholder(el);
+		}
+
+		if (dialog) {
+			placeOverDialog(instance, dialog, !!el.dataset.pickerSearchUrl);
+		}
+
+		placeKept(instance, el, answers);
+	}
+
+	/**
 	 * @exports configbox/tomselect
 	 */
 	let tomselect = {
@@ -68,8 +317,9 @@ define(['tomselect'], function(TomSelect) {
 		 * @returns {boolean}
 		 */
 		wantsSearch: function(el) {
-			// `data-always-search`: a list that is short today and long on a real install.
-			return el.dataset.alwaysSearch === '1' || el.options.length > SEARCH_THRESHOLD;
+			// `data-always-search`: a list that is short today and long on a real install. And one that is
+			// searched on the server holds only what is chosen.
+			return el.dataset.alwaysSearch === '1' || !!el.dataset.pickerSearchUrl || el.options.length > SEARCH_THRESHOLD;
 		},
 
 		/**
@@ -83,8 +333,9 @@ define(['tomselect'], function(TomSelect) {
 			// Built with a search field = built with the dropdown_input plugin (see enhance()). The
 			// field itself is no proof: it lives in the dropdown, which Tom Select only puts into the
 			// page while it is open - asking `control_input.isConnected` answered "no search" for every
-			// closed list, and the cascade rebuilt the instance on every change.
-			return !!el.tomselect?.plugins?.loaded?.dropdown_input;
+			// closed list, and the cascade rebuilt the instance on every change. Asked by key: a plugin that
+			// returns nothing, as this one, is kept as undefined.
+			return 'dropdown_input' in (el.tomselect?.plugins?.loaded ?? {});
 		},
 
 		/**
@@ -108,10 +359,20 @@ define(['tomselect'], function(TomSelect) {
 				return;
 			}
 
+			// Tom Select moves the select's own options around, so what the page put first is noted before: a
+			// list's "Reset filters" goes back to it (kenedo.js, onResetListFilters).
+			el.dataset.firstValue = el.options[0]?.value ?? '';
+
 			const settings = {
 				maxOptions: null,
-				// keep the option order as rendered by the server / an AJAX cascade
-				sortField: null
+				// Keep the option order as rendered by the server / an AJAX cascade. Not null: Tom Select
+				// keeps its options in an object keyed by value, and a browser walks number keys by size -
+				// a list of records came out in the order of their ids.
+				sortField: '$order',
+				searchField: SEARCH_FIELDS,
+				// The list follows the typing at once. Tom Select waits 300 ms, and Enter in that time took what was
+				// marked for the text before. (Asking a server still waits, see loadThrottle.)
+				refreshThrottle: 0
 			};
 
 			if (el.dataset.pickerSearchUrl) {
@@ -153,9 +414,29 @@ define(['tomselect'], function(TomSelect) {
 				settings.controlInput = null;
 			}
 
-			renderNoResults(el, settings);
+			build(el, settings, overrides);
+		},
 
-			new TomSelect(el, Object.assign(settings, overrides || {}));
+		/**
+		 * The <select> is hidden and an element of Tom Select's has the focus: required, invalid and the
+		 * message's id are said there too. Called again whenever they change (configbox/fielderrors).
+		 *
+		 * @param {Element} el A select, or any other field (left alone)
+		 * @returns {void}
+		 */
+		syncAria: function(el) {
+			const node = el.tomselect?.focus_node;
+			if (!node) {
+				return;
+			}
+			['aria-required', 'aria-invalid', 'aria-describedby'].forEach(function(name) {
+				if (el.hasAttribute(name)) {
+					node.setAttribute(name, el.getAttribute(name));
+				}
+				else {
+					node.removeAttribute(name);
+				}
+			});
 		},
 
 		/**
@@ -175,6 +456,7 @@ define(['tomselect'], function(TomSelect) {
 			const url = el.dataset.pickerSearchUrl;
 			const minChars = parseInt(el.dataset.pickerMinChars || '0', 10);
 			const placeholder = searchPlaceholder(el);
+			const answers = new Map();
 
 			settings.plugins = ['dropdown_input'];
 			settings.controlInput = placeholder
@@ -182,7 +464,6 @@ define(['tomselect'], function(TomSelect) {
 				: '<input type="text" autocomplete="off" />';
 			settings.valueField = 'value';
 			settings.labelField = 'text';
-			settings.searchField = ['text'];
 			settings.preload = 'focus';
 			settings.loadThrottle = 250;
 			settings.maxOptions = 100;
@@ -192,17 +473,18 @@ define(['tomselect'], function(TomSelect) {
 				try {
 					const response = await fetch(`${url}${url.includes('?') ? '&' : '?'}term=${encodeURIComponent(query)}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
 					const body = await response.json();
+					answers.set(query, { more: body?.data?.more === true, problem: (body?.success === false) ? (body.feedback || '') : '' });
 					callback(body?.data?.options ?? []);
 				}
 				catch (e) {
+					answers.set(query, { more: false, problem: el.dataset.textFailed || '' });
+					// Typed again, it is asked again.
+					delete this.loadedSearches[query];
 					callback();
 				}
 			};
 
-			renderNoResults(el, settings);
-
-			new TomSelect(el, Object.assign(settings, overrides || {}));
-
+			build(el, settings, overrides, answers);
 		}
 
 	};

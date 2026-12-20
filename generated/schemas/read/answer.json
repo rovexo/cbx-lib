@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/answer.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/answer.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one answer record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -102,7 +102,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_display_value": {
@@ -141,7 +141,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_recurring_display_value": {
@@ -168,7 +168,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_weight_display_value": {
@@ -534,23 +534,11 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "question_id_display_value": {
             "description": "Display name of the question record that `question_id` points at. Read-only and joined; NULL when the reference is unset. Write `question_id` (the id), never this.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "question_id",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "join",
-            "x-configbox-storage": "derived"
-        },
-        "is_shapediver_control": {
-            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
             "readOnly": true,
             "type": [
                 "string",
@@ -669,43 +657,12 @@
             "x-configbox-property-type": "join",
             "x-configbox-storage": "derived"
         },
-        "shapediver_parameter_id": {
-            "description": "Column carried onto the record by the `question_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "question_id",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "join",
-            "x-configbox-storage": "derived"
-        },
         "rules": {
             "description": "Visibility rule — Condition deciding whether this answer applies. Empty means it always applies. A question can apply while one of its answers does not, which is the case that most often needs explaining - `GET /configuratorpage/explainQuestion` reports both.",
             "type": "string",
             "x-configbox-datatype": "longtext NOT NULL",
             "x-configbox-logical-type": "json",
             "x-configbox-property-type": "rule"
-        },
-        "shapediver_choice_value": {
-            "description": "Shapediver choice value — If the question is used for controlling a ShapeDiver parameter, enter the choice value for this answer.",
-            "type": "string",
-            "x-configbox-applies-when": {
-                "is_shapediver_control": {
-                    "in": [
-                        "1"
-                    ]
-                },
-                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type": {
-                    "in": [
-                        "shapediver"
-                    ]
-                }
-            },
-            "x-configbox-datatype": "varchar(255) NOT NULL",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "shapediverparametervalue"
         },
         "sku": {
             "description": "SKU — Stock keeping unit for the component this answer represents. Carried onto order lines, so it is what an ERP or fulfilment integration matches on.",
@@ -824,7 +781,6 @@
         "display_while_disabled",
         "id",
         "internal_name",
-        "is_shapediver_control",
         "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing",
         "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_id",
         "joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_id_display_value",
@@ -859,8 +815,6 @@
         "question_id_display_value",
         "question_type",
         "rules",
-        "shapediver_choice_value",
-        "shapediver_parameter_id",
         "sku",
         "title",
         "visualization_image",

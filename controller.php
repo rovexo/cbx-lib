@@ -12,7 +12,7 @@ class ConfigboxController extends KenedoController {
 	protected function getTaskGuards() {
 		return array(
 			'copyorder' => KenedoController::GUARD_FORM,
-			'addtocart' => KenedoController::GUARD_LINK,
+			'addtocart' => KenedoController::GUARD_FORM,
 			'editorder' => KenedoController::GUARD_LINK,
 		);
 	}

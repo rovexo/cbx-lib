@@ -23,6 +23,10 @@ class ConfigboxViewCommerce2Switch extends KenedoView {
 	public $nativeOrders = 0;
 	/** @var string|null when the system was last switched to live */
 	public $switchedAt;
+	/** @var string action URL of the eval option "the classic cart buttons too" */
+	public $urlClassicCartButtons;
+	/** @var bool the setting `classic_cart_buttons` (used in eval only) */
+	public $classicCartButtons = true;
 
 	/**
 	 * @return NULL
@@ -49,6 +53,8 @@ class ConfigboxViewCommerce2Switch extends KenedoView {
 		$this->switchedAt = ConfigboxCommerce2Settings::get('switched_at');
 
 		$this->urlSwitch = KLink::getRoute('index.php?option=com_configbox&controller=commerce2switch&task=switchMode', false);
+		$this->urlClassicCartButtons = KLink::getRoute('index.php?option=com_configbox&controller=commerce2switch&task=setClassicCartButtons', false);
+		$this->classicCartButtons = (ConfigboxCommerce2Settings::get('classic_cart_buttons', '1') !== '0');
 
 		// A snapshot of what the storefront has already produced (native = not a legacy import). Tolerant of
 		// the tables not existing yet (very old DB where 3.6.0 hasn't run) — shows zero.
@@ -71,7 +77,7 @@ class ConfigboxViewCommerce2Switch extends KenedoView {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT COUNT(*) FROM `".$table."` WHERE `source` = 'native'");
+		$db->setQuery("SELECT COUNT(*) FROM `".$table."` WHERE `source` = 'native'".(($table === '#__cbx_order') ? " AND ".ConfigboxCommerce2Provisional::sqlVisible() : ''));
 		return (int) $db->loadResult();
 	}
 

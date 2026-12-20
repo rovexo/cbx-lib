@@ -43,11 +43,18 @@ class KenedoPropertyPublished extends KenedoProperty {
 
 	}
 
+	/**
+	 * The list filter's choices: Yes and No, or what the property definition names them (`filterChoices`, '1' and
+	 * '0' => label) - for reviews, "Approved" and "Waiting for approval".
+	 *
+	 * @return string[]
+	 */
 	protected function getPossibleFilterValues() {
+		$labels = $this->getPropertyDefinition('filterChoices');
 		$options = array();
 		$options['all'] = KenedoProperty::getFilterAllOptionLabel($this->getListLabel());
-		$options['1'] = KText::_('CBYES');
-		$options['0'] = KText::_('CBNO');
+		$options['1'] = (is_array($labels) && isset($labels['1'])) ? $labels['1'] : KText::_('CBYES');
+		$options['0'] = (is_array($labels) && isset($labels['0'])) ? $labels['0'] : KText::_('CBNO');
 		return $options;
 	}
 

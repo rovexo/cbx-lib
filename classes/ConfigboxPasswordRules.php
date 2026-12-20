@@ -3,7 +3,7 @@ defined('CB_VALID_ENTRY') or die();
 
 /**
  * ConfigboxPasswordRules — what a password somebody chooses on a ConfigBox page has to meet. THE one
- * validator: the server checks with check(), and the page shows the same rules as live hints from
+ * validator: the server checks with check() (or getProblem(), one sentence), and the page shows the same rules as live hints from
  * getRules() (assets/javascript/invitation.js mirrors each rule by its `key`).
  *
  * Medium-strict, on purpose without "one symbol, one capital" rules - length does the work:
@@ -212,6 +212,56 @@ class ConfigboxPasswordRules {
 		}
 
 		return $messages;
+	}
+
+	/**
+	 * The check in one sentence, for a form that has one message per field. Where the host owns its
+	 * customers' passwords (Magento), the host's rule counts instead of ConfigBox's: two sets of rules
+	 * would contradict each other.
+	 *
+	 * @param string $password
+	 * @param string $email
+	 * @return string What is wrong, '' when the password is fine
+	 */
+	public static function getProblem($password, $email = '') {
+
+		if (ConfigboxInvitationHelper::hostSetsPassword()) {
+			$platform = KenedoPlatform::p();
+			return $platform->passwordMeetsStandards((string) $password) ? '' : $platform->getPasswordStandardsText();
+		}
+
+		return self::toSentences(self::check($password, $email));
+	}
+
+	/**
+	 * What a form says next to the field before anything is sent: the rules with a number or a kind of
+	 * character. The two about easy passwords are told only to the person they concern.
+	 *
+	 * @return string
+	 */
+	public static function getHint() {
+
+		if (ConfigboxInvitationHelper::hostSetsPassword()) {
+			return KenedoPlatform::p()->getPasswordStandardsText();
+		}
+
+		$texts = array();
+
+		foreach (self::getRules() as $rule) {
+			if ($rule['min'] > 0) {
+				$texts[] = $rule['text'];
+			}
+		}
+
+		return self::toSentences($texts);
+	}
+
+	/**
+	 * @param string[] $texts
+	 * @return string
+	 */
+	protected static function toSentences(array $texts) {
+		return $texts ? implode('. ', $texts).'.' : '';
 	}
 
 	/**

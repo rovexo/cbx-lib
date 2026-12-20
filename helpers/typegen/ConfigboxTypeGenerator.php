@@ -268,6 +268,7 @@ class ConfigboxTypeGenerator {
 					'conditional' => !empty($definition['appliesWhen']),
 					'appliesWhen' => $this->normaliseAppliesWhen(isset($definition['appliesWhen']) ? $definition['appliesWhen'] : null),
 					'propertyType' => $type,
+					'unwritableReason' => $property->getUnwritableReason(),
 					// A shape the property declares itself (@see KenedoProperty::getApiValueSchema),
 					// or null: every artifact below reads it before classifying by type name.
 					'valueSchema' => $property->getApiValueSchema(),
@@ -887,7 +888,7 @@ class ConfigboxTypeGenerator {
 			'entity' => $entity,
 			'model' => $modelClass,
 			'property' => !empty($definition['propNameKey']) ? (string) $definition['propNameKey'] : 'id',
-			'schema' => ($entity !== null) ? 'https://rovexo.com/configbox/schemas/read/'.$entity.'.json' : null,
+			'schema' => ($entity !== null) ? ConfigboxApiResourceSchemas::SCHEMA_ROOT_ID.'read/'.$entity.'.json' : null,
 		);
 
 	}
@@ -979,7 +980,6 @@ class ConfigboxTypeGenerator {
 		//   paymentmethodparams ....... falls back to reading its own key when the request does not
 		//                               carry the connector's setting fields, which is exactly the
 		//                               API case its own comment describes.
-		//   shapediver{model,parameter,parametervalue} ... plain KRequest::getVar() pass-throughs.
 		//
 		// Types deliberately NOT here, also checked the same way:
 		//   image / file .............. the property OWNS the column and always sets the value itself:
@@ -996,9 +996,8 @@ class ConfigboxTypeGenerator {
 		//   taxclassrates ............. see $siblingKeyedTypes below.
 		//   commerce2providersettings . see $siblingKeyedTypes below.
 		$scalarTypes = array(
-			'id', 'ordering', 'number', 'boolean', 'published', 'string', 'secret', 'datetime', 'dropdown', 'radio', 'currencyselect',
+			'id', 'ordering', 'number', 'boolean', 'published', 'string', 'phone', 'secret', 'datetime', 'dropdown', 'radio', 'currencyselect',
 			'pseudojoin', 'groupPrice', 'calculationOverride', 'paymentmethodparams',
-			'shapedivermodel', 'shapediverparameter', 'shapediverparametervalue',
 		);
 
 		// Not unwritable - written under OTHER field names. taxclassrates harvests
@@ -1014,16 +1013,6 @@ class ConfigboxTypeGenerator {
 		);
 
 		$siblingKeyed = array();
-
-		// Why a type cannot be sent, per type. The reasons genuinely differ and a caller can act on
-		// the difference - "upload it instead" and "store it through its own entity" are different
-		// instructions. Anything not listed falls back to its bare type name, so a type added later
-		// is still named rather than silently described wrongly.
-		$unwritableReasons = array(
-			'image' => 'the property writes this column itself from the uploaded file; a value sent here is replaced before storage',
-			'file' => 'the property writes this column itself from the uploaded file; a value sent here is replaced before storage',
-			'childentries' => 'assembles no value at all - child rows are stored through their own entity',
-		);
 
 		foreach ($entity['fields'] as $name => $field) {
 
@@ -1172,9 +1161,9 @@ class ConfigboxTypeGenerator {
 			}
 
 			if (!in_array($field['propertyType'], $scalarTypes, true)) {
-				$unsupported[$name] = isset($unwritableReasons[$field['propertyType']])
-					? $field['propertyType'].' — '.$unwritableReasons[$field['propertyType']]
-					: $field['propertyType'];
+				// With the reason, where the type gives one: "upload it" and "store it through its own entity"
+				// are different instructions. A type without one is still named.
+				$unsupported[$name] = $field['propertyType'].($field['unwritableReason'] !== '' ? ' — '.$field['unwritableReason'] : '');
 				continue;
 			}
 
@@ -1367,7 +1356,7 @@ class ConfigboxTypeGenerator {
 		}
 
 		$document = array(
-			'$id' => 'https://rovexo.com/configbox/schemas/write/'.$entity['entity'].'.json',
+			'$id' => ConfigboxApiResourceSchemas::SCHEMA_ROOT_ID.'write/'.$entity['entity'].'.json',
 			'$schema' => 'https://json-schema.org/draft/2020-12/schema',
 			'additionalProperties' => false,
 			'description' => 'Fields accepted when creating or changing one '.$entity['entity'].' record. `required` applies to creation; an update may send any subset.',
@@ -1386,7 +1375,7 @@ class ConfigboxTypeGenerator {
 				'notWritable' => $write['unsupported'],
 				// Written, but not under this key - see $siblingKeyedTypes in buildWriteSchema().
 				'writtenBySiblingKeys' => $write['siblingKeyed'],
-				'readSchema' => 'https://rovexo.com/configbox/schemas/read/'.$entity['entity'].'.json',
+				'readSchema' => ConfigboxApiResourceSchemas::SCHEMA_ROOT_ID.'read/'.$entity['entity'].'.json',
 				'readOnly' => $write['readOnly'],
 			),
 		);
@@ -1603,9 +1592,8 @@ class ConfigboxTypeGenerator {
 		// for each entry, and the two artifacts disagreeing about a field is a bug in itself (this
 		// list already said `multiselect` while the schema called it not-writable).
 		$plainTypes = array(
-			'id', 'ordering', 'number', 'boolean', 'published', 'string', 'secret', 'datetime', 'dropdown', 'radio', 'currencyselect',
+			'id', 'ordering', 'number', 'boolean', 'published', 'string', 'phone', 'secret', 'datetime', 'dropdown', 'radio', 'currencyselect',
 			'rule', 'multiselect', 'pseudojoin', 'groupPrice', 'calculationOverride', 'paymentmethodparams',
-			'shapedivermodel', 'shapediverparameter', 'shapediverparametervalue',
 			// image/file DO carry a value under their own name: getDataFromRequest() reads the string
 			// through the parent, prepareForStorage() replaces it with the stored filename, and
 			// store() sets it to whatever the upload became. The value is server-decided, never the
@@ -2239,7 +2227,7 @@ class ConfigboxTypeGenerator {
 		ksort($patternProperties);
 
 		$document = array(
-			'$id' => 'https://rovexo.com/configbox/schemas/read/'.$entity['entity'].'.json',
+			'$id' => ConfigboxApiResourceSchemas::SCHEMA_ROOT_ID.'read/'.$entity['entity'].'.json',
 			'$schema' => 'https://json-schema.org/draft/2020-12/schema',
 			'additionalProperties' => false,
 			// One shape, and it is the record's own. The API used to reshape translatables on the way

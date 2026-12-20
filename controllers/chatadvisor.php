@@ -2,8 +2,8 @@
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * HTTP endpoint of the configurator chat advisor - one task, sendMessage, called by the panel
- * (assets/javascript/chatadvisor.js) through the cbx-api route.
+ * HTTP endpoint of the chat advisor: sendMessage, called by the panel
+ * (assets/javascript/chatadvisor.js) through the cbx-api route, and getPagePanel for the website's pages.
  *
  * The visitor-facing surface is deliberately tiny: everything of substance (the Claude tool loop,
  * the product digest, the visitor-scope tools) lives in ConfigboxChatAdvisorHelper. This
@@ -133,6 +133,29 @@ class ConfigboxControllerChatadvisor extends KenedoController {
 				->toJson();
 
 		}
+
+	}
+
+	/**
+	 * The product finder's panel for a page that does not render it itself, its stylesheets, and the script that starts
+	 * ConfigBox's JavaScript where the page has none (ConfigboxChatAdvisorHelper::getPageScript()).
+	 * Nothing is sent to the AI provider.
+	 */
+	function getPagePanel() {
+
+		if (ConfigboxChatAdvisorHelper::isConfigured('productlist') == false) {
+			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->toJson();
+			return;
+		}
+
+		$view = KenedoView::getView('ConfigboxViewChatadvisor')->setSurface('productlist');
+
+		echo ConfigboxJsonResponse::makeOne()
+			->setSuccess(true)
+			->setCustomData('stylesheets', array_values($view->getOptimizedStylesheetUrls()))
+			->setCustomData('html', $view->getViewOutput())
+			->setCustomData('loader', ConfigboxViewHelper::getAmdLoaderJs(true))
+			->toJson();
 
 	}
 

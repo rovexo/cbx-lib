@@ -30,6 +30,86 @@ class ConfigboxControllerRfq extends KenedoController {
 	}
 
 	/**
+	 * The form is for customers who may request a quotation: everybody else is back in the cart with the reason.
+	 */
+	function display() {
+
+		// Opened by its old address (?view=rfq&cart_id=12): on to its readable one
+		$address = ConfigboxStepAddresses::getReadableAddress('rfq');
+		if ($address !== '') {
+			$this->setRedirect($address);
+			$this->redirect();
+			return;
+		}
+
+		// The address without a cart's id is the visitor's current cart
+		ConfigboxStepAddresses::useCurrentCart();
+
+		$cartId = KRequest::getInt('cart_id');
+		$refusal = $this->getRefusal($cartId);
+
+		// The store names the price of this cart first, and with Commerce on that is a Commerce quote: there it goes on
+		if ($refusal !== '' && $this->belongsInCommerceQuote($cartId)) {
+			$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId), false));
+			$this->redirect();
+			return;
+		}
+
+		if ($refusal !== '') {
+			KenedoPlatform::p()->sendSystemMessage($refusal);
+			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+			$this->redirect();
+			return;
+		}
+
+		parent::display();
+
+	}
+
+	/**
+	 * Why this visitor gets no quotation of that cart: not their cart, or the same permission the cart's
+	 * button asks for (ConfigboxPermissionHelper::isPermittedAction()).
+	 * Asked with the cart's plain record: its details carry the taxes of the address on file, and the form
+	 * is about to change that.
+	 *
+	 * @param int $cartId
+	 * @return string '' when they may
+	 */
+	protected function getRefusal($cartId) {
+
+		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
+
+		if ($cartModel->cartBelongsToUser($cartId) == false) {
+			KLog::log('Customer ID "'.ConfigboxUserHelper::getUserId().'" tried to request another customer\'s quotation.','permissions');
+			return KText::_('Cart data not found.');
+		}
+
+		if (ConfigboxPermissionHelper::isPermittedAction('requestQuote', $cartModel->getCartData($cartId)) == false) {
+			return $this->belongsInCommerceQuote($cartId)
+				? ConfigboxCommerce2DirectOrder::getPricesOnRequestSentence()
+				: KText::_('You cannot request quotations.');
+		}
+
+		return '';
+
+	}
+
+	/**
+	 * @param int $cartId
+	 * @return bool Whether the visitor asks for a quote of their cart in Commerce instead, as the store names its price
+	 *              first (ConfigboxBuyingOptions::needsStorePrice())
+	 */
+	protected function belongsInCommerceQuote($cartId) {
+
+		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
+
+		return ConfigboxCommerce2Settings::isEnabled()
+			&& $cartModel->cartBelongsToUser($cartId)
+			&& ConfigboxBuyingOptions::needsStorePrice($cartModel->getCartData($cartId))
+			&& ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker() === '';
+	}
+
+	/**
 	 * Takes customer form data (from view rfq), checks it, prepares a quote from a provided cart id and sends back
 	 * a JSON object. If all went well, it sends the URL to the RFQ thank you page. Other responses depending on what
 	 * went wrong (see implementation for details).
@@ -38,13 +118,23 @@ class ConfigboxControllerRfq extends KenedoController {
 	 */
 	function processQuotationRequest() {
 
+		$cartId = KRequest::getInt('cartId');
+
+		// Before anything is stored or anybody is registered
+		$refusal = $this->getRefusal($cartId);
+
+		if ($refusal !== '') {
+			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setErrors(array($refusal))->toJson();
+			return;
+		}
+
 		// Store the user (may need to get registered and/or logged in) - got customer form data coming in
 
 		// Get the default model
 		$model = KenedoModel::getModel('ConfigboxModelCustomers');
 
 		// Make a normalized data object from HTTP request data
-		$customerData = $model->getDataFromRequest();
+		$customerData = $model->getDataFromRequest(KRequest::getKeyword('form_type', 'quotation'));
 
 		$userId = ConfigboxUserHelper::getUserId();
 
@@ -148,28 +238,9 @@ class ConfigboxControllerRfq extends KenedoController {
 
 		}
 
-		// Create the order record, store the order address - got the cart id coming in
-		$cartId = KRequest::getInt('cartId');
-
 		// Get the models
 		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
 		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
-
-		// Check if the cart actually belongs to the user
-		$cartBelongs = $cartModel->cartBelongsToUser($cartId);
-
-		// If not, cancel and say the cart cannot be found
-		if ($cartBelongs == false) {
-			KLog::log('Customer ID "'.ConfigboxUserHelper::getUserId().'" tried to request another customer\'s quotation.','permissions');
-
-			$response = ConfigboxJsonResponse::makeOne()
-				->setSuccess(false)
-				->setErrors(array(KText::_('Cart data not found.')))
-				->toJson();
-
-			echo $response;
-			return;
-		}
 
 		// Get the cart details
 		$cartDetails = $cartModel->getCartDetails($cartId);
@@ -185,8 +256,11 @@ class ConfigboxControllerRfq extends KenedoController {
 			}
 		}
 
+		// 'Quotation sent', or 'Quotation requested' where the store names the price first: no quotation is made then
+		$status = ConfigboxBuyingOptions::needsStorePrice($cartDetails) ? 14 : 11;
+
 		// Create the order record
-		$orderId = $orderModel->createOrderRecord($cartDetails, 11);
+		$orderId = $orderModel->createOrderRecord($cartDetails, $status);
 
 		$comment = KRequest::getString('comment');
 		if ($comment) {
@@ -196,19 +270,30 @@ class ConfigboxControllerRfq extends KenedoController {
 			$db->query();
 		}
 
-		// Set order status to 'Quotation sent' - That will trigger the quote email dispatch if there is a notification
-		$orderModel->setStatus(11, $orderId);
+		// Set the order status - at 'Quotation sent' that triggers the quote email dispatch if there is a notification
+		$orderModel->setStatus($status, $orderId);
 
 		// Respond with the right URL
-		$urlThanksPage = KLink::getRoute('index.php?option=com_configbox&view=rfqthankyou&order_id='.intval($orderId), false);
+		$urlThanksPage = KLink::getRoute(ConfigboxStepAddresses::getQuoteRequestedLink($orderId), false);
 
 		$response = ConfigboxJsonResponse::makeOne()
 			->setSuccess(true)
 			->setCustomData('redirectUrl', $urlThanksPage)
+			->setCustomData('data', array('redirectUrl' => $urlThanksPage))
 			->toJson();
 
 		echo $response;
 
+	}
+
+	/**
+	 * .../cart/request-quote (ConfigboxStepAddresses)
+	 *
+	 * @param string[] $queryParameters
+	 * @return string[]
+	 */
+	public function getUrlSegments(&$queryParameters) {
+		return ConfigboxStepAddresses::getUrlSegments($queryParameters);
 	}
 
 }

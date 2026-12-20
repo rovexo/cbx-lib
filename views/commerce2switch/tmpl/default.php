@@ -38,6 +38,22 @@ $modes = array(
 					<?php if ($isCurrent) { ?><span class="commerce2-current-badge"><?php echo KText::_('COMMERCE2_SWITCH_CURRENT_BADGE');?></span><?php } ?>
 				</h2>
 				<p><?php echo KText::_($info['desc']);?></p>
+				<?php if ($key === 'eval') { ?>
+					<form method="post" action="<?php echo $this->urlClassicCartButtons;?>" class="commerce2-switch-classic-form">
+						<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
+						<input type="hidden" name="classic_cart_buttons" value="<?php echo $this->classicCartButtons ? '0' : '1';?>" />
+						<p class="commerce2-switch-classic-state">
+							<?php echo hsc($this->classicCartButtons
+								? KText::_('COMMERCE2_SWITCH_CLASSIC_STATE_ON', 'The cart offers the classic buttons (Save cart, Request quote, Checkout) next to the Commerce 2 one.')
+								: KText::_('COMMERCE2_SWITCH_CLASSIC_STATE_OFF', 'The cart offers only the Commerce 2 button.'));?>
+						</p>
+						<button type="submit" class="btn btn-default btn-sm button-commerce2-classic-buttons">
+							<?php echo hsc($this->classicCartButtons
+								? KText::_('COMMERCE2_SWITCH_CLASSIC_HIDE', 'Offer only the Commerce 2 button')
+								: KText::_('COMMERCE2_SWITCH_CLASSIC_SHOW', 'Offer the classic buttons too'));?>
+						</button>
+					</form>
+				<?php } ?>
 				<?php if (!$isCurrent) { ?>
 					<form method="post" action="<?php echo $this->urlSwitch;?>" class="commerce2-switch-form">
 						<?php echo ConfigboxFormTokenHelper::getHiddenField();?>

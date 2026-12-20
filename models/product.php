@@ -62,13 +62,8 @@ class ConfigboxModelProduct extends KenedoModel {
 
 			if (!$prodFixed) {
 				// Check for a product id by label and current label in old labels
-				$query = "	SELECT oldlabels.key AS id, prodlabel.text AS label
-							FROM `#__configbox_oldlabels` AS oldlabels
-							LEFT JOIN `#__configbox_strings` AS prodlabel ON prodlabel.key = oldlabels.key AND prodlabel.type = 17 AND prodlabel.language_tag = '".$db->getEscaped(KText::getLanguageTag())."'
-							WHERE oldlabels.label = '".$db->getEscaped($prodLabel)."' AND oldlabels.type = 17 AND oldlabels.language_tag = '".$db->getEscaped(KText::getLanguageTag())."'
-							LIMIT 1";
-				$db->setQuery($query);
-				$result = $db->loadAssoc();
+				$former = ConfigboxUrlSegmentHelper::findFormerOwner(array(ConfigboxUrlSegmentHelper::TYPE_PRODUCT), $prodLabel, KText::getLanguageTag());
+				$result = $former ? array('id' => $former[1], 'label' => ConfigboxUrlSegmentHelper::getStoredSegments(ConfigboxUrlSegmentHelper::TYPE_PRODUCT, $former[1])[KText::getLanguageTag()] ?? NULL) : NULL;
 				if ($result !== NULL && $result['id'] !== NULL && $result['label'] !== NULL) {
 					KLog::log('Fixed the prod id and label with old labels. prod ID is "'.$result['id'].'", label is "'.$result['label'].'"');
 					$prodId = $result['id'];
@@ -113,6 +108,18 @@ class ConfigboxModelProduct extends KenedoModel {
 
 			KLog::log('Trying to fix missing page id. Currently got page label "'.$pageLabel.'" and page id "'.$pageId.'", prod id is "'.$prodId.'" and prod label "'.$prodLabel.'".');
 
+			// The product was found by a word it had, or by its word in another language; the page's own word may
+			// be right as it is
+			if ($prodFixed) {
+
+				$currentPageId = (int) KenedoRouterHelper::getPageId($prodId, $pageLabel);
+
+				if ($currentPageId) {
+					$pageId = $currentPageId;
+					$pageFixed = true;
+				}
+			}
+
 			if (!$pageFixed) {
 
 				KLog::log('First trying to fix missing page id with old labels info');
@@ -123,14 +130,8 @@ class ConfigboxModelProduct extends KenedoModel {
 
 				KLog::log('Trying old page labels with lang tag "'.$usedLanguageTag.'"');
 
-				$query = "	SELECT oldlabels.key AS id, pagelabel.text AS label
-							FROM `#__configbox_oldlabels` AS oldlabels
-							LEFT JOIN `#__configbox_strings` AS pagelabel ON pagelabel.key = oldlabels.key AND pagelabel.type = 18 AND pagelabel.language_tag = '".$db->getEscaped($usedLanguageTag)."'
-							WHERE oldlabels.label = '".$db->getEscaped($pageLabel)."' AND oldlabels.type = 18 AND oldlabels.prod_id = ".(int)$prodId." AND oldlabels.language_tag = '".$db->getEscaped($usedLanguageTag)."' 
-							LIMIT 1";
-
-				$db->setQuery($query);
-				$result = $db->loadAssoc();
+				$former = ConfigboxUrlSegmentHelper::findFormerOwner(array(ConfigboxUrlSegmentHelper::TYPE_PAGE), $pageLabel, $usedLanguageTag, (int) $prodId);
+				$result = $former ? array('id' => $former[1], 'label' => ConfigboxUrlSegmentHelper::getStoredSegments(ConfigboxUrlSegmentHelper::TYPE_PAGE, $former[1])[$usedLanguageTag] ?? NULL) : NULL;
 				KLog::log('old label check query returned '.var_export($result,true));
 				if ($result !== NULL && $result['id'] !== NULL && $result['label'] !== NULL) {
 					KLog::log('Fixed the page id and label from old labels. ID is "'.$result['id'].'", label is "'.$result['label'].', lang tag is "'.$usedLanguageTag.'".');
@@ -160,16 +161,10 @@ class ConfigboxModelProduct extends KenedoModel {
 				KLog::log('other language query was "'.$db->getQuery().'"');
 				$result = $db->loadAssoc();
 				KLog::log('other language label check query returned '.var_export($result,true));
-				if ($result !== NULL && $result['id'] !== NULL) {
+				if ($result !== NULL && $result['id'] !== NULL && !empty(ConfigboxUrlSegmentHelper::getStoredSegments(ConfigboxUrlSegmentHelper::TYPE_PAGE, $result['id'])[$usedLanguageTag])) {
 					$pageId = $result['id'];
 					KLog::log('Got a page id "'.$result['id'].'" from other languages with matching prod id "'.$prodId.'" and language tag "'.$fromLanguageTag.'"');
-
-					if (!empty($fetchedPageLabel)) {
-
-						KLog::log('Fixed page label with other languages\' labels. new page label is "'.$fetchedPageLabel.'", language tag is "'.$usedLanguageTag.'".');
-						$pageId = $result['id'];
-						$pageFixed = true;
-					}
+					$pageFixed = true;
 				}
 			}
 
@@ -214,11 +209,12 @@ class ConfigboxModelProduct extends KenedoModel {
 	}
 
 	/**
-	* @param $productId
-	* @return string[] structured data array (for JSON-LD)
+	* @param int $productId
+	* @param bool $withReviews Whether the page shows the product's reviews - only then search engines may be told of them
+	* @return array structured data array (for JSON-LD)
 	* @throws Exception
 	*/
-	public function getStructuredData($productId) {
+	public function getStructuredData($productId, $withReviews = false) {
 
 		if (!$productId) {
 			throw new Exception('Product Structured Data requested without a valid product ID. $productId was '.var_export($productId, true), '500');
@@ -226,10 +222,6 @@ class ConfigboxModelProduct extends KenedoModel {
 
 		// get product data
 		$product = $this->getProduct($productId);
-
-		// get reviews model
-		$reviewsModel = KenedoModel::getModel('ConfigboxModelReviews');
-		$reviewsInfo = $reviewsModel->getRatingInfoProducts([$productId]);
 
 		// setup json-ld output variable
 		$productJsonLdModel = [
@@ -251,41 +243,8 @@ class ConfigboxModelProduct extends KenedoModel {
 
 		if(!empty($product->sku)) $productJsonLdModel['sku'] = $product->sku;
 
-		// get rating
-		if(!empty($reviewsInfo[$productId]['count'])) {
-			$productJsonLdModel["aggregateRating"] = [
-				"@type"			=>  "aggregateRating",
-				"ratingValue"	=> $reviewsInfo[$productId]['average'],
-				"reviewCount"	=> $reviewsInfo[$productId]['count'],
-			];
-		}
-
-		// get review objects
-		$productReviews = $reviewsModel->getReviews($productId);
-
-		if(!empty($productReviews)) {
-			foreach ($productReviews as $productReview){
-				if($productReview->published){
-					$productJsonLdModel['review'][] = [
-						"@context" => "http://schema.org/",
-						"@type" => "Review",
-						"itemReviewed" => [
-							'@type' 		=> 'Product',
-							'name' 			=> $product->title,
-							'image' 		=> $product->prod_image_href,
-						],
-						"reviewRating" => [
-							"@type" => "Rating",
-							"ratingValue" => $productReview->rating,
-						],
-						"author" => [
-							"@type" => "Person",
-							"name" => $productReview->name,
-						],
-						"reviewBody" => $productReview->comment,
-					];
-				}
-			}
+		if ($withReviews) {
+			$productJsonLdModel += $this->getReviewsJsonLd($product);
 		}
 
 		// Where the product is, what a purchasing system knows it by, and the offer - what a buying
@@ -294,6 +253,53 @@ class ConfigboxModelProduct extends KenedoModel {
 
 		// json-ld output array
 		return $productJsonLdModel;
+
+	}
+
+	/**
+	 * @param object $product
+	 * @return array aggregateRating and review of the approved reviews; empty where reviews are off or there are none
+	 */
+	protected function getReviewsJsonLd($product) {
+
+		if (empty($product->showReviews)) {
+			return [];
+		}
+
+		$model = KenedoModel::getModel('ConfigboxModelReviews');
+		$info = $model->getRatingInfoProduct($product->id);
+		$jsonLd = [];
+
+		if ($info['average'] !== NULL) {
+			$jsonLd['aggregateRating'] = [
+				'@type' => 'AggregateRating',
+				'ratingValue' => $info['average'],
+				'reviewCount' => $info['count'],
+			];
+		}
+
+		foreach ($model->getReviews($product->id) as $review) {
+
+			$entry = [
+				'@type' => 'Review',
+				'author' => ['@type' => 'Person', 'name' => $review->name],
+				'datePublished' => substr((string) $review->date_created, 0, 10),
+				'reviewBody' => trim((string) $review->comment),
+			];
+
+			// "No rating" is not a rating of zero stars
+			if ((float) $review->rating > 0) {
+				$entry['reviewRating'] = ['@type' => 'Rating', 'ratingValue' => (float) $review->rating];
+			}
+
+			if (!empty($review->language_tag)) {
+				$entry['inLanguage'] = $review->language_tag;
+			}
+
+			$jsonLd['review'][] = $entry;
+		}
+
+		return $jsonLd;
 
 	}
 

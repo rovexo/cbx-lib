@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
  * site language. Part of the dashboard's setup checklist (ConfigboxSetupChecks).
  *
  * The pages: the partner area (while sales partners are on), the customer area (while direct
- * customers are on; both with Commerce on), the cart, the sign-in page (ConfigBox's or the website's
+ * customers are on; both with Commerce on), the dealer locator (while it is switched on), the cart, the sign-in page (ConfigBox's or the website's
  * own, as Settings > Customer sign-in says) and Log out.
  *
  * What counts as "there", what is created and where is the platform's
@@ -45,6 +45,11 @@ class ConfigboxSetupMenu {
 			$pages['quote_pricing'] = array('key' => 'quote_pricing', 'link' => ConfigboxQuotePricing::getPageLink(), 'hostPage' => '', 'access' => 'signed_in', 'accessLevelId' => ConfigboxSetupGroups::getLevelId('pricers'));
 		}
 
+		// The dealer locator: for everybody, while the store has it switched on (ConfigboxPartnerLocator).
+		if (ConfigboxPartnerLocator::isEnabled()) {
+			$pages['dealer_locator'] = array('key' => 'dealer_locator', 'link' => ConfigboxPartnerLocator::getLink(), 'hostPage' => '', 'access' => 'all');
+		}
+
 		$pages['cart'] = array('key' => 'cart', 'link' => 'index.php?option=com_configbox&view=cart', 'hostPage' => '', 'access' => 'all');
 
 		// For guests only: signed in, a menu that still says "Sign in" reads as if the sign-in failed.
@@ -72,6 +77,7 @@ class ConfigboxSetupMenu {
 			case 'customer_area': return KText::_('SETUP_MENU_CUSTOMER_AREA', 'Customer area');
 			case 'approvals':     return KText::_('SETUP_MENU_APPROVALS', 'Approvals');
 			case 'quote_pricing': return KText::_('SETUP_MENU_QUOTE_PRICING', 'Quotes');
+			case 'dealer_locator': return KText::_('SETUP_MENU_DEALER_LOCATOR', 'Find a dealer');
 			case 'cart':          return KText::_('SETUP_MENU_CART', 'Cart');
 			case 'sign_in':       return KText::_('SETUP_MENU_SIGN_IN', 'Sign in');
 			default:              return KText::_('SETUP_MENU_LOG_OUT', 'Log out');
@@ -127,14 +133,19 @@ class ConfigboxSetupMenu {
 	/**
 	 * The button "Create the missing menu items". Running it again changes nothing.
 	 *
+	 * @param string[]|null $onlyKeys Only these pages (switching the dealer locator on makes its own items)
 	 * @return array created (number), failed (strings: page and language, and why)
 	 */
-	public static function createMissing() {
+	public static function createMissing($onlyKeys = null) {
 
 		$result = array('created' => 0, 'failed' => array());
 		$pages = self::getPages();
 
 		foreach (self::getMissing() as $missing) {
+
+			if ($onlyKeys !== null && !in_array($missing['key'], $onlyKeys, true)) {
+				continue;
+			}
 
 			$title = self::getTitleInLanguage($missing['key'], $missing['language']);
 			$answer = KenedoPlatform::p()->createStorefrontMenuItem($pages[$missing['key']], $missing['language'], $title);

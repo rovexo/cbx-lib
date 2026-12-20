@@ -33,7 +33,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property ?string $custom_2                 Custom field 2 — Free-text slot for integrations. Not interpreted by ConfigBox. [varchar(255) NULL]
  * @property ?string $custom_3                 Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox. [varchar(255) NULL]
  * @property ?string $custom_4                 Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox. [varchar(255) NULL]
- * @property string  $fips_number              FIPS code — US federal code for the state, where one applies. [varchar(5) NOT NULL; form-required]
+ * @property string  $fips_number              FIPS code — Two-digit FIPS code of a US state or Canadian province: a visitor's state is preselected with it when visitor geolocation is on. Empty for all other countries. [varchar(5) NOT NULL]
  * @property int     $id                       ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property string  $iso_code                 ISO code — ISO 3166-2 subdivision code, e.g. `US-CA`. [varchar(50) NOT NULL]
  * @property string  $name                     Name — The state or province name as shown to customers. [varchar(255) NOT NULL; form-required]

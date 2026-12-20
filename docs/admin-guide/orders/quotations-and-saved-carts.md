@@ -6,7 +6,7 @@ description: The two non-purchase flows — Request Quote and Save Cart — wher
 
 # Handle quotations and saved carts
 
-> **Audience:** store admins, back-office staff · **Scope:** the quotation and saved-cart flows; quotes and orders in Commerce; pricing quotes by hand · **Last reviewed:** 2026-12-13
+> **Audience:** store admins, back-office staff · **Scope:** the quotation and saved-cart flows; quotes and orders in Commerce; pricing quotes by hand · **Last reviewed:** 2026-12-17
 
 **What this does** — Not every configured cart is a purchase. CBX gives customers two
 non-buying exits from the cart — **Request Quote** and **Save Cart** — and both land in the same
@@ -14,17 +14,39 @@ non-buying exits from the cart — **Request Quote** and **Save Cart** — and b
 
 ## The two flows, from the storefront
 
-Besides **Checkout**, the cart offers **Save Cart** and **Request Quote**:
+Besides **Checkout**, the cart's summary offers **Request a quote** and **Save cart for later**
+(the buttons behind **Request Quote** and **Save Cart**):
 
-- **Save Cart** — the customer gives a name and email, and the cart is stored. It reappears in
+- **Save cart for later** — the customer gives a name and email, and the cart is stored. It reappears in
   their account under **Order History** with status **Saved**, ready to reopen and finish later.
-- **Request Quote** — opens the **Get a quotation** address form; after **Get Quote** the customer
+- **Request a quote** — opens the **Get a quotation** address form; after **Get Quote** the customer
   reaches a "Thank you, your quotation is ready to download" page with a **Download** button. The
   request arrives in **Orders** with status **Quotation requested**, and becomes **Quotation
   sent** once you issue the quote.
 
 Neither is a purchase: no payment is taken, and nothing ships until the customer comes back and
 checks out (or you convert the quote).
+
+### When the prices are hidden
+
+A customer group without price display, or a product that does not show its prices: such a cart cannot be checked
+out, and its quotation is never sent automatically. With Commerce off:
+
+1. The customer reads "We will process your request and get back to you." - no download, no amount, also in
+   their account. The request waits in **Orders** as **Quotation requested**.
+2. Open it with **Display** and look at the price. It is the calculated one, and the quotation prints it.
+3. Set the status to **Quotation sent**. From then on the customer sees the price in their account and can
+   check out from there. The PDF goes out with your notification for that status, where the group has **Quote
+   PDF attachment in notification**. A customer without an account has only that e-mail, so set the
+   notification up if you take requests from guests.
+
+The classic quotation has no field for another price. To quote one of your own, switch Commerce on: its quotes
+are priced by hand (below), and with Commerce on the cart of such a customer leads there by itself.
+
+With Commerce switched to **live** (Settings, Commerce switch) the cart leads to Commerce only: its
+**Checkout / request a quote** button - the classic **Checkout**, **Request a quote** and **Save cart for
+later** are not offered next to it. With the switch on **eval** the cart offers the Commerce button and,
+unless you chose **Offer only the Commerce 2 button** on the same screen, the classic ones first.
 
 ## Finding them in the back office
 
@@ -33,8 +55,18 @@ Open **Orders** in the CBX menu. Quotations and saved carts sit in the same list
 ![The Orders list showing Saved and Quotation-sent rows](img/quotations-saved-carts.jpeg)
 
 The list shows **ID**, **Order** (its **Display** link), **Customer**, **Status** and **Time
-Created**. Narrow it with **Search for Customer**, the two date filters, or the **Select Status**
-dropdown — pick a quotation or saved status to see only those. Here, customer "Demo Alex" has a
+Created**. The row of buttons above it says what you are looking at:
+
+| Button | Shows |
+|---|---|
+| **Everything** | Every record, also carts nobody has ordered yet (**Not ordered**, **In Checkout**) |
+| **Quotations** | **Quotation requested** and **Quotation sent** |
+| **Saved carts** | **Saved** |
+| **Orders** | All the others: from **Ordered** and **Awaiting payment** to **Shipped**, **Cancelled** and **Refunded** |
+
+**Filters** narrows that further: enter a **Customer** (name, company or e-mail), **Date from**, **Date
+until** or a **Status** and press **Filter**. **Status** offers only the statuses of the button you
+chose. Your choice stays until you change it or press **Reset**. Here, customer "Demo Alex" has a
 **Saved** cart and a **Quotation sent**.
 
 ## Following up
@@ -73,18 +105,20 @@ says **"Prices on request – you receive them with your quote."** The prices ar
 the pages, the product data in them and the search engine data (JSON-LD) carry none, and the AI
 assistant and connected AI agents get none either.
 
-They order through a quote: the cart has no **Checkout** and no classic **Request Quote**, only
-**Request a quote**, and a sales partner's employee gets **Add to a quote** in the configurator but
+They order through a quote: the cart has no **Checkout** and no classic quotation request, only
+Commerce's **Request a quote**, and a sales partner's employee gets **Add to a quote** in the configurator but
 no **Add to cart**. Once you have released the prices on a quote, the customer sees them there - in
 the quote, its PDF and the e-mail - and can accept it. A customer group that may not see prices
-(**Customer groups**, **Enable price display in configurator and cart**) keeps showing nothing, without the note.
+(**Customer groups**, **Enable price display in configurator and cart**) keeps showing nothing in the shop; only the cart has the note, as it offers the quote in place of the checkout.
 
 Whether a sales partner has to name the customer on a quote is a sales partner setting:
 **Settings**, section **Sales partners**, **Partners need to name their customers** - see
 [Work with sales partners](../commerce/work-with-sales-partners.md).
 
-**The list** shows **Quote no.**, **Raised by**, **Customer**, **Status**, **Pricing**, **Net
-total**, **Gross total** and **Created**. Click a quote number to open the quote.
+**The list** shows **Quote no.**, **Raised by**, **Customer**, **Status**, **Pricing**, **Prices**
+(when they were asked for, when and by whom they were released), **Net total**, **Gross total** and
+**Created**. In a narrow window **Pricing** and **Created** step back. Click a quote number to open the
+quote.
 
 **The quote** opens with a summary and, below it, the form:
 
@@ -93,23 +127,25 @@ total**, **Gross total** and **Created**. Click a quote number to open the quote
 - The summary names who it was **Raised by** - for a sales partner's employee, the partner
   company is named with them - and the **Customer**. Where a partner chose not to say, it reads
   **Not disclosed by the sales partner**. **Open PDF** shows the quote document.
-- Below the lines are **Net total**, **Tax total** and **Total**.
-- **Where a sales partner raised the quote**, one more line says **The sales partner earns**,
-  split into **Commission** and **Overage share**. If the partner entered its own price to its
+- Below the lines are **Net total**, the tax per rate and **Total**.
+- **Where a sales partner raised the quote**, its **Commission** and **Overage share** stand beside
+  them, with the sum, **The sales partner earns**. If the partner entered its own price to its
   customer, **Its customer pays, net** shows that price. The overage is what the partner sells
   for above your price.
 - A quote marked **Price requested** has one **Unit price, net** field per line, filled with
   what the product calculates. Change any of them, set **Valid until**, and press **Release
-  prices to the customer**. The customer sees no prices before that. You can also return or
+  prices to the customer**. The customer sees no prices before that. On any other open quote the button is
+  **Save prices**, and the customer sees the change at once. Either is separate from the form's
+  **Save**, which keeps the fields below. You can also return or
   decline it - see [Price quotes by hand](#price-quotes-by-hand-manual-pricing).
 - The form has three sections: **The quote** (number, who raised it, customer, status, validity,
   how it got its prices, the buyer's **Customer reference**, **Cost centre** and note),
   **Addresses** (billing and shipping address) and **Amounts** (currency, totals and discount).
 
 **An order** in **Commerce › Orders** is built the same way, with the sections **The order**,
-**Addresses** and **Amounts**. An order that came through a sales partner has a line above the
-form naming the **Sales partner**, what **The sales partner earns**, its **Commission** and
-**Overage share**, and - if the partner set one - what **Its customer pays, net**.
+**Addresses** and **Amounts**. Above the form are its totals with the tax per rate; an order that came
+through a sales partner also names the **Sales partner** there, with its **Commission**, its **Overage
+share**, what **The sales partner earns** and - if the partner set one - what **Its customer pays, net**.
 
 What a partner earns is worked out from the percentages you set - see
 [Work with sales partners](../commerce/work-with-sales-partners.md).
@@ -192,10 +228,11 @@ webhook - and it is not copied to the order.
 
 ### Filter the Quotes list
 
-**Commerce › Quotes** has a panel **Filter quotes** with the same filters as the website's list
+**Commerce › Quotes** has one panel for all its filters, **Filter quotes**: those of the website's list
 (pricing, from, status, customer, partner, manager, released by, partner country, dates, amount,
-quote number or partner code, waiting only, past validity only). The filters stay while you page
-and sort, until you press **Reset**. A quote shows a badge **Sales partner quote** or **Direct
+quote number or partner code, waiting only, past validity only) and the buyer's **Customer
+reference** and **Cost centre**. Click its head to open it, press **Show quotes** to apply. The head says
+how many filters are active. They stay while you page and sort, until you press **Reset**. A quote shows a badge **Sales partner quote** or **Direct
 customer quote**.
 
 ## Good to know

@@ -43,22 +43,27 @@ class ConfigboxViewCart extends KenedoView {
 	public $cart;
 
 	/**
-	 * @var boolean $displayPricing Indicates if pricing shall be shown: the customer group may see prices and they are
-	 *      not given in a quote (ConfigboxConfiguratorApiHelper::canSeePricing()).
+	 * @var boolean $displayPricing Whether the cart shows its totals: the customer may see prices and no line hides its
+	 *      price (ConfigboxConfiguratorApiHelper::mayShowCartTotal()). What a line shows is in $shownPrices.
 	 */
 	public $displayPricing;
+
+	/**
+	 * @var boolean $displayRecurringPricing The same for the recurring totals
+	 */
+	public $displayRecurringPricing = false;
+
+	/**
+	 * @var array[] $shownPrices Which prices each line shows, by position id: regular, recurring, questions,
+	 *      questionsRecurring (ConfigboxConfiguratorApiHelper::getShownPrices())
+	 */
+	public $shownPrices = array();
 
 	/**
 	 * @var boolean $showPricesOnRequest Whether the cart says that prices come with a quote, and leads to the quote
 	 *      instead of the checkout (ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote()).
 	 */
 	public $showPricesOnRequest = false;
-
-	/**
-	 * @var object $position Helper object to make life easier in template 'positioncontrols'. Is set during looping
-	 * through the cart's positions
-	 */
-	public $position;
 
 	/**
 	 * @var array[] $positionUrls Array holding URLs for various actions like removing/copying/editing a position.
@@ -103,14 +108,26 @@ class ConfigboxViewCart extends KenedoView {
 	public $urlPrintCart;
 
 	/**
-	 * @var bool $showPageHeading If the page heading should be shown (In Joomla that is controlled by the menu item parameters)
-	 */
-	public $showPageHeading;
-
-	/**
-	 * @var string $pageHeading The page heading
+	 * @var string $pageHeading The page's H1: the host's page title (in Joomla the menu item's), else "Cart"
 	 */
 	public $pageHeading;
+
+	/**
+	 * @var int[] Per position id: the largest quantity the line may carry (ConfigboxCartQuantity::getMaximum())
+	 */
+	public $quantityMaximums = array();
+
+	/**
+	 * @var array|null The summary card's first exit, repeated in the phone's bottom bar: label, href, and hook (the
+	 *                 card button's class - the bar's button presses that one, cart.js). Null where the cart has
+	 *                 no exit to offer (PunchOut, or none permitted).
+	 */
+	public $primaryExit = null;
+
+	/**
+	 * @var bool Whether the cart page has the product advisor (ConfigboxControllerCart::display() renders it)
+	 */
+	public $showAdvisor = false;
 
 	/**
 	 * @var boolean $canSaveOrder Indicates if the cart can be saved
@@ -123,9 +140,21 @@ class ConfigboxViewCart extends KenedoView {
 	public $canCheckout;
 
 	/**
+	 * @var bool Whether Save cart, Request quote and Checkout are offered (no in Commerce 2 live, the store's
+	 * choice in eval) - ConfigboxCommerce2Settings::showsClassicCartButtons()
+	 */
+	public $showClassicCartButtons = true;
+
+	/**
 	 * @var boolean $canRequestQuote Indicates if the cart be used for a quote request
 	 */
 	public $canRequestQuote;
+
+	/**
+	 * @var string The note above a cart made from a quote (Commerce2QuoteService::copyToCart()): it amends the
+	 *             quote while the store has it returned for changes, otherwise it becomes a new quote. '' for none.
+	 */
+	public $quoteNote = '';
 
 	/**
 	 * @var string $urlSaveOrder URL to save an order
@@ -149,9 +178,64 @@ class ConfigboxViewCart extends KenedoView {
 	public $showCommerce2Exit = false;
 
 	/**
+	 * @var object What this customer may do with the cart (ConfigboxBuyingOptions::forCart()): known, mayOrder,
+	 *             mayQuote, blockedMessage
+	 */
+	public $buyingOptions = null;
+
+	/**
+	 * @var string Where the cart has no way out for this customer: the sentence in place of the buttons, else ''
+	 */
+	public $blockedMessage = '';
+
+	/**
+	 * @var string The sign-in, back to the cart, for a visitor without any way out: their own account may have
+	 *             one. '' for anybody else
+	 */
+	public $urlSignIn = '';
+
+	/**
+	 * @var string Why the cart has no total, where a product hides its price (ConfigboxBuyingOptions::getNoTotalSentence()),
+	 *             else ''
+	 */
+	public $noTotalSentence = '';
+
+	/**
+	 * @var bool Whether the summary card has the heading "Summary": not where the customer group sees no prices, as
+	 *           nothing is summed up there - the card then only holds the cart's actions
+	 */
+	public $showSummaryHeading = true;
+
+	/**
 	 * @var string URL to the Commerce 2 cart-exit-choice screen (set only when $showCommerce2Exit is true).
 	 */
 	public $urlCommerce2Exit = '';
+
+	/**
+	 * @var string The Commerce 2 exit's label: "New checkout (preview)" in eval beside the classic exits, else
+	 *             what the customer may do there: "Checkout", "Request a quote" or both
+	 *             (ConfigboxBuyingOptions::getCartExitLabel())
+	 */
+	public $commerce2ExitLabel = '';
+
+	/**
+	 * @var bool Whether the cart leads straight on instead of to the exit screen: a signed-in buyer with nothing to
+	 *           choose there (no sales partner or agent, so no "Who is this for?"), and no classic buttons beside it.
+	 *           Then the cart has "Checkout" ($urlCommerce2Checkout) and "Request a quote" ($urlCommerce2Quote), each
+	 *           only where this buyer may do it.
+	 */
+	public $commerce2Direct = false;
+
+	/**
+	 * @var string The Commerce checkout, where $commerce2Direct and the buyer may order (not with prices on request)
+	 */
+	public $urlCommerce2Checkout = '';
+
+	/**
+	 * @var string The exit screen with the quote request only (for=quote), where $commerce2Direct and the buyer may
+	 *             ask for a quote
+	 */
+	public $urlCommerce2Quote = '';
 
 	/**
 	 * @var object|null With Commerce on: the figures the quote or order made from this cart would get, for
@@ -162,6 +246,9 @@ class ConfigboxViewCart extends KenedoView {
 
 	/** @var object|null $commercePreview's figures in the currency shown */
 	public $commerceFigures = null;
+
+	/** @var array[] The tax rows beside $commerceFigures: {rate, amount} per rate, delivery's and payment's included */
+	public $commerceTaxRows = array();
 
 	/** @var array|null Which address the tax is for (Commerce2FreezeService::previewBasis()) */
 	public $commerceTaxBasis = null;
@@ -219,12 +306,9 @@ class ConfigboxViewCart extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/cart.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/checkout.css';
-
-		if (ConfigboxChatAdvisorHelper::isConfigured()) {
-			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/chatadvisor.css';
-		}
 
 		return $urls;
 	}
@@ -232,9 +316,11 @@ class ConfigboxViewCart extends KenedoView {
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/cart::initCartPage';
+		$calls[] = 'configbox/disclosure::initOnce';
 
-		if (ConfigboxChatAdvisorHelper::isConfigured()) {
-			$calls[] = 'configbox/chatadvisor::initPanel';
+		// "Save cart for later" opens its dialog over the cart
+		if (ConfigboxPermissionHelper::canSaveOrder()) {
+			$calls[] = 'configbox/saveorder::initSaveCartDialog';
 		}
 
 		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
@@ -348,17 +434,17 @@ class ConfigboxViewCart extends KenedoView {
 
 		// Get page heading stuff
 		$params = KenedoPlatform::p()->getAppParameters();
-		$this->showPageHeading = ($params->get('show_page_heading', 1) && $params->get('page_title','') != '');
-		$this->pageHeading = $params->get('page_title','');
+		$this->pageHeading = ($params->get('page_title', '') != '') ? (string) $params->get('page_title', '') : KText::_('CART_PAGE_TITLE', 'Cart');
 
 		// Prepare urls
 		$this->urlPrintCart = KLink::getRoute('index.php?option=com_configbox&view=cart&tmpl=component&print=1');
 		$this->urlPositionFormAction = KLink::getRoute('index.php?option=com_configbox&view=cart');
 
 		$listId = CbSettings::getInstance()->get('continue_list_id');
-		if ($listId) {
+		// Where the host has the product pages (Magento) no list is chosen: the link goes to the shop's start page.
+		if ($listId || KenedoPlatform::p()->hostOwnsProductPages()) {
 			$this->showContinueButton = true;
-			$this->urlContinueShopping = KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.intval($listId));
+			$this->urlContinueShopping = ConfigboxStorefrontCatalogHelper::getProductListUrl($listId);
 		}
 		else {
 			$this->showContinueButton = false;
@@ -467,14 +553,24 @@ class ConfigboxViewCart extends KenedoView {
 		$this->canEditOrder = ConfigboxPermissionHelper::isPermittedAction('editOrder', $this->cart);
 		$this->canSaveOrder	= ConfigboxPermissionHelper::isPermittedAction('saveOrder', $this->cart);
 		$this->canRequestQuote = ConfigboxPermissionHelper::isPermittedAction('requestQuote', $this->cart);
+		$this->showClassicCartButtons = ConfigboxCommerce2Settings::showsClassicCartButtons();
 
 		$this->deliveryIsDisabled = CbSettings::getInstance()->get('disable_delivery');
-		$this->displayPricing = ConfigboxConfiguratorApiHelper::canSeePricing();
+		$this->displayPricing = ConfigboxConfiguratorApiHelper::mayShowCartTotal($this->cart);
+		$this->displayRecurringPricing = ConfigboxConfiguratorApiHelper::mayShowCartTotal($this->cart, 'recurring');
+		$this->shownPrices = array();
+		foreach ($this->cart->positions as $positionId => $position) {
+			$this->shownPrices[$positionId] = ConfigboxConfiguratorApiHelper::getShownPrices($position->prod_id);
+		}
+		unset($position);
 		$this->showPricesOnRequest = ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote();
+		$this->noTotalSentence = ConfigboxBuyingOptions::getNoTotalSentence($this->cart);
+		$this->showSummaryHeading = ($this->displayPricing || $this->showPricesOnRequest || $this->noTotalSentence !== '');
+		$this->buyingOptions = ConfigboxBuyingOptions::forCart($this->cart);
 
 		// Prepare cart button URLs
-		$this->urlGetQuotation = KLink::getRoute('index.php?option=com_configbox&view=rfq&cart_id='.$this->cart->id, false);
-		$this->urlSaveOrder = KLink::getRoute('index.php?option=com_configbox&view=saveorder&cart_id='.$this->cart->id, false);
+		$this->urlGetQuotation = KLink::getRoute(ConfigboxStepAddresses::getQuoteRequestLink($this->cart->id), false);
+		$this->urlSaveOrder = KLink::getRoute(ConfigboxStepAddresses::getSaveCartLink($this->cart->id), false);
 		$this->urlCheckout = KLink::getRoute('index.php?option=com_configbox&controller=cart&task=checkoutCart&cart_id='.$this->cart->id, false);
 
 		$this->urlCheckoutView = KLink::getRoute('index.php?option=com_configbox&view=checkout&output_mode=view_only', false);
@@ -493,6 +589,13 @@ class ConfigboxViewCart extends KenedoView {
 			'data-cart-id' => intval($this->cartId),
 			'data-url-checkout-view' => KLink::getRoute('index.php?option=com_configbox&view=checkout&output_mode=view_only'),
 			'data-url-cart-summary' => $this->urlCartSummary,
+			// A cart change that never reached the server (no connection)
+			'data-text-failed' => KText::_('A system error occurred. Please try again later.'),
+			'data-text-checkout-failed' => KText::_('CART_CHECKOUT_FAILED', 'The checkout could not be opened. Please try again.'),
+			// The tab's title while the classic checkout is open (cart.js puts it in place of the page heading)
+			'data-title-checkout' => KText::_('Checkout'),
+			'data-text-line-removed' => KText::_('CART_LINE_REMOVED', '%s removed.'),
+			'data-text-undo' => KText::_('CART_LINE_UNDO', 'Undo'),
 		);
 
 		$viewAttributes = array();
@@ -505,10 +608,14 @@ class ConfigboxViewCart extends KenedoView {
 		$this->quantityFieldCssClass = 'quantity-textfield';
 
 		$this->positionImages = array();
+		$this->quantityMaximums = array();
 		foreach($this->cart->positions as $position) {
 			$this->positionImages[$position->id] = ConfigboxProductImageHelper::getProductImageHtml($position);
+			$this->quantityMaximums[$position->id] = ConfigboxCartQuantity::getMaximum($position);
 		}
 		unset($position);
+
+		$this->quoteNote = $this->getQuoteNote((int) $this->cartId);
 
 		// A visitor who came from a purchasing system does not check out here: the cart goes back there.
 		if (ConfigboxPunchoutHelper::getActiveSession() !== null) {
@@ -516,12 +623,27 @@ class ConfigboxViewCart extends KenedoView {
 			$this->urlPunchoutReturn = KLink::getRoute('index.php?option=com_configbox&controller=punchout&task=returnCart', false);
 		}
 
+		$hasClassicExit = ($this->showClassicCartButtons && ($this->canCheckout || $this->canRequestQuote));
+
 		// Commerce 2 (parallel, switchable subsystem). Purely additive: when the mode is off — the default —
 		// $showCommerce2Exit stays false and the classic cart renders byte-identically. When on, the cart
 		// template additively renders a link into the new cart-exit-choice screen. See [[configbox-commerce2-mode-gate]].
 		if (ConfigboxCommerce2Settings::isEnabled()) {
-			$this->showCommerce2Exit = true;
-			$this->urlCommerce2Exit = KLink::getRoute('index.php?option=com_configbox&controller=commerce2exit&cart_id='.$this->cart->id, false);
+			// Only for what this customer may do there - an order, a quote or both, and the button says which
+			$this->showCommerce2Exit = ($this->buyingOptions->mayOrder || $this->buyingOptions->mayQuote);
+			$this->urlCommerce2Exit = KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cart->id), false);
+
+			// The Commerce checkout asks for the payment itself, from its own providers: the cart names no
+			// classic delivery or payment method (and does not say one was preselected). Not in the summary the
+			// classic checkout reloads (eval with the classic buttons) - there the methods are the classic ones.
+			if ($this->mayReleaseAbandonedCheckout || KRequest::getInt('commerce_figures', 0) === 1) {
+				foreach (array('delivery', 'payment') as $method) {
+					if ($this->cart->$method) {
+						$this->totalPayable -= $this->cart->$method->priceGross;
+						$this->cart->$method = null;
+					}
+				}
+			}
 
 			// The cart becomes a Commerce quote or order, taxed by that document's address - not by the
 			// session that priced the cart. Until an address is chosen, the figures are for the customer's
@@ -534,13 +656,144 @@ class ConfigboxViewCart extends KenedoView {
 					$this->commercePreview = $preview;
 					$this->commerceFigures = Commerce2FreezeService::figuresIn($preview->figures, (float) ConfigboxCurrencyHelper::getCurrency()->multiplicator);
 					$this->commerceTaxBasis = Commerce2FreezeService::previewBasis($preview);
+					$this->cart->delivery = Commerce2FreezeService::feeFor($this->cart->delivery, $preview->treatment);
+					$this->cart->payment = Commerce2FreezeService::feeFor($this->cart->payment, $preview->treatment);
+					$this->commerceTaxRows = $this->getCommerceTaxRows();
 					$this->totalPayable = $this->commerceFigures->gross
 						+ ($this->cart->delivery ? $this->cart->delivery->priceGross : 0)
 						+ ($this->cart->payment ? $this->cart->payment->priceGross : 0);
 				}
 			}
+
+			// In eval the store tries the new checkout beside the classic exits: there it says it is a preview
+			$this->commerce2ExitLabel = ConfigboxBuyingOptions::getCartExitLabel($this->buyingOptions, $this->showPricesOnRequest, ConfigboxCommerce2Settings::isLive() == false && $hasClassicExit);
+
+			// Nothing to choose on the exit screen (only a sales partner's or an agent's person is asked "Who is this
+			// for?"): the cart leads to the checkout and to the quote request itself. A signed-out visitor still goes
+			// through the exit, which signs them in and then knows who they are.
+			if ($this->showCommerce2Exit && $hasClassicExit == false && KenedoPlatform::p()->isLoggedIn()
+				&& ConfigboxCommerce2Party::isAgent((int) ConfigboxCommerce2Party::getCurrentPartyId()) == false) {
+				$this->commerce2Direct = true;
+				if ($this->buyingOptions->mayOrder && $this->showPricesOnRequest == false) {
+					$this->urlCommerce2Checkout = KLink::getRoute(ConfigboxStepAddresses::getCheckoutLink($this->cart->id), false);
+				}
+				if ($this->buyingOptions->mayQuote) {
+					$this->urlCommerce2Quote = KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cart->id).'&for=quote', false);
+				}
+			}
+
 		}
 
+		// Nothing left to do with the cart: the sentence in place of the buttons, also with Commerce off
+		if ($this->showCommerce2Exit == false && $hasClassicExit == false && $this->inPunchout == false) {
+			$this->blockedMessage = $this->buyingOptions->blockedMessage;
+			if ($this->blockedMessage !== '' && $this->buyingOptions->known == false) {
+				$this->urlSignIn = ConfigboxCommerce2Partner::getLoginUrl('index.php?option=com_configbox&view=cart');
+			}
+		}
+
+		$this->primaryExit = $this->getPrimaryExit();
+
+		// The product advisor follows the visitor here (ConfigboxControllerCart::display()). Its button goes
+		// while the checkout is open: on a phone it would stand on the last payment option (chatadvisor.css).
+		$binding = ConfigboxChatAdvisorHelper::isConfigured() ? ConfigboxChatAdvisorHelper::getPanelBinding() : null;
+		$this->showAdvisor = ($binding && $binding['cartPositionId']);
+
+	}
+
+	/**
+	 * The tax rows of the summary with Commerce on: the lines' tax and, at the rate of each, the tax on
+	 * delivery and payment - so the rows add up to the payable amount.
+	 *
+	 * @return array[] {rate, amount}, lowest rate first
+	 */
+	protected function getCommerceTaxRows() {
+
+		$amounts = array();
+
+		foreach ($this->commerceFigures->taxesByRate as $tax) {
+			$amounts[ConfigboxDiscountSplit::rateKey($tax['rate'])] = (float) $tax['amount'];
+		}
+
+		foreach (array_filter(array($this->cart->delivery, $this->cart->payment)) as $fee) {
+			if ((float) $fee->priceTax == 0.0) {
+				continue;
+			}
+			$key = ConfigboxDiscountSplit::rateKey($fee->taxRate);
+			$amounts[$key] = (isset($amounts[$key]) ? $amounts[$key] : 0.0) + (float) $fee->priceTax;
+		}
+
+		ksort($amounts, SORT_NUMERIC);
+
+		$rows = array();
+		foreach ($amounts as $rate => $amount) {
+			$rows[] = array('rate' => (float) $rate, 'amount' => $amount);
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * The summary card's first exit (views/cart/tmpl/cartbuttons.php decides the same way): the classic
+	 * Checkout, else Request a quote, else the Commerce exit.
+	 *
+	 * @return array|null label, barLabel (what the phone's bottom bar has room for), href, hook; null in PunchOut or
+	 *                    when no exit is offered
+	 */
+	protected function getPrimaryExit() {
+
+		if ($this->inPunchout) {
+			return null;
+		}
+
+		if ($this->showClassicCartButtons && $this->canCheckout) {
+			return array('label' => KText::_('Checkout'), 'barLabel' => KText::_('Checkout'), 'href' => $this->urlCheckout, 'hook' => 'button-checkout');
+		}
+
+		if ($this->showClassicCartButtons && $this->canRequestQuote) {
+			return array('label' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'), 'barLabel' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'), 'href' => $this->urlGetQuotation, 'hook' => 'button-get-quotation');
+		}
+
+		if ($this->commerce2Direct && $this->urlCommerce2Checkout !== '') {
+			return array('label' => KText::_('Checkout'), 'barLabel' => KText::_('CART_PHONEBAR_CHECKOUT', 'Checkout'), 'href' => $this->urlCommerce2Checkout, 'hook' => 'button-commerce2-checkout-direct');
+		}
+
+		if ($this->commerce2Direct && $this->urlCommerce2Quote !== '') {
+			return array('label' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'), 'barLabel' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'), 'href' => $this->urlCommerce2Quote, 'hook' => 'button-commerce2-quote-direct');
+		}
+
+		if ($this->showCommerce2Exit) {
+			// "Checkout / request a quote" is too long to stand beside the total
+			$barLabel = ($this->commerce2ExitLabel === KText::_('COMMERCE2_STORE_EXIT_CTA')) ? KText::_('CART_PHONEBAR_CHECKOUT', 'Checkout') : $this->commerce2ExitLabel;
+			return array('label' => $this->commerce2ExitLabel, 'barLabel' => $barLabel, 'href' => $this->urlCommerce2Exit, 'hook' => 'button-commerce2-exit');
+		}
+
+		return null;
+	}
+
+	/**
+	 * What the cart says about the quote it was made from. Only a cart made to amend a quote carries one
+	 * (copyToCart() with $amend). While the store has that quote returned for changes, asking for a quote
+	 * gives it the cart's lines - same number, next revision; once the quote has moved on, the request raises
+	 * a new quote (Commerce2QuoteService::amendFromCart()). The note says which of the two will happen.
+	 *
+	 * @param int $cartId
+	 * @return string '' when the cart amends no quote
+	 */
+	protected function getQuoteNote($cartId) {
+
+		$quoteId = $cartId ? Commerce2QuoteService::getQuoteAmendedByCart($cartId) : 0;
+		$quote = $quoteId ? ConfigboxQuotePricing::getQuoteRow($quoteId) : null;
+
+		if (!$quote) {
+			return '';
+		}
+
+		if ($quote->status === Commerce2QuoteService::DECLINE_RETURN) {
+			return sprintf(KText::_('CART_AMENDS_QUOTE', 'This cart amends quote %s. Asking for a quote sends it to the store again as revision %s.'), $quote->quote_number, max(1, (int) $quote->revision) + 1);
+		}
+
+		return sprintf(KText::_('CART_BASED_ON_QUOTE', 'This cart is based on quote %s. Requesting a quote creates a new one.'), $quote->quote_number);
 	}
 
 	/**

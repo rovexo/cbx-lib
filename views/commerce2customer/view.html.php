@@ -22,11 +22,25 @@ defined('CB_VALID_ENTRY') or die();
  * (ConfigboxCommerce2CustomerArea::getStateForParty()): none | pending | rejected | member.
  *
  * The tabs are a list (ConfigboxCommerce2CustomerArea::getTabs()) the template walks: a tab added
- * there shows in the navigation, and renders the template `tab_<name>.php` next to this view's.
+ * there shows in the navigation, and renders the part `tab_<name>.php` (renderView(), so a store's own one in
+ * data/customization/templates/commerce2customer/ is found too).
+ *
+ * The parts of the area, each overridable alone (docs/customization/storefront/customer-area.md):
+ *   default.php         head, tab row, the open tab; the request page
+ *   tab_<tab>.php       one per tab
+ *   list_quotes.php, list_orders.php, list_filters.php, list_paging.php, list_empty.php
+ *                       the lists of the overview, the quotes and the orders tab
+ *   companyaccount.php  setting up or asking for a company account
+ *   company_change.php, currency_card.php, currency_tile.php, timezone_card.php
+ *                       shared with the partner area (ConfigboxViewCommerce2Partner renders them with renderPartOf())
  */
 class ConfigboxViewCommerce2customer extends KenedoView {
 
-	const PAGE_SIZE = 20;
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
+	/** @var int The quotes and orders tabs show so many, and "Show more" so many more */
+	const PAGE_SIZE = 25;
 
 	public $component = 'com_configbox';
 	public $controllerName = 'commerce2customer';
@@ -115,10 +129,33 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	public $filters = array('status' => '', 'q' => '');
 
 	/** @var array Paging of the list shown: page, pages, total, from, to, urlPrevious, urlNext */
-	public $paging = array('page' => 1, 'pages' => 1, 'total' => 0, 'from' => 0, 'to' => 0, 'urlPrevious' => '', 'urlNext' => '');
+	public $paging = array('total' => 0, 'shown' => 0, 'urlMore' => '', 'page' => 1, 'pages' => 1, 'from' => 0, 'to' => 0, 'urlPrevious' => '', 'urlNext' => '');
 
 	/** @var string[] */
 	public $quoteStatusLabels = array();
+
+	// --- What the list parts read (tmpl/list_*.php) ---------------------------------------------------
+
+	/** @var string The heading of the total column: net for a company account, with tax otherwise */
+	public $listTotalLabel = '';
+
+	/** @var bool Whether the lists show who made a document: a company account, or where an AI agent made one */
+	public $listShowAuthor = false;
+
+	/** @var string The tab list_filters.php is for: quotes | orders (set by the tab before rendering it) */
+	public $listTab = '';
+
+	/** @var string[] The statuses list_filters.php offers, status => label (set by the tab before rendering it) */
+	public $listStatuses = array();
+
+	/** @var string The hook class of the empty list list_empty.php shows (set before rendering it) */
+	public $emptyClass = '';
+
+	/** @var string What list_empty.php says (set before rendering it) */
+	public $emptyText = '';
+
+	/** @var string What company_change.php prints: button | status | dialog (set before rendering it) */
+	public $changePart = '';
 
 	/** @var string[] */
 	public $orderStatusLabels = array();
@@ -156,6 +193,18 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	/** @var bool The address form is what the visitor asked for, so the page opens at it */
 	public $showAddressForm = false;
 
+	/**
+	 * @var int The address just saved (request address_saved): its row is marked (.is-added or .is-saved) and
+	 *          carries data-xhr-focus, so configbox/xhrforms brings it into view and focuses it. 0 for none.
+	 */
+	public $savedAddressId = 0;
+
+	/** @var bool The address just saved is a new one (request address_added) */
+	public $savedAddressIsNew = false;
+
+	/** @var bool An address was just removed (request address_removed): the list gets the focus */
+	public $addressRemoved = false;
+
 	/** @var object[] The company's people */
 	public $members = array();
 
@@ -165,7 +214,7 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	/** @var object|null The member whose Edit was chosen (the administrator's form opens with them) */
 	public $editMember;
 
-	/** @var int[] member party id => how many AI agent connections they have */
+	/** @var int[] member party id => how many AI agent connections they have that are not turned off */
 	public $memberAgentCounts = array();
 
 	/** @var string[] member party id => what applies about AI agents for them, in a sentence */
@@ -210,6 +259,13 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	/** @var string The product list "Configure a product" leads to; '' when the store chose none */
 	public $urlProducts = '';
 	public $urlSaveAddress = '';
+	/**
+	 * @var string Where the address form leads back to after saving a new address, a link before routing: the
+	 *             cart exit's "Add an address" sends its own (the request's return_to). '' for none.
+	 */
+	public $addressReturnLink = '';
+	/** @var string The same, routed: the address form's "Back to the checkout" link. '' for none. */
+	public $urlAddressReturn = '';
 
 	/** @var string Target of the "Your time zone" form (tmpl/timezone_card.php) */
 	public $urlSaveTimeZone = '';
@@ -281,6 +337,7 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 		$urls = parent::getStyleSheetUrls();
 		// The address selects are searchable Tom Selects, like the shop's customer form's.
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/accountsecurity.css';
 		return $urls;
@@ -311,9 +368,13 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 		$calls[] = 'configbox/customerform::initAddressSelectsEach';
 		// The list filters are searchable Tom Selects; "Add an address" and "Change" bring the form into view.
 		$calls[] = 'configbox/storefrontarea::initFilterSelectsEach';
+		$calls[] = 'configbox/storefrontarea::initFilterFoldEach';
+		$calls[] = 'configbox/storefrontarea::initListMoreEach';
 		$calls[] = 'configbox/storefrontarea::initFormJumpEach';
 		// The tab row fits the width: tabs that do not fit go into "More", a phone gets one button.
 		$calls[] = 'configbox/storefrontarea::initTabsEach';
+		// The AI agents tab: links to its sections
+		$calls[] = 'configbox/storefrontarea::initSectionLinksEach';
 		$calls[] = 'configbox/formissues::initEach';
 		return $calls;
 	}
@@ -380,7 +441,7 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 			return;
 		}
 
-		$this->partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$this->partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 		$this->membership = ConfigboxCommerce2Mandate::getMembership($this->partyId);
 		$this->companyState = ConfigboxCommerce2CustomerArea::getStateForParty($this->partyId);
 		$this->request = ConfigboxCommerce2CustomerArea::getRequest($this->partyId);
@@ -389,6 +450,11 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("SELECT `display_name` FROM `#__cbx_party` WHERE `id` = ".$this->partyId);
 		$this->personName = (string) $db->loadResult();
+
+		// Somebody who has not done anything here yet has no party: their account has the name.
+		if ($this->partyId === 0) {
+			$this->personName = trim((string) KenedoPlatform::p()->getUserFullName());
+		}
 
 		if ($this->isRequestPage) {
 			$this->state = 'request';
@@ -485,7 +551,7 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 			$this->tabUrls[$key] = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink($key), false);
 		}
 
-		$this->quoteStatusLabels = ConfigboxCommerceEnums::quoteStatus();
+		$this->quoteStatusLabels = ConfigboxStorefrontCommerceHelper::getQuoteStatusFilter();
 		$this->orderStatusLabels = ConfigboxCommerceEnums::orderStatus();
 
 		$this->filters = array(
@@ -534,8 +600,8 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 			// The addresses offered when this person orders: their own and their company's - the set the
 			// Addresses tab lists and the checkout offers (cbx_shop_list_addresses). Counting the person's
 			// own only showed 0 for a member of a company account whose address is the company's.
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_address` WHERE `party_id` IN (?)", array(ConfigboxCommerce2Party::getActingPartyIds($this->partyId)));
-			$addressCount = (int) $db->loadResult();
+			// Nobody yet (opening a page makes no party): none
+			$addressCount = $this->partyId ? count(KenedoModel::getModel('ConfigboxModelAddress')->getUsableAddresses($this->partyId)) : 0;
 
 			$open = 0;
 			foreach (array('requested', 'draft', 'sent') as $status) {
@@ -563,11 +629,11 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_".$type."` AS d LEFT JOIN `#__cbx_party` AS a ON a.`id` = d.`author_party_id` WHERE ".$visible.$filter);
 			$total = (int) $db->loadResult();
 
-			$pages = max(1, (int) ceil($total / self::PAGE_SIZE));
-			$page = min($pages, max(1, KRequest::getInt('page', 1)));
-			$offset = ($page - 1) * self::PAGE_SIZE;
-
-			$rows = $this->loadDocuments($type, $visible, $filter, self::PAGE_SIZE, $offset);
+			// The newest PAGE_SIZE, and with "Show more" (show=50, 75 ...) as many more each time - over all of them,
+			// filters included. One more is read to know where "Show more" leads to (the first row it adds).
+			$show = ConfigboxStorefrontCommerceHelper::getShowCount(self::PAGE_SIZE);
+			$rows = $this->loadDocuments($type, $visible, $filter, $show + 1, 0);
+			$firstMore = (count($rows) > $show) ? array_pop($rows) : null;
 
 			if ($type === 'quote') {
 				$this->quotes = $rows;
@@ -576,29 +642,17 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 				$this->orders = $rows;
 			}
 
-			$pageUrl = function($number) {
-				$params = array();
-				if ($this->filters['q'] !== '') {
-					$params['filter_q'] = $this->filters['q'];
-				}
-				if ($this->filters['status'] !== '') {
-					$params['filter_status'] = $this->filters['status'];
-				}
-				if ($number > 1) {
-					$params['page'] = $number;
-				}
-				return KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink($this->tab, $params), false);
-			};
+			$params = array();
+			if ($this->filters['q'] !== '') {
+				$params['filter_q'] = $this->filters['q'];
+			}
+			if ($this->filters['status'] !== '') {
+				$params['filter_status'] = $this->filters['status'];
+			}
+			$params['show'] = $show + self::PAGE_SIZE;
+			$urlMore = $firstMore ? KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink($this->tab, $params), false).'#commerce2-'.$type.'-row-'.(int) $firstMore->id : '';
 
-			$this->paging = array(
-				'page'        => $page,
-				'pages'       => $pages,
-				'total'       => $total,
-				'from'        => $total ? $offset + 1 : 0,
-				'to'          => $offset + count($rows),
-				'urlPrevious' => ($page > 1) ? $pageUrl($page - 1) : '',
-				'urlNext'     => ($page < $pages) ? $pageUrl($page + 1) : '',
-			);
+			$this->paging = ConfigboxStorefrontCommerceHelper::makePaging($total, count($rows), $urlMore);
 		}
 
 		if ($this->tab === 'addresses') {
@@ -607,6 +661,25 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 
 		if ($this->tab === 'company') {
 			$this->prepareCompany();
+		}
+
+		$this->prepareListParts();
+	}
+
+	/** What the list parts read besides the rows (tmpl/list_quotes.php, list_orders.php). */
+	protected function prepareListParts() {
+
+		$this->listTotalLabel = $this->showsNet ? KText::_('COMMERCE2_STORE_TOTAL_NET') : KText::_('COMMERCE2_STORE_TOTAL_GROSS');
+
+		// Who made a document matters where colleagues see each other's - and where an AI assistant made
+		// one for the person: that is said, also to somebody who buys alone.
+		$this->listShowAuthor = $this->membership ? true : false;
+
+		foreach (array_merge((array) $this->quotes, (array) $this->orders) as $document) {
+			if (ConfigboxAgentAccess::getAgentLabel($document) !== '') {
+				$this->listShowAuthor = true;
+				break;
+			}
 		}
 	}
 
@@ -665,7 +738,10 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 		$db = KenedoPlatform::getDb();
 		$sql = '';
 
-		if ($this->filters['status'] !== '' && isset($statuses[$this->filters['status']])) {
+		if ($numberColumn === 'quote_number') {
+			$sql .= ConfigboxStorefrontCommerceHelper::getQuoteStatusSql($this->filters['status'], 'd.');
+		}
+		elseif (isset($statuses[$this->filters['status']])) {
 			$sql .= " AND d.`status` = '".$db->getEscaped($this->filters['status'])."'";
 		}
 
@@ -688,7 +764,11 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	/** The address book and its form. */
 	protected function prepareAddresses() {
 
-		$this->urlSaveAddress = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('addresses', array('act' => 'save')), false);
+		// From the cart exit's "Add an address": the form leads back there (ConfigboxCommerce2CustomerArea::getReturnLink())
+		$this->addressReturnLink = ConfigboxCommerce2CustomerArea::getReturnLink();
+		$back = ($this->addressReturnLink !== '') ? array('return_to' => $this->addressReturnLink) : array();
+		$this->urlSaveAddress = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('addresses', array('act' => 'save') + $back), false);
+		$this->urlAddressReturn = ($this->addressReturnLink !== '') ? KLink::getRoute($this->addressReturnLink, false) : '';
 		$this->urlSaveTimeZone = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('addresses', array('act' => 'timezone')), false);
 		$this->ownTimeZone = (string) ConfigboxUserHelper::getUser()->timezone;
 		if ($this->currencyTab === 'addresses') {
@@ -716,11 +796,15 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 			}
 		}
 
+		// Just saved or removed (controller commerce2customer, saveAddress/deleteAddress): the list says which
+		$this->savedAddressId = KRequest::getInt('address_saved', 0);
+		$this->savedAddressIsNew = (KRequest::getInt('address_added', 0) === 1);
+		$this->addressRemoved = (KRequest::getInt('address_removed', 0) === 1);
+
 		// The company's addresses: offered when the person orders, as their own are (the overview's
 		// tile counts both), but they belong to the company account and are not changed here.
-		$companyIds = array_values(array_diff(ConfigboxCommerce2Party::getActingPartyIds($this->partyId), array($this->partyId)));
-		if ($companyIds) {
-			foreach (ConfigboxStorefrontCommerceHelper::projectAddresses($companyIds) as $address) {
+		foreach (ConfigboxStorefrontCommerceHelper::projectUsableAddresses($this->partyId) as $address) {
+			if ($address['isCompanyAddress']) {
 				$db->setQuery("SELECT `subdivision_code` FROM `#__cbx_address` WHERE `id` = ".(int) $address['addressId']);
 				$address['regionLine'] = ConfigboxCountryHelper::getRegionLine($address['countryCode'], (string) $db->loadResult());
 				$this->companyAddresses[] = $address;
@@ -746,6 +830,8 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 			$fields['organization'] = $this->membership ? (string) $this->membership->company_name : '';
 		}
 
+		$fields['store_fields'] = $this->editAddress ? ConfigboxAddressStoreFields::getValues((int) $this->editAddress['addressId']) : array();
+
 		$place = ConfigboxStorefrontCommerceHelper::getAddressPlace($this->editAddress ? (int) $this->editAddress['addressId'] : 0);
 
 		// A form that was refused comes back as it was typed.
@@ -754,7 +840,7 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 		if (is_array($refused) && (int) $refused['address_id'] === ($this->editAddress ? (int) $this->editAddress['addressId'] : 0)) {
 			foreach ($fields as $name => $value) {
 				if (isset($refused['fields'][$name])) {
-					$fields[$name] = (string) $refused['fields'][$name];
+					$fields[$name] = is_array($refused['fields'][$name]) ? $refused['fields'][$name] : (string) $refused['fields'][$name];
 				}
 			}
 			$place['countryId'] = (int) $refused['country_id'];
@@ -811,7 +897,7 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 
 			$cbUserIds = ConfigboxCommerce2Party::getCbUserIdsForParty($memberId);
 			$cbUserId = $cbUserIds ? (int) reset($cbUserIds) : 0;
-			$this->memberAgentCounts[$memberId] = $cbUserId ? count((array) ConfigboxApiActivityHelper::getConnectionsForCustomer($cbUserId)) : 0;
+			$this->memberAgentCounts[$memberId] = $cbUserId ? ConfigboxApiActivityHelper::countActiveConnections($cbUserId) : 0;
 			$this->memberAgentHints[$memberId] = ConfigboxAgentAccess::getMemberSettingHint($cbUserId);
 			$this->memberEditUrls[$memberId] = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('company', array('member_party_id' => $memberId)), false).'#commerce2-company-member-form';
 

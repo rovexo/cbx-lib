@@ -9,7 +9,7 @@
  * and only then decide what to show. Every call goes through configbox/server, the one place that
  * knows what a ConfigBox endpoint can answer.
  */
-define(['cbj', 'configbox/server'], function(cbj, server) {
+define(['cbj', 'configbox/server', 'configbox/tomselect'], function(cbj, server, tomselect) {
 
 	"use strict";
 
@@ -18,10 +18,14 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 	 */
 	const module = {
 
-		initOrdersListOnce: function() {
-		},
-
+		/**
+		 * The list's status filter: up to fourteen statuses, so it can be searched.
+		 */
 		initOrdersListEach: function() {
+			document.querySelectorAll('.view-adminorders select[name="filter_status"]').forEach((select) => {
+				// In the order of the page: by itself the picker lists numeric values ascending, "All" last.
+				tomselect.enhance(select, { sortField: '$order' });
+			});
 		},
 
 		/**
@@ -39,9 +43,6 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 			// button says so and refuses a second click meanwhile.
 			cbj(document).on('submit', '.cb-bom-push-form, .cb-bom-inline-form, .cb-bom-add-line', module.onSubmitMaterialsForm);
 
-		},
-
-		initOrderEach: function() {
 		},
 
 		/**
@@ -83,7 +84,9 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 
 			const form = cbj(this);
 
+			module.setBusy(form, true);
 			module.report(form, await server.submitForm(form.get(0)));
+			module.setBusy(form, false);
 
 		},
 
@@ -96,6 +99,7 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 			event.preventDefault();
 
 			const form = cbj(this);
+			module.setBusy(form, true);
 			const response = await server.submitForm(form.get(0));
 
 			module.report(form, response);
@@ -104,7 +108,10 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 			// to be reloaded — but only after we know it worked.
 			if (response.ok) {
 				window.location.reload();
+				return;
 			}
+
+			module.setBusy(form, false);
 
 		},
 
@@ -118,7 +125,7 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 
 			const button = cbj(this);
 
-			button.prop('disabled', true);
+			module.setBusy(button.parent(), true);
 
 			const response = await server.requestUrl(button.data('url'));
 
@@ -129,8 +136,20 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 				return;
 			}
 
-			button.prop('disabled', false);
+			module.setBusy(button.parent(), false);
 
+		},
+
+		/**
+		 * Shows that a button's request is running, and keeps it from being pressed again meanwhile.
+		 *
+		 * @param {jQuery} context What holds the button: a form, or the line it stands in
+		 * @param {boolean} busy
+		 */
+		setBusy: function(context, busy) {
+			const button = context.find('button').first();
+			button.prop('disabled', busy);
+			button.find('.spinner-border').toggleClass('d-none', !busy);
 		},
 
 		/**

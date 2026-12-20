@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/address.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/address.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one address record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -85,7 +85,7 @@
             "x-configbox-references": {
                 "entity": "party",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
         "party_id_display_value": {
@@ -101,11 +101,11 @@
             "x-configbox-storage": "derived"
         },
         "phone": {
-            "description": "Phone — Contact number for this delivery.",
+            "description": "Phone — Contact number for this delivery. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": "string",
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "postal_code": {
             "description": "Postal code — Postal or ZIP code.",

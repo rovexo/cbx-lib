@@ -22,6 +22,12 @@ class ConfigboxViewCommerce2Unavailable extends KenedoView {
 
 	const REASON_COMMERCE_OFF = 'commerce_off';
 	const REASON_PARTNERS_OFF = 'partners_off';
+	/**
+	 * Sales partners are switched on, but the partner area cannot be offered right now (the store's
+	 * licence lacks it, or could not be read). Visitors get a neutral note - never "this store does
+	 * not work with sales partners", which a partner of the store reads as being dropped.
+	 */
+	const REASON_PARTNERS_UNAVAILABLE = 'partners_unavailable';
 	/** The store sells through sales partners only - no company accounts for direct customers. */
 	const REASON_CUSTOMERS_OFF = 'customers_off';
 
@@ -31,7 +37,7 @@ class ConfigboxViewCommerce2Unavailable extends KenedoView {
 	/** @var string customer | partner - which area was asked for */
 	public $area = self::AREA_CUSTOMER;
 
-	/** @var string commerce_off | partners_off - why it is not there */
+	/** @var string commerce_off | partners_off | partners_unavailable | customers_off - why it is not there */
 	public $reason = self::REASON_COMMERCE_OFF;
 
 	/** @var string What the page says */
@@ -77,6 +83,7 @@ class ConfigboxViewCommerce2Unavailable extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		return $urls;
 	}
@@ -93,10 +100,28 @@ class ConfigboxViewCommerce2Unavailable extends KenedoView {
 
 	function prepareTemplateVars() {
 
-		$this->reason = (ConfigboxCommerce2Settings::isEnabled() == false) ? self::REASON_COMMERCE_OFF : ($this->forcedReason ?: self::REASON_PARTNERS_OFF);
+		if (ConfigboxCommerce2Settings::isEnabled() == false) {
+			$this->reason = self::REASON_COMMERCE_OFF;
+		}
+		elseif ($this->forcedReason) {
+			$this->reason = $this->forcedReason;
+		}
+		elseif ($this->area === self::AREA_PARTNER && ConfigboxCommerce2Partner::isSwitchedOn() && ConfigboxLicense::hadAddon(ConfigboxLicense::ADDON_PORTAL)) {
+			// The store's own switch is on and it has worked with sales partners (the portal add-on was
+			// licensed and did not end): the area just cannot be offered right now - the licence could
+			// not be read. A store that never had the add-on (or let it end) does not work with sales
+			// partners, whatever its switch says.
+			$this->reason = self::REASON_PARTNERS_UNAVAILABLE;
+		}
+		else {
+			$this->reason = self::REASON_PARTNERS_OFF;
+		}
 
 		if ($this->reason === self::REASON_CUSTOMERS_OFF) {
 			$this->message = KText::_('COMMERCE2_UNAVAILABLE_NO_COMPANY_ACCOUNTS', 'This store does not set up company accounts. You can still configure our products and order them through the cart.');
+		}
+		elseif ($this->reason === self::REASON_PARTNERS_UNAVAILABLE) {
+			$this->message = KText::_('COMMERCE2_UNAVAILABLE_PARTNERS_TEMPORARILY', 'The partner area is not available right now. Please try again a little later. If it stays like this, please contact us.');
 		}
 		elseif ($this->reason === self::REASON_PARTNERS_OFF) {
 			$this->message = KText::_('COMMERCE2_UNAVAILABLE_NO_PARTNERS', 'This store does not work with sales partners, so there is no partner area. You can still configure our products and order them through the cart.');

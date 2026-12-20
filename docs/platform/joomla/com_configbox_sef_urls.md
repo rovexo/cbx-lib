@@ -136,7 +136,7 @@ the view from the number of segments.
 
 ## Joomla 4/5 component wrapper & router registration
 
-> **Status:** CBX targets Joomla **4 and later** only. This section records how the component and
+> **Status:** This section is about Joomla **4 and later**; it records how the component and
 > its router are registered on J4/J5, what was cleaned up when J3 support was dropped, and why the
 > "modern component" wrapper is deliberately thin. Verified end-to-end on a live **Joomla 5.4.7**
 > install (frontend SEF pages render, admin loads, `bootComponent()` returns the wrapper).
@@ -468,15 +468,95 @@ so the answer is the store's main product list page and is the same on every req
 `ConfigboxControllerProductlist::getUrlSegments()` uses the same fallback for a link that names **no**
 list (`list_id=0`, which is what the core's own "go to the product list page" links carry) — that URL
 would otherwise be `/component/configbox/productlist?list_id=0`, which the view answers with **410**,
-having no list to show. A link that **does** name a list keeps the component URL when that list has no
-menu item of its own: it renders the list it asked for, where another list's menu item would quietly
-answer with different products.
+having no list to show.
 
-> **Old URLs are not redirected.** A store that has been emitting the component form has it indexed and
-> bookmarked; both forms keep answering 200, and the canonical tag (if the template writes one) is
-> self-referencing, so the two can look like duplicate content. Redirecting is left to the site —
-> Beta-Calco does it in a Joomla parse rule — because a 301 is a decision about *somebody's* URLs, not
-> something an upgrade should make for every store.
+> **Old product URLs are not redirected** when only the menu item changed. A store that has been emitting
+> the component form has it indexed and bookmarked; both forms keep answering 200. Redirecting them is left to
+> the site. (Product **lists** do redirect, see below.)
+
+### Product lists: the list's own segment
+
+A list has a **SEF Segment** like a product (string type 19). Its address is the first of these that exists
+(`ConfigboxControllerProductlist::getUrlSegments()`):
+
+| The list has… | Address |
+|---|---|
+| a menu item of its own in the language | that menu item's: `/en/challenge-lab.html`. The segment is not used. |
+| none, but the **main list** has one | the segment behind it: `/en/products/home-and-garden.html`, `/de/produkte/haus-und-garten.html` |
+| none, and no product list is in the menu | the component's path: `/en/component/configbox/home-and-garden.html` |
+
+The main list is **Product List for continue shopping** (Settings) if it has a menu item in that language, else the
+list of the first product list item in the menu (`KenedoRouterHelper::getMainListMenuItemId()`).
+
+**Parsing one word** (`KenedoRouterHelper::getListIdForAddress()`): the product that has it, then the list that has it,
+then whoever gave it up last, then whoever has it in another language. Two words are always a product and its page.
+
+**One address per page.** A full page view (GET, no task, no XHR, no `output_mode=view_only`) of any other address of
+a list answers 301 with the rest of the query kept: `?cb_cat=<id>` (how categories were addressed before),
+`/component/configbox/productlist.html?list_id=<id>`, a former segment, another language's segment. The rule is
+`ConfigboxControllerProductlist::getRedirectUrl()`. The page names the address in its canonical link, its hreflang links and the
+language switcher (`ConfigboxHelperAssociation`), and the breadcrumb ends with the list.
+
+### Segments: free words and former words
+
+- A list and a product never have the same word in a language, and neither gets a word that stands for a page of the shop
+  (*cart*, *kundenbereich*, …): the word gets a number (`industry-2`), and the form says so when somebody typed it. The
+  words, in every language, are in one place, `helpers/addresswords.php`; the router reads them too. Add your own with
+  the event `onConfigboxGetReservedAddressWords`. A segment that is stored already is never changed.
+- **Every** earlier word of a product, page or list goes on leading to it with one 301, for the days in
+  *Old Alias Lifetime* (`#__configbox_oldlabels`). It is written by the property that stores the segment, so it
+  works for the form, the API, the importer and scripts alike, and not when a save fails. A word in use always wins
+  over a former one; where several records had a word, the one that gave it up last does; unpublished records do not count.
+- Words made from titles write letters in plain Latin: German ä ö ü ß as ae oe ue ss, accents to their base letter
+  (é e, ñ n), Nordic æ ø å as ae oe aa, Cyrillic in passport style (`ConfigboxUrlSegmentHelper::fromTitle()`, the
+  same on every platform). Before 14 Dec 2026 such letters were dropped (*Höhenverstellbarer* gave
+  `hhenverstellbarer`). Update **3.8.360** gives a product or page whose word is exactly what the old way made of its
+  title the new word, and keeps the old one as a former word, so it redirects; a word somebody typed stays.
+
+### The steps of the Commerce checkout
+
+The pages between the cart and the order have words of their own (`helpers/stepaddresses.php`,
+`ConfigboxStepAddresses`). The four controllers' `getUrlSegments()` hand over to it, and `router.php` reads the
+words back before the views' own cases:
+
+| Step | Link, before routing | English · German |
+|---|---|---|
+| Checkout or quote (cart exit) | `view=commerce2exit` | `/en/cart/checkout-or-quote.html` · `/de/warenkorb/kasse-oder-angebot.html` |
+| the same, for another cart than the visitor's own | `view=commerce2exit&cart_id=12` | `/en/cart/12/checkout-or-quote.html` |
+| Checkout | `view=commerce2checkout` | `/en/checkout.html` · `/de/kasse.html` |
+| the same, for another cart | `view=commerce2checkout&cart_id=12` | `/en/checkout/12.html` |
+| A quote's checkout | `view=commerce2checkout&quote_id=7` | `/en/checkout/quote/7.html` · `/de/kasse/angebot/7.html` |
+| A new address on the way | `view=commerce2addresses&cart_id=12` | `/en/checkout/addresses.html` · `/de/kasse/adressen.html` |
+| Payment | `view=commerce2payment&order_id=9` | `/en/checkout/payment/9.html` · `/de/kasse/zahlung/9.html` |
+| Classic quote request | `view=rfq` | `/en/cart/request-quote.html` · `/de/warenkorb/angebot-anfragen.html` |
+| Its thank-you page | `view=rfqthankyou&order_id=9` | `/en/cart/quote-requested/9.html` · `/de/warenkorb/angebot-angefragt/9.html` |
+| Save the cart for later | `view=saveorder` | `/en/cart/save.html` · `/de/warenkorb/speichern.html` |
+
+- **The first word is a menu item's**: the cart's (view `cart`) for the cart exit, the quote request and saving the cart, the checkout's (view `checkout`) for
+  the rest. Without one the words stand behind the component (`/en/component/configbox/cart/checkout-or-quote.html`,
+  `/de/component/configbox/kasse.html`). A menu item of the step's own view would win.
+- **The words** are in `ConfigboxCommerce2Partner::PATH_WORDS` (keys `checkout`, `checkout-or-quote`, `payment`,
+  `quote`, `addresses`, `request-quote`, `quote-requested`, `save`) in all languages CBX ships, English the fallback. The event `onConfigboxGetStepAddressWords`
+  changes them per store. Reading accepts the language's word and the English one.
+- **The cart's id** is in the address only for another cart than the visitor's current one. It grants nothing: the
+  pages check that the cart is the visitor's. An address without it means the current cart
+  (`ConfigboxStepAddresses::useCurrentCart()`).
+- **The checkout's word and the classic checkout.** `/checkout` is the classic checkout's menu item. It opens the
+  Commerce checkout (`ConfigboxControllerCheckout::display()` hands over) where the store has it (Commerce mode eval or
+  live) and the request is no classic checkout's: those name their order (`order_id`) or are the cart page's own request
+  (`output_mode`). With Commerce off nothing changes. The payment outcome pages (`/checkout/thank-you/12`) stay as they are.
+- **Reserved**: the checkout's word in every language, so no product or list gets it as its segment
+  (`ConfigboxAddressWords`). A product that had it before keeps its page: one word behind the component that a product or
+  a list has is theirs. The other step words are only read behind the cart's or the checkout's word, where no product
+  stands, and are not reserved.
+- **Old addresses**: a link by the controller alone (`controller=commerce2exit&cart_id=12`, no task) is built like its
+  view's. A page view of an old address (GET, no task, no XHR, no `output_mode`) leads on to the readable one, the rest
+  of the query kept (`payment=cancelled`); Joomla's SEF plugin does it with a 301 where it enforces SEF, otherwise the
+  page itself with a 303. Forms, the pages' own requests and every task keep their plain addresses - above all the
+  payment provider's return, cancel and webhook addresses (`controller=commerce2payment&task=…`), which are unchanged.
+- **The page**: noindex, its title, the breadcrumb after the menu item (Cart > Checkout or quote), and the same step in
+  the other language through the language switcher (`ConfigboxHelperAssociation`).
+- **The order's and the quote's pages** are the customer area's or the partner area's (`ConfigboxCommerce2Partner::getDocumentLink()`).
 
 ---
 
@@ -540,7 +620,7 @@ $router->attachBuildRule([$this, 'buildFrontname'], Router::PROCESS_BEFORE);
 **Build** (`buildFrontname`, PROCESS_BEFORE):
 - Only claims **genuine endpoint URLs** — those carrying `controller` + `task` **and**
   `output_mode=view_only`. This is the discriminator that separates the API layer from page
-  navigation: many normal links (`cart/addProductToCart`, `cart/checkoutCart`, admin edit links) also
+  navigation: many normal links and forms (`cart/addProductToCart`, `cart/editCartPosition`, admin edit links) also
   carry a `controller`+`task` pair but **no** `output_mode`, and must keep their existing routes.
 - Produces `cbx-api/{controller}/{task}` and strips the consumed vars (including `option`) so core
   `buildSefRoute` skips itself.

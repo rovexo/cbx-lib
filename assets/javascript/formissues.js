@@ -33,8 +33,15 @@ define([], function() {
 
 	"use strict";
 
+	/** @returns {HTMLElement} what stands for a field on the page: a phone field's number (configbox/phonefield) */
+	const getFacing = (control) => control.cbPhoneNumber || control;
+
+	/** @returns {HTMLElement} the other way round: the control with the name and the value, for the one somebody types in */
+	const getNamed = (control) => control.cbPhoneValue || control;
+
 	/** @returns {boolean} whether the control is something the person can see and fill in */
-	const isShown = (control) => {
+	const isShown = (field) => {
+		const control = getFacing(field);
 		if (control.type === 'hidden' || control.disabled) {
 			return false;
 		}
@@ -64,8 +71,9 @@ define([], function() {
 	 * @param {HTMLElement} control
 	 * @param {string} message '' takes the mark away
 	 */
-	const mark = (control, message) => {
+	const mark = (named, message) => {
 
+		const control = getFacing(named);
 		const field = control.closest('.c2p-field');
 		const anchor = control.tomselect ? control.tomselect.wrapper : control;
 
@@ -85,7 +93,7 @@ define([], function() {
 			}
 		}
 		else {
-			const after = control.closest('.input-group') || anchor;
+			const after = control.closest('.input-group, .cb-phone') || anchor;
 			let note = after.nextElementSibling?.classList.contains('invalid-feedback') ? after.nextElementSibling : null;
 			control.classList.toggle('is-invalid', message !== '');
 			anchor.classList.toggle('is-invalid', message !== '');
@@ -329,11 +337,11 @@ define([], function() {
 			form.noValidate = true;
 
 			const again = (event) => {
-				const control = event.target;
+				const control = getNamed(event.target);
 				if (control.name) {
 					control.dataset.formIssuesTouched = '1';
 				}
-				if (control.name && control.getAttribute('aria-invalid') === 'true') {
+				if (control.name && getFacing(control).getAttribute('aria-invalid') === 'true') {
 					mark(control, problem(form, control));
 					summarize(form, []);
 				}
@@ -348,7 +356,7 @@ define([], function() {
 			// is no moment to check: the marks would change the form's height under the pointer, and in a
 			// centred modal the close button moves away before the click lands.
 			form.addEventListener('focusout', (event) => {
-				const control = event.target;
+				const control = getNamed(event.target);
 				const next = event.relatedTarget;
 				if (next instanceof Node && !form.contains(next)) {
 					return;

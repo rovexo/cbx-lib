@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/sales-order.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/sales-order.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one sales-order record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -17,7 +17,7 @@
             "x-configbox-references": {
                 "entity": "party",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
         "billing_address_id": {
@@ -32,7 +32,7 @@
             "x-configbox-references": {
                 "entity": "address",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/address.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/address.json"
             }
         },
         "buyer_note": {
@@ -155,7 +155,7 @@
             "x-configbox-references": {
                 "entity": "party",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
         "customer_reference": {
@@ -284,7 +284,7 @@
         },
         "paid": {
             "default": "0",
-            "description": "Paid — Whether payment has been settled in full.",
+            "description": "Paid — Whether payment has been settled in full. Setting it to true marks the order paid by hand exactly as the order screen's \"Mark paid\" does: a settled payment record, a pending order moved on to confirmed, order.paid sent.",
             "type": "string",
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
@@ -342,7 +342,7 @@
             "x-configbox-references": {
                 "entity": "company",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/company.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/company.json"
             }
         },
         "shipped_at": {
@@ -367,7 +367,7 @@
             "x-configbox-references": {
                 "entity": "address",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/address.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/address.json"
             }
         },
         "source": {

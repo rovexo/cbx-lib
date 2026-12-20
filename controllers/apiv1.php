@@ -11,6 +11,7 @@ defined('CB_VALID_ENTRY') or die();
  *     GET    /cbx-api/v1/                        what this store exposes
  *     GET    /cbx-api/v1/openapi.json            the OpenAPI 3.1 description of all of it
  *     GET    /cbx-api/v1/postman.json            the same as a Postman collection (?for=account)
+ *     GET    /cbx-api/v1/docs/webhooks           the reference of customer webhooks (+ /openapi.json)
  *     GET    /cbx-api/v1/schemas/read/product.json
  *     GET    /cbx-api/v1/products?limit=20       a page of records
  *     POST   /cbx-api/v1/products                create            -> 201
@@ -451,6 +452,23 @@ class ConfigboxControllerApiv1 extends KenedoController {
 			// Public: Swagger UI over the document above. "Authorize" takes an API key for "Try it out".
 			$this->assertMethod($method, array('GET'));
 			$this->sendHtml(ConfigboxOpenApiHelper::renderSwaggerPage($this->getBaseUrl().'/openapi.json'));
+		}
+
+		if ($segments[0] === 'docs' && isset($segments[1]) && $segments[1] === 'webhooks') {
+			// Public like the reference above: what the webhooks customers and sales partners set up
+			// deliver, and how a receiver answers (ConfigboxCustomerWebhookDocs) - for their developers,
+			// who have no sign-in at the store. The page, and the same as OpenAPI 3.1 (bare, like openapi.json).
+			$this->assertMethod($method, array('GET'));
+			if (!ConfigboxCustomerWebhooks::isEnabled()) {
+				throw new KenedoNotFoundException('This shop does not offer webhooks to its customers.');
+			}
+			if (count($segments) === 2) {
+				$this->sendHtml(ConfigboxCustomerWebhookDocs::renderPage());
+			}
+			if (count($segments) === 3 && ($segments[2] === 'openapi.json' || $segments[2] === 'openapi')) {
+				$this->sendDocument(ConfigboxCustomerWebhookDocs::buildWebhookDocument());
+			}
+			throw new KenedoNotFoundException('No such endpoint: /cbx-api/v1/'.implode('/', $segments).'. The webhook reference is /cbx-api/v1/docs/webhooks, its OpenAPI file /cbx-api/v1/docs/webhooks/openapi.json.');
 		}
 
 		// NOTE: 'mcp' is NOT handled here. The MCP endpoint is a sibling surface at /cbx-api/mcp, with
@@ -1671,10 +1689,10 @@ class ConfigboxControllerApiv1 extends KenedoController {
 	/**
 	 * Requires a valid bearer token carrying the given scope.
 	 *
-	 * EVERY ENDPOINT IS AUTHENTICATED, including discovery and the schemas. They describe the
-	 * store's own field structure, its languages and its entity list - that is business
-	 * configuration, and there is no reason to hand it to an anonymous caller when every legitimate
-	 * client already holds a token.
+	 * Every endpoint but the API's own description is authenticated. The description (openapi.json,
+	 * postman.json, the schemas and /docs) is public - see route(): it describes fields and endpoints,
+	 * the same for every caller, never data. The discovery index (/) needs a token and lists only what
+	 * that token may read.
 	 *
 	 * A missing token and a bad one both answer 401 with the same body. Distinguishing them tells a
 	 * prober which half of a guess was right.
@@ -1915,12 +1933,12 @@ class ConfigboxControllerApiv1 extends KenedoController {
 			return;
 		}
 
-		if ($segments[0] === 'docs' && count($segments) === 1) {
+		if ($segments[0] === 'docs' && (count($segments) === 1 || (count($segments) === 2 && $segments[1] === 'webhooks'))) {
 			$title = KText::_('LICENCE_API_DOCS_OFF', 'The API of this shop is not switched on.');
 			$this->sendHtml('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'.hsc($title).'</title></head><body><p class="cbx-api-off">'.hsc($title).'</p></body></html>');
 		}
 
-		if (in_array($segments[0], array('openapi.json', 'openapi', 'postman.json', 'postman', 'schemas'), true)) {
+		if (in_array($segments[0], array('openapi.json', 'openapi', 'postman.json', 'postman', 'schemas', 'docs'), true)) {
 			$this->refuseAddon(ConfigboxLicense::ADDON_AI);
 		}
 	}

@@ -67,7 +67,7 @@ it always. The same holds for pricing: `ConfigboxQuotePricing::mayPrice()` is tr
 `quote_pricers`, else the permission **Price quotes** decides.
 
 **Security note:** an admin who can save Settings can make any account of the site a decider by
-listing it. That is intended (Martin, round 4: "let it all be about user accounts") - the settings
+listing it. That is intended - the settings
 are admin-only, and the lists are what the store means by "who decides". Being listed grants the
 store kinds as a whole, like the permission does: a person listed only for "AI agent use" can also
 decide a sales partner request on the page. The rows decide who is **told**. Migration 3.8.162 seeds it once (`seedCapability()`): while the

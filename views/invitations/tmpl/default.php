@@ -33,7 +33,7 @@ defined('CB_VALID_ENTRY') or die();
 
 	<div class="alert py-2 px-3 cb-invitations-message" role="status" aria-live="polite" hidden></div>
 
-	<form class="row g-2 align-items-end mb-3 cb-invitations-filters" role="search">
+	<form class="row g-2 align-items-end mb-3 cb-invitations-filters" method="post" action="<?php echo hsc(KLink::getRoute('index.php?option=com_configbox&controller=invitations', false));?>" role="search">
 		<div class="col-sm-auto">
 			<label class="form-label mb-1" for="cb-invitations-filter-status"><?php echo KText::_('Status');?></label>
 			<select class="form-select" id="cb-invitations-filter-status" name="filter_status">
@@ -59,7 +59,7 @@ defined('CB_VALID_ENTRY') or die();
 	</form>
 
 	<div class="cb-invitations-list">
-		<?php require(__DIR__.'/list.php');?>
+		<?php $this->renderView('list');?>
 	</div>
 
 </div>

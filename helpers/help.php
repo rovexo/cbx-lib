@@ -363,7 +363,7 @@ class ConfigboxHelpHelper {
 		$panelArticle = $article;
 		$panelSystemLabel = ($article) ? self::getSystemLabelForArticle($article['path']) : '';
 		$panelScreenName = $screenName;
-		include(KenedoPlatform::p()->getComponentDir('com_configbox').'/views/adminhelp/tmpl/panel_content.php');
+		include KenedoView::findPartPath('com_configbox', 'adminhelp', 'panel_content');
 		return ob_get_clean();
 	}
 
@@ -388,7 +388,7 @@ class ConfigboxHelpHelper {
 		$panelArticle = $article;
 		$panelSystemLabel = self::getSystemLabelForArticle($article['path']);
 		$panelScreenName = '';
-		include(KenedoPlatform::p()->getComponentDir('com_configbox').'/views/adminhelp/tmpl/panel_content.php');
+		include KenedoView::findPartPath('com_configbox', 'adminhelp', 'panel_content');
 		return ob_get_clean();
 	}
 
@@ -761,6 +761,17 @@ class ConfigboxHelpHelper {
 		}
 
 		return $file;
+	}
+
+	/**
+	 * The file an article path is served from - the customization's when it shadows core. For readers
+	 * outside the help screens (ConfigboxDocsLibrary), with the same bounds check.
+	 *
+	 * @param string $articlePath article path relative to docs/admin-guide
+	 * @return string|null Absolute file path, or NULL if invalid
+	 */
+	public static function getArticleFilePath($articlePath) {
+		return self::getArticleFile($articlePath);
 	}
 
 	/**

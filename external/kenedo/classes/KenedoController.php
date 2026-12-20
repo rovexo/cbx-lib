@@ -63,9 +63,9 @@ abstract class KenedoController {
 	 *             have no page to take a token from, and are not browsers - and a browser always says
 	 *             where a request comes from (Sec-Fetch-Site / Origin).
 	 * GUARD_LINK  Any method, but not from another site. For the few low-harm tasks that shop pages
-	 *             and customized templates reach with a plain link (put a product into the cart, open
-	 *             a cart line in the configurator): a link on another site, or an image tag there,
-	 *             is refused; the shop's own links keep working.
+	 *             and customized templates reach with a plain link (open a cart line in the
+	 *             configurator, back from the checkout to the cart): a link on another site, or an image
+	 *             tag there, is refused; the shop's own links keep working.
 	 */
 	const GUARD_NONE = '';
 	const GUARD_FORM = 'form';
@@ -197,8 +197,10 @@ abstract class KenedoController {
 				throw new Exception($publicMessage);
 			}
 
-			// Load the model file
-			require_once($path);
+			// Load the controller file, unless the class is there (a store's system_overrides/ may have defined the class at boot: loading core's as well would be fatal)
+			if (class_exists($className, false) == false) {
+				require_once($path);
+			}
 
 			// MERGELECACY
 			$fallBackClass = str_replace('ConfigboxController', 'CbcheckoutController', $className);
@@ -255,8 +257,10 @@ abstract class KenedoController {
 			return false;
 		}
 
-		// Load the model file
-		require_once($path);
+		// Load the controller file, unless the class is there (see getController())
+		if (class_exists($className, false) == false) {
+			require_once($path);
+		}
 
 		$fallBackClass = str_replace('ConfigboxController', 'CbcheckoutController', $className);
 		if (class_exists($className) == true || class_exists($fallBackClass) == true) {
@@ -586,6 +590,10 @@ abstract class KenedoController {
 		// 201 when a record came into existence, 200 when one was changed.
 		$response = ($isInsert) ? ConfigboxApiResponse::created($payload) : ConfigboxApiResponse::ok($payload);
 
+		if ($result['notices']) {
+			$response->addMeta('notices', $result['notices']);
+		}
+
 		$response->addMeta('feedback', KText::_('Record saved.'))->send();
 
 	}
@@ -709,9 +717,10 @@ abstract class KenedoController {
 	 * @param KenedoSystemException $e
 	 * @param string $code Stable machine-readable code the caller branches on
 	 * @param string $message A generic, safe-to-show sentence
+	 * @param string $page Where a browser that sent the form without its script goes on ('' = the answer is data for everyone)
 	 * @return void
 	 */
-	protected function sendSystemFailure(KenedoSystemException $e, $code, $message) {
+	protected function sendSystemFailure(KenedoSystemException $e, $code, $message, $page = '') {
 
 		$response = ConfigboxApiResponse::serverError($code, $message);
 
@@ -722,6 +731,11 @@ abstract class KenedoController {
 		}
 
 		$this->addRefusalTrail($response, $e);
+
+		if ($page !== '') {
+			$response->sendOrRedirect($page, $page);
+			return;
+		}
 
 		$response->send();
 

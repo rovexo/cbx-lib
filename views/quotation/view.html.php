@@ -113,7 +113,7 @@ class ConfigboxViewQuotation extends KenedoView {
 		$this->shopStateName = ConfigboxCountryHelper::getStateName($this->shopData->state_id);
 
 		$this->hrefCssSystem = KenedoPlatform::p()->getDirAssets().'/css/pdf-quotation.css';
-		$this->hrefCssCustom = KenedoPlatform::p()->getDirCustomizationAssets().'css/custom.css';
+		$this->hrefCssCustom = KenedoPlatform::p()->getDirCustomizationAssets().'/css/custom.css';
 
 		$this->useShopLogo = false;
 		$this->shopLogoWidth = 0;

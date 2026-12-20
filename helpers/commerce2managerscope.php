@@ -299,7 +299,14 @@ class ConfigboxCommerce2ManagerScope {
 		$state = array('userId' => 0, 'level' => 'full', 'managerId' => 0, 'restricted' => false);
 
 		if (self::$actingUserId !== null) {
-			// Somebody named decides in this request (ConfigboxApprovals::actAs()).
+			// Somebody named decides in this request (ConfigboxApprovals::actAs()). Where the back office has accounts
+			// of its own (Magento), that is a storefront account: never look its id up among the back-office users.
+			// "full" here is only the regional scope (nobody's sales partners are narrowed), NOT a permission: actAs()
+			// is for tests, and a live caller has to check the person's rights itself.
+			$platform = KenedoPlatform::p();
+			if (method_exists($platform, 'backOfficeUsersAreStorefrontAccounts') && !$platform->backOfficeUsersAreStorefrontAccounts()) {
+				return self::$state = $state;
+			}
 			$state['userId'] = (int) self::$actingUserId;
 		}
 		elseif (substr(PHP_SAPI, 0, 3) == 'cli') {

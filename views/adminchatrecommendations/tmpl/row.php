@@ -33,7 +33,7 @@ $isMine = ($item->assigned_to_id !== null && (int) $item->assigned_to_id === $th
 	<button type="button" class="cbr-row-open" data-cbr-open="<?php echo (int) $item->id;?>" aria-haspopup="dialog">
 
 		<span class="cbr-payoff <?php echo hsc($ratioClass);?>" title="<?php echo hsc(KText::_('Effect: how much fixing this helps visitors (1-5). Effort: how much work it looks like (1-5). Payoff is effect divided by effort - what one unit of work buys. Higher = do first.'));?>">
-			<span class="cbr-payoff-ratio"><?php echo number_format((float) $item->ratio, 1);?>&times;</span>
+			<span class="cbr-payoff-ratio"><?php echo hsc(ConfigboxCurrencyHelper::getFormattedDecimal($item->ratio, 1, false));?>&times;</span>
 			<span class="cbr-payoff-label"><?php echo KText::_('payoff');?></span>
 		</span>
 

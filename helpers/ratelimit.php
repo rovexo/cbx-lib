@@ -34,6 +34,9 @@ class ConfigboxRateLimitHelper {
 		'invitation'     => array(30, 600),   // an invitation's landing page (opening and accepting), per address
 		'signin'         => array(300, 600),  // sign-in attempts with a password or a passkey, per address (generous: offices share one address)
 		'signin_second_step' => array(10, 900), // codes and passkeys of the second sign-in step, per account
+		'locator_search' => array(60, 300),   // the dealer locator's postal code and location lookups, per address
+		'locator_contact' => array(5, 3600),  // messages to sales partners from the dealer locator, per address
+		'review'         => array(5, 3600),   // product reviews written on the storefront, per address
 	);
 
 	/** How long counters are kept before prune() removes them, in seconds. */

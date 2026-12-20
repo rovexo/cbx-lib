@@ -39,7 +39,9 @@ schemas for the catalog entities, so after regenerating types run `configbox:doc
 | Path | When | Committed? |
 |---|---|---|
 | `components/com_configbox/generated/records/{read,write}/` | at generation time (dev/CI) | yes |
-| `components/com_configbox/generated/schemas/read/` | at generation time (dev/CI) | yes |
+| `components/com_configbox/generated/schemas/{read,write}/` | at generation time (dev/CI) | yes |
+| `components/com_configbox/generated/schemas/resources/` | at generation time (dev/CI) | yes |
+| `components/com_configbox/generated/js/` | at generation time (dev/CI) | yes |
 
 A production install never regenerates: `generated/` ships in the package and is read-only code
 there. `--check` only compares, so it works on a read-only tree.
@@ -59,9 +61,11 @@ TypeScript declaration cannot say three different things:
 | `apiTitle` → falls back to `label` | The short name |
 | `apiDescription` → falls back to `tooltip` | The prose |
 
-They reach four artifacts:
+They reach these artifacts:
 
 - `generated/schemas/read/*.json` and `write/*.json` — the `description` of each field
+- `generated/schemas/resources/*.json` and `generated/js/resources.d.ts` — the same for the Commerce
+  resources, whose fields `ConfigboxApiResources` declares
 - `generated/records/read/*.php` — the `@property` line, **meaning first, DDL last in brackets**, because
   that line is what an IDE shows on hover and is read far more often than any schema
 - `generated/js/records.d.ts` — the doc comment above each member

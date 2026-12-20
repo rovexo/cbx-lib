@@ -309,9 +309,15 @@ class ConfigboxQuotePricing {
 
 		return ConfigboxApprovalRecipients::notify(ConfigboxApprovals::TYPE_PRICE_RELEASE, function($recipient) use ($quoteId) {
 			$mail = self::composeRequestMail($quoteId, $recipient);
-			return self::send($recipient->email, $mail['subject'], $mail['html'], $mail['text']);
+			return self::send($recipient->email, $mail);
 		}, $recipients);
 	}
+
+	/** The mails about a quote: to the people who price it, and to the person who asked */
+	const MAIL_REQUESTED = 'requested';
+	const MAIL_RELEASED  = 'released';
+	const MAIL_DECLINED  = 'declined';
+	const MAIL_RETURNED  = 'returned';
 
 	/** @var array[] What was sent in this request: to, subject, html, text, sent - for test automation */
 	public static $dispatched = array();
@@ -321,7 +327,7 @@ class ConfigboxQuotePricing {
 	 *
 	 * @param int    $quoteId
 	 * @param object $recipient
-	 * @return array subject, html (the whole framed mail), text (what it says, plain)
+	 * @return array kind, quoteId, subject, html (the whole framed mail), text (what it says, plain)
 	 */
 	public static function composeRequestMail($quoteId, $recipient) {
 
@@ -339,72 +345,81 @@ class ConfigboxQuotePricing {
 			KText::_('QUOTE_PRICING_FACT_REQUESTED', 'Requested') => $detail['requestedAt'] ? KenedoTimeHelper::getFormatted($detail['requestedAt']) : '',
 		);
 
+		$facts = array_filter($facts, function($value) { return (string) $value !== ''; });
+
 		$text = sprintf(KText::_('QUOTE_PRICING_MAIL_INTRO', 'Quote %s waits for your prices.'), $quote->quote_number)."\n\n";
-		$rows = '';
 
 		foreach ($facts as $label => $value) {
-			if ((string) $value === '') {
-				continue;
-			}
 			$text .= $label.': '.$value."\n";
-			$rows .= '<tr><td style="padding:4px 16px 4px 0;color:#64748b;vertical-align:top;">'.hsc($label).'</td><td style="padding:4px 0;font-weight:600;">'.hsc($value).'</td></tr>';
 		}
 
-		$lineRows = '';
 		$text .= "\n";
 
 		foreach ($detail['lines'] as $line) {
 			$text .= '- '.$line['quantity'].' x '.$line['title'].($line['code'] !== '' ? ' ('.$line['code'].')' : '')."\n";
-			$lineRows .= '<tr>'
-				.'<td style="padding:6px 8px;border-top:1px solid #e2e8f0;">'.hsc($line['title']).($line['code'] !== '' ? '<br /><span style="color:#64748b;font-size:12px;">'.hsc($line['code']).'</span>' : '').'</td>'
-				.'<td style="padding:6px 8px;border-top:1px solid #e2e8f0;text-align:right;">'.(int) $line['quantity'].'</td>'
-				.'</tr>';
 		}
 
 		$button = KText::_('QUOTE_PRICING_MAIL_BUTTON', 'Set the prices');
 		$footer = KText::_('QUOTE_PRICING_MAIL_FOOTER', 'Others may have been told as well - whoever releases the prices first decides. The page asks you to sign in first if needed and then shows this quote.');
 		$text .= "\n".$button.': '.$url."\n\n".$footer;
 
-		$html = '<h2 style="margin:0 0 12px 0;font-size:20px;">'.hsc($subject).'</h2>'
-			.'<table role="presentation" style="border-collapse:collapse;margin:0 0 16px 0;">'.$rows.'</table>'
-			.($lineRows !== '' ? '<table role="presentation" style="border-collapse:collapse;width:100%;margin:0 0 20px 0;"><tr>'
-				.'<th style="text-align:left;padding:6px 8px;color:#64748b;font-weight:600;">'.hsc(KText::_('QUOTE_PRICING_LINE_PRODUCT', 'Product')).'</th>'
-				.'<th style="text-align:right;padding:6px 8px;color:#64748b;font-weight:600;">'.hsc(KText::_('QUOTE_PRICING_LINE_QUANTITY', 'Quantity')).'</th></tr>'.$lineRows.'</table>' : '')
-			.'<p style="margin:0 0 20px 0;"><a href="'.hsc($url).'" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:6px;">'.hsc($button).'</a></p>'
-			.'<p style="margin:0;color:#64748b;font-size:13px;">'.hsc($footer).'</p>';
+		return self::composeMail(self::MAIL_REQUESTED, $quote, $text, array(
+			'subject'     => $subject,
+			'facts'       => $facts,
+			'lines'       => $detail['lines'],
+			'buttonUrl'   => $url,
+			'buttonLabel' => $button,
+			'footer'      => $footer,
+		));
+	}
 
-		return array('subject' => $subject, 'html' => ConfigboxMailHelper::frame($html), 'text' => $text);
+	/**
+	 * One mail about a quote: its HTML from the view commerce2quotemail (a template per mail, overridable), in the
+	 * store's e-mail frame.
+	 *
+	 * @param string $kind     One of the MAIL_ constants
+	 * @param object $quote    The #__cbx_quote row
+	 * @param string $text     The mail as plain text
+	 * @param array  $viewVars What the template needs: property of ConfigboxViewCommerce2Quotemail => value
+	 * @return array kind, quoteId, subject, html (the whole framed mail), text
+	 */
+	protected static function composeMail($kind, $quote, $text, array $viewVars) {
+
+		$view = KenedoView::getView('ConfigboxViewCommerce2Quotemail');
+		$view->kind = $kind;
+		$view->quote = $quote;
+		// The view is one object for the whole request: nothing of the mail before stays on it
+		foreach ($viewVars + array('intro' => '', 'facts' => array(), 'lines' => array(), 'storeMessage' => '', 'nextText' => '', 'footer' => '') as $name => $value) {
+			$view->$name = $value;
+		}
+		$view->prepareTemplateVars();
+
+		$html = $view->getViewOutput(($kind === self::MAIL_RETURNED) ? 'declined' : $kind);
+
+		return array(
+			'kind'    => $kind,
+			'quoteId' => (int) $quote->id,
+			'subject' => $viewVars['subject'],
+			'html'    => ConfigboxMailHelper::frame($html),
+			'text'    => $text,
+		);
 	}
 
 	/**
 	 * @param string $to
-	 * @param string $subject
-	 * @param string $html The framed mail
-	 * @param string $text What it says
+	 * @param array  $mail As composeMail() answers
 	 * @return bool
 	 */
-	protected static function send($to, $subject, $html, $text) {
+	protected static function send($to, array $mail) {
 
-		$shopData = ConfigboxStoreHelper::getStoreRecord();
-		$fromEmail = ($shopData && !empty($shopData->shopemailsales)) ? $shopData->shopemailsales : KenedoPlatform::p()->getMailerFromEmail();
-		$fromName = ($shopData && !empty($shopData->shopname)) ? $shopData->shopname : KenedoPlatform::p()->getMailerFromName();
-		$sent = false;
+		// A store changes the recipients, the subject or the text, attaches a file - or sends nothing (send = false)
+		$mail = ConfigboxMailHelper::askStore('onConfigboxCommerceBeforeQuoteMail', $mail + array('to' => array($to)));
 
-		if (empty($fromEmail)) {
-			KLog::log('This site has no sender address configured - the e-mail "'.$subject.'" was not sent.', 'error');
-		}
-		else {
-			try {
-				$sent = (bool) KenedoPlatform::p()->sendEmail($fromEmail, $fromName, $to, $subject, $html, true);
-			}
-			catch (Exception $e) {
-				KLog::log('The e-mail "'.$subject.'" to '.$to.' failed: '.$e->getMessage(), 'error');
-			}
+		if (!$mail) {
+			return false;
 		}
 
-		self::$dispatched[] = array('to' => $to, 'subject' => $subject, 'html' => $html, 'text' => $text, 'sent' => $sent);
-
-		return $sent;
+		return ConfigboxMailHelper::sendToAll($mail, self::$dispatched);
 	}
 
 	/**
@@ -430,7 +445,7 @@ class ConfigboxQuotePricing {
 
 		$sent = ConfigboxApprovalRecipients::notify(ConfigboxApprovals::TYPE_PRICE_RELEASE, function($recipient) use ($quote) {
 			$mail = self::composeDeclineMail($quote);
-			return self::send($recipient->email, $mail['subject'], $mail['html'], $mail['text']);
+			return self::send($recipient->email, $mail);
 		}, array($recipient));
 
 		return $sent > 0;
@@ -464,7 +479,7 @@ class ConfigboxQuotePricing {
 
 		$sent = ConfigboxApprovalRecipients::notify(ConfigboxApprovals::TYPE_PRICE_RELEASE, function($recipient) use ($quote) {
 			$mail = self::composeReleaseMail($quote);
-			return self::send($recipient->email, $mail['subject'], $mail['html'], $mail['text']);
+			return self::send($recipient->email, $mail);
 		}, array($recipient));
 
 		return $sent > 0;
@@ -500,7 +515,7 @@ class ConfigboxQuotePricing {
 
 	/**
 	 * @param object $quote The row, released
-	 * @return array subject, html, text
+	 * @return array kind, quoteId, subject, html, text
 	 */
 	public static function composeReleaseMail($quote) {
 
@@ -521,24 +536,23 @@ class ConfigboxQuotePricing {
 		$button = KText::_('QUOTE_DECLINE_MAIL_BUTTON', 'Open the quote');
 
 		$text = $intro."\n\n";
-		$rows = '';
 		foreach ($facts as $label => $value) {
 			$text .= $label.': '.$value."\n";
-			$rows .= '<tr><td style="padding:4px 16px 4px 0;color:#475569;">'.hsc($label).'</td><td style="padding:4px 0;font-weight:600;">'.hsc($value).'</td></tr>';
 		}
 		$text .= "\n".$button.': '.$url;
 
-		$html = '<h2 style="margin:0 0 12px 0;font-size:20px;">'.hsc($subject).'</h2>'
-			.'<p style="margin:0 0 12px 0;">'.hsc($intro).'</p>'
-			.'<table role="presentation" style="margin:0 0 20px 0;border-collapse:collapse;">'.$rows.'</table>'
-			.'<p style="margin:0;"><a href="'.hsc($url).'" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:6px;">'.hsc($button).'</a></p>';
-
-		return array('subject' => $subject, 'html' => ConfigboxMailHelper::frame($html), 'text' => $text);
+		return self::composeMail(self::MAIL_RELEASED, $quote, $text, array(
+			'subject'     => $subject,
+			'intro'       => $intro,
+			'facts'       => $facts,
+			'buttonUrl'   => $url,
+			'buttonLabel' => $button,
+		));
 	}
 
 	/**
 	 * @param object $quote The row, declined or returned
-	 * @return array subject, html, text
+	 * @return array kind, quoteId, subject, html, text
 	 */
 	public static function composeDeclineMail($quote) {
 
@@ -562,13 +576,14 @@ class ConfigboxQuotePricing {
 
 		$text = $intro."\n\n".$message."\n\n".$next."\n\n".$button.': '.$url;
 
-		$html = '<h2 style="margin:0 0 12px 0;font-size:20px;">'.hsc($subject).'</h2>'
-			.'<p style="margin:0 0 12px 0;">'.hsc($intro).'</p>'
-			.'<div style="margin:0 0 16px 0;padding:12px 16px;border-left:4px solid #1d4ed8;background:#f1f5f9;">'.nl2br(hsc($message)).'</div>'
-			.'<p style="margin:0 0 20px 0;">'.hsc($next).'</p>'
-			.'<p style="margin:0;"><a href="'.hsc($url).'" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:6px;">'.hsc($button).'</a></p>';
-
-		return array('subject' => $subject, 'html' => ConfigboxMailHelper::frame($html), 'text' => $text);
+		return self::composeMail($returned ? self::MAIL_RETURNED : self::MAIL_DECLINED, $quote, $text, array(
+			'subject'      => $subject,
+			'intro'        => $intro,
+			'storeMessage' => $message,
+			'nextText'     => $next,
+			'buttonUrl'    => $url,
+			'buttonLabel'  => $button,
+		));
 	}
 
 	// ================================================================================================
@@ -865,7 +880,27 @@ class ConfigboxQuotePricing {
 			'amount_min'     => '',
 			'amount_max'     => '',
 			'country'        => '',   // the sales partner's country (ISO code)
+			'reference'      => '',   // part of the buyer's own reference
+			'cost_center'    => '',   // part of the buyer's cost centre
 		);
+	}
+
+	/**
+	 * The address of the back office's Quotes with its filter panel set to exactly these filters - every
+	 * other one lifted, as the panel is remembered.
+	 *
+	 * @param array $filters name => value (getFilterDefaults()); empty = all quotes
+	 * @return string The address, before routing
+	 */
+	public static function getListLink(array $filters) {
+
+		$link = 'index.php?option=com_configbox&controller=quotes';
+
+		if (!$filters) {
+			return $link.'&qp_reset=1';
+		}
+
+		return $link.'&'.http_build_query(array('qp_apply' => 1, 'qp' => $filters), '', '&');
 	}
 
 	/**
@@ -1079,6 +1114,14 @@ class ConfigboxQuotePricing {
 		if ($filters['country'] !== '') {
 			$where[] = 'sp.`country_code` = :country';
 			$params['country'] = $filters['country'];
+		}
+
+		foreach (array('reference' => 'customer_reference', 'cost_center' => 'cost_center') as $name => $column) {
+			if ($filters[$name] !== '') {
+				$param = ($name === 'reference') ? 'reference' : 'costCenter';
+				$where[] = 'q.`'.$column.'` LIKE :'.$param;
+				$params[$param] = '%'.$filters[$name].'%';
+			}
 		}
 
 		// A regional sales manager sees their own partners' quotes only.

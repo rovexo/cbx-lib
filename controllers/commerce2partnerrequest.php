@@ -28,7 +28,7 @@ class ConfigboxControllerCommerce2partnerrequest extends ConfigboxControllerComm
 
 		if (KenedoPlatform::p()->isLoggedIn()) {
 
-			$partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+			$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 
 			// Nothing left to ask for: the company sells already.
 			if (ConfigboxCommerce2Partner::getStateForParty($partyId) === ConfigboxCommerce2Partner::STATUS_APPROVED) {

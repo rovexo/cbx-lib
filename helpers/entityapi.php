@@ -443,7 +443,7 @@ class ConfigboxEntityApiHelper {
 			throw KenedoNotFoundException::forRecord($entity, $id);
 		}
 
-		self::assertKnownFields($model, $entity, $fields);
+		self::assertKnownFields($model, $entity, $fields, $existing);
 
 		$fields[$model->getTableKey()] = $id;
 
@@ -680,7 +680,7 @@ class ConfigboxEntityApiHelper {
 	 *
 	 * @param KenedoModel $model
 	 * @param object      $data As built from a request or from caller-supplied fields
-	 * @return array{id:int, wasInsert:bool}
+	 * @return array{id:int, wasInsert:bool, notices:string[]} notices: see KenedoModel::addStoreNotice()
 	 * @throws KenedoValidationException|KenedoSystemException
 	 */
 	public static function runStorePipeline($model, $data) {
@@ -703,6 +703,7 @@ class ConfigboxEntityApiHelper {
 		return array(
 			'id'        => (int) $data->{$model->getTableKey()},
 			'wasInsert' => $wasInsert,
+			'notices'   => $model->takeStoreNotices(),
 		);
 	}
 
@@ -720,7 +721,8 @@ class ConfigboxEntityApiHelper {
 	}
 
 	/**
-	 * Refuses field names the entity does not have, naming them.
+	 * Refuses, naming them: fields the entity does not have, fields no value can be stored in this way (a picture, a
+	 * list of records), and values outside a field's fixed choices.
 	 *
 	 * WHY REJECT RATHER THAN IGNORE. A silently dropped field is the worst outcome available: the
 	 * caller is told 200, believes it set something, and the store disagrees. That is the same
@@ -735,17 +737,20 @@ class ConfigboxEntityApiHelper {
 	 * @param KenedoModel $model
 	 * @param string      $entity
 	 * @param array       $fields
+	 * @param object|null $existing The stored record on an update: a value that is stored already is never refused
 	 * @return void
 	 * @throws KenedoValidationException
 	 */
-	protected static function assertKnownFields($model, $entity, array $fields) {
+	protected static function assertKnownFields($model, $entity, array $fields, $existing = null) {
 
 		$known = array($model->getTableKey() => true);
 		$tags  = KenedoLanguageHelper::getActiveLanguageTags();
 
 		$translatable = array();
 
-		foreach ($model->getProperties() as $name => $property) {
+		$properties = $model->getProperties();
+
+		foreach ($properties as $name => $property) {
 
 			$known[$name] = true;
 
@@ -786,6 +791,14 @@ class ConfigboxEntityApiHelper {
 						.'Write each language through its own key, e.g. "'
 						.KenedoLanguageHelper::getTranslationKey($name, reset($tags) ?: 'en-GB').'".',
 				);
+				continue;
+			}
+
+			$refusal = isset($properties[$name]) ? self::getValueRefusal($properties[$name], $value, $existing) : '';
+
+			if ($refusal !== '') {
+				$unknown[] = $name;
+				$issues[] = array('field' => $name, 'label' => $name, 'message' => $refusal);
 			}
 		}
 
@@ -797,6 +810,45 @@ class ConfigboxEntityApiHelper {
 			'Unusable field'.(count($unknown) > 1 ? 's' : '').' for '.$entity.': '.implode(', ', $unknown).'.',
 			$issues
 		);
+	}
+
+	/**
+	 * Why a value cannot be stored in a field, or an empty string when it can.
+	 *
+	 * @param KenedoProperty $property
+	 * @param mixed          $value    As the caller sent it
+	 * @param object|null    $existing The stored record on an update
+	 * @return string
+	 */
+	protected static function getValueRefusal($property, $value, $existing) {
+
+		$name = $property->propertyName;
+		$isEmpty = ($value === null || $value === '' || $value === false || $value === array());
+		$isStored = ($existing !== null && isset($existing->{$name}) && is_scalar($existing->{$name}) && is_scalar($value) && (string) $existing->{$name} === (string) $value);
+
+		if ($isStored) {
+			return '';
+		}
+
+		$reason = $property->getUnwritableReason();
+
+		if ($reason !== '') {
+			// Nothing sent for a field that holds nothing asks for no change
+			$holdsNothing = ($existing === null || (property_exists($existing, $name) && empty($existing->{$name})));
+			return ($isEmpty && $holdsNothing) ? '' : 'Field "'.$name.'" '.$reason.'.';
+		}
+
+		if ($isEmpty || !in_array($property->getType(), array('dropdown', 'radio'), true)) {
+			return '';
+		}
+
+		$choices = self::getStaticChoices($property);
+
+		if (count($choices) === 0 || (is_scalar($value) && array_key_exists((string) $value, $choices))) {
+			return '';
+		}
+
+		return 'The value for "'.$name.'" is not one of the allowed options: '.implode(', ', array_keys($choices)).'.';
 	}
 
 	/**
@@ -853,6 +905,8 @@ class ConfigboxEntityApiHelper {
 	 *
 	 * The three definition keys are the three spellings the property types actually use; a dynamic
 	 * (modelClass-driven) dropdown declares none of them, which is how "no knowable set" is detected.
+	 * A dropdown's `retiredChoices` belong to the set: no longer offered in the form, but a record may
+	 * carry one and its own check() accepts it - blanking it here switched such a product silently.
 	 *
 	 * @param KenedoProperty $property
 	 * @return array The choices map, value => label
@@ -862,7 +916,8 @@ class ConfigboxEntityApiHelper {
 		foreach (array('choices', 'items', 'radios') as $key) {
 			$choices = $property->getPropertyDefinition($key, array());
 			if (is_array($choices) && count($choices)) {
-				return $choices;
+				$retired = $property->getPropertyDefinition('retiredChoices', array());
+				return is_array($retired) ? $choices + $retired : $choices;
 			}
 		}
 

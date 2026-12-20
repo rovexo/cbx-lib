@@ -135,9 +135,7 @@ define([], function() {
 				// Not `disabled`: a disabled button would be fine here (it carries no value), but the
 				// busy look must stay readable - aria-busy says it to everybody.
 				button.setAttribute('aria-busy', 'true');
-				button.querySelector('.cb-invitation-spinner')?.removeAttribute('hidden');
-				button.querySelector('.cb-invitation-submit-idle')?.setAttribute('hidden', 'hidden');
-				button.querySelector('.cb-invitation-submit-busy')?.removeAttribute('hidden');
+				button.classList.add('is-busy');
 			}
 		});
 

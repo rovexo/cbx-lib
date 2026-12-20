@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/calculation-code.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/calculation-code.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one calculation-code record. `required` applies to creation; an update may send any subset.",
@@ -24,7 +24,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "question_id_b": {
@@ -34,7 +34,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "question_id_c": {
@@ -44,7 +44,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "question_id_d": {
@@ -54,7 +54,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         }
     },
@@ -67,7 +67,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/calculation-code.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation-code.json",
         "readOnly": [
             "id"
         ]

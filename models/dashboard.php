@@ -124,6 +124,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if ($percentageFree < 15) {
 			$tip = new stdClass();
+			$tip->key = 'innodb-buffer-pool';
 			$tip->title = KText::sprintf('Raise InnoDB Buffer Pool Size to %sMB.',$recommendedTotal);
 			$tip->prospect = KText::sprintf('The database server has only %s%% free space in the InnoDB buffer pool of a total %sMB. When buffer space runs out, the database will be much slower.', $percentageFree, $this->getInMb($totalSize));
 			$tip->solution = KText::sprintf('Raise the database server variable innodb_buffer_pool_size to %sMB.', $recommendedTotal);
@@ -134,6 +135,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 		$hasApcu = extension_loaded('apcu') && ini_get('apc.enabled');
 		if ($hasApcu == false) {
 			$tip = new stdClass();
+			$tip->key = 'apcu';
 			$tip->title = KText::_('DASHBOARD_TIP_GET_APCU_TITLE');
 			$tip->prospect = KText::_('DASHBOARD_TIP_GET_APCU_PROSPECT');
 			$tip->solution = KText::_('DASHBOARD_TIP_GET_APCU_SOLUTION');
@@ -151,6 +153,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 		if ($this->memoryLimitIsSufficient() == false) {
 
             $warning = new stdClass();
+            $warning->key = 'memory-limit';
             $warning->title = KText::_('DASHBOARD_WARNING_MEMORY_LIMIT_LOW_TITLE');
             $warning->problem = KText::_('DASHBOARD_WARNING_MEMORY_LIMIT_LOW_PROBLEM');
             $warning->solution = KText::_('DASHBOARD_WARNING_MEMORY_LIMIT_LOW_SOLUTION');
@@ -161,6 +164,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (KenedoPlatform::getName() != 'magento2' && $this->shopCountryIsMissing()) {
 			$warning = new stdClass();
+			$warning->key = 'shop-country';
 			$warning->title = KText::_('WARNING_NO_SHOP_COUNTRY_TITLE');
 			$warning->problem = KText::_('WARNING_NO_SHOP_COUNTRY_PROBLEM');
 			$warning->solution = KText::_('WARNING_NO_SHOP_COUNTRY_SOLUTION');
@@ -170,6 +174,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if ($this->isLicenseKeyEntered() == false) {
 			$warning = new stdClass();
+			$warning->key = 'licence-key';
 			$warning->title = KText::_('WARNING_NO_LICENSE_KEY_ENTERED_TITLE');
 			$warning->problem = KText::_('WARNING_NO_LICENSE_KEY_ENTERED_PROBLEM');
 			$warning->solution = KText::_('WARNING_NO_LICENSE_KEY_ENTERED_SOLUTION');
@@ -187,6 +192,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 			}
 
 			$warning = new stdClass();
+			$warning->key = 'ioncube-version';
 			$warning->title = KText::_('WARNING_IONCUBE_VERSION_TITLE');
 			$warning->problem = KText::sprintf('WARNING_IONCUBE_VERSION_PROBLEM', $version);
 			$warning->solution = KText::_('WARNING_IONCUBE_VERSION_SOLUTION');
@@ -196,6 +202,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if ($this->userCanCreateConstraints() == false) {
 			$warning = new stdClass();
+			$warning->key = 'db-constraints';
 			$warning->title = KText::_('DASHBOARD_PROBLEM_TITLE_CANNOT_MAKE_CONSTRAINTS');
 			$warning->problem = KText::_('DASHBOARD_PROBLEM_PROBLEM_CANNOT_MAKE_CONSTRAINTS');
 			$warning->solution = KText::_('DASHBOARD_PROBLEM_SOLUTION_CANNOT_MAKE_CONSTRAINTS');
@@ -205,6 +212,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if ($this->upgradeFailureDetected()) {
 			$warning = new stdClass();
+			$warning->key = 'upgrade-failure';
 			$warning->title = KText::_('Failure in software upgrade or installation detected.');
 			$logPath = '<span class="force-wrap">'.KenedoPlatform::p()->getLogPath().'/configbox/configbox_upgrade_errors.php'.'</span>';
 			$warning->problem = KText::_('An error occurred during a ConfigBox software upgrade or installation. This is critical even if you do not notice any problems and you should not continue running the software until this issue is resolved.');
@@ -215,6 +223,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (!$this->allDataItemsWritable()) {
 			$warning = new stdClass();
+			$warning->key = 'data-not-writable';
 			$warning->title = KText::_('Data folders and their content are not writable.');
 			$warning->problem = KText::_('Not all files and folders in the data folders are writable. This can lead to errors since data cannot be cached or files like images cannot be uploaded.');
 			$warning->solution = KText::sprintf('Make sure the folders %s and their subfolders and files are writable. Best solution is to change file ownership to the web server. You can also use FTP and make files and folders writable to all users.', '/components/com_configbox/data');
@@ -224,6 +233,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if ($text = $this->getFolderStructureFailInfo()) {
 			$warning = new stdClass();
+			$warning->key = 'folder-structure';
 			$warning->title = KText::_('Automatic folder structure change failed.');
 			$warning->problem = KText::_('With version 3.1 the folder structure for images and similar has changed. The automated change has failed. See log file for details. You need to rename and move these folders manually.');
 			$warning->solution = $text;
@@ -235,6 +245,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 		$extensions = $this->getPhpExtensions();
 		if (in_array('mbstring',$extensions) == false) {
 			$warning = new stdClass();
+			$warning->key = 'php-mbstring';
 			$warning->title = KText::_('PHP extension mbstring not installed.');
 			$warning->problem = KText::_('mbstring is a standard PHP extension that is disabled on some hosting providers. It handles proper handling of UTF8 text.');
 			$warning->solution = KText::_('Ask your server administrator or hosting provider to install or enable mbstring.');
@@ -244,6 +255,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (!is_dir(KenedoPlatform::p()->getLogPath())) {
 			$warning = new stdClass();
+			$warning->key = 'log-folder-missing';
 			$warning->title = KText::_('Log folder does not exist.');
 			$warning->problem = KText::sprintf('The log folder %s does not exist. The system cannot write any logs about system errors this way.',realpath(KenedoPlatform::p()->getLogPath()) );
 			$warning->solution = KText::_('Go to the Joomla configuration to tab system and set the correct folder at Path to Log folder.');
@@ -253,6 +265,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (class_exists('SoapClient') == false) {
 			$warning = new stdClass();
+			$warning->key = 'php-soap';
 			$warning->title = KText::_('PHP extension SOAP is not installed.');
 			$warning->problem = KText::_('The PHP extension SOAP is not installed. This extension is needed to validate VAT identification numbers.');
 			$warning->solution = KText::_('Ask your server administrator or hosting provider to install or enable SOAP.');
@@ -262,6 +275,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if(is_dir(KenedoPlatform::p()->getLogPath()) && is_writable(KenedoPlatform::p()->getLogPath()) == false) {
 			$warning = new stdClass();
+			$warning->key = 'log-folder-not-writable';
 			$warning->title = KText::_('Log folder is not writable.');
 			$warning->problem = KText::sprintf('The log folder %s is not writable. The system cannot write any logs about system errors this way.',realpath(KenedoPlatform::p()->getLogPath()));
 			$warning->solution = KText::_('Change the write permissions on the folder or go to the Joomla configuration to tab System and set a different folder at Path to Log folder.');
@@ -271,6 +285,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (!is_dir(KenedoPlatform::p()->getTmpPath())) {
 			$warning = new stdClass();
+			$warning->key = 'tmp-folder-missing';
 			$warning->title = KText::_('Temp folder does not exist.');
 			$warning->problem = KText::sprintf('The Temp folder %s does not exist. You will not be able to update ConfigBox or any other extension in this situation.', KenedoPlatform::p()->getTmpPath());
 			$warning->solution = KText::_('Go to the Joomla configuration to tab Server and set the correct folder at Path to Temp folder.');
@@ -285,6 +300,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if( is_dir(KenedoPlatform::p()->getTmpPath()) && is_writable(KenedoPlatform::p()->getTmpPath()) == false ) {
 			$warning = new stdClass();
+			$warning->key = 'tmp-folder-not-writable';
 			$warning->title = KText::_('WARNING_TMP_FOLDER_NOT_WRITABLE_TITLE');
 			$warning->problem = KText::sprintf('WARNING_TMP_FOLDER_NOT_WRITABLE_PROBLEM', realpath(KenedoPlatform::p()->getTmpPath()));
 			$warning->solution = KText::_('WARNING_TMP_FOLDER_NOT_WRITABLE_SOLUTION');
@@ -294,6 +310,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (function_exists('mime_content_type') == false && function_exists('finfo_open') == false) {
 			$warning = new stdClass();
+			$warning->key = 'php-mime';
 			$warning->title = KText::_('DASHBOARD_TITLE_MISSING_MIME_TYPE_FUNCTIONS');
 			$warning->problem = KText::_('DASHBOARD_PROBLEM_MISSING_MIME_TYPE_FUNCTIONS');
 			$warning->solution = KText::_('DASHBOARD_SOLUTION_MISSING_MIME_TYPE_FUNCTIONS');
@@ -303,6 +320,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if( !ini_get('allow_url_fopen') ) {
 			$warning = new stdClass();
+			$warning->key = 'url-fopen';
 			$warning->title = KText::_('TITLE_URL_FOPEN');
 			$warning->problem = KText::_('WARNING_URL_FOPEN');
 			$warning->solution = KText::_('SOLUTION_URL_FOPEN');
@@ -331,6 +349,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 			if ($result === false) {
 
 				$warning = new stdClass();
+				$warning->key = 'language-override-'.$languageTag;
 				$warning->title = sprintf(KText::_('TITLE_LANGUAGE_FILE_ISSUE'), $languageTag);
 				$warning->problem = str_replace($filename, 'file', self::getErrorMessage());
 				$warning->solution = KText::_('SOLUTION_LANGUAGE_FILE');
@@ -347,6 +366,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 			if (count($missingFormats)) {
 				$warning = new stdClass();
+				$warning->key = 'imagick-formats';
 				$warning->title = KText::_('DASHBOARD_ISSUE_MISSING_IMAGICK_FORMATS_TITLE');
 				$warning->problem = KText::sprintf('DASHBOARD_ISSUE_MISSING_IMAGICK_FORMATS_PROBLEM', implode(', ',$missingFormats));
 				$warning->solution = KText::_('DASHBOARD_ISSUE_MISSING_IMAGICK_FORMATS_SOLUTION');
@@ -417,6 +437,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 		$nonConforming = ConfigboxUpdateHelper::getNonConformingCharsetTables();
 		if (count($nonConforming)) {
 			$warning = new stdClass();
+			$warning->key = 'charset';
 			$warning->title = KText::sprintf('%s ConfigBox tables are not on the recommended character set.', count($nonConforming));
 			$warning->problem = KText::sprintf('These tables use an older or mixed character set / collation instead of %s. utf8mb3 tables cannot store 4-byte characters (emoji, some scripts), and a mix of collations can cause "illegal mix of collations" errors in queries that join ConfigBox tables.', ConfigboxUpdateHelper::TARGET_COLLATION);
 			$warning->solution = KText::_('Open the character set fixer and run the conversion. It converts the tables one at a time and is safe to re-run.');
@@ -432,6 +453,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if ($materialsInTrouble) {
 			$warning = new stdClass();
+			$warning->key = 'materials-lists';
 			$warning->title = KText::sprintf('%s materials lists need attention.', $materialsInTrouble);
 			$warning->problem = KText::_('A reference configuration no longer gives the materials it is supposed to, or a row points at a part that is obsolete. Orders of these products may get a wrong parts list.');
 			$warning->solution = KText::_('Open the materials check, read the findings per product, and either fix the list or accept the new result.');
@@ -447,6 +469,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (count($failedSources)) {
 			$warning = new stdClass();
+			$warning->key = 'part-sources-failed';
 			$warning->title = KText::sprintf('%s part sources failed their last import.', count($failedSources));
 			$warning->problem = KText::_('The parts catalogue no longer follows the ERP for these sources, so materials lists may point at parts that changed or disappeared.').' '.implode(' ', array_map(function ($s) { return $s['title'].': '.$s['last_sync_message']; }, $failedSources));
 			$warning->solution = KText::_('Open the source, test the connection, fix what it names, and import again.');
@@ -481,6 +504,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (in_array('tls', stream_get_transports()) == false) {
 			$warning = new stdClass();
+			$warning->key = 'php-tls';
 			$warning->title = KText::_('WARNING_TLS_TITLE');
 			$warning->problem = KText::_('WARNING_TLS_PROBLEM');
 			$warning->solution = KText::_('WARNING_TLS_SOLUTION');
@@ -490,6 +514,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		if (ini_get('display_errors')) {
 			$warning = new stdClass();
+			$warning->key = 'display-errors';
 			$warning->title = KText::_('PHP setting display_errors is activated.');
 			$warning->problem = KText::_('PHP is set to display messages like notices, warnings and errors on the screen. In rare cases ConfigBox can generate PHP warnings or notices that can deface the website and would also expose file paths of your system.');
 			$warning->solution = KText::_('At the Joomla configuration - tab server - turn Error Reporting to None.');
@@ -504,6 +529,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 			if (strstr($content, '(\'#tcconfirmed\').attr(\'checked\')')) {
 				$warning = new stdClass();
+				$warning->key = 'confirmation-template';
 				$warning->title = KText::_('You need to update your custom order confirmation page template.');
 				$warning->problem = KText::_('An API change in jQuery requires a change in a JavaScript function located in the order confirmation template.');
 				$warning->solution = KText::sprintf('Open the file %s, search for the text var tcConfirmed and rpConfirmed and change attr into prop on these lines.',$confTemplate);
@@ -788,14 +814,15 @@ class ConfigboxModelDashboard extends KenedoModel {
 		$db->setQuery($query);
 		$kpis->ordersPrev30 = (int)$db->loadResult();
 
-		$query = "SELECT COALESCE(SUM(op.`price_net` * op.`quantity`), 0)
+		// price_net is a position's total, its quantity included
+		$query = "SELECT COALESCE(SUM(op.`price_net`), 0)
 					FROM `#__cbcheckout_order_positions` AS op
 					INNER JOIN `#__cbcheckout_order_records` AS o ON o.`id` = op.`order_id`
 					WHERE o.`created_on` >= '".$db->getEscaped($since30)."'";
 		$db->setQuery($query);
 		$kpis->netValueLast30 = (float)$db->loadResult();
 
-		$query = "SELECT COALESCE(SUM(op.`price_net` * op.`quantity`), 0)
+		$query = "SELECT COALESCE(SUM(op.`price_net`), 0)
 					FROM `#__cbcheckout_order_positions` AS op
 					INNER JOIN `#__cbcheckout_order_records` AS o ON o.`id` = op.`order_id`
 					WHERE o.`created_on` >= '".$db->getEscaped($since60)."' AND o.`created_on` < '".$db->getEscaped($since30)."'";
@@ -915,7 +942,7 @@ class ConfigboxModelDashboard extends KenedoModel {
 
 		$query = "SELECT o.`id`, o.`created_on`, o.`status`,
 							a.`billing_first_name`, a.`billing_last_name`, a.`billing_company_name`,
-							(SELECT COALESCE(SUM(op.`price_net` * op.`quantity`), 0)
+							(SELECT COALESCE(SUM(op.`price_net`), 0)
 								FROM `#__cbcheckout_order_positions` AS op
 								WHERE op.`order_id` = o.`id`) AS `netTotal`
 					FROM `#__cbcheckout_order_records` AS o

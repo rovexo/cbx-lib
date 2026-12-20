@@ -237,6 +237,7 @@ class ConfigboxModelWebhooks extends KenedoModel {
 			'required'=>0,
 			'default'=>0,
 			'positionList'=>80,
+			'listHideBelow'=>'xl',
 			'invisible'=>true,
 			'positionForm'=>1400,
 			'apiTitle'=>'Consecutive failures',

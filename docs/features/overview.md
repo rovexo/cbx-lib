@@ -5,9 +5,7 @@ manufacturer already has.** Customers build made-to-order products step by step 
 price at every click; dealers and business buyers quote and order with the same tool; and, newly,
 software can buy too — a customer's AI assistant, an unattended system or a purchasing system.
 
-*This page is the hand-over point for marketing material. Every line links to a feature page; each
-feature page opens with an "At a glance" section in one fixed format. For audiences, tone, core
-messages and the claims that must not be made, read the [marketing brief](marketing-brief.md).*
+*Every line links to a feature page; each feature page opens with an "At a glance" section.*
 
 ---
 
@@ -55,8 +53,7 @@ In the feature map below, a feature of an add-on says so after its line.
 
 ## Feature map
 
-Hero features are marked ★ — see the [marketing brief](marketing-brief.md#6-feature-hierarchy) for the
-full hierarchy.
+The main features are marked ★.
 
 ### Configurator
 
@@ -81,7 +78,7 @@ full hierarchy.
 | ★ [Sales partners](latest/sales-partners.md) | Dealers quote and sell your products from inside your store, with commission, territories and a map *(add-on: Sales partner portal)* |
 | ★ [Companies (B2B accounts)](latest/b2b-companies.md) | Business customers buy as companies, with roles, spending limits and approvals |
 | [Accounts & sign-in](latest/accounts-and-sign-in.md) | A sign-in page and modal, a second sign-in step and passkeys, invitations with a one-time link, customer and partner areas |
-| [Payments & commerce](latest/payments-and-commerce.md) | Quotes that become orders; fourteen payment providers with an honest verification status |
+| [Payments & commerce](latest/payments-and-commerce.md) | Quotes that become orders; fourteen bundled payment providers |
 | [Documents & branding](latest/documents-and-branding.md) | Your logo and details on every e-mail and every A4 PDF; the configuration code on each line |
 
 ### AI & agents

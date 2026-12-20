@@ -100,6 +100,23 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				module.navigate(cbj(this).attr('href'));
 			});
 
+			// Links in the assistant's answers (cbx_backoffice_link). One into this back office opens
+			// in place, like a step link - a full page load would end the conversation's request and
+			// poll. Anything else is somebody else's page and gets a tab of its own.
+			panel.on('click', '.cb-model-link', function(event) {
+
+				const href = cbj(this).attr('href') || '';
+
+				if (module.isBackOfficeLink(href)) {
+					event.preventDefault();
+					module.navigate(href);
+					return;
+				}
+
+				cbj(this).attr({target: '_blank', rel: 'noopener'});
+
+			});
+
 			panel.on('click', '.cb-assistant-history', function() {
 				module.toggleHistory();
 			});
@@ -649,6 +666,33 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				module.updateStepCount();
 				module.scrollToEnd();
 			}
+
+		},
+
+		/**
+		 * Whether a link leads into this back office's ConfigBox screens - same site, same back-office
+		 * entry point, a ConfigBox screen - so it can open as a subview.
+		 *
+		 * @param {String} href
+		 * @returns {Boolean}
+		 */
+		isBackOfficeLink: function(href) {
+
+			let target;
+
+			try {
+				target = new URL(href, window.location.href);
+			}
+			catch (e) {
+				return false;
+			}
+
+			// "/administrator/" and "/administrator/index.php" are the same entry point.
+			const entryPoint = (path) => path.replace(/index\.php$/, '');
+
+			return target.origin === window.location.origin
+				&& entryPoint(target.pathname) === entryPoint(window.location.pathname)
+				&& (target.searchParams.get('option') === 'com_configbox' || target.pathname === window.location.pathname);
 
 		},
 

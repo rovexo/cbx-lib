@@ -4,6 +4,9 @@ defined('CB_VALID_ENTRY') or die();
 
 // "Webhooks" in the AI agents tab (ConfigboxCustomerWebhooks): the person's webhooks with their state
 // and delivery log, the button that opens the form for a new one, and how a receiver checks a delivery.
+// Loaded from content.php with renderView('webhooks'), so a store overrides it in
+// customization/templates/agentaccess/webhooks.php. The developer reference it links to is $this->webhookDocsUrl
+// (view webhookdocs); the receiver samples come from ConfigboxCustomerWebhookDocs::getSample().
 if (!$this->showWebhooks) {
 	return;
 }
@@ -24,9 +27,12 @@ foreach ($this->webhookEvents as $key => $event) {
 }
 $atMax = (count($this->webhooks) >= $this->webhookMax);
 ?>
-<section class="c2p-card c2p-agent-webhooks" id="agent-access-webhooks">
+<section class="cb-card c2p-card c2p-agent-webhooks" id="agent-access-webhooks">
 	<div class="c2p-card-head">
-		<h2><?php echo KText::_('CWH_TITLE', 'Webhooks');?> <?php if ($this->webhooks) { ?><span class="c2p-badge c2p-agent-count webhook-count"><?php echo count($this->webhooks);?></span><?php } ?></h2>
+		<h2><?php echo KText::_('CWH_TITLE', 'Webhooks');?> <?php if ($this->webhooks) { ?><span class="cb-badge cb-badge-quiet c2p-badge c2p-agent-count webhook-count"><?php echo count($this->webhooks);?></span><?php } ?></h2>
+		<?php if ($this->webhookDocsUrl !== '') { ?>
+			<a class="cb-btn cb-btn-sm cb-btn-outline c2p-webhook-docs-link webhook-docs-link" href="<?php echo hsc($this->webhookDocsUrl);?>" target="_blank" rel="noopener"><?php echo KText::_('CWH_DOCS_LINK', 'Documentation for developers');?></a>
+		<?php } ?>
 	</div>
 	<p class="c2p-muted c2p-webhooks-intro"><?php echo KText::_('CWH_INTRO', 'Your software hears from us at once when something happens to your quotes and orders - no need to ask every few minutes. We send each event as a signed message to an address of yours. It carries what you see here in your account, nothing more.');?></p>
 
@@ -39,9 +45,10 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 			<strong><?php echo KText::_('CWH_SECRET_SHOWN_ONCE', 'Your webhook is set up. This is its signing secret - copy it now, it is not shown again.');?></strong>
 			<div class="c2p-agent-address">
 				<input type="text" readonly="readonly" class="webhook-secret" value="<?php echo hsc($this->webhookCreated['secret']);?>" aria-label="<?php echo hsc(KText::_('CWH_SECRET_LABEL', 'Signing secret'));?>" />
-				<button type="button" class="btn btn-primary button-agent-access-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
+				<button type="button" class="cb-btn cb-btn-primary button-agent-access-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
 			</div>
-			<p class="c2p-muted"><?php echo sprintf(hsc(KText::_('CWH_SECRET_USE', 'Your receiver uses it to check that a message comes from us: see %s below. Then send the test event to try it.')), '<a href="#webhook-help">'.hsc(KText::_('CWH_HELP_TITLE', 'How your receiver checks a delivery')).'</a>');?></p>
+			<p class="c2p-muted"><?php echo sprintf(hsc(KText::_('CWH_SECRET_USE', 'Your receiver uses it to check that a message comes from us: see %s below. Then send the test event to try it.')), '<a '.$this->getSectionLinkAttributes('webhook-help').'>'.hsc(KText::_('CWH_HELP_TITLE', 'How your receiver checks a delivery')).'</a>');?></p>
+			<?php if ($this->webhookDocsUrl !== '') { ?><p class="c2p-muted c2p-webhook-docs-hint"><?php echo KText::_('CWH_DOCS_HINT', 'For your developers: every event, field and header, and what the receiver answers.');?> <a class="webhook-docs-link" href="<?php echo hsc($this->webhookDocsUrl);?>" target="_blank" rel="noopener"><?php echo KText::_('CWH_DOCS_LINK', 'Documentation for developers');?></a></p><?php } ?>
 		</div>
 	<?php } ?>
 
@@ -65,9 +72,9 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 						<div class="c2p-agent-connection-title">
 							<h3 class="webhook-name"><?php echo hsc($hook->title);?></h3>
 							<?php if ($active) { ?>
-								<span class="c2p-badge c2p-badge-ok webhook-state"><?php echo KText::_('CWH_STATE_ACTIVE', 'Active');?></span>
+								<span class="cb-badge cb-badge-strong c2p-badge webhook-state"><?php echo KText::_('CWH_STATE_ACTIVE', 'Active');?></span>
 							<?php } else { ?>
-								<span class="c2p-badge c2p-badge-pending webhook-state"><?php echo KText::_('CWH_STATE_PAUSED', 'Paused');?></span>
+								<span class="cb-badge c2p-badge webhook-state"><?php echo KText::_('CWH_STATE_PAUSED', 'Paused');?></span>
 							<?php } ?>
 						</div>
 						<div class="c2p-webhook-url webhook-url"><code><?php echo hsc($hook->url);?></code></div>
@@ -90,8 +97,7 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 							<form method="post" action="<?php echo hsc($this->urlTestWebhook);?>" class="c2p-inline-form webhook-test-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('webhook-test-'.$hid);?>>
 								<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 								<input type="hidden" name="webhook_id" value="<?php echo $hid;?>" />
-								<button type="submit" class="btn btn-sm btn-outline-primary button-webhook-test">
-									<span class="c2p-spinner" aria-hidden="true"></span>
+								<button type="submit" class="cb-btn cb-btn-sm cb-btn-outline button-webhook-test">
 									<?php echo KText::_('CWH_SEND_TEST', 'Send test event');?>
 								</button>
 							</form>
@@ -100,8 +106,7 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 							<form method="post" action="<?php echo hsc($this->urlPauseWebhook);?>" class="c2p-inline-form webhook-pause-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('webhook-pause-'.$hid);?>>
 								<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 								<input type="hidden" name="webhook_id" value="<?php echo $hid;?>" />
-								<button type="submit" class="btn btn-sm btn-outline-secondary button-webhook-pause">
-									<span class="c2p-spinner" aria-hidden="true"></span>
+								<button type="submit" class="cb-btn cb-btn-sm cb-btn-outline button-webhook-pause">
 									<?php echo KText::_('CWH_PAUSE', 'Pause');?>
 								</button>
 							</form>
@@ -109,8 +114,7 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 							<form method="post" action="<?php echo hsc($this->urlResumeWebhook);?>" class="c2p-inline-form webhook-resume-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('webhook-resume-'.$hid);?>>
 								<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 								<input type="hidden" name="webhook_id" value="<?php echo $hid;?>" />
-								<button type="submit" class="btn btn-sm btn-primary button-webhook-resume">
-									<span class="c2p-spinner" aria-hidden="true"></span>
+								<button type="submit" class="cb-btn cb-btn-sm cb-btn-primary button-webhook-resume">
 									<?php echo KText::_('CWH_RESUME', 'Switch on again');?>
 								</button>
 							</form>
@@ -118,8 +122,7 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 						<form method="post" action="<?php echo hsc($this->urlDeleteWebhook);?>" class="c2p-inline-form webhook-delete-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('webhook-delete-'.$hid, KText::_('CWH_DELETE_CONFIRM', 'Delete this webhook? Nothing more is sent to it, and its delivery log goes too.'));?>>
 							<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 							<input type="hidden" name="webhook_id" value="<?php echo $hid;?>" />
-							<button type="submit" class="btn btn-sm btn-outline-danger button-webhook-delete">
-								<span class="c2p-spinner" aria-hidden="true"></span>
+							<button type="submit" class="cb-btn cb-btn-sm cb-btn-outline cb-btn-danger button-webhook-delete">
 								<?php echo KText::_('CWH_DELETE', 'Delete');?>
 							</button>
 						</form>
@@ -135,7 +138,7 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 							echo KText::_('CWH_PAUSED_STORE', 'We paused this webhook. Please contact us to switch it on again.');
 						}
 						else {
-							echo KText::_('CWH_PAUSED_OWNER', 'You paused it. Events are kept for it and sent once you switch it on again.');
+							echo hsc(sprintf(KText::_('CWH_PAUSED_OWNER_HELD', 'You paused it. Events are kept for it for %s days and sent once you switch it on again.'), ConfigboxCustomerWebhooks::getHoldDays()));
 						}
 					?></p>
 				<?php } ?>
@@ -180,6 +183,9 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 										if ($status === ConfigboxWebhookHelper::STATUS_OK) {
 											echo '<span class="c2p-webhook-ok">'.KText::_('CWH_LOG_DELIVERED', 'Delivered').'</span>';
 										}
+										elseif ($status === ConfigboxWebhookHelper::STATUS_EXPIRED) {
+											echo '<span class="c2p-webhook-failed">'.hsc(sprintf(KText::_('CWH_LOG_EXPIRED', 'Not sent - waited more than %s days'), ConfigboxCustomerWebhooks::getHoldDays())).'</span>';
+										}
 										elseif ($status === ConfigboxWebhookHelper::STATUS_DEAD) {
 											echo '<span class="c2p-webhook-failed">'.hsc(sprintf(KText::_('CWH_LOG_DEAD', 'Given up after %s tries'), (int) $delivery->attempts)).'</span>';
 										}
@@ -213,7 +219,7 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 		<?php } else { ?>
 		<?php // Like "New API key": a button that opens the form; open again when a plain (non-script) post came back refused. ?>
 		<details class="c2p-agent-fold c2p-panel-toggle webhook-new"<?php echo !empty($hookRefused) ? ' open="open"' : '';?>>
-			<summary class="btn btn-outline-primary webhook-new-toggle"><?php echo KText::_('CWH_NEW', 'New webhook');?></summary>
+			<summary class="cb-btn cb-btn-outline webhook-new-toggle"><?php echo KText::_('CWH_NEW', 'New webhook');?></summary>
 			<form method="post" action="<?php echo hsc($this->urlCreateWebhook);?>" class="c2p-form webhook-create-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('webhook-create');?> id="webhook-create">
 				<?php echo ConfigboxXhrFormHelper::getSummaryHtml();?>
 				<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
@@ -253,42 +259,29 @@ $atMax = (count($this->webhooks) >= $this->webhookMax);
 					</fieldset>
 				</div>
 				<div class="c2p-form-actions">
-					<button type="submit" class="btn btn-primary button-webhook-create">
-						<span class="c2p-spinner" aria-hidden="true"></span>
+					<button type="submit" class="cb-btn cb-btn-primary button-webhook-create">
 						<?php echo KText::_('CWH_CREATE', 'Create webhook');?>
 					</button>
-					<button type="button" class="btn btn-outline-secondary c2p-panel-close webhook-new-close"><?php echo KText::_('AGENT_PANEL_CLOSE', 'Close');?></button>
+					<button type="button" class="cb-btn cb-btn-outline c2p-panel-close webhook-new-close"><?php echo KText::_('AGENT_PANEL_CLOSE', 'Close');?></button>
 				</div>
 			</form>
 		</details>
 		<?php } ?>
 	<?php } ?>
 
-	<?php // How a receiver checks a delivery: the headers, the HMAC, a short sample. The code stays in the template - it holds characters the language files do not take. ?>
+	<?php // How a receiver checks a delivery: the headers, the HMAC, two complete receivers (the same files the developer reference shows - a test runs them against a real delivery). ?>
 	<details class="c2p-agent-fold webhook-help" id="webhook-help">
 		<summary><?php echo KText::_('CWH_HELP_TITLE', 'How your receiver checks a delivery');?></summary>
 		<dl class="c2p-agent-facts c2p-webhook-help-facts">
 			<dt><?php echo KText::_('CWH_HELP_WHAT', 'What arrives');?></dt>
 			<dd><?php echo KText::_('CWH_HELP_WHAT_TEXT', 'A POST with a JSON body: the event, an id that stays the same when we send it again, the time, and the quote or order exactly as our API shows it to you. Answer with any 2xx status within 5 seconds. Otherwise we try again - after 1 minute, 5 minutes, 30 minutes, 2 hours, 12 hours and a day.');?></dd>
 			<dt><?php echo KText::_('CWH_HELP_HEADERS', 'The headers');?></dt>
-			<dd><?php echo sprintf(hsc(KText::_('CWH_HELP_HEADERS_TEXT', '%s names the event, %s the webhook, %s the try. %s carries the signature.')), '<code>X-CBX-Event</code>', '<code>X-CBX-Webhook</code>', '<code>X-CBX-Attempt</code>', '<code>X-CBX-Signature: t=&lt;time&gt;,v1=&lt;signature&gt;</code>');?></dd>
+			<dd><?php echo sprintf(hsc(KText::_('CWH_HELP_HEADERS_ALL', '%s names the event, %s the webhook, %s the delivery - the same on every try - and %s the try. %s carries the signature.')), '<code>X-CBX-Event</code>', '<code>X-CBX-Webhook</code>', '<code>X-CBX-Delivery</code>', '<code>X-CBX-Attempt</code>', '<code>X-CBX-Signature: t=&lt;time&gt;,v1=&lt;signature&gt;</code>');?></dd>
 			<dt><?php echo KText::_('CWH_HELP_SIGNATURE', 'Checking the signature');?></dt>
 			<dd><?php echo KText::_('CWH_HELP_SIGNATURE_TEXT', 'v1 is an HMAC-SHA256 in hex, made with your signing secret over the time, a dot and the raw body - exactly as it arrived. Compute it yourself and compare. Refuse a message whose time is more than 5 minutes off, and handle each id only once.');?></dd>
 		</dl>
-		<pre class="c2p-webhook-code webhook-code-php"><code>// PHP
-$body = file_get_contents('php://input');
-parse_str(str_replace(',', '&amp;', $_SERVER['HTTP_X_CBX_SIGNATURE'] ?? ''), $sig);
-$expected = hash_hmac('sha256', $sig['t'] . '.' . $body, $secret);
-if (!hash_equals($expected, $sig['v1'] ?? '') || abs(time() - (int) $sig['t']) &gt; 300) {
-    http_response_code(400);
-    exit;
-}
-$event = json_decode($body, true);</code></pre>
-		<pre class="c2p-webhook-code webhook-code-node"><code>// Node.js (with the raw body)
-const crypto = require('crypto');
-const sig = Object.fromEntries(req.headers['x-cbx-signature'].split(',').map((p) =&gt; p.split('=')));
-const expected = crypto.createHmac('sha256', secret).update(`${sig.t}.${rawBody}`).digest('hex');
-const ok = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig.v1))
-  &amp;&amp; Math.abs(Date.now() / 1000 - Number(sig.t)) &lt; 300;</code></pre>
+		<pre class="c2p-webhook-code webhook-code-php" data-sample="php"><code><?php echo hsc(ConfigboxCustomerWebhookDocs::getSample('php'));?></code></pre>
+		<pre class="c2p-webhook-code webhook-code-node" data-sample="node"><code><?php echo hsc(ConfigboxCustomerWebhookDocs::getSample('node'));?></code></pre>
+		<?php if ($this->webhookDocsUrl !== '') { ?><p class="c2p-muted c2p-webhook-docs-hint"><?php echo KText::_('CWH_DOCS_HINT', 'For your developers: every event, field and header, and what the receiver answers.');?> <a class="webhook-docs-link" href="<?php echo hsc($this->webhookDocsUrl);?>" target="_blank" rel="noopener"><?php echo KText::_('CWH_DOCS_LINK', 'Documentation for developers');?></a></p><?php } ?>
 	</details>
 </section>

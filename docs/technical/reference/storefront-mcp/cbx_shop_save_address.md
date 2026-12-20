@@ -26,6 +26,8 @@ Add an address, or change one (pass address_id). For yourself, or - with custome
 | `postal_code` | string | no | Postal or ZIP code. |  |
 | `city` | string | yes | City or town. |  |
 | `country_code` | string | yes | ISO 3166-1 alpha-2, e.g. AT, DE, US. | at least 2 characters; at most 2 characters |
+| `phone` | string | no | Phone number for this address, with its country code, e.g. "+43 1 5550116". Carriers want one, and some shops take no order without it. |  |
+| `email` | string | no | Contact e-mail for this address, when it differs from the customer's. |  |
 | `tax_id` | string | no | VAT or tax id for this address, when it differs from the company's. |  |
 | `label` | string | no | A short name to tell this address from others, e.g. "HQ". Derived from the address when left out. |  |
 

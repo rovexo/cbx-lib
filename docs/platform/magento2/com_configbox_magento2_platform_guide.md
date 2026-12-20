@@ -36,11 +36,11 @@ flowchart LR
 | Concern | Owned by | Notes |
 |---|---|---|
 | Product configurator (pages, questions, answers, rules, calculations, visualization) | **CBX** | The whole [configurator-building reference](../../functional/com_configbox_configurator_building.md) applies unchanged. |
-| Product catalog, listings, product pages | **Magento** | CBX's own product listings are not used. |
+| Product catalog, listings, product pages | **Magento** | CBX's own product list and product page answer "page not found" (`hostOwnsProductPages()`). |
 | Cart & checkout | **Magento** | The configured item goes into Magento's cart as a product with a custom option; Magento runs checkout. CBX has no storefront checkout here. |
 | Orders & order management | **Magento** | Configured selections, SKUs and prices are embedded in the Magento order line item. CBX's Orders screen is hidden. |
 | Customers & accounts | **Magento** | Shoppers are Magento customers/guests. CBX does not manage identities on this platform. |
-| Transactional email | **Magento** | CBX sends **no email** on Magento — order confirmations etc. are Magento's. CBX's Notifications screen is hidden. |
+| Order email | **Magento** | Order confirmations, invoices and shipments are Magento's - see [Order e-mails on Magento](#order-e-mails-on-magento). CBX's Notifications screen is hidden. CBX's other mails (invitations, quotes, approvals) go out through Magento's mail transport. |
 | Tax | **Magento** | CBX reads the Magento product's tax class/rate so configurator prices match the store. |
 | Currency & price display | **Magento** | Store currency and locale come from Magento's store configuration. |
 | Languages | **Magento** (store views) | CBX derives its language list from the locales of your Magento store views; translatable CBX content gets one tab per store-view language. |
@@ -49,21 +49,29 @@ flowchart LR
 
 ## 2. Installing and updating
 
-CBX ships as two Composer packages: `rovexo/cbx-magento` (the Magento module,
-`Rovexo_Cbx`) and `rovexo/cbx-lib` (the platform-independent engine it depends on).
+CBX 4 ships as two Composer packages on Packagist: `rovexo/cbx-magento` (the Magento module,
+`Rovexo_Cbx`) and `rovexo/cbx-lib` (the platform-independent engine it depends on - Composer installs
+it with the module; do not require it yourself). Require version 4:
 
 ```bash
-composer require rovexo/cbx-magento
+composer require rovexo/cbx-magento:^4.0
 bin/magento module:enable Rovexo_Cbx
 bin/magento setup:upgrade
 ```
+
+To update later: `composer update rovexo/cbx-magento rovexo/cbx-lib`, then `bin/magento setup:upgrade`.
+
+> **ConfigBox 3 packages are gone.** `rovexo/configbox-magento2` and `rovexo/configbox-php` are no longer
+> on Packagist and get no further releases. A store on ConfigBox 3 moves to CBX 4 by requiring
+> `rovexo/cbx-magento:^4.0` instead - see the
+> [breaking-changes log](../../migration-to-cb4/breaking-changes-log.md) for what changes for custom code.
 
 The pieces layer like this — the module plugs CBX into Magento, the engine underneath
 is platform-independent, and `setup:upgrade` is what touches the database:
 
 ```mermaid
 flowchart TD
-    CR["composer require rovexo/cbx-magento"] --> MOD["Rovexo_Cbx<br>Magento 2 module"]
+    CR["composer require rovexo/cbx-magento:^4.0"] --> MOD["Rovexo_Cbx<br>Magento 2 module"]
     MOD -->|"depends on"| ENG["rovexo/cbx-lib<br>platform-independent engine"]
     SU["bin/magento setup:upgrade"] -->|"recurring setup step<br>applies CBX migrations"| DB[("CBX tables in<br>Magento's database")]
 ```
@@ -73,15 +81,16 @@ flowchart TD
   scripts — there is no separate CBX installer or update button. After a
   `composer update` of the CBX packages, run `bin/magento setup:upgrade` as you
   would for any module.
-- **Requirements:** Magento 2.4.4 or later (tested on 2.4.9), **PHP 8.1 – 8.4** (Composer refuses other versions), and the
+- **Requirements:** Magento 2.4.4 or later (tested on 2.4.9), **PHP 8.1 – 8.5** (Composer refuses other versions), and the
   PHP extensions gd, json, mbstring, mysqli, openssl, soap, xml and zip. The pricing/rule engine ships
   ionCube-encoded, so the server needs the **ionCube Loader** for its PHP version: loader 13 covers PHP
-  8.1 – 8.2, loader 14 PHP 8.1 – 8.3, loader 15 PHP 8.1 – 8.4. Without it the CBX admin says so, and a
+  8.1 – 8.2, loader 14 PHP 8.1 – 8.3, loader 15 PHP 8.1 – 8.4, loader 15.5 also PHP 8.5. Without it the CBX admin says so, and a
   storefront page that needs the engine stops with the loader's message.
 - **License:** CBX licenses are **domain-bound**. If the license is missing or expired,
   a notice dialog appears in the Magento backend with a link to enter a new key (license
-  management lives in the CBX dashboard). Staging/dev hostnames need to be whitelisted
-  for your key — contact Rovexo support with the hostname.
+  management lives in the CBX dashboard). A licence covers one live
+  address and three test addresses, added in the client area of the CBX website; local development
+  addresses need no registration.
 - **CLI:** the full `configbox:*` command suite is registered on `bin/magento` — cache
   clearing, migrations (`configbox:migrate`, `configbox:migrate:unblock`), reading/writing
   settings from scripts (`configbox:config:*`), and task running. See the
@@ -186,9 +195,23 @@ sequenceDiagram
     Note over Magento: Fulfilment, invoices, emails — standard Magento
 ```
 
-CBX features that are part of its own checkout on other platforms — quotation/RFQ
-flow, saved carts, CBX customer accounts, CBX reviews — are **not available** on
-Magento; use Magento equivalents where they exist.
+CBX features that are part of its own checkout on other platforms — saved carts, CBX customer
+accounts, CBX reviews — are **not available** on Magento; use Magento equivalents where they exist.
+Quotes are available where Commerce is switched on: buyers use **Add to a quote** under
+**Add to Cart**, and staff find the quotes under **Commerce > Quotes** in the CBX area.
+
+### Order e-mails on Magento
+
+Every order is a Magento order, so Magento mails it, with its own templates (Marketing > Email Templates) and
+switches (Stores > Configuration > Sales > Sales Emails). CBX's own Commerce order e-mails stay silent
+(`ConfigboxCommerce2OrderMail::isSilent()`) and their settings are not shown.
+
+| Moment | Does the customer get a mail? |
+|---|---|
+| Order placed: the shop's checkout, an AI agent's order, a purchasing system's order | yes, Magento's order confirmation |
+| Order placed when staff approve an AI agent's order in the back office | yes: Magento itself mails orders placed in its storefront and APIs only, so `AgentOrderPlacer::confirm()` has it send the confirmation there |
+| Shipped | only if staff tick **Email Copy of Shipment** while they create the shipment; it is not ticked by default |
+| Cancelled | no: Magento has no such mail. Staff can add a comment to the order with **Notify Customer by Email** |
 
 ### AI agents placing shop orders (3.8.65)
 
@@ -241,11 +264,18 @@ invoice only - see "On Magento 2" in
   no page of its own on Magento — it is embedded in the product page — so
   `KenedoPlatform::p()->getConfiguratorPageUrl($productId)` resolves the Magento product carrying
   the `configbox_product_id` attribute (enabled and visible on its own; the first match) and
-  returns its storefront URL. The chat advisor's product finder, the CBX product list and the CBX
-  product page all build their configurator links through it. When no mapped product qualifies,
+  returns its storefront URL. The chat advisor's product finder builds its configurator links through
+  it. When no mapped product qualifies,
   the link falls back to the ConfigBox route above, which still renders the configurator on a bare
   page. Customizations handing out such links should call the same method rather than
   `KLink::getRoute()` with the `configuratorpage` query.
+- **ConfigBox has no product list or product page of its own here.** `view=productlist` and
+  `view=product` answer with Magento's "page not found" page, because the platform says
+  `hostOwnsProductPages()`; the configurator is not affected. Nothing in the component links to them:
+  `ConfigboxStorefrontCatalogHelper::getProductUrl()` (the product feed, `llms.txt`, the API's and the AI
+  assistants' `url`) gives the mapped Magento product's page, or the configurator of a product no Magento
+  product sells (the shop's start page when it has no configurator pages), and `getProductListUrl()` ("Continue shopping", "Configure a product") the shop's start
+  page in the current store view. Customizations should ask these two as well.
 - **The quote is the cart** (`KenedoPlatform::p()->hostOwnsCart()` is true here). A configuration
   becomes a quote item only through the product page's add-to-cart form, which the module turns
   into a cart option carrying the configuration and which marks the position finished
@@ -273,6 +303,156 @@ flowchart TD
     B["bin/magento configbox:cache:clear<br>after imports / direct DB work"] --> CACHE
     C["bin/magento cache:flush / cache:clean<br>or the admin's Cache Management buttons"] -->|"module observes<br>cache-flush events"| CACHE
 ```
+
+- **Search:** Magento's Catalog Search finds a CBX product by what its configurator offers (its questions,
+  answers, descriptions, product lists, a store's own fields): CBX writes the product's search text into the hidden
+  attribute `cbx_search_text`, per store view and language, whenever CBX content changes, and Magento's indexer
+  re-reads just those products (with **Update by Schedule**: at its next cron run). The full run is
+  `bin/magento configbox:search-index`. Details: [Site search § 6, Magento](../../customization/com_configbox_site_search.md#magento).
+
+### Moving CBX's buttons on the product page
+
+A Magento product page that carries the configurator has two sets of buying controls. They belong to
+different owners, and each is moved with its owner's tools:
+
+| What | Whose | Where it comes from | Move or change it with |
+|---|---|---|---|
+| Quantity and **Add to Cart** | Magento's | `Magento_Catalog::product/view/addtocart.phtml`, block `product.info.addtocart.additional` (a CBX product has a custom option, so Magento always uses this block, not `product.info.addtocart`) | Your theme's `catalog_product_view.xml` and template overrides, as for any Magento product |
+| **Add to a quote** and the sentence for somebody who may do neither | CBX's | Block `cbx.product.buying` (`Rovexo\Cbx\Block\Product\View\Buying`), template `Rovexo_Cbx::product/view/buying.phtml` | Layout XML, a theme template, CSS; texts and who sees what on the CBX side |
+| Who may order, who may ask for a quote | CBX's | `ConfigboxBuyingOptions` (customer groups, quote pricing, sales partners, the events `onConfigBoxGetOrderBlocker` / `onConfigBoxGetQuoteBlocker`) | CBX's settings and a customization observer, never the template |
+
+**Where CBX's block is by default.** `cbx.product.buying` is a child of Magento's
+`product.info.addtocart.additional`. Magento's `addtocart.phtml` prints its children inside
+`.box-tocart .actions` right after the button, so "Add to a quote" stands under **Add to Cart**, as wide
+(the module's `catalog_product_view.xml`). For somebody who may not order, CBX's stylesheet hides Magento's
+quantity and **Add to Cart** (`.box-tocart .field.qty`, `.box-tocart .action.tocart`) wherever the block is,
+and "Add to a quote" becomes the primary button. The block renders nothing on a product without the
+configurator.
+
+**Wherever you put it, it keeps working.** Nothing finds the block or the button by position:
+
+- `[data-cb-m2-buying]` is the block. Its `data-may-order` (`1`/`0`) says whether Magento's button applies.
+- `[data-cb-add-to-quote]`: any element with it opens the "Add to a quote" dialog for the configuration on
+  the page (`configbox/commerce2quotedialog`, one click handler on the document). `data-needs-login` asks for
+  the sign-in first. `data-alone-class` / `data-beside-class` are its classes without and with a cart button.
+- `.cb-m2-buying-blocked` is the sentence; its first child takes the text.
+- After a sign-in on the page, the native event `cbFinishButtonsUpdated` bubbles up to the document with
+  `detail`: `mayOrder`, `mayQuote`, `needsLogin`, `blockedMessage`. `configbox/m2` updates the block on it;
+  a theme's own script can listen to it too. The configurator's XHR updates never re-render the block.
+- Magento's full-page cache keeps one page per kind of visitor (`Observer\BuyingOptionsContext`), so the
+  block is right for every visitor in any container of the product page.
+
+Keep one `cbx.product.buying` per page, on the product page (the button needs the configurator on the
+same page).
+
+#### 1. Move the block with layout XML (most stores)
+
+In your theme, `app/design/frontend/<Vendor>/<theme>/Magento_Catalog/layout/catalog_product_view.xml`, or in
+a module of your own with `<sequence><module name="Rovexo_Cbx"/></sequence>`, at
+`view/frontend/layout/catalog_product_view.xml`:
+
+```xml
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <!-- Above the price, in the product info column -->
+        <move element="cbx.product.buying" destination="product.info.main" before="product.info.price"/>
+    </body>
+</page>
+```
+
+Other destinations work the same way:
+
+```xml
+<!-- Below Magento's whole add-to-cart form, before "Add to Wish List" -->
+<move element="cbx.product.buying" destination="product.info.main" after="product.info"/>
+
+<!-- Under the product's description tabs -->
+<move element="cbx.product.buying" destination="content" after="product.info.details"/>
+```
+
+For one product only, use Magento's per-product handle as the file name:
+`catalog_product_view_sku_<SKU>.xml` or `catalog_product_view_id_<id>.xml`. The test suite's fixture
+does that: `Rovexo_CbxCustomizations/view/frontend/layout/catalog_product_view_sku_TEST-PRODUCT.xml`.
+
+To take the block away, use `<referenceBlock name="cbx.product.buying" remove="true"/>`. Then customers who
+may only ask for quotes have no button on the product page, so do it only together with a button of your own
+(below) or a store that sells everything directly. The cart refuses what a customer may not order either way.
+
+#### 2. Change its markup in your theme
+
+Copy `Rovexo/Cbx/view/frontend/templates/product/view/buying.phtml` to
+`app/design/frontend/<Vendor>/<theme>/Rovexo_Cbx/templates/product/view/buying.phtml` and change it. Keep
+the `data-` attributes and the two label spans, which the scripts use. Everything the template needs comes
+from the block: `getBuyingOptions()` (`mayOrder`, `mayQuote`, `needsLogin`, `blockedMessage`),
+`getQuoteButtonClass()`, `CLASS_ALONE` / `CLASS_BESIDE` and `text($key, $default)`.
+
+A button of your own anywhere else on the product page (a sticky bar, a second button at the foot) needs
+no CBX template at all: give it `data-cb-add-to-quote`, and it opens the same dialog.
+
+```html
+<button type="button" class="action secondary" data-cb-add-to-quote>Request a quote</button>
+```
+
+Show it only where `[data-cb-m2-buying]` shows its own; the server refuses a quote that does not apply
+anyway.
+
+#### 3. Reorder with CSS only
+
+In the default place the block and Magento's button share one grid in `.box-tocart .actions`. In CBX's
+`custom.css` (see [Storefront design](../../customization/com_configbox_storefront_design.md)) or in your
+theme's styles:
+
+```css
+/* "Add to a quote" before "Add to Cart" */
+.box-tocart .actions > .cb-m2-buying {
+	order: -1;
+}
+
+/* The two side by side instead of stacked */
+.box-tocart .actions:has(> .cb-m2-buying) {
+	grid-template-columns: repeat(2, max-content);
+}
+.box-tocart .action.tocart {
+	white-space: nowrap;
+}
+```
+
+CBX sets the grid's columns inside `:where()`, so any rule of yours wins, wherever its stylesheet loads.
+
+#### 4. Move Magento's Add to Cart
+
+That is a Magento theme change, not a CBX one: move `product.info.addtocart.additional` or override
+`Magento_Catalog::product/view/addtocart.phtml` in your theme. CBX's block goes with it as long as it is that
+block's child. If your `addtocart.phtml` leaves out `<?= $block->getChildHtml('', true) ?>`, print CBX's block
+yourself with `<?= $block->getChildHtml('cbx_buying') ?>`, or move it elsewhere with layout XML.
+
+#### 5. The CBX side
+
+What CBX's layer changes, whichever place the block has:
+
+- **The texts**: `COMMERCE2_PARTNER_ADD_TO_QUOTE` ("Add to a quote") and `ADD_TO_QUOTE_BUSY` in the
+  customization folder's `overrides.ini` ([Language overrides](../../customization/com_configbox_language_overrides.md)).
+  The sentence comes from `ConfigboxBuyingOptions` and its events.
+- **Who gets which button**: the customer groups' **Checkout** and **Quotation request**, quote pricing, the
+  sales partner's rights, and a customization observer on `onConfigBoxGetOrderBlocker` /
+  `onConfigBoxGetQuoteBlocker` ([Events & observers](../../customization/com_configbox_events_and_observers.md)).
+  Magento's button, the cart and the checkout follow the same answer.
+- **The look**: the classes above and the `--cb-*` tokens in `custom.css`; CBX's rules have low specificity
+  and no `!important`.
+
+CBX has no template of its own for this block (no `renderView` part): the markup is a Magento template, so
+a theme overrides it the Magento way, as in 2.
+
+#### Which one to choose
+
+| You want | Use |
+|---|---|
+| The buttons somewhere else on the page | 1, layout XML `<move>` |
+| Different markup, an icon, other classes | 2, a theme template |
+| A second "Add to a quote" button | 2, any element with `data-cb-add-to-quote` |
+| Other order or side by side in the same place | 3, CSS |
+| Magento's Add to Cart elsewhere | 4, Magento's own layout and templates |
+| Other words, other rules for who sees what | 5, CBX's texts, settings and observers |
 
 ### Prices on request (Magento)
 
@@ -318,8 +498,8 @@ message manager: error, warning and notice keep their type; everything else is a
 
 - **Don't search Stores > Configuration for CBX settings** — there are none; use
   Configbox > Administration > Settings.
-- **Don't expect CBX to send any email on Magento.** If a mail-dependent CBX
-  feature from another platform is mentioned in the docs, it does not fire here.
+- **Don't expect CBX's order e-mails on Magento.** Orders are mailed by Magento, and a cancelled order by nobody -
+  see [Order e-mails on Magento](#order-e-mails-on-magento).
 - **Run `bin/magento setup:upgrade` after every CBX composer update** — skipping it
   leaves CBX's database migrations unapplied (a failed migration blocks further
   updates until `configbox:migrate:unblock`).

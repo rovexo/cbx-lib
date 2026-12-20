@@ -276,6 +276,45 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'apiDescription'=>'Newline-separated values for a `choices` question, rendered as radio buttons. Unlike answer-based questions these carry no price, no rules and no ids - the stored selection is the literal text.',
 		);
 
+		// How the answers are laid out. The layout is a class on the question's wrapper
+		// (cb-answer-layout-<value>, ConfigboxViewQuestion::getAnswerLayout()) and configurator.css does
+		// the rest, so a store's copy of a question template keeps working and custom.css can restyle a layout.
+		$propDefs['answer_layout'] = array(
+			'name'=>'answer_layout', 'dataType' => 'varchar(16)',
+			'label'=>KText::_('ANSWER_LAYOUT_LABEL', 'How the answers are laid out'),
+			'tooltip'=>KText::_('ANSWER_LAYOUT_TOOLTIP', 'Grid suits most questions. One per row suits long names, or answers whose prices should be compared down the column. Compact suits many short answers such as sizes or thicknesses. Large pictures suits answers where the picture decides; answers without pictures show as a grid.'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				'grid' => KText::_('ANSWER_LAYOUT_GRID', 'Grid'),
+				'row' => KText::_('ANSWER_LAYOUT_ROW', 'One per row'),
+				'compact' => KText::_('ANSWER_LAYOUT_COMPACT', 'Compact'),
+				'pictures' => KText::_('ANSWER_LAYOUT_PICTURES', 'Large pictures'),
+			),
+			'default'=>'grid',
+			'positionForm'=>8100,
+			'appliesWhen'=>array(
+				'question_type'=>array('radiobuttons', 'images'),
+			),
+			'apiTitle'=>'Answer layout',
+			'apiDescription'=>'How a `radiobuttons` or `images` question lays out its answers in the configurator. `grid` (the default): tiles side by side, as many in a row as the column fits. `row`: one answer per row with the price at the right edge. `compact`: small buttons as wide as their text. `pictures`: large pictures, one to three in a row; a question without answer pictures shows as `grid`. Presentation only.',
+		);
+
+		$propDefs['textarea_rows'] = array(
+			'name'=>'textarea_rows', 'dataType' => 'tinyint unsigned', 'nullable' => true, 'numberType' => 'integer',
+			'label'=>KText::_('TEXTAREA_ROWS_LABEL', 'Lines shown'),
+			'tooltip'=>KText::_('TEXTAREA_ROWS_TOOLTIP', 'How many lines high the text field is. It does not limit how much customers can type. Leave it empty for the usual height.'),
+			'type'=>'number',
+			'min'=>1,
+			'max'=>50,
+			'required'=>false,
+			'positionForm'=>8200,
+			'appliesWhen'=>array(
+				'question_type'=>'textarea',
+			),
+			'apiTitle'=>'Lines shown',
+			'apiDescription'=>'How many lines high a `textarea` question\'s field is (1-50). It does not limit what is typed. Null: the usual height. Presentation only.',
+		);
+
 		$propDefs['general_end'] = array(
 			'name'=>'general_end',
 			'type'=>'groupend',
@@ -709,53 +748,6 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'name'=>'rule_end',
 			'type'=>'groupend',
 			'positionForm'=>34000,
-		);
-
-
-		$propDefs['visualization_start'] = array(
-			'name' => 'visualization_start',
-			'type' => 'groupstart',
-			'title' => KText::_('Visualization'),
-			'toggle' => true,
-			'defaultState' => 'closed',
-			'positionForm' => 34010,
-			'appliesWhen'=>array(
-				'joinedby_page_id_to_pages_visualization_type'=>'shapediver',
-			),
-		);
-
-		$propDefs['is_shapediver_control'] = array(
-			'name' => 'is_shapediver_control',
-			'label' => KText::_('Does this question control a ShapeDiver parameter?'),
-			'tooltip' => KText::_('If answers to this question manipulate the ShapeDiver visualization, choose yes.'),
-			'type' => 'boolean',
-			'default' => 0,
-			'positionForm' => 34020,
-			'appliesWhen'=>array(
-				'joinedby_page_id_to_pages_visualization_type'=>'shapediver',
-			),
-			'apiTitle'=>'Drives a ShapeDiver parameter',
-			'apiDescription'=>'Whether selections here are pushed to the 3D model. Requires `shapediver_parameter_id` and a page whose visualization type is `shapediver`.',
-		);
-
-		$propDefs['shapediver_parameter_id'] = array(
-			'name'=>'shapediver_parameter_id',
-			'label'=>KText::_('Please choose the ShapeDiver parameter'),
-			'tooltip' => KText::_('Be sure to use an approprate question type for the parameter you pick here. If you use parameter types like Dropdown, choices or similar, then add predefined answers and assign the right parameter values there.'),
-			'type'=>'shapediverparameter',
-			'required'=>0,
-			'positionForm'=>34030,
-			'appliesWhen'=>array(
-				'is_shapediver_control'=>'1',
-			),
-			'apiTitle'=>'ShapeDiver parameter',
-			'apiDescription'=>'The parameter name in the ShapeDiver model that this question\'s value is written to.',
-		);
-
-		$propDefs['visualization_end'] = array(
-			'name'=>'visualization_end',
-			'type'=>'groupend',
-			'positionForm' => 34040,
 		);
 
 

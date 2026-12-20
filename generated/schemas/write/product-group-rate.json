@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/product-group-rate.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/product-group-rate.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one product-group-rate record. `required` applies to creation; an update may send any subset.",
@@ -21,9 +21,9 @@
             "type": "integer",
             "x-configbox-property-type": "join",
             "x-configbox-references": {
-                "entity": null,
+                "entity": "customer-group",
                 "property": "id",
-                "schema": null
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
             }
         },
         "id": {
@@ -46,7 +46,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         },
         "updated_at": {
@@ -68,7 +68,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/product-group-rate.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/product-group-rate.json",
         "readOnly": [
             "id"
         ]

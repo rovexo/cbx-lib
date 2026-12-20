@@ -56,6 +56,19 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 		return KSession::get('order_id',0,'com_configbox');
 	}
 
+	/**
+	 * The order is deleted: the visitor's session does not name it any more. Signing in would otherwise store the
+	 * address of an order that is not there, and fail.
+	 *
+	 * @param int $orderId
+	 */
+	function forgetSessionOrder($orderId) {
+		if ((int) $this->getSessionOrderId() === (int) $orderId) {
+			$this->setSessionOrderId(0);
+			$this->id = 0;
+		}
+	}
+
 	function getId() {
 		return $this->id;
 	}
@@ -83,7 +96,13 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 
 		KLog::log('Comparing user ID for order "'.$orderId.'": Current user id is "'.$userId.'", order user ID is "'.$orderUserId.'".','debug');
 
-		return ($userId == $orderUserId);
+		// Fails closed: an order that does not exist, or a visitor without a user id, belongs to nobody (a loose
+		// comparison made an unknown order "belong" to a visitor without an id - and the checkout then failed with a 500)
+		if ($orderUserId === NULL || (int) $orderUserId === 0 || (int) $userId === 0) {
+			return false;
+		}
+
+		return ((int) $userId === (int) $orderUserId);
 
 	}
 
@@ -165,6 +184,8 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 			// How the order is taxed, as recorded when its address was stored (ConfigboxTaxTreatment), and the flag for VAT free
 			$record->taxTreatment = ConfigboxTaxTreatment::forOrder($record->id);
 			$record->isVatFree = $record->taxTreatment->exempt;
+			// Tax on a position's whole quantity - or, for an order made before 3.8.358, on one piece
+			$taxPerLine = ConfigboxOrderTaxRounding::isPerLine($record);
 			// Add currencies and used currency
 			$record->currencies = $this->getOrderCurrencies($orderId);
 
@@ -308,6 +329,10 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 
 				}
 
+				if ($taxPerLine) {
+					$this->setPositionTotalsPerLine($position);
+				}
+
 				// Now add unreduced position price to record - one-time price
 				$record->baseTotalUnreducedNet 		+= round($position->baseTotalUnreducedNet, 2);
 				$record->baseTotalUnreducedTax 		+= round($position->baseTotalUnreducedTax, 2);
@@ -388,12 +413,18 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 			$record->discountRecurring 	= $this->getOrderRecordDiscountRecurring($record->id, $record->orderAddress->group_id, $record->baseTotalUnreducedRecurringNet, $record->currency);
 
 			// Add reduced prices and discount to positions (discounts are negative numbers)
-			foreach ($record->positions as $position) {
+			$shares = $taxPerLine ? $this->getDiscountShares($record, $record->discount, false) : array();
+			$sharesRecurring = $taxPerLine ? $this->getDiscountShares($record, $record->discountRecurring, true) : array();
+
+			foreach ($record->positions as $positionKey => $position) {
 
 				$position->baseTotalDiscountNet = 0;
 
 				// Add net discount - regular
-				if ($record->discount->type == 'amount') {
+				if ($taxPerLine) {
+					$position->baseTotalDiscountNet = $shares[$positionKey]['net'];
+				}
+				elseif ($record->discount->type == 'amount') {
 					// For 'amount', see how much percent the position makes to the whole order, then add the right amount of discount to it
 					if ($position->baseTotalUnreducedNet != 0) {
 						$percentageOfTotal = $position->baseTotalUnreducedNet / $record->baseTotalUnreducedNet * 100;
@@ -405,7 +436,7 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 				}
 
 				// Add discount tax and gross - regular
-				$position->baseTotalDiscountTax = round($position->baseTotalDiscountNet * $position->taxRate / 100, 2);
+				$position->baseTotalDiscountTax = $taxPerLine ? $shares[$positionKey]['tax'] : round($position->baseTotalDiscountNet * $position->taxRate / 100, 2);
 				$position->baseTotalDiscountGross = $position->baseTotalDiscountNet + $position->baseTotalDiscountTax;
 
 				// Add reduced prices - regular
@@ -421,7 +452,10 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 				$position->baseTotalDiscountRecurringNet = 0;
 
 				// Add net discount - recurring
-				if ($record->discountRecurring->type == 'amount') {
+				if ($taxPerLine) {
+					$position->baseTotalDiscountRecurringNet = $sharesRecurring[$positionKey]['net'];
+				}
+				elseif ($record->discountRecurring->type == 'amount') {
 
 					if ($record->baseTotalUnreducedRecurringNet != 0) {
 						$percentageOfTotal = $position->baseTotalUnreducedRecurringNet / $record->baseTotalUnreducedRecurringNet * 100;
@@ -437,7 +471,7 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 				}
 
 				// Add discount tax and gross - recurring
-				$position->baseTotalDiscountRecurringTax = round($position->baseTotalDiscountRecurringNet * $position->taxRateRecurring / 100, 2);
+				$position->baseTotalDiscountRecurringTax = $taxPerLine ? $sharesRecurring[$positionKey]['tax'] : round($position->baseTotalDiscountRecurringNet * $position->taxRateRecurring / 100, 2);
 				$position->baseTotalDiscountRecurringGross = $position->baseTotalDiscountRecurringNet + $position->baseTotalDiscountRecurringTax;
 
 				// Add reduced prices - recurring
@@ -529,6 +563,58 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 		}
 
 		return $this->orderRecords[$orderId];
+	}
+
+	/**
+	 * A position's totals before discounts with the tax on its whole quantity, as the cart has them
+	 * (ConfigboxModelCartposition::getPositionDetails()) - one-time and recurring.
+	 *
+	 * @param ConfigboxOrderPositionData $position with its base prices, tax rates and configuration
+	 * @return void
+	 */
+	protected function setPositionTotalsPerLine($position) {
+
+		$net = (float) $position->baseProductBasePriceNet;
+		$recurringNet = (float) $position->baseProductBasePriceRecurringNet;
+
+		foreach ($position->configuration as $item) {
+			$net += (float) $item->basePriceNet;
+			$recurringNet += (float) $item->basePriceRecurringNet;
+		}
+
+		$position->baseTotalUnreducedNet = $net * $position->quantity;
+		$position->baseTotalUnreducedTax = ConfigboxDiscountSplit::lineTax($position->baseTotalUnreducedNet, $position->taxRate);
+		$position->baseTotalUnreducedGross = $position->baseTotalUnreducedNet + $position->baseTotalUnreducedTax;
+
+		$position->baseTotalUnreducedRecurringNet = $recurringNet * $position->quantity;
+		$position->baseTotalUnreducedRecurringTax = ConfigboxDiscountSplit::lineTax($position->baseTotalUnreducedRecurringNet, $position->taxRateRecurring);
+		$position->baseTotalUnreducedRecurringGross = $position->baseTotalUnreducedRecurringNet + $position->baseTotalUnreducedRecurringTax;
+	}
+
+	/**
+	 * Each position's share of the order's discount, as the cart shares it out
+	 * (ConfigboxModelCart::getDiscountShares()).
+	 *
+	 * @param ConfigboxOrderData $record
+	 * @param object             $discount
+	 * @param bool               $recurring
+	 * @return array[] position key => [net, tax]
+	 */
+	protected function getDiscountShares($record, $discount, $recurring) {
+
+		$infix = $recurring ? 'Recurring' : '';
+		$total = 0.0;
+		$lines = array();
+
+		foreach ($record->positions as $positionKey => $position) {
+			$net = (float) $position->{'baseTotalUnreduced'.$infix.'Net'};
+			$lines[$positionKey] = array('net' => $net, 'tax' => (float) $position->{'baseTotalUnreduced'.$infix.'Tax'}, 'rate' => $position->{'taxRate'.$infix});
+			if ($discount->type != 'amount') {
+				$total += $net / 100 * (float) $discount->percentage;
+			}
+		}
+
+		return ConfigboxDiscountSplit::overLines(($discount->type == 'amount') ? (float) $discount->amount : $total, $lines);
 	}
 
 	/**
@@ -1016,79 +1102,132 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 		// untaxed product, which otherwise died in both the tax-rate and tax-code lookups. A local
 		// variable is used because this method returns by reference.
 		if ($taxClassId === 0) {
-			$this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_rate'] = 0;
-			$this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_code'] = '';
+			$this->taxRateCache[$orderId][$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_rate'] = 0;
+			$this->taxRateCache[$orderId][$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_code'] = '';
 			$zeroRate = 0;
 			return $zeroRate;
 		}
 
-		if (!isset($this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId])) {
+		if (!isset($this->taxRateCache[$orderId][$countryId][$stateId][$countyId][$cityId][$taxClassId])) {
 
 			// If this is VAT free, tax rate is zero in any case
 			if ($checkVatFree && ConfigboxUserHelper::isVatFree($orderAddress, $orderId)) {
-				$this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_rate'] = 0;
-				$this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_code'] = '';
+				$this->taxRateCache[$orderId][$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_rate'] = 0;
+				$this->taxRateCache[$orderId][$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_code'] = '';
 			}
 			else {
 
-				$db = KenedoPlatform::getDb();
-				$query1 = "
-				SELECT `tax_rate`, `tax_code`
-				FROM `#__cbcheckout_order_tax_class_rates`
-				WHERE `order_id` = ".(int)$orderId." AND `tax_class_id` = ".(int)$taxClassId." AND ( (`state_id` = ".(int)$stateId." AND `state_id` != 0) OR (`country_id` = ".(int)$countryId." AND `country_id` != 0) )
-				ORDER BY `state_id` DESC 
-				LIMIT 1";
-				$db->setQuery($query1);
-				$taxRateRecord = $db->loadAssoc();
+				$rate = $this->findOrderRateForPlace($orderId, $taxClassId, $countryId, $stateId, $countyId, $cityId);
 
-				if ($taxRateRecord !== NULL) {
-					$this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_rate'] = $taxRateRecord['tax_rate'];
-					$this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_code'] = $taxRateRecord['tax_code'];
-				}
-				else {
-					$query2 = "
-					SELECT `default_tax_rate`
-					FROM `#__cbcheckout_order_tax_class_rates`
-					WHERE `order_id` = ".(int)$orderId." AND `tax_class_id` = ".(int)$taxClassId."
-					LIMIT 1";
-					$db->setQuery($query2);
-					$taxRate = $db->loadResult();
-
-					if ($taxRate === NULL) {
-						KLog::log('Could not find tax rate for tax class id: '.$taxClassId, 'error', KText::_('Could not find tax rate for tax class id: "'.$taxClassId.'"'));
-						return false;
-					}
-					else {
-						$this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_rate'] = $taxRate;
-						$this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_code'] = '';
-					}
+				if ($rate === null) {
+					KLog::log('Could not find tax rate for tax class id: '.$taxClassId, 'error', KText::_('Could not find tax rate for tax class id: "'.$taxClassId.'"'));
+					return false;
 				}
 
-
-				// Add county and city tax
-				$db = KenedoPlatform::getDb();
-				$query = "
-				SELECT `tax_rate`, `tax_code`
-				FROM `#__cbcheckout_order_tax_class_rates`
-				WHERE order_id = ".intval($orderId)." AND tax_class_id = ".intval($taxClassId)." AND ( (county_id != 0 AND county_id = ".(int)$orderAddress->shipping_county_id.") OR (city_id != 0 AND city_id = ".(int)$orderAddress->shipping_city_id.") )
-				ORDER BY county_id DESC, city_id DESC
-				";
-
-				$db->setQuery($query);
-				$taxRates = $db->loadAssocList();
-
-				if ($taxRates) {
-					foreach ($taxRates as $taxRate) {
-						$this->taxRateCache[strval($countryId)][strval($stateId)][strval($countyId)][strval($cityId)][$taxClassId]['tax_rate'] += floatval($taxRate['tax_rate']);
-						$this->taxRateCache[strval($countryId)][strval($stateId)][strval($countyId)][strval($cityId)][$taxClassId]['tax_code'] .= strval($taxRate['tax_code']);
-					}
-				}
+				$this->taxRateCache[$orderId][$countryId][$stateId][$countyId][$cityId][$taxClassId] = $rate;
 
 			}
 		}
 
 
-		return $this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_rate'];
+		return $this->taxRateCache[$orderId][$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_rate'];
+
+	}
+
+	/**
+	 * The rate and the tax code an order's frozen rates (#__cbcheckout_order_tax_class_rates) give for a place.
+	 *
+	 * The most specific place with a rate of its own wins - city, county, state, country, then the class's
+	 * default rate - as in ConfigboxPrices::findRateForPlace(), so an order is taxed as its cart was. The code is
+	 * the most specific one entered; a place may carry a code without a rate (its rate is then NULL).
+	 *
+	 * Orders placed before migration 3.8.330 (`most_specific_wins` = 0) keep the rule they were placed with:
+	 * the state's row before the country's, plus the county's and the city's rate, the codes strung together.
+	 *
+	 * @param int $orderId
+	 * @param int $taxClassId
+	 * @param int $countryId
+	 * @param int $stateId
+	 * @param int $countyId
+	 * @param int $cityId
+	 * @return array|null {tax_rate: string|float, tax_code: string}, NULL when the order has no such tax class
+	 */
+	protected function findOrderRateForPlace($orderId, $taxClassId, $countryId, $stateId, $countyId, $cityId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT * FROM `#__cbcheckout_order_tax_class_rates` WHERE `order_id` = :orderId AND `tax_class_id` = :taxClassId", array('orderId' => (int) $orderId, 'taxClassId' => (int) $taxClassId));
+		$rows = $db->loadAssocList();
+
+		if (!$rows) {
+			return null;
+		}
+
+		$wanted = array('city_id' => (int) $cityId, 'county_id' => (int) $countyId, 'state_id' => (int) $stateId, 'country_id' => (int) $countryId);
+
+		// The rows of this very place, the most specific first
+		$places = array();
+		foreach ($wanted as $column => $id) {
+			foreach ($rows as $row) {
+				if ($id !== 0 && (int) $row[$column] === $id) {
+					$places[$column] = $row;
+				}
+			}
+		}
+
+		$result = array('tax_rate' => $rows[0]['default_tax_rate'], 'tax_code' => '');
+
+		if (!empty($rows[0]['most_specific_wins'])) {
+
+			foreach ($places as $row) {
+				if ($row['tax_rate'] !== null) {
+					$result['tax_rate'] = $row['tax_rate'];
+					break;
+				}
+			}
+
+			foreach ($places as $row) {
+				if ((string) $row['tax_code'] !== '') {
+					$result['tax_code'] = (string) $row['tax_code'];
+					break;
+				}
+			}
+
+			return $result;
+
+		}
+
+		$base = isset($places['state_id']) ? $places['state_id'] : (isset($places['country_id']) ? $places['country_id'] : null);
+		if ($base) {
+			$result = array('tax_rate' => $base['tax_rate'], 'tax_code' => (string) $base['tax_code']);
+		}
+
+		foreach (array('county_id', 'city_id') as $column) {
+			if (isset($places[$column])) {
+				$result['tax_rate'] += (float) $places[$column]['tax_rate'];
+				$result['tax_code'] .= (string) $places[$column]['tax_code'];
+			}
+		}
+
+		return $result;
+
+	}
+
+	/**
+	 * Copies the store's tax rates to an order. Its totals are worked out from this copy on every view, so
+	 * a later change of a rate does not touch it.
+	 *
+	 * @param int $orderId
+	 */
+	function freezeTaxRates($orderId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("
+			INSERT INTO `#__cbcheckout_order_tax_class_rates`
+			(`order_id`, `tax_class_id`, `city_id`, `county_id`, `state_id`, `country_id`, `tax_rate`, `default_tax_rate`, `tax_code`, `most_specific_wins`)
+			SELECT :orderId, tc.`id`, IFNULL(tcr.`city_id`, 0), IFNULL(tcr.`county_id`, 0), IFNULL(tcr.`state_id`, 0), IFNULL(tcr.`country_id`, 0), tcr.`tax_rate`, tc.`default_tax_rate`, IFNULL(tcr.`tax_code`, ''), 1
+			FROM `#__configbox_tax_classes` AS tc
+			LEFT JOIN `#__configbox_tax_class_rates` AS tcr ON tc.`id` = tcr.`tax_class_id`", array('orderId' => (int) $orderId));
+		$db->query();
 
 	}
 
@@ -1102,8 +1241,8 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 
 		$this->getOrderRecordTaxRate($orderId, $taxClassId, $orderAddress, $checkVatFree);
 
-		if (isset($this->taxRateCache[$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_code'])) {
-			return $this->taxRateCache[strval($countryId)][strval($stateId)][strval($countyId)][strval($cityId)][$taxClassId]['tax_code'];
+		if (isset($this->taxRateCache[$orderId][$countryId][$stateId][$countyId][$cityId][$taxClassId]['tax_code'])) {
+			return $this->taxRateCache[$orderId][strval($countryId)][strval($stateId)][strval($countyId)][strval($cityId)][$taxClassId]['tax_code'];
 		}
 		else {
 			return '';
@@ -1210,6 +1349,7 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 			$orderRecord->paid 			= '0';
 			$orderRecord->paid_on 		= NULL;
 			$orderRecord->status 		= ($status !== NULL) ? $status : $cartDetails->status;
+			$orderRecord->tax_rounding 	= ConfigboxOrderTaxRounding::forNewRecord($cartDetails, $orderRecord->status);
 			$orderRecord->comment		= NULL;
 
 			$orderRecord->custom_1 		= empty($cartDetails->custom_1) ? '' : $cartDetails->custom_1;
@@ -1685,26 +1825,7 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 
 
 			/* COPY OVER THE TAX RATE INFORMATION - START */
-			$query = "
-				SELECT tc.default_tax_rate, tc.id AS `tax_class_id`, tcr.city_id, tcr.county_id, tcr.state_id, tcr.country_id, tcr.tax_rate, tcr.tax_code
-				FROM `#__configbox_tax_classes` AS tc
-				LEFT JOIN `#__configbox_tax_class_rates` AS tcr ON tc.id = tcr.tax_class_id";
-			$db->setQuery($query);
-			$taxClasses = $db->loadObjectList();
-
-			$values = array();
-			foreach ($taxClasses as $taxClass) {
-				$values[] = "('".intval($orderRecord->id)."', '".intval($taxClass->tax_class_id)."', '".intval($taxClass->city_id)."', '".intval($taxClass->county_id)."', '".intval($taxClass->state_id)."', '".intval($taxClass->country_id)."', '".floatval($taxClass->tax_rate)."', '".floatval($taxClass->default_tax_rate)."', '".$db->getEscaped($taxClass->tax_code)."' )";
-			}
-
-			if (count($values)) {
-				$query = "
-				INSERT INTO `#__cbcheckout_order_tax_class_rates`
-				(`order_id`, `tax_class_id`, `city_id`, `county_id`, `state_id`, `country_id`, `tax_rate`, `default_tax_rate`, `tax_code`)
-				VALUES ".implode(",\n",$values);
-				$db->setQuery($query);
-				$db->query();
-			}
+			$this->freezeTaxRates($orderRecord->id);
 			/* COPY OVER THE TAX RATE INFORMATION - END */
 
 			/* COPY OVER THE DELIVERY RECORDS - START */
@@ -1807,7 +1928,9 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 		switch ($cartPosition->productData->visualization_type) {
 
 			case 'none':
-			case 'shapediver':
+			// Any other value has no picture of its own either: 'shapediver' from a product package made
+			// before 3.8.372, a retired choice of the store's, an empty value
+			default:
 
 				$sourcePath = $cartPosition->productData->prod_image_path;
 				$ext = KenedoFileHelper::getExtension($sourcePath);

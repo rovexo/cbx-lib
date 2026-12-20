@@ -6,7 +6,7 @@ description: Tax classes, place-based rate overrides on the geography records, a
 
 # Set up taxes
 
-> **Audience:** store admins · **Scope:** tax classes and the Countries section of Settings · **Last reviewed:** 2026-12-13
+> **Audience:** store admins · **Scope:** tax classes and the Countries section of Settings · **Last reviewed:** 2026-12-17
 
 **What this does** — Sets what tax is charged, where. Two pieces cooperate: **tax classes** (named
 rate buckets like *Standard* and *Reduced* that products, shipping and payment surcharges point
@@ -16,10 +16,39 @@ a menu entry.
 
 ## How the rate is found
 
-For each order line, CBX takes the line's **tax class** and looks for that class's rate at
-the customer's place, most specific first:
+> **The most specific place wins: a city rate replaces the county, state and country rate for addresses in that city; it is not added. For US sales tax, enter the combined rate (state + county + city) on the most specific place.**
+
+For each order line, CBX takes the line's **tax class** and looks for that class's rate at the
+customer's place, most specific first, and uses the first one it finds:
 
 > **City → County → State → Country → the class's default rate.**
+
+| Rates set for the class | Address | Rate charged |
+|---|---|---|
+| Default 19 %, United States 0 %, California 7.25 % | Fresno, California | 7.25 % (the state's) |
+| … plus Los Angeles County 9.5 % | Pasadena, Los Angeles County | 9.5 % (the county's - not 7.25 + 9.5) |
+| … plus the city of Santa Monica 10.25 % | Santa Monica, Los Angeles County | 10.25 % (the city's - not added to the county's or the state's) |
+| … the same | Fresno, California | 7.25 % (no county or city rate set there: the state's) |
+| … the same | Austin, Texas | 0 % (no rate for Texas: the country's) |
+| Default 19 %, the state of Oregon 0 % | Portland, Oregon | 0 % (0 is a rate: no tax in Oregon) |
+
+So on a county or a city you enter the **whole** rate a customer there pays (state + county + city
+share), never just the local share.
+
+**An empty rate and a 0 are two different things**, on every one of these forms:
+
+- **Empty** - the place has no rate of its own; the broader place's rate applies, or the class's
+  default. An empty field stays empty when you save.
+- **0** - customers there pay no tax for that tax class, whatever the state or country charges.
+
+The same rate applies to products, to delivery and payment fees, and to the order.
+
+> **Updating a store?** Until now a 0 on a state, county or city was ignored. The update turns every
+> such 0 into an empty field, so nothing becomes tax-free by itself. If you did mean 0 %, open the
+> place and enter 0 again. A country's 0 % stays as it is.
+
+(Until 4.0.x county and city rates were run together as text and state rates never applied; both are
+fixed.)
 
 ## Who pays VAT
 
@@ -53,19 +82,22 @@ goods are **delivered** to decides (the billing country when there is no deliver
 - **Every order and quote records how it was taxed** - the order screen shows it in the customer
   block (**VAT**), a quote and a sales order under their totals, the invoice with the note and both
   VAT IDs.
-- **Orders placed before this rule** (version 3.8.180) keep the tax they were placed with.
+- **Orders placed before you updated to CBX 4** keep the tax they were placed with.
 - **Is your company outside the EU?** Then nothing of this applies: the two country flags below
-  decide, as they always did.
+  decide. **To charge tax at home, open your own country in the list Countries and turn off VAT free**
+  - the list comes with it turned on for nearly every country outside the EU.
 
 The two country flags **VAT free** and **In EU VAT Area** only matter for a store outside the EU
 (or one without a company country): there, **VAT free** means no VAT for orders to that country, and
-a customer with a VAT ID in a country marked **In EU VAT Area** (other than yours) pays no VAT.
+a customer with a VAT ID in a country marked **In EU VAT Area** (other than yours) pays no VAT. A
+delivery in your own country is taxed whether the customer has a VAT ID or not, unless you marked your
+country **VAT free**.
 
 ## Steps
 
 1. **Define the classes.** Open **Settings** in the CBX menu. In the section **Currencies, Taxes
    and Salutations** (it is open already), find the list **Tax Classes** and **Add** a class or
-   click one. Each class has a **Name** and a **Default Tax** rate — the fallback when no place overrides it. One
+   click one. Each class has a **Name** and a **Default Tax** rate — used where no place has a rate of its own. One
    *Standard* class is enough for many stores; add *Reduced* etc. only if you sell mixed-rate
    goods.
 2. **Set place-specific rates where needed.** Still in **Settings**, click the heading
@@ -78,15 +110,15 @@ a customer with a VAT ID in a country marked **In EU VAT Area** (other than your
 
    ![The country form with its Tax Override section](./img/country-edit.jpeg)
 
-   - **Tax Override** — enter this country's rate for any class (leave empty to inherit the
-     class default).
+   - **Tax Override** — enter this country's full rate for any class (leave empty to use the
+     class default). It is replaced, not added to, by a state, county or city rate of the address.
    - **VAT free** / **In EU VAT Area** — the flags described above (a store outside the EU only).
    - **Zones** — which shipping zones the country belongs to (that's for
      [shipping](set-up-shipping.md), managed here for convenience).
-   - The same Tax Override section exists on the entries of the **States**, **Counties** and
-     **Cities** lists, for
-     region-level taxes (US-style setups); populate only the levels you actually need — the
-     address form shows only populated levels.
+   - The same section exists on the entries of the **States**, **Counties** and **Cities** lists,
+     for region-level taxes (US-style setups). Each takes the **full** rate for that place - the
+     most specific place wins, nothing is added up. Populate only the levels you actually need —
+     the address form shows only populated levels.
 3. **Point things at classes.** Products (per pricing section), shipping methods and payment
    surcharges each carry a **Tax Class** field — that's the whole wiring.
 

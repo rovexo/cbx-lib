@@ -21,7 +21,7 @@ defined('CB_VALID_ENTRY') or die();
  * Values arrive as strings from a form post and as real ints and floats from the entity
  * API; validateData() accepts both, which is what the type unions state.
  *
- * @property float|string $default_tax_rate Default rate — Rate applied where no zone-specific rate matches, as a percentage.
+ * @property float|string $default_tax_rate Default rate — The class's rate in percent, for addresses whose country, state, county and city have no rate of their own for it. The most specific place with a rate wins; rates are never added.
  * @property int|string   $id               Identifies the record on an update; empty or absent on a create.
  * @property string       $id_external      External id — Identifier used by an external tax or accounting system for this class.
  * @property string       $title            Name — Identifies the tax class where products and methods select one.

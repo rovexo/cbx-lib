@@ -60,6 +60,13 @@ class ConfigboxAnswerPresentation implements JsonSerializable {
 	/** @var string The recurring counterpart of $wasPrice */
 	public $wasPriceRecurring = 0.0;
 
+	/**
+	 * @var array The answer's texts where the store shows answer prices as surcharges, else empty
+	 * (ConfigboxAnswerSurchargeHelper::getTexts(): priceSurchargeText, priceSurchargeSpoken,
+	 * priceSurchargeIsAmount, priceRecurringSurchargeText, priceRecurringSurchargeSpoken).
+	 */
+	public $surcharge = array();
+
 	/** @var bool Whether to show the availability note at all */
 	public $showAvailabilityInfo = false;
 
@@ -68,6 +75,12 @@ class ConfigboxAnswerPresentation implements JsonSerializable {
 	 *             available". NOT a date — the answer's own `availibility_date` column still is.
 	 */
 	public $availabilityText = '';
+
+	/**
+	 * @var bool Whether a rule can grey this answer out in its tile, which then says why (answer_note.php). False for
+	 *           one that is hidden instead, or that is not available whatever is chosen.
+	 */
+	public $canBecomeUnavailable = false;
 
 	/** @var string The answer description with content plugins applied and relative URLs fixed */
 	public $description = '';

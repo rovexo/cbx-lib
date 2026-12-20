@@ -455,7 +455,6 @@ class ConfigboxImageFetchHelper {
 		$error = curl_error($handle);
 		$redirect = (string) curl_getinfo($handle, CURLINFO_REDIRECT_URL);
 
-		curl_close($handle);
 
 		if ($tooBig) {
 			throw new Exception('That image is larger than '.round(self::MAX_BYTES / 1048576).' MB, so I stopped downloading it.');

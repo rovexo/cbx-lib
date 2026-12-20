@@ -1,232 +1,302 @@
-/* global define, window, document, Stripe */
-
 /**
  * @module configbox/commerce2payment
  *
- * The client-side payment bridge dispatcher. Reads #commerce2-payment-bridge-data and runs the handler for
- * the order's flow, so ONE bridge view serves every on-page shape without a per-provider template:
+ * The Commerce payment page. Reads #commerce2-payment-bridge-data and runs the handler for the order's flow, so one
+ * view serves every on-page shape without a per-provider template:
  *
- *   - 'tokenize' — card fields on our page → tokenize on the client → POST the token to /confirm → the SERVER
- *                  charges the token (Braintree / Authorize.Net Accept.js shape). The sandbox mock uses this.
- *   - 'element'  — card fields → the client "confirms" (a simulated 3DS step for the mock) → POST an intent id
- *                  to /confirm → the server verifies. (Stripe's real Payment Element uses the 'stripe' flow.)
- *   - 'stripe'   — mount the real Stripe Payment Element (Stripe.js), confirm client-side (3DS pops inline),
- *                  then POST the PaymentIntent id to /confirm for the server to re-verify.
- *   - 'poll'     — no card entry; show "processing…" and poll /status until the webhook settles the order.
+ *   - 'tokenize' - card fields on our page, a token of them goes to /confirm and the server charges it
+ *                  (Braintree / Authorize.Net Accept.js shape). The sandbox provider uses this.
+ *   - 'element'  - card fields, the client "confirms" (a simulated step for the sandbox) and sends an intent id to
+ *                  /confirm, the server verifies it.
+ *   - 'stripe'   - Stripe's Payment Element, confirmed in the browser (3DS opens inline), then the PaymentIntent id
+ *                  goes to /confirm for the server to re-check.
+ *   - 'poll'     - no card entry: the waiting card, asking /status until the webhook settled the order.
  *
- * Every path ends the same way: the server settles through Commerce2PaymentService::applyOutcome and returns
- * {status, redirect}; on 'paid' we navigate to the confirmation page. The client is NEVER trusted for the
- * outcome — the server re-checks with the processor.
+ * The browser is never trusted for the outcome: /confirm answers {status, redirect} from the processor. On 'paid' the
+ * page goes to the confirmation. "No money was taken" is said only where the provider said so; where the answer is
+ * missing the page says that it does not know yet and keeps asking.
+ *
+ * "Pay" is disabled in the template. It opens once its handler is there (enablePayButton) - pressed before that, the browser
+ * itself would send the form and leave the page.
  */
-define(['cbj'], function(cbj) {
+define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 
 	"use strict";
 
-	var module = {
+	const POLL_FIRST_MS = 1500;
+	const POLL_EVERY_MS = 3000;
+	const POLL_TIMES = 40; // about 2 minutes
+
+	/**
+	 * @exports configbox/commerce2payment
+	 */
+	const module = {
+
+		/** @type {Object} the page's data (the template's JSON) */
+		data: {},
+
+		isReady: false,
+		isBusy: false,
+		isPolling: false,
 
 		initBridge: function() {
 
-			var dataEl = document.getElementById('commerce2-payment-bridge-data');
+			const dataEl = document.getElementById('commerce2-payment-bridge-data');
 			if (!dataEl) {
 				return;
 			}
+			module.data = JSON.parse(dataEl.textContent);
 
-			var data;
-			try {
-				data = JSON.parse(dataEl.textContent || dataEl.innerText || '{}');
-			} catch (e) {
-				return;
+			switch (module.data.flow) {
+				case 'stripe': module.initStripe(); break;
+				case 'poll': module.poll(); break;
+				default: module.initCardForm(); break;
 			}
 
-			module.data = data;
-
-			switch (data.flow) {
-				case 'stripe':   module.initStripe(data); break;
-				case 'poll':     module.initPoll(data); break;
-				case 'tokenize':
-				case 'element':
-				default:         module.initCardForm(data); break;
-			}
 		},
 
-		// -------------------------------------------------------------------------------------------
-		// Card form (tokenize / element) — the sandbox + generic on-page card flow.
-		// -------------------------------------------------------------------------------------------
+		// --- Our own card fields (tokenize, element) --------------------------------------------------
 
-		initCardForm: function(data) {
+		initCardForm: function() {
 
-			var form = cbj('.commerce2-card-form');
+			const form = cbj('.commerce2-card-form');
 			if (form.length === 0) {
+				module.poll(); // no fields on this page: all it can do is wait for the provider's word
 				return;
 			}
 
-			form.on('submit', function(e) {
-				e.preventDefault();
+			cardFields.init(form);
 
-				if (!module.validateCard(form)) {
+			form.on('submit', function(event) {
+
+				event.preventDefault();
+				if (module.isReady === false || module.isBusy || cardFields.validate(form) === false) {
 					return;
 				}
 
-				module.setBusy(true);
+				// Stands in for a provider's SDK: the outcome goes into an opaque credential the server re-checks
+				const pan = cardFields.digits(form.find('[data-card="number"]').val());
+				const outcome = pan.endsWith('0002') ? '_decline' : '_ok';
+				const isIntent = (module.data.flow === 'element');
+				const credential = (isIntent ? 'sbx_intent_' : 'sbx_tok_') + pan.slice(-4) + outcome;
 
-				var pan = module.digits(form.find('[data-card="number"]').val());
-				// Client-side "tokenization": encode the card outcome into an opaque credential the server
-				// re-checks. A real integration would call the provider SDK here and get back a token/nonce.
-				var declined = /0002$/.test(pan);
-				var credential = (data.flow === 'element' ? 'sbx_intent_' : 'sbx_tok_') + pan.slice(-4) + (declined ? '_decline' : '_ok');
+				module.confirm(isIntent ? { intent_id: credential } : { token: credential });
 
-				var post = { output_mode: 'view_only' };
-				if (data.flow === 'element') { post.intent_id = credential; } else { post.token = credential; }
-
-				module.postConfirm(data.urlConfirm, post);
 			});
+
+			module.enablePayButton();
+
 		},
 
-		// -------------------------------------------------------------------------------------------
-		// Stripe Payment Element (real SDK) — client-confirm + inline 3DS.
-		// -------------------------------------------------------------------------------------------
+		// --- Stripe's fields ------------------------------------------------------------------------------
 
-		initStripe: function(data) {
+		initStripe: function() {
 
-			var pubKey = data.config && data.config.publishableKey;
-			var clientSecret = data.payload && data.payload.clientSecret;
-			if (typeof Stripe === 'undefined' || !pubKey || !clientSecret) {
-				module.showError(module.text('COMMERCE2_PAYMENT_CARD_ERROR', 'Payment could not be started.'));
+			const publicKey = module.data.config?.publishableKey;
+			const clientSecret = module.data.payload?.clientSecret;
+			if (typeof window.Stripe !== 'function' || !publicKey || !clientSecret) {
+				module.showNotStarted();
 				return;
 			}
 
-			// Hide the plain fallback fields; Stripe mounts its own into #commerce2-stripe-element.
-			cbj('.commerce2-card-fields').attr('hidden', 'hidden');
-			var mount = cbj('#commerce2-stripe-element').removeAttr('hidden');
+			window.cbrequire(['configbox/payments/stripeelements'], function(stripeElements) {
 
-			var stripe = Stripe(pubKey);
-			var elements = stripe.elements({ clientSecret: clientSecret });
-			var paymentElement = elements.create('payment');
-			paymentElement.mount(mount.get(0));
+				const slot = cbj('#commerce2-stripe-element').removeAttr('hidden').get(0);
+				const stripe = window.Stripe(publicKey);
+				const { elements, paymentElement } = stripeElements.mount(stripe, clientSecret, slot, module.data.locale, module.data.billingDetails);
 
-			cbj('.commerce2-card-form').on('submit', function(e) {
-				e.preventDefault();
-				module.setBusy(true);
+				cbj('.commerce2-card-form').on('submit', async function(event) {
 
-				// confirmPayment runs 3DS inline (a modal/iframe) when the card requires it; redirect:'if_required'
-				// keeps us on-page unless the bank forces a full redirect.
-				stripe.confirmPayment({ elements: elements, redirect: 'if_required' }).then(function(result) {
-					if (result.error) {
+					event.preventDefault();
+					if (module.isReady === false || module.isBusy) {
+						return;
+					}
+					module.hideError();
+					module.setBusy(true);
+
+					let result = {};
+					try {
+						// 3DS opens inline; 'if_required' stays on the page unless the bank forces a redirect
+						result = await stripe.confirmPayment({
+							elements: elements,
+							redirect: 'if_required',
+							confirmParams: { return_url: new URL(module.data.returnUrl, document.baseURI).href }
+						});
+					}
+					catch (e) {
+						// No answer is not a "no": the server asks Stripe
+					}
+
+					// A wrong entry and a declined card: Stripe says it at its field, in the customer's language. Said
+					// once - our box is for what belongs to no field.
+					if (result.error?.type === 'validation_error' || result.error?.type === 'card_error') {
 						module.setBusy(false);
-						module.showError(result.error.message || module.text('COMMERCE2_PAYMENT_CARD_ERROR', 'Payment failed.'));
 						return;
 					}
-					// Success (or requires server confirmation) — hand the intent id to the server to re-verify.
-					var intentId = result.paymentIntent ? result.paymentIntent.id : (data.payload.intentId || '');
-					module.postConfirm(data.urlConfirm, { output_mode: 'view_only', intent_id: intentId });
-				}).catch(function() {
-					module.setBusy(false);
-					module.showError(module.text('COMMERCE2_PAYMENT_CARD_ERROR', 'Payment failed.'));
+					const intent = result.paymentIntent || result.error?.payment_intent;
+					module.confirm({ intent_id: intent?.id || module.data.payload.intentId || '' });
+
 				});
-			});
+
+				paymentElement.on('ready', module.enablePayButton);
+				paymentElement.on('loaderror', module.showNotStarted);
+
+			}, module.showNotStarted);
+
 		},
 
-		// -------------------------------------------------------------------------------------------
-		// Async poll — show processing, poll /status until settled.
-		// -------------------------------------------------------------------------------------------
+		// --- The server's word ------------------------------------------------------------------------------
 
-		initPoll: function(data) {
-			var attempts = 0;
-			var maxAttempts = 40; // ~2 min at 3s
-			var tick = function() {
-				attempts++;
-				cbj.ajax({ url: data.urlStatus, method: 'GET', dataType: 'json' }).done(function(res) {
-					if (res && res.status === 'paid') {
-						window.location = res.redirect || data.returnUrl;
-						return;
-					}
-					if (res && res.status === 'failed') {
-						module.showError(module.text('COMMERCE2_PAYMENT_CARD_ERROR', 'Payment failed.'));
-						return;
-					}
-					if (attempts < maxAttempts) {
-						window.setTimeout(tick, 3000);
-					} else {
-						module.showError(module.text('COMMERCE2_PAYMENT_TIMEOUT', 'Still processing — we\'ll email you when it completes.'));
-					}
-				}).fail(function() {
-					if (attempts < maxAttempts) { window.setTimeout(tick, 3000); }
-				});
-			};
-			window.setTimeout(tick, 1500);
-		},
+		/**
+		 * @param {Object} credential what the provider re-checks: intent_id or token
+		 */
+		confirm: async function(credential) {
 
-		// -------------------------------------------------------------------------------------------
-		// Shared
-		// -------------------------------------------------------------------------------------------
+			module.hideError();
+			module.setBusy(true);
 
-		/** POST the confirm credential; on 'paid' redirect to confirmation, else show the error. */
-		postConfirm: function(url, post) {
-			cbj.ajax({ url: url, method: 'POST', data: post, dataType: 'json' }).done(function(res) {
-				if (res && res.status === 'paid') {
-					window.location = res.redirect || module.data.returnUrl;
-					return;
-				}
-				if (res && res.status === 'pending') {
-					// e.g. a 3DS that resolves via webhook — fall back to polling.
-					module.initPoll(module.data);
-					return;
-				}
-				module.setBusy(false);
-				module.showError((res && res.error === 'confirm_failed') ? module.text('COMMERCE2_PAYMENT_CARD_ERROR', 'Payment failed.') : module.text('COMMERCE2_PAYMENT_CARD_ERROR', 'Payment declined.'));
-			}).fail(function() {
-				module.setBusy(false);
-				module.showError(module.text('COMMERCE2_PAYMENT_CARD_ERROR', 'Payment failed.'));
-			});
-		},
-
-		validateCard: function(form) {
-			var ok = true;
-			var number = form.find('[data-card="number"]');
-			var exp = form.find('[data-card="exp"]');
-			var cvc = form.find('[data-card="cvc"]');
-
-			var pan = module.digits(number.val());
-			module.fieldValid(number, pan.length >= 12 && pan.length <= 19);
-			if (pan.length < 12) { ok = false; }
-
-			module.fieldValid(exp, /^\d{2}\s*\/?\s*\d{2}$/.test(cbj.trim(exp.val() || '')));
-			if (!/^\d{2}\s*\/?\s*\d{2}$/.test(cbj.trim(exp.val() || ''))) { ok = false; }
-
-			var cvcOk = /^\d{3,4}$/.test(cbj.trim(cvc.val() || ''));
-			module.fieldValid(cvc, cvcOk);
-			if (!cvcOk) { ok = false; }
-
-			return ok;
-		},
-
-		fieldValid: function(input, valid) {
-			var field = input.closest('.commerce2-field');
-			if (valid) { field.removeClass('is-invalid'); } else { field.addClass('is-invalid'); }
-		},
-
-		digits: function(v) { return (v || '').toString().replace(/\D/g, ''); },
-
-		setBusy: function(busy) {
-			var btn = cbj('.commerce2-pay-button');
-			if (busy) { btn.addClass('is-loading').attr('disabled', 'disabled'); }
-			else { btn.removeClass('is-loading').removeAttr('disabled'); }
-		},
-
-		showError: function(msg) {
-			cbj('.commerce2-bridge-error').text(msg).removeAttr('hidden');
-			cbj('.commerce2-bridge-processing').attr('hidden', 'hidden');
-		},
-
-		/** Read a localized string from the page's CB string cache, or a fallback. */
-		text: function(key, fallback) {
+			let answer = null;
 			try {
-				if (window.cbStrings && window.cbStrings[key]) { return window.cbStrings[key]; }
-			} catch (e) { /* ignore */ }
-			return fallback;
+				answer = await cbj.ajax({
+					url: module.data.urlConfirm,
+					method: 'POST',
+					data: { output_mode: 'view_only', ...credential },
+					dataType: 'json'
+				});
+			}
+			catch (e) {
+				// Lost on the way: the charge may have gone through
+			}
+
+			if (answer?.status === 'paid') {
+				module.leave(answer.redirect);
+				return;
+			}
+			if (answer?.status === 'pending') {
+				module.poll();
+				return;
+			}
+			if (answer?.status === 'failed' && !answer.error) {
+				module.setBusy(false);
+				module.showDeclined();
+				return;
+			}
+			if (answer?.status === 'failed' && answer.error !== 'confirm_failed') {
+				module.setBusy(false);
+				module.showNotStarted();
+				return;
+			}
+			module.poll(module.data.texts.unknownTitle, module.data.texts.unknownText);
+
+		},
+
+		/**
+		 * Shows the waiting card instead of the form and asks until the payment is decided, or for about 2 minutes.
+		 *
+		 * @param {string} [title]
+		 * @param {string} [text]
+		 */
+		poll: async function(title, text) {
+
+			if (module.isPolling) {
+				return;
+			}
+			module.isPolling = true;
+
+			const card = cbj('.commerce2-bridge-processing');
+			const formCard = cbj('.commerce2-payment-form-card');
+			if (title) {
+				card.find('.cb-payment-state-title').text(title);
+				card.find('.cb-payment-state-text').text(text);
+			}
+			if (formCard.length) {
+				formCard.attr('hidden', 'hidden');
+				card.removeAttr('hidden').trigger('focus');
+			}
+
+			let answer = null;
+			for (let attempt = 0; attempt < POLL_TIMES; attempt++) {
+
+				await new Promise((resolve) => { window.setTimeout(resolve, attempt ? POLL_EVERY_MS : POLL_FIRST_MS); });
+				try {
+					answer = await cbj.ajax({ url: module.data.urlStatus, method: 'GET', dataType: 'json' });
+				}
+				catch (e) {
+					continue; // one lost answer says nothing, the next one may
+				}
+
+				if (answer?.status === 'paid') {
+					module.leave(answer.redirect);
+					return;
+				}
+				if (answer?.status === 'failed' && !answer.error) {
+					module.isPolling = false;
+					card.attr('hidden', 'hidden');
+					formCard.removeAttr('hidden');
+					module.setBusy(false);
+					module.showDeclined();
+					return;
+				}
+
+			}
+
+			card.addClass('is-late').find('.cb-payment-state-text').text(module.data.texts.late);
+
+		},
+
+		leave: function(url) {
+			window.location = url || module.data.returnUrl;
+		},
+
+		// --- The button ----------------------------------------------------------------------------------------
+
+		/** The template prints the button disabled: pressed before the handler is bound, it would submit the plain form. */
+		enablePayButton: function() {
+			module.isReady = true;
+			module.updateButton();
+		},
+
+		setBusy: function(isBusy) {
+			module.isBusy = isBusy;
+			module.updateButton();
+		},
+
+		updateButton: function() {
+			cbj('.commerce2-pay-button')
+				.prop('disabled', module.isReady === false || module.isBusy)
+				.toggleClass('is-waiting', module.isReady === false)
+				.toggleClass('is-busy', module.isBusy);
+		},
+
+		// --- Messages ---------------------------------------------------------------------------------------------
+
+		/** The provider said no, and no field of the form says so: our words, in the box. */
+		showDeclined: function() {
+			module.showError(module.data.texts.declinedTitle, module.data.texts.declinedText);
+		},
+
+		/** Nothing can be paid here now: "Pay" stays closed. */
+		showNotStarted: function() {
+			module.isReady = false;
+			module.updateButton();
+			cbj('.commerce2-pay-button').removeClass('is-waiting');
+			cbj('#commerce2-stripe-element').attr('hidden', 'hidden');
+			module.showError(module.data.texts.notStartedTitle, module.data.texts.notStartedText);
+		},
+
+		showError: function(title, text) {
+			const box = cbj('.commerce2-bridge-error');
+			box.find('.cb-payment-message-title').text(title);
+			box.find('.cb-payment-message-text').text(text);
+			box.removeAttr('hidden').trigger('focus');
+		},
+
+		hideError: function() {
+			cbj('.commerce2-bridge-error').attr('hidden', 'hidden');
 		}
 
 	};
 
 	return module;
+
 });

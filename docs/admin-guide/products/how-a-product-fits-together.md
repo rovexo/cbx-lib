@@ -39,9 +39,8 @@ Product            "Shirt Configurator"
 - **Calculations** — named formulas belonging to the product. Attach one to a question or answer
   and its price (or weight, or an input's min/max bound) becomes computed instead of static.
   → [Pricing & calculations](../pricing/README.md)
-- **Visual preview** — per product you choose none, **Composite Image** (2D: a base image plus
-  one overlay layer per selected answer) or **ShapeDiver** (interactive 3D; questions and answers
-  drive model parameters). → [Set up the visual preview](set-up-the-visual-preview.md)
+- **Visual preview** — per product you choose none or **Composite Image** (2D: a base image plus
+  one overlay layer per selected answer). → [Set up the visual preview](set-up-the-visual-preview.md)
 - **Detail panes** — the tabbed info blocks on the product's detail page (specs, delivery info…).
 - **Product Lists** — the catalogs on your storefront; a product appears in the lists you tick on
   its form. → [Manage product lists](manage-product-lists.md)

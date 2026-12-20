@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/example.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/example.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one example record. `required` applies to creation; an update may send any subset.",
@@ -30,7 +30,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         },
         "published": {
@@ -71,7 +71,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/example.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/example.json",
         "readOnly": [
             "id"
         ]

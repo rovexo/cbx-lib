@@ -15,7 +15,7 @@ Change an existing record of an entity. Send ONLY the fields you want to change 
 
 | Parameter | Type | Required | Description | Allowed values and limits |
 |---|---|---|---|---|
-| `entity` | string | yes | Which entity to act on. Only the entities this connection may update are listed. | one of `address`, `answer`, `calculation`, `city`, `country`, `county`, `currency`, `customer`, `example`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `page`, `part`, `part-source`, `payment-method`, `product`, `product-detail-pane`, `product-list`, `product-list-assignment`, `product-media`, `question`, `review`, `salutation`, `settings`, `shipper`, `shipping-method`, `state`, `store`, `tax-class`, `webhook`, `zone` |
+| `entity` | string | yes | Which entity to act on. Only the entities this connection may update are listed. | one of `address`, `answer`, `calculation`, `city`, `country`, `county`, `currency`, `customer`, `customer-group`, `example`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `page`, `part`, `part-source`, `payment-method`, `product`, `product-detail-pane`, `product-list`, `product-list-assignment`, `product-media`, `question`, `review`, `salutation`, `settings`, `shipper`, `shipping-method`, `state`, `store`, `tax-class`, `webhook`, `zone` |
 | `id` | integer | yes | The record to change. | at least 1 |
 | `fields` | object | yes | Field name => value. Use the EXACT names cbx_describe_entity reports — translatable fields are one field per language, keyed like "title_en_GB", and a plain "title" is not a field and will be ignored. |  |
 

@@ -146,7 +146,7 @@ class ConfigboxViewManagerhome extends KenedoView {
 				(SELECT COUNT(*) FROM `#__cbx_party` AS c WHERE c.`owner_agent_party_id` = sp.`party_id`) AS `customers`,
 				(SELECT COUNT(*) FROM `#__cbx_quote` AS q WHERE q.`sales_partner_id` = sp.`id`) AS `quotes`,
 				(SELECT COUNT(*) FROM `#__cbx_quote` AS w WHERE w.`sales_partner_id` = sp.`id` AND w.`status` = 'requested') AS `waiting`,
-				(SELECT COUNT(*) FROM `#__cbx_order` AS o WHERE o.`sales_partner_id` = sp.`id`) AS `orders`
+				(SELECT COUNT(*) FROM `#__cbx_order` AS o WHERE o.`sales_partner_id` = sp.`id` AND ".ConfigboxCommerce2Provisional::sqlVisible('o.').") AS `orders`
 			FROM `#__cbx_company` AS sp
 			WHERE sp.`id` IN (".$idList.")
 			ORDER BY sp.`company_name`");
@@ -220,7 +220,7 @@ class ConfigboxViewManagerhome extends KenedoView {
 
 		$db->setPreparedQuery("SELECT COUNT(*) AS `number`, COALESCE(SUM(IF(`currency` = :currency, `total_net`, 0)), 0) AS `net`
 			FROM `#__cbx_order`
-			WHERE `sales_partner_id` IN (:partner_ids) AND `status` NOT IN ('cancelled', 'canceled') AND COALESCE(`created_at`, `updated_at`) >= :since",
+			WHERE `sales_partner_id` IN (:partner_ids) AND `status` NOT IN ('cancelled', 'canceled') AND COALESCE(`created_at`, `updated_at`) >= :since AND ".ConfigboxCommerce2Provisional::sqlVisible(),
 			array('currency' => $this->currency, 'partner_ids' => $partnerIds, 'since' => gmdate('Y-m-d H:i:s', time() - 30 * 86400)));
 		$orders = $db->loadObject();
 

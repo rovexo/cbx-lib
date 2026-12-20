@@ -23,6 +23,17 @@ class ConfigboxViewAdminorders extends KenedoView {
 	public $statusDropdown;
 
 	/**
+	 * @var array[] The quick row: kind, label, url, active
+	 * @see ConfigboxModelOrders::getOrderKinds
+	 */
+	public $kindLinks = array();
+
+	/**
+	 * @var bool Whether a filter narrows the list within the chosen kind
+	 */
+	public $hasActiveFilter = false;
+
+	/**
 	 * @return ConfigboxModelOrders
 	 */
 	function getDefaultModel() {
@@ -35,19 +46,16 @@ class ConfigboxViewAdminorders extends KenedoView {
 		return $calls;
 	}
 
-	function getJsInitCallsOnce() {
-		$calls = parent::getJsInitCallsOnce();
-		$calls[] = 'configbox/adminOrders::initOrdersListOnce';
-		return $calls;
-	}
-
-	function getStyleSheetUrls() {
-		$urls = parent::getStyleSheetUrls();
-		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/jquery.ui-1.12.1/jquery-ui.css';
-		return $urls;
-	}
-
+	/**
+	 * With Commerce switched on there are two lists of orders; this one is the older checkout's, as its
+	 * menu group says.
+	 *
+	 * @return string
+	 */
 	function getPageTitle() {
+		if (ConfigboxCommerce2Settings::isEnabled()) {
+			return KText::_('Orders').' - '.KText::_('ADMIN_MENU_LEGACY_CHECKOUT', 'Legacy checkout');
+		}
 		return KText::_('Orders');
 	}
 
@@ -67,6 +75,20 @@ class ConfigboxViewAdminorders extends KenedoView {
 
 		$this->orders =  $model->getOrders($this->filters, $this->paginationInfo, $this->orderingInfo);
 		$this->statusDropdown = $model->getStatusDropdown($this->filters);
+
+		foreach ($model->getOrderKinds() as $kind => $label) {
+			// Another kind starts with its first page and without a status, the other filters stay
+			$this->kindLinks[] = array(
+				'kind'   => $kind,
+				'label'  => $label,
+				'url'    => KLink::getRoute('index.php?option='.hsc($this->component).'&controller='.hsc($this->controllerName).'&filter_kind='.($kind === '' ? 'all' : $kind).'&filter_status=-1&limitstart=0', false),
+				'active' => ($this->filters['filter_kind'] === $kind),
+			);
+		}
+
+		$this->hasActiveFilter = ($this->filters['filter_nameorder'] !== '' || $this->filters['filter_startdate'] !== '' || $this->filters['filter_enddate'] !== ''
+			|| !empty($this->filters['filter_user_id'])
+			|| ($this->filters['filter_status'] !== '' && (int) $this->filters['filter_status'] !== -1));
 
 		$this->pagination = KenedoViewHelper::getListingPagination($totalCount, $this->paginationInfo);
 
@@ -98,7 +120,25 @@ class ConfigboxViewAdminorders extends KenedoView {
 		$filters['filter_status'] = 	KenedoViewHelper::getUpdatedState('com_configbox.admin_orders.filter_status'	, 'filter_status','','int');
 		$filters['filter_user_id'] = 	KenedoViewHelper::getUpdatedState('com_configbox.admin_orders.filter_user_id'	, 'filter_user_id','','int');
 
+		// 'all' is how a link names the kind that has no name
+		$kind = KenedoViewHelper::getUpdatedState('com_configbox.admin_orders.filter_kind', 'filter_kind', '', 'string');
+		$model = KenedoModel::getModel('ConfigboxModelOrders');
+
+		if (!array_key_exists($kind, $model->getOrderKinds())) {
+			$kind = '';
+		}
+
+		// A status narrows within the kind. One from elsewhere (a link to a status) shows its records
+		// among everything instead of nothing at all.
+		$hasStatus = ($filters['filter_status'] !== '' && $filters['filter_status'] !== null && (int) $filters['filter_status'] !== -1);
+		if ($hasStatus && !$model->isStatusOfKind($filters['filter_status'], $kind)) {
+			$kind = '';
+			KenedoViewHelper::setState('com_configbox.admin_orders.filter_kind', '');
+		}
+
+		$filters['filter_kind'] = $kind;
+
 		return $filters;
 	}
-	
+
 }

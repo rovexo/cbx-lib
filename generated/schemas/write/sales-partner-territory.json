@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/sales-partner-territory.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/sales-partner-territory.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one sales-partner-territory record. `required` applies to creation; an update may send any subset.",
@@ -38,7 +38,7 @@
             "x-configbox-references": {
                 "entity": "company",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/company.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/company.json"
             }
         },
         "updated_at": {
@@ -60,7 +60,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/sales-partner-territory.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/sales-partner-territory.json",
         "readOnly": [
             "id"
         ]

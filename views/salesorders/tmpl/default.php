@@ -48,7 +48,7 @@ if ($this->onlyAgentOrders) { ?>
 							<div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
 								<a class="h5 m-0 ajax-target-link cb-agent-order-number" href="<?php echo KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.$qid, false);?>"><?php echo hsc($quote->quote_number);?></a>
 								<span class="badge text-bg-warning"><?php echo KText::_('AGENT_ORDER_STATUS_WAITING', 'Waiting for your approval');?></span>
-								<span class="fw-semibold ms-auto cb-agent-order-total"><?php echo hsc(number_format((float) $quote->total_net, 2, '.', ' ').' '.$quote->currency);?> <span class="fw-normal text-body-secondary"><?php echo KText::_('AGENT_ORDER_NET', 'net');?></span></span>
+								<span class="fw-semibold ms-auto cb-agent-order-total"><?php echo hsc(ConfigboxCurrencyHelper::getFormattedIn($quote->total_net, $quote->currency));?> <span class="fw-normal text-body-secondary"><?php echo KText::_('AGENT_ORDER_NET', 'net');?></span></span>
 							</div>
 
 							<div class="row g-3 small mb-3">
@@ -76,7 +76,7 @@ if ($this->onlyAgentOrders) { ?>
 											<tr>
 												<td class="text-nowrap text-body-secondary"><?php echo hsc(isset($line['quantity']) ? $line['quantity'] : '');?> ×</td>
 												<td class="w-100"><?php echo hsc($line['title']);?></td>
-												<td class="text-end text-nowrap"><?php echo hsc(isset($line['lineTotalNet']) ? number_format((float) $line['lineTotalNet'], 2, '.', ' ').' '.$quote->currency : '');?></td>
+												<td class="text-end text-nowrap"><?php echo hsc(isset($line['lineTotalNet']) ? ConfigboxCurrencyHelper::getFormattedIn($line['lineTotalNet'], $quote->currency) : '');?></td>
 											</tr>
 										<?php } ?>
 									</tbody>
@@ -134,6 +134,21 @@ if ($this->onlyAgentOrders) { ?>
 	<?php
 	return;
 }
+
+// Online payments that have not gone through (yet): no orders, apart from the list (part 'awaitingpayment').
+if ($this->onlyProvisionalOrders) {
+	$this->renderView('awaitingpayment');
+	return;
+}
+
+if ($this->provisionalOrders) { ?>
+	<div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2 py-2 cb-orders-awaiting-payment">
+		<span class="flex-grow-1">
+			<?php echo hsc(sprintf(KText::_('ORDERS_AWAITING_PAYMENT_NOTICE', 'Online payments not gone through: %s. They become orders once the money is in.'), count($this->provisionalOrders)));?>
+		</span>
+		<a class="btn btn-sm btn-outline-secondary ajax-target-link cb-orders-awaiting-payment-open" href="<?php echo $this->urlProvisionalOrders;?>"><?php echo KText::_('AGENT_ORDERS_OPEN', 'Show them');?></a>
+	</div>
+<?php }
 
 if ($this->agentOrders) { ?>
 	<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 cb-agent-orders-waiting">

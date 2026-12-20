@@ -124,6 +124,51 @@ define(['cbj', 'require'], function (cbj, localRequire) {
 		},
 
 		/**
+		 * Whether a stylesheet URL is the store's custom.css (or custom.min.css, with or without a query string).
+		 * @param {string} url
+		 * @returns {boolean}
+		 */
+		isCustomCssUrl: function(url) {
+			const base = new URL(server.config.urlCustomAssets + '/css/custom.', document.baseURI).href;
+			return new URL(url, document.baseURI).href.indexOf(base) === 0;
+		},
+
+		/**
+		 * Puts a stylesheet a view brings into the page - BEFORE THE STORE'S custom.css, so that custom.css stays the
+		 * last word also for views injected later (KenedoPlatform::getUrlsWithCustomCssLast() does the same on the
+		 * server). Without a custom.css on the page, after the last stylesheet of the head.
+		 * Every script that adds a view's stylesheet goes through here (main.js, kenedo.addStylesheet(), the dialogs).
+		 *
+		 * @param {string} url
+		 * @returns {HTMLLinkElement} The new link, to listen for its load event
+		 */
+		insertStylesheet: function(url) {
+
+			const link = document.createElement('link');
+			link.rel = 'stylesheet';
+			link.type = 'text/css';
+			link.href = url;
+
+			const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')];
+			const customCss = server.isCustomCssUrl(url) ? null : sheets.find((sheet) => server.isCustomCssUrl(sheet.href));
+
+			if (customCss) {
+				customCss.before(link);
+			}
+			else {
+				const lastInHead = sheets.filter((sheet) => sheet.parentNode === document.head).pop();
+				if (lastInHead) {
+					lastInHead.after(link);
+				}
+				else {
+					document.head.appendChild(link);
+				}
+			}
+
+			return link;
+		},
+
+		/**
 		 * Builds the URL to call a given controller task. Uses the generic API endpoint
 		 * (e.g. [host]/cbx-api/[controller]/[task] on Joomla with SEF on) when the platform
 		 * provided a template in config.urlEndpointBase, and falls back to the plain XHR URL
@@ -336,6 +381,12 @@ define(['cbj', 'require'], function (cbj, localRequire) {
 				if (result.meta.feedback) {
 					result.messages.push(result.meta.feedback);
 				}
+
+				// Saved, but not all of it as entered (KenedoModel::addStoreNotice()). Plain text, while
+				// messages are shown as HTML.
+				cbj.each(result.meta.notices || [], function(i, notice) {
+					result.messages.push(cbj('<i>').text(notice).html());
+				});
 
 				return result;
 			}

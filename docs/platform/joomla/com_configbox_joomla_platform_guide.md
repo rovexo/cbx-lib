@@ -40,7 +40,7 @@ CBX ships as a **Joomla package** (`pkg_configbox`) installed through
 listed in §3, and sets `blockChildUninstall`, so the parts cannot be removed individually.
 
 - **Requirements** (enforced by the installer script, which aborts with a readable message):
-  Joomla **3.0 – 6.99**, PHP **7.4 – 8.5.99**, and the extensions `gd`, `json`, `mbstring`,
+  Joomla **3.0 – 6.99**, PHP **8.1 – 8.5.99**, and the extensions `gd`, `json`, `mbstring`,
   `mysqli` among others. The pricing/rule engine ships **ionCube-encoded**, so the server also
   needs the **ionCube Loader** for its PHP version.
 - **Updating** is a re-install of the package over the existing one (`method="upgrade"`). The

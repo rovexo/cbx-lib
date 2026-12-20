@@ -14,6 +14,14 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewAgentaccess extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
+	/** Inside an area's tab the area's title stays. */
+	function getDocumentTitleText() {
+		return $this->embedded ? '' : (string) $this->getPageTitle();
+	}
+
 	/** The session key under which refused limits wait for their form (ConfigboxControllerAgentaccess::saveLimits()) */
 	const LIMITS_REFUSAL_SESSION_KEY = 'agent_access_limits_refusal';
 
@@ -94,6 +102,9 @@ class ConfigboxViewAgentaccess extends KenedoView {
 	 */
 	public $urlActivity = '';
 
+	/** @var string This page's own address, for the links to its sections (getSectionLinkAttributes()) */
+	public $urlPage = '';
+
 	/** @var object[] The API keys this person manages (ConfigboxCustomerApiKeys::getKeysFor()) */
 	public $apiKeys = array();
 	/** @var array The presets the key form offers */
@@ -131,6 +142,8 @@ class ConfigboxViewAgentaccess extends KenedoView {
 	public $urlResumeWebhook = '';
 	public $urlDeleteWebhook = '';
 	public $urlTestWebhook = '';
+	/** @var string The developer reference of customer webhooks (ConfigboxCustomerWebhookDocs), '' while the store has them off */
+	public $webhookDocsUrl = '';
 
 	function getDefaultModel() {
 		return NULL;
@@ -142,6 +155,7 @@ class ConfigboxViewAgentaccess extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		return $urls;
 	}
@@ -157,6 +171,7 @@ class ConfigboxViewAgentaccess extends KenedoView {
 		$calls = parent::getJsInitCallsEach();
 		// The request form marks every missing field at once (helpers/formissues.php).
 		$calls[] = 'configbox/formissues::initEach';
+		$calls[] = 'configbox/storefrontarea::initSectionLinksEach';
 		return $calls;
 	}
 
@@ -266,6 +281,7 @@ class ConfigboxViewAgentaccess extends KenedoView {
 		$this->urlResumeWebhook = KLink::getRoute('index.php?option=com_configbox&controller=agentaccess&task=resumeWebhook', false);
 		$this->urlDeleteWebhook = KLink::getRoute('index.php?option=com_configbox&controller=agentaccess&task=deleteWebhook', false);
 		$this->urlTestWebhook = KLink::getRoute('index.php?option=com_configbox&controller=agentaccess&task=testWebhook', false);
+		$this->webhookDocsUrl = ConfigboxCustomerWebhooks::isEnabled() ? ConfigboxCustomerWebhookDocs::getPageUrl() : '';
 
 		// What the assistants did: the partner area has a tab for it, everybody else the account page.
 		if (ConfigboxCommerce2Settings::isEnabled() && ConfigboxCommerce2Partner::isCurrentUserInArea()) {
@@ -279,6 +295,20 @@ class ConfigboxViewAgentaccess extends KenedoView {
 		}
 
 		$this->addViewCssClasses();
+	}
+
+	/**
+	 * The attributes of a link to a section further down. With the page's whole address: where the host prints a
+	 * <base> tag (Joomla does), a bare "#id" leads to the home page.
+	 *
+	 * @param string $id The section's id
+	 * @return string HTML attributes, escaped; configbox/storefrontarea brings the section into view without loading the page
+	 */
+	function getSectionLinkAttributes($id) {
+		if ($this->urlPage === '') {
+			$this->urlPage = KLink::getRoute(ConfigboxAgentAccess::getPageLink(), false);
+		}
+		return 'href="'.hsc($this->urlPage.'#'.$id).'" data-jump-to-section="'.hsc($id).'"';
 	}
 
 	/**

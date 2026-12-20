@@ -206,7 +206,7 @@ Each property type declares its own assets via the existing hooks on its `Kenedo
 page load **and** on XHR view injection. This is the same mechanism `rule` / `calculation` / `groupPrice` already
 used. New stock modules: `translatable`, `datetime`, `dropdown`, `file` (shared by `image`), `multiselect`.
 New stock stylesheets: `translatable`, `dropdown`, `file`, `image`, `multiselect`, `boolean` (shared by
-`published`), `childentries`, `taxclassrates`, `shapedivermodel`, `shapedivergeometry`, `shapediverparameter`.
+`published`), `childentries`, `taxclassrates` (and, until 3.8.372, the ShapeDiver types `shapedivermodel`, `shapedivergeometry`, `shapediverparameter` - removed with ShapeDiver).
 
 **What this means for you:** if your custom admin JS/CSS targeted the *removed* code paths inside `admin.js`
 (`initHtmlEditors`, `initDatePickers`, the `.property-type-dropdown` branch of `initChosenDropdowns`) or the
@@ -229,8 +229,6 @@ type, prefer the same pattern: override the property class's `getStyleSheetUrls(
 | file / image | `show-file-uploader` / `file-upload-cancel` (JS hooks) | **`trigger-show-file-uploader`** / **`trigger-file-upload-cancel`** |
 | multiselect | `multiselect-toggles` / `extended-multiselect` | `cb-multiselect-toggles` / `cb-multiselect-extended` |
 | multiselect | `checkbox-field` / `checkbox-item` / `checkbox-label` (from `KenedoHtml::getCheckboxField`) | `cb-checkbox-field` / `cb-checkbox-item` / `cb-checkbox-label` |
-| shapedivergeometry / parameter | `sd-note-bad-geometry` / `sd-note-bad-parameter` | `cb-sd-note-bad-geometry` / `cb-sd-note-bad-parameter` |
-| shapediver* | `parameter-selection-help(-heading)` | `cb-sd-parameter-selection-help(-heading)` |
 
 **Kept (rely on these):** `.kenedo-html-editor` (platform-level TinyMCE hook), `.kenedo-datepicker` (jQuery-UI
 mount — the widget swap is Slice 5), `.radio-button-label` (shared with the frontend via
@@ -422,7 +420,6 @@ platform's look):
   `show-file-uploader`/`file-upload-cancel`→`trigger-show-file-uploader`/`trigger-file-upload-cancel`.
 - multiselect: `multiselect-toggles`→`cb-multiselect-toggles`, `extended-multiselect`→`cb-multiselect-extended`,
   `checkbox-field/-item/-label`→`cb-checkbox-field/-item/-label`.
-- shapediver: `sd-note-bad-*`→`cb-sd-note-bad-*`, `parameter-selection-help*`→`cb-sd-parameter-selection-help*`.
 - **Kept:** `.kenedo-html-editor`, `.kenedo-datepicker` (Slice 5), `.radio-button-label` (shared w/ frontend).
 - **Not extracted:** `paymentmethodparams`, `usergroupdiscount` (stay in `admin.css`, view-scoped).
 

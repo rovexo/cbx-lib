@@ -32,7 +32,22 @@ defined('CB_VALID_ENTRY') or die();
 		$keepWholeUpTo = 25;
 		$columns = $this->showPrices ? 5 : 3;
 		foreach ($this->quote['lines'] as $index => $line) {
-			$selections = $line['selections'] ? array_values($line['selections']) : array();
+			// The selections as the quote and order pages list them (by page, in the reader's language), else as
+			// the document has them: rows of a page title or a question with its answer
+			$selections = array();
+			if (isset($line['lineId']) && isset($this->selectionGroups[(int) $line['lineId']])) {
+				$groups = $this->selectionGroups[(int) $line['lineId']];
+				foreach ($groups as $group) {
+					if (count($groups) > 1 && $group['title'] !== '') {
+						$selections[] = array('page' => $group['title']);
+					}
+					foreach ($group['items'] as $item) {
+						$selections[] = array('question' => $item['question'], 'value' => $item['answer']);
+					}
+				}
+			} elseif ($line['selections']) {
+				$selections = array_values($line['selections']);
+			}
 			$rowCount = 1 + count($selections);
 			$keepRows = (count($selections) <= $keepWholeUpTo) ? $rowCount - 1 : 3;
 			$rowClass = function($row) use ($rowCount, $keepRows) {
@@ -49,7 +64,7 @@ defined('CB_VALID_ENTRY') or die();
 					<?php if ($line['sku'] !== '') { ?><div class="sku"><?php echo hsc($line['sku']);?></div><?php } ?>
 					<?php if ($this->showConfigurationCode && !empty($line['configurationCode'])) { ?><div class="sku configuration-code"><?php echo KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code');?>: <?php echo hsc($line['configurationCode']);?></div><?php } ?>
 				</td>
-				<td class="num"><?php echo (int) $line['quantity'];?></td>
+				<td class="num"><?php echo ConfigboxCurrencyHelper::getFormattedInteger($line['quantity']);?></td>
 				<?php if ($this->showPrices) { ?>
 					<?php list($unitPrice, $lineTotal) = $this->linePrices($line);?>
 					<td class="num unit-price"><?php echo $this->money($unitPrice);?></td>
@@ -60,11 +75,19 @@ defined('CB_VALID_ENTRY') or die();
 				<?php } ?>
 			</tr>
 			<?php foreach ($selections as $selectionIndex => $selection) { ?>
-				<tr class="line-selection <?php echo $rowClass($selectionIndex + 1);?>">
-					<td></td>
-					<td class="selection"><span class="question"><?php echo hsc($selection['question']);?>:</span> <?php echo hsc($selection['value']);?></td>
-					<td colspan="<?php echo $columns - 2;?>"></td>
-				</tr>
+				<?php if (isset($selection['page'])) { ?>
+					<tr class="line-selection line-selection-page <?php echo $rowClass($selectionIndex + 1);?>">
+						<td></td>
+						<td class="selection-page"><?php echo hsc($selection['page']);?></td>
+						<td colspan="<?php echo $columns - 2;?>"></td>
+					</tr>
+				<?php } else { ?>
+					<tr class="line-selection <?php echo $rowClass($selectionIndex + 1);?>">
+						<td></td>
+						<td class="selection"><span class="question"><?php echo hsc($selection['question']);?>:</span> <?php echo hsc($selection['value']);?></td>
+						<td colspan="<?php echo $columns - 2;?>"></td>
+					</tr>
+				<?php } ?>
 			<?php } ?>
 		<?php } ?>
 	</tbody>

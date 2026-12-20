@@ -14,6 +14,9 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewCommerce2Company extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
 	public $component = 'com_configbox';
 	public $controllerName = 'commerce2company';
 
@@ -63,6 +66,7 @@ class ConfigboxViewCommerce2Company extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		return $urls;
 	}
@@ -92,7 +96,7 @@ class ConfigboxViewCommerce2Company extends KenedoView {
 			return;
 		}
 
-		$this->partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$this->partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 		$this->membership = ConfigboxCommerce2Mandate::getMembership($this->partyId);
 
 		if (!$this->membership) {

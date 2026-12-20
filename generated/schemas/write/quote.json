@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/quote.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/quote.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one quote record. `required` applies to creation; an update may send any subset.",
@@ -11,7 +11,7 @@
             "x-configbox-references": {
                 "entity": "party",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
         "billing_address_id": {
@@ -21,7 +21,7 @@
             "x-configbox-references": {
                 "entity": "address",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/address.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/address.json"
             }
         },
         "buyer_note": {
@@ -98,7 +98,7 @@
             "x-configbox-references": {
                 "entity": "party",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/party.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
         "customer_reference": {
@@ -282,7 +282,7 @@
             "x-configbox-references": {
                 "entity": "company",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/company.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/company.json"
             }
         },
         "shipping_address_id": {
@@ -292,7 +292,7 @@
             "x-configbox-references": {
                 "entity": "address",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/address.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/address.json"
             }
         },
         "source": {
@@ -392,7 +392,7 @@
             "released_by_user_id": "backofficeuser"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/quote.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/quote.json",
         "readOnly": [
             "id"
         ]

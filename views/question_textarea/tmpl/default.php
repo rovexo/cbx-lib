@@ -1,6 +1,8 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewQuestion_Textbox */
+/** @var $this ConfigboxViewQuestion_Textarea */
+$inputId = 'input-'.$this->questionCssId;
+$this->labelFor = $inputId;
 ?>
 <div id="<?php echo hsc($this->questionCssId);?>" class="<?php echo hsc($this->questionCssClasses);?>" <?php echo $this->questionDataAttributes;?>>
 
@@ -8,24 +10,13 @@ defined('CB_VALID_ENTRY') or die();
 
 	<?php echo $this->getViewOutput('question_heading');?>
 
-	<div class="answers">
+	<?php echo $this->getViewOutput('question_decoration');?>
 
-		<?php echo $this->getViewOutput('question_decoration');?>
+	<textarea class="cb-field" id="<?php echo hsc($inputId);?>" rows="<?php echo intval($this->rows);?>"
+		<?php echo $this->getFieldLabelAttributes();?>
+		aria-describedby="question-error-<?php echo intval($this->question->id);?>"
+		<?php echo ($this->disableControl) ? 'disabled' : '';?>><?php echo hsc($this->selection);?></textarea>
 
-		<div class="form-group">
-
-			<?php if ($this->showLabel) { ?>
-				<label for="input-<?php echo hsc($this->questionCssId);?>"><?php echo hsc($this->question->title);?></label>
-			<?php } ?>
-
-			<textarea id="input-<?php echo hsc($this->questionCssId);?>" class="form-control" aria-label="<?php echo hsc($this->question->title);?>" <?php echo ($this->disableControl) ? 'disabled="disabled"' : '';?>><?php echo hsc($this->selection);?></textarea>
-
-			<div class="help-block validation-message-target">
-				<?php echo ($this->hasValidationMessage) ? hsc($this->validationMessage) : '';?>
-			</div>
-
-		</div>
-
-	</div>
+	<?php echo $this->getViewOutput('validation_feedback');?>
 
 </div>

@@ -66,6 +66,4 @@ defined('CB_VALID_ENTRY') or die();
 		</div> <!-- .order-address-block-delivery -->
 	<?php } ?>
 
-	<div class="clear"></div>
-
 </div>

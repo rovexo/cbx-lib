@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/state.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/state.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one state record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -17,7 +17,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "country_id_display_value": {
@@ -85,7 +85,7 @@
             "x-configbox-property-type": "string"
         },
         "fips_number": {
-            "description": "FIPS code — US federal code for the state, where one applies.",
+            "description": "FIPS code — Two-digit FIPS code of a US state or Canadian province: a visitor's state is preselected with it when visitor geolocation is on. Empty for all other countries.",
             "type": "string",
             "x-configbox-datatype": "varchar(5) NOT NULL",
             "x-configbox-logical-type": "string",

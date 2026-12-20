@@ -40,6 +40,18 @@ class ConfigboxViewSalesPartnerMap extends KenedoView {
 	public $urlFigures = '';
 	public $urlPartners = '';
 
+	/**
+	 * @var bool Whether the map is part of another screen (the dashboard): no title of its own and no table of
+	 * the assigned territories - the full screen has them. Set before getHtml().
+	 */
+	public $embedded = false;
+
+	/**
+	 * @var string What the map shows first: territories | partner | direct | trend. Trend needs a period with
+	 * one before it to compare (the default period has); without one the map shows the territories.
+	 */
+	public $initialMode = 'territories';
+
 	/** @var bool Whether the map is shown on its own in a dialog (opened from a company's record) */
 	public $inDialog = false;
 	public $urlSettings = '';
@@ -60,6 +72,9 @@ class ConfigboxViewSalesPartnerMap extends KenedoView {
 	function getViewCssClasses() {
 		$classes = parent::getViewCssClasses();
 		$classes[] = 'cb-sales-partner-map-view';
+		if ($this->embedded) {
+			$classes[] = 'cb-sales-partner-map-view--embedded';
+		}
 		return $classes;
 	}
 

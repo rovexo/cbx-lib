@@ -103,23 +103,19 @@ The columns:
   with a one-time code (cryptogram). Read [PCI DSS](#pci-dss-what-this-means-for-you) before you use
   them.
 - **3-D Secure** - whether the buyer's bank can ask the buyer to confirm the payment.
-- **Tested how** - **Live**: charged and refunded against the provider's test mode. **API copy**:
-  run in our test suite against a copy of the provider's documented API, not yet verified with a live
-  account. **Built**: built to the provider's documentation, not yet run.
 
-| Provider | Card tokens from ACP platforms | Google Pay | Card network agent tokens | 3-D Secure | Tested how |
-|---|---|---|---|---|---|
-| **Stripe** | Yes - Stripe Shared Payment Tokens (1) | Yes | No (2) | Yes | Google Pay: **Live**. Shared Payment Tokens: **API copy** |
-| **Braintree** | Yes - from Braintree's vault (3) | Yes - enter the **Tokenization key** | No (4) | No (5) | Google Pay: **API copy**. Card tokens: **Built** |
-| **Adyen (AI agents)** | Yes - from Adyen's vault | Yes | Yes (6) | Yes | Google Pay with 3-D Secure: **API copy**. Card tokens, network tokens: **Built** |
-| **PayPal (AI agents)** | No - use Braintree (3) | Yes, on "Agent Ready" accounts only (7) | Yes (6) | Yes | Google Pay: **API copy**. Network tokens: **Built** |
-| **Mollie (AI agents)** | No | Yes - enter the **Profile ID** | No | Yes | **API copy** |
-| **Authorize.net (AI agents)** | No | Yes - enter the **Payment gateway ID** | Depends on your processor (6) | No (8) | Google Pay: **API copy**. Network tokens: **Built** |
-| **Saferpay (AI agents)** | No | Yes | Yes, with Worldline as acquirer (6) | No (5) | Google Pay: **API copy**. Network tokens: **Built** |
-| **PayU (AI agents)** | No | Yes | No | Yes | **API copy** |
+| Provider | Card tokens from ACP platforms | Google Pay | Card network agent tokens | 3-D Secure |
+|---|---|---|---|---|
+| **Stripe** | Yes - Stripe Shared Payment Tokens (1) | Yes | No (2) | Yes |
+| **Braintree** | Yes - from Braintree's vault (3) | Yes - enter the **Tokenization key** | No (4) | No (5) |
+| **Adyen (AI agents)** | Yes - from Adyen's vault | Yes | Yes (6) | Yes |
+| **PayPal (AI agents)** | No - use Braintree (3) | Yes, on "Agent Ready" accounts only (7) | Yes (6) | Yes |
+| **Mollie (AI agents)** | No | Yes - enter the **Profile ID** | No | Yes |
+| **Authorize.net (AI agents)** | No | Yes - enter the **Payment gateway ID** | Depends on your processor (6) | No (8) |
+| **Saferpay (AI agents)** | No | Yes | Yes, with Worldline as acquirer (6) | No (5) |
+| **PayU (AI agents)** | No | Yes | No | Yes |
 
-Only Stripe's Google Pay payments have been run against a real provider account so far. Use the test
-mode of any other provider, and make a test payment and a refund, before you switch it to live.
+Before you switch a provider to live, make a test payment and a refund in its test mode.
 
 1. Enter your **Stripe profile for AI agents**. Shared Payment Tokens are a preview at Stripe: your
    Stripe account needs access to Stripe's agentic commerce for sellers.

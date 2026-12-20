@@ -164,7 +164,7 @@ choices to decide it for this company alone.
 automatic pricing. If its quotes have manual pricing - its own choice, the store's, or a
 customer group that may not see prices - it orders by accepting a quote once you released its prices,
 and a yellow warning under **May place orders** says so. See
-[Which setting applies](./which-setting-applies.md#how-a-sales-partners-quotes-get-their-prices).
+[Which setting applies](./which-setting-applies.md#how-quotes-get-their-prices).
 
 ### Several companies or people at once
 
@@ -295,7 +295,8 @@ product without touching each company.
 
 With **Enable sales partner territories** switched on, each sales partner can be given countries,
 or single states and provinces, in the **Sales territories** section of its record. **Commerce › Sales territories** shows them on a
-world map, one colour per partner:
+world map, one colour per partner; ground that two partners share is striped. From the eleventh partner on,
+partners share a neutral grey - point at one in the list under the map to see its territory:
 
 ![The Sales territories map](./img/sales-territories-map.jpeg)
 
@@ -342,6 +343,9 @@ reaches the products through your shop's own menu.
 
 ### How a partner puts a configuration in a quote
 
+(Direct customers have the same button where their [customer group](./set-up-customer-groups.md) may request
+quotes. They choose no customer: a new quote is theirs, with a reference and a note if they like.)
+
 Somebody of a sales partner who finishes a configuration finds **Add to a quote** next to **Add to
 cart**. It opens a small dialog with two choices:
 
@@ -364,7 +368,7 @@ right there.
 | On the company | What its people see when they finish a configuration |
 |---|---|
 | **May place orders** is **Yes** | **Add to a quote** and **Add to cart** |
-| **May place orders** is **No** | **Add to a quote** only - the quote is the way on, and you turn it into an order |
+| **May place orders** is **No** | **Add to a quote** only - the quote is the way on, and you turn it into an order. That holds for what the company buys for itself, too |
 | **Yes**, but its quotes have manual pricing | **Add to a quote** only; the partner accepts the quote once you released its prices |
 
 **Pricing** on the company (or the store-wide setting behind it) decides whether such a

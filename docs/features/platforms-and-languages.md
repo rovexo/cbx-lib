@@ -24,8 +24,8 @@ service with its own login and look. Selling in several countries then means sev
 - The admin and storefront ship translated into German, French, Canadian French, Norwegian, Swedish, Danish, Finnish, Dutch, Spanish, European and Brazilian Portuguese, Italian, Polish, Czech, Slovak, Hungarian, Romanian, Russian and Turkish, besides English.
 
 **Proof points:**
-- **Joomla 3.0 to 6.x, WordPress 5.0 and later, Magento 2** (as a Composer module); PHP 7.4–8.5 on
-  Joomla. → [Evaluating CBX: system requirements](../functional/com_configbox_evaluation.md#system-requirements)
+- **Joomla 3.0 to 6.x, WordPress 5.0 to 7.x, Magento 2** (as a Composer module); PHP 8.1–8.5.
+  → [Evaluating CBX: system requirements](../functional/com_configbox_evaluation.md#system-requirements)
 - **Twenty language packs** ship: en-GB, de-DE, fr-FR, fr-CA, nb-NO, sv-SE, da-DK, fi-FI, nl-NL, es-ES, pt-PT, pt-BR, it-IT, pl-PL, cs-CZ, sk-SK, hu-HU, ro-RO, ru-RU, tr-TR. Catalog content
   (product names, questions, answers, web addresses) can be entered in every language the website has
   switched on. → [Configuration & settings](../functional/com_configbox_configuration.md)
@@ -52,9 +52,6 @@ only — each feature page states its own platform line.
 - [The configurator inside a Magento storefront](../admin-guide/magento2/img/magento-storefront-configurator.jpeg)
 - [A configured item in the Magento cart](../admin-guide/magento2/img/magento-cart-line.jpeg)
 - [Choosing the CBX menu item types in Joomla](../admin-guide/getting-started/img/joomla-menu-item-types.jpeg) — dark version too
-- Visual wanted: CBX in the WordPress admin and the Magento admin in the new look (the existing
-  screenshots show the old one); the same product page in English and German side by side; the
-  language inputs (one per language) on a product form.
 
 ---
 

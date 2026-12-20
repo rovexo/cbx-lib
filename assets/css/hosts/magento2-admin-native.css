@@ -1090,3 +1090,8 @@
 	line-height:1.4;
 	max-width:768px;
 }
+
+/* The phone field (general.css) as high as Magento's own fields */
+.cb-content .cb-phone.cb-phone-admin {
+	min-height:33px;
+}

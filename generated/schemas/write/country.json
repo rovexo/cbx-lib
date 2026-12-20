@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/country.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/country.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one country record. `required` applies to creation; an update may send any subset.",
@@ -533,7 +533,7 @@
             "x-configbox-references": {
                 "entity": "zone",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/zone.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/zone.json"
             }
         }
     },
@@ -563,7 +563,7 @@
         "writtenBySiblingKeys": {
             "tax_class_rates": "taxclassrates — harvests `tax_rate_tcr_<taxClassId>` and `tax_code_tcr_<taxClassId>` from the request"
         },
-        "readSchema": "https://rovexo.com/configbox/schemas/read/country.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json",
         "readOnly": [
             "id"
         ]

@@ -100,7 +100,10 @@ class ConfigboxCommerceHelper {
 		);
 	}
 
-	/** A money (DECIMAL) column — the `number` property type in its `money` variant. */
+	/**
+	 * A money (DECIMAL) column — the `number` property type in its `money` variant. In a list the amount
+	 * prints in the document's own currency (its `currency` column).
+	 */
 	public static function money($name, $labelKey, $positionList = 0, $positionForm = 0, $apiTitle = '', $apiDescription = '') {
 		$def = array(
 			'name' => $name, 'label' => KText::_($labelKey),
@@ -112,9 +115,245 @@ class ConfigboxCommerceHelper {
 		if ($positionList) {
 			$def['positionList'] = $positionList;
 			$def['canSortBy'] = true;
-			$def['listCellWidth'] = '120px';
+			$def['currencyProperty'] = 'currency';
 		}
 		return $def;
+	}
+
+	/**
+	 * Facts of a document as label and text side by side - in the boxes of the back office's quote and order.
+	 *
+	 * @param array[] $facts label, text (both as is; line breaks kept), optionally class (on the text), url
+	 * @return string HTML, '' without facts
+	 */
+	public static function getFactListHtml(array $facts) {
+
+		if (!$facts) {
+			return '';
+		}
+
+		ob_start();
+		?>
+		<dl class="cb-facts">
+			<?php foreach ($facts as $fact) { ?>
+				<dt><?php echo hsc($fact['label']);?></dt>
+				<dd<?php echo !empty($fact['class']) ? ' class="'.hsc($fact['class']).'"' : '';?>><?php echo !empty($fact['url']) ? '<a href="'.hsc($fact['url']).'">'.self::getBreakableTextHtml($fact['text']).'</a>' : nl2br(self::getBreakableTextHtml($fact['text']));?></dd>
+			<?php } ?>
+		</dl>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Text for a narrow box, escaped: an e-mail address in it may break only before its @ and its dots (a <wbr>
+	 * there; the pieces between, in a .cb-email, do not break - admin.css), never inside a word or after a
+	 * hyphen ("person-" / "anna.berger@…").
+	 *
+	 * @param string $text
+	 * @return string HTML
+	 */
+	public static function getBreakableTextHtml($text) {
+		$html = hsc((string) $text);
+		return (string) preg_replace_callback('/[^\s@<>"\'&;]+@[^\s@<>"\'&;]+\.[A-Za-z]{2,}/u', function($match) {
+			// Pieces that do not break (a hyphen would be a break opportunity too), a <wbr> before each @ and dot.
+			$pieces = preg_split('/(?<=.)(?=[@.])/u', $match[0]);
+			return '<span class="cb-email"><span>'.implode('</span><wbr><span>', $pieces).'</span></span>';
+		}, $html);
+	}
+
+	/**
+	 * A frozen address of a quote or an order (its billing or delivery snapshot) as lines to print: the organisation,
+	 * the recipient, street, postal code and city, and the region and country by name in the reader's language.
+	 *
+	 * @param array|null $address The decoded snapshot (Commerce2QuoteService::decode())
+	 * @return string[] '' lines left out; empty without an address
+	 */
+	public static function getAddressLines($address) {
+
+		if (!is_array($address)) {
+			return array();
+		}
+
+		$get = function($key) use ($address) {
+			return isset($address[$key]) ? trim((string) $address[$key]) : '';
+		};
+
+		$organization = $get('organization');
+		$recipient = $get('recipient_name');
+
+		$lines = array(
+			$organization,
+			($recipient !== $organization) ? $recipient : '',
+			$get('line1'),
+			$get('line2'),
+			trim($get('postal_code').' '.$get('city')),
+			ConfigboxCountryHelper::getRegionLine($get('country_code'), $get('subdivision_code')),
+		);
+
+		// The fields the store added to the address
+		$lines = array_merge($lines, ConfigboxAddressStoreFields::getSnapshotLines($address));
+
+		return array_values(array_filter($lines, function($line) { return $line !== ''; }));
+	}
+
+	/**
+	 * A percentage as the reader writes it: no trailing zeros, the language's decimal mark ("12,5 %").
+	 *
+	 * @param float|string $percent
+	 * @return string
+	 */
+	public static function getFormattedPercent($percent) {
+		return ConfigboxCurrencyHelper::getFormattedDecimal($percent, 2).' %';
+	}
+
+	/**
+	 * A box of facts of a quote or an order in the back office. Observers can add, change and remove its facts
+	 * (onConfigboxGetDocumentFacts), so a store shows a field of its own without overriding a template.
+	 *
+	 * @param string $document 'quote', 'salesorder' (a Commerce order) or 'order' (a classic order)
+	 * @param string $box      The box: 'customer', 'partner', 'dates', 'deal', 'agent', 'billing', 'shipping', 'other', 'custom'
+	 * @param array  $facts    label => text, or rows as getFactListHtml() takes them
+	 * @param object $record   The document's record
+	 * @return string HTML, '' without facts
+	 */
+	public static function getDocumentFactsHtml($document, $box, array $facts, $record) {
+
+		$rows = array();
+		foreach ($facts as $label => $fact) {
+			$rows[] = is_array($fact) ? $fact : array('label' => $label, 'text' => $fact);
+		}
+
+		$changed = $rows;
+		try {
+			KenedoObserver::triggerEvent('onConfigboxGetDocumentFacts', array(&$changed, $document, $box, $record));
+		}
+		catch (Throwable $e) {
+			// A faulty observer must not take the screen with it
+			KLog::log('An observer of onConfigboxGetDocumentFacts failed ('.$document.', '.$box.'): '.$e->getMessage(), 'error');
+			$changed = $rows;
+		}
+
+		return self::getFactListHtml($changed);
+	}
+
+	/**
+	 * Amounts of a document one below the other, the figures right-aligned - its totals, what a sales
+	 * partner earns on it.
+	 *
+	 * @param array[]  $rows     label, amount (a number in the document's currency), optionally class,
+	 *                           strong (the sum)
+	 * @param string   $currency The document's currency (ISO code)
+	 * @param string   $class    Class of the table
+	 * @return string HTML
+	 */
+	public static function getAmountRowsHtml(array $rows, $currency, $class) {
+
+		ob_start();
+		?>
+		<table class="cb-amounts <?php echo hsc($class);?>">
+			<tbody>
+				<?php foreach ($rows as $row) {
+					$classes = trim((!empty($row['class']) ? $row['class'] : '').(!empty($row['strong']) ? ' cb-amounts-sum' : '')); ?>
+					<tr<?php echo ($classes !== '') ? ' class="'.hsc($classes).'"' : '';?>>
+						<th scope="row"><?php echo hsc($row['label']);?></th>
+						<td><?php echo hsc(ConfigboxCurrencyHelper::getFormattedIn($row['amount'], $currency));?></td>
+					</tr>
+				<?php } ?>
+			</tbody>
+		</table>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * A document's totals as rows for getAmountRowsHtml(): the tax per frozen rate, one tax row without one.
+	 *
+	 * @param array  $totals      net, tax, discount, gross and taxes (Commerce2QuoteService::getTaxesByRate())
+	 * @param string $classPrefix Start of the class of the discount and the tax rows, e.g. 'cb-quote'
+	 * @return array[]
+	 */
+	public static function getTotalsRows(array $totals, $classPrefix) {
+
+		$rows = array();
+
+		if ((float) $totals['discount'] != 0.0) {
+			$rows[] = array('label' => KText::_('COMMERCE2_STORE_DISCOUNT', 'Discount'), 'amount' => -1 * (float) $totals['discount'], 'class' => $classPrefix.'-discount');
+		}
+
+		$rows[] = array('label' => KText::_('COMMERCE2_STORE_TOTAL_NET'), 'amount' => $totals['net']);
+
+		foreach ((array) $totals['taxes'] as $tax) {
+			$rows[] = array('label' => Commerce2QuoteService::taxAtRateLabel($tax['rate']), 'amount' => $tax['amount'], 'class' => $classPrefix.'-tax-rate');
+		}
+
+		if (empty($totals['taxes'])) {
+			$rows[] = array('label' => KText::_('COMMERCE2_STORE_TOTAL_TAX'), 'amount' => $totals['tax']);
+		}
+
+		$rows[] = array('label' => KText::_('COMMERCE2_STORE_TOTAL_GROSS'), 'amount' => $totals['gross'], 'strong' => true);
+
+		return $rows;
+	}
+
+	/**
+	 * How a document is taxed, as the line below its totals - shown also when there is no tax to list.
+	 *
+	 * @param object $taxTreatment ConfigboxTaxTreatment::forQuote(), forSalesOrder()
+	 * @param string $class
+	 * @return string HTML, '' when it is not known
+	 */
+	public static function getTaxTreatmentHtml($taxTreatment, $class) {
+
+		if ($taxTreatment->kind === '') {
+			return '';
+		}
+
+		$html = hsc(KText::_('TAX_TREATMENT_HEADING', 'Tax treatment').': '.$taxTreatment->label);
+
+		if ($taxTreatment->buyerVatId !== '') {
+			$html .= '<br>'.hsc(sprintf(KText::_('TAX_TREATMENT_CUSTOMER_VAT_ID', 'Customer VAT ID %s'), $taxTreatment->buyerVatId));
+		}
+
+		return '<div class="text-body-secondary text-end mt-1 '.hsc($class).'" data-tax-treatment="'.hsc($taxTreatment->kind).'">'.$html.'</div>';
+	}
+
+	/**
+	 * What a sales partner earns on a document, as rows for getAmountRowsHtml().
+	 *
+	 * @param array $earnings Commerce2CommissionService::getEarnings()
+	 * @return array[]
+	 */
+	public static function getEarningsRows(array $earnings) {
+
+		$rows = array(
+			array('label' => KText::_('COMMERCE2_LABEL_COMMISSION_TOTAL', 'Commission'), 'amount' => $earnings['commission']),
+			array('label' => KText::_('COMMERCE2_LABEL_OVERAGE_SHORT', 'Overage share'), 'amount' => $earnings['overage']),
+			array('label' => KText::_('COMMERCE2_PARTNER_EARNS', 'The sales partner earns'), 'amount' => $earnings['total'], 'strong' => true),
+		);
+
+		if ($earnings['customerTotalNet'] !== null) {
+			$rows[] = array('label' => KText::_('COMMERCE2_PARTNER_CUSTOMER_PAYS', 'Its customer pays, net'), 'amount' => $earnings['customerTotalNet'], 'class' => 'cb-amounts-aside');
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * A document's "Created" cell in its list: the day, the time small below it.
+	 *
+	 * @param object $record
+	 * @return string HTML
+	 */
+	public static function getCreatedListValue($record) {
+
+		$created = (string) $record->created_at;
+
+		if ($created === '' || strpos($created, '0000-00-00') === 0) {
+			return '';
+		}
+
+		return hsc(KenedoTimeHelper::getFormatted($created, 'date'))
+			.'<span class="cb-list-subline">'.hsc(KenedoTimeHelper::getFormatted($created, 'H:i')).'</span>';
 	}
 
 	/** A plain, non-form column that must still persist (bookkeeping / programmatic value). */

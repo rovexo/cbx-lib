@@ -55,8 +55,6 @@ suite ships (`bin/magento configbox:…`). The exit-code help texts and the buyi
 verified on Joomla only.
 
 **Visuals:**
-- Visual wanted: a terminal showing `configbox:migrate --status` failing a deploy step, and the list of
-  commands.
 
 ---
 

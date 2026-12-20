@@ -253,7 +253,7 @@ class ConfigboxModelConfiguratorPage extends KenedoModel {
 	 */
 	protected function cartIsClosed($cartId) {
 
-		if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_carts', 'cbx_closed_at') == false) {
+		if (ConfigboxModelCart::hasClosedAtColumn() == false) {
 			return false;
 		}
 

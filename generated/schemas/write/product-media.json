@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/product-media.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/product-media.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one product-media record. `required` applies to creation; an update may send any subset.",
@@ -57,7 +57,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         },
         "published": {
@@ -110,11 +110,11 @@
         "entity": "product-media",
         "kind": "write",
         "notWritable": {
-            "file": "file — the property writes this column itself from the uploaded file; a value sent here is replaced before storage",
-            "poster": "file — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+            "file": "file — needs a file upload; a file name sent as the value cannot be stored",
+            "poster": "file — needs a file upload; a file name sent as the value cannot be stored"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/product-media.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/product-media.json",
         "readOnly": [
             "id"
         ]

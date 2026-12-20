@@ -26,6 +26,8 @@ class ConfigboxSettingsData {
 	var $enable_reviews_products = '1';
 	var $review_notification_email = '';
 	var $page_nav_show_tabs = '1';
+	/** @var array|string The store's default page layout (ConfigboxPageLayout); '' for the standard preset */
+	var $page_layout = '';
 	var $page_nav_show_buttons = '1';
 	var $page_nav_block_on_missing_selections = '1';
 	var $page_nav_cart_button_last_page_only = '1';
@@ -46,7 +48,6 @@ class ConfigboxSettingsData {
 	var $pm_regular_show_questionprices = 1.0;
 	var $pm_regular_expand_categories = 2.0;
 	var $pm_regular_show_taxes = 0.0;
-	var $pm_regular_show_cart_button = 0.0;
 	var $pm_recurring_show_overview = 1.0;
 	var $pm_recurring_show_prices = 1.0;
 	var $pm_recurring_show_categories = 1.0;
@@ -54,7 +55,6 @@ class ConfigboxSettingsData {
 	var $pm_recurring_show_questionprices = 1.0;
 	var $pm_recurring_expand_categories = 2.0;
 	var $pm_recurring_show_taxes = 0.0;
-	var $pm_recurring_show_cart_button = 0.0;
 	var $enable_geolocation = 0.0;
 	var $geolocation_type = '';
 	var $maxmind_user_id = '';

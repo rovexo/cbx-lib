@@ -11,17 +11,17 @@ defined('CB_VALID_ENTRY') or die('Restricted access');
 		<ul class="cart-order-listing">
 			<?php foreach ($this->cartDetails->positions as $positionid=>$position) { ?>
 				<li>
-					<span class="cart-product-title"><?php echo intval($position->quantity);?> x <?php echo hsc($position->productTitle);?></span>
+					<span class="cart-product-title"><?php echo ConfigboxCurrencyHelper::getFormattedInteger($position->quantity);?> x <?php echo hsc($position->productTitle);?></span>
 					
-					<?php if ($this->showPricing && $position->{$this->totalKey}) { ?>
+					<?php if ($this->shownPrices[$positionid]['regular'] && $position->{$this->lineKey}) { ?>
 						<span class="cart-product-price">
-							<span class="cart-product-price-amount"><?php echo cbprice($position->{$this->totalKey});?></span>
+							<span class="cart-product-price-amount"><?php echo cbprice($position->{$this->lineKey});?></span>
 						</span>
 					<?php } ?>
 					
-					<?php if ($this->showPricing && $position->{$this->totalKeyRecurring}) { ?>
+					<?php if ($this->shownPrices[$positionid]['recurring'] && $position->{$this->lineKeyRecurring}) { ?>
 						<span class="cart-product-price-recurring">
-							<span class="cart-product-price-recurring-amount"><?php echo cbprice($position->{$this->totalKeyRecurring});?></span>
+							<span class="cart-product-price-recurring-amount"><?php echo cbprice($position->{$this->lineKeyRecurring});?></span>
 							<span class="cart-product-price-recurring-label"><?php echo $position->productData->priceLabelRecurring;?></span>
 						</span>
 					<?php } ?>
@@ -34,7 +34,7 @@ defined('CB_VALID_ENTRY') or die('Restricted access');
 			<span class="cart-total-price"><?php echo cbprice($this->cartDetails->{$this->totalKey});?></span>
 		</div>
 		<?php } ?>
-		<?php if ($this->showPricing && $this->cartDetails->{$this->totalKeyRecurring}) { ?>
+		<?php if ($this->showRecurringPricing && $this->cartDetails->{$this->totalKeyRecurring}) { ?>
 		<div class="cart-totals-recurring">
 			<span class="cart-total-key"><?php echo KText::_('Total Recurring Charges');?></span>
 			<span class="cart-total-price"><?php echo cbprice($this->cartDetails->{$this->totalKeyRecurring});?></span>

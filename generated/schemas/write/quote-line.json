@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/quote-line.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/quote-line.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one quote-line record. `required` applies to creation; an update may send any subset.",
@@ -69,7 +69,7 @@
             "x-configbox-references": {
                 "entity": "quote",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/quote.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/quote.json"
             }
         },
         "tax_amount": {
@@ -155,7 +155,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/quote-line.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/quote-line.json",
         "readOnly": [
             "id"
         ]

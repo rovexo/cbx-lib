@@ -316,6 +316,43 @@ class ConfigboxModelChatConversations extends KenedoModel {
 			'apiDescription'=>'When the analysis pass last ran over this conversation.',
 		);
 
+		$propDefs['review_attempts'] = array(
+			'name'=>'review_attempts', 'dataType'=>'int unsigned',
+			'label'=>KText::_('CHAT_REVIEW_ATTEMPTS', 'Failed review attempts'),
+			'type'=>'number',
+			'default'=>0,
+			'positionForm'=>512,
+			'apiTitle'=>'Failed review attempts',
+			'apiDescription'=>'How often the review of this conversation failed since its last turn. After a few attempts the scheduled analysis no longer tries. Zero once a review is stored.',
+		);
+
+		$propDefs['review_failed_at'] = array(
+			'name'=>'review_failed_at', 'nullable'=>true,
+			'label'=>KText::_('CHAT_REVIEW_FAILED_AT', 'Last failed review'),
+			'type'=>'datetime',
+			'positionForm'=>514,
+			'apiTitle'=>'Last failed review',
+			'apiDescription'=>'When the review last failed (UTC). Empty when the last review succeeded or none was tried. A failure from before the last activity no longer counts.',
+		);
+
+		$propDefs['review_error'] = array(
+			'name'=>'review_error', 'dataType'=>'varchar(20)', 'nullable'=>true,
+			'label'=>KText::_('CHAT_REVIEW_ERROR', 'Reason of the failed review'),
+			'type'=>'string',
+			'positionForm'=>516,
+			'apiTitle'=>'Reason of the failed review',
+			'apiDescription'=>'cut-off (the answer reached its length limit without a review), empty (the answer held no review), provider (the AI provider refused this request or sent nothing usable) or outage (the provider was down or took no requests; not counted as an attempt).',
+		);
+
+		$propDefs['review_error_detail'] = array(
+			'name'=>'review_error_detail', 'dataType'=>'varchar(255)', 'nullable'=>true,
+			'label'=>KText::_('CHAT_REVIEW_ERROR_DETAIL', 'Detail of the failed review'),
+			'type'=>'string',
+			'positionForm'=>518,
+			'apiTitle'=>'Detail of the failed review',
+			'apiDescription'=>'The provider and its answer in short, for example "Anthropic, HTTP 400".',
+		);
+
 		$propDefs['created_at'] = array(
 			'name'=>'created_at', 'nullable'=>true,
 			'label'=>KText::_('Started'),
@@ -344,7 +381,7 @@ class ConfigboxModelChatConversations extends KenedoModel {
 	 * hand-built query is the honest fit for a read-only observation view.
 	 *
 	 * @param array $filters product_id (int), with_errors, with_wishes, with_refusals, in_cart,
-	 *                       unanalyzed, with_selections (all flags: any non-empty value), search
+	 *                       unanalyzed, review_given_up, with_selections (all flags: any non-empty value), search
 	 *                       (string), period (string, see resolveJournalPeriod())
 	 * @param int $limit
 	 * @param int $offset
@@ -594,6 +631,9 @@ class ConfigboxModelChatConversations extends KenedoModel {
 			// has no current review of this conversation.
 			$wheres[] = '(c.`lessons_learned_at` IS NULL OR c.`lessons_learned_at` < c.`updated_at`)';
 		}
+		if (!empty($filters['review_given_up'])) {
+			$wheres[] = ConfigboxChatReviewAttemptsHelper::getGivenUpCondition('c.');
+		}
 		// Free-text search across the reference, the product title and everything said in the
 		// conversation - the fastest way to find "that conversation about the rims".
 		//
@@ -679,6 +719,130 @@ class ConfigboxModelChatConversations extends KenedoModel {
 		return array(
 			'from' => $range[0].' 00:00:00',
 			'to'   => date('Y-m-d', strtotime($range[1].' 12:00:00 +1 day')).' 00:00:00',
+		);
+
+	}
+
+	/**
+	 * The live demand ledger: what visitors ASKED FOR and did not get, from the wish events the
+	 * assistant filed during the conversations, and what customers' AI agents reported as problems,
+	 * bugs or missing features - no analysis run, no token spent. Grouped by category, then by the
+	 * wish title (case-normalized), so the same gap across conversations stacks up to "asked N times".
+	 *
+	 * Read by the Recommendations screen's demand section and by the MCP tool cbx_get_insights.
+	 *
+	 * @param int    $days   How far back; 0 for all time
+	 * @param string $source both, human or agent (ConfigboxAgentJournalHelper)
+	 * @return array{days: int, total: int, conversationCount: int, categories: array}
+	 */
+	public function getDemandLedger($days = 30, $source = 'both') {
+
+		$days = max(0, (int) $days);
+
+		$db = KenedoPlatform::getDb();
+
+		// Events carry no timestamp of their own - the turn they belong to does. The product
+		// title lives in the strings table (type 1 = product title); LEFT JOIN on the current
+		// language so deleted products degrade to a blank title, not a lost row.
+		$window = ($days > 0) ? " AND t.`created_at` >= DATE_SUB(NOW(), INTERVAL ".(int) $days." DAY)" : "";
+
+		// What an AI agent reported is demand too: a report of a problem, a bug or a missing feature
+		// stands next to a visitor's wish, in the agent's own words. Praise is not demand.
+		$db->setQuery("
+		SELECT e.`event_type`, e.`payload`, e.`category`, e.`detail`, e.`outcome`, e.`conversation_id`, t.`created_at`,
+			c.`reference`, c.`product_id`, s.`text` AS product_title
+		FROM `#__configbox_chat_events` AS e
+		INNER JOIN `#__configbox_chat_turns` AS t ON t.`id` = e.`turn_id`
+		INNER JOIN `#__configbox_chat_conversations` AS c ON c.`id` = e.`conversation_id`
+		LEFT JOIN `#__configbox_strings` AS s
+			ON s.`type` = 1 AND s.`key` = c.`product_id` AND s.`language_tag` = '".$db->getEscaped(KText::getLanguageTag())."'
+		WHERE ((e.`event_type` = 'wish' AND e.`outcome` IS NOT NULL AND e.`outcome` != '')
+				OR (e.`event_type` = 'agent_report' AND e.`category` <> 'praise'))
+			AND ".ConfigboxAgentJournalHelper::getPersonaCondition($source, 'c.').$window."
+		ORDER BY t.`created_at` DESC, e.`id` DESC");
+
+		$events = (array) $db->loadObjectList();
+
+		// An agent's report in the ledger's terms: filed under the category its kind matches, titled
+		// with what the agent was trying to do, quoted with what happened.
+		$reportCategories = array('missing_feature' => 'feature-request', 'bug' => 'bug-report', 'problem' => 'ux-friction');
+
+		foreach ($events as $event) {
+
+			if ($event->event_type !== 'agent_report') {
+				continue;
+			}
+
+			$report = json_decode((string) $event->payload, true);
+			$report = is_array($report) ? $report : array();
+
+			$event->category = isset($reportCategories[(string) $event->category]) ? $reportCategories[(string) $event->category] : 'other';
+			$event->detail = isset($report['trying_to']) ? (string) $report['trying_to'] : (string) $event->detail;
+			$event->outcome = isset($report['what_happened']) ? (string) $report['what_happened'] : '';
+		}
+
+		$categories = array();
+		$conversationIds = array();
+
+		foreach ($events as $event) {
+
+			$category = ($event->category !== null && $event->category !== '') ? $event->category : 'other';
+			$groupKey = mb_strtolower(trim((string) $event->detail));
+
+			if (!isset($categories[$category])) {
+				$categories[$category] = array('key' => $category, 'total' => 0, 'groups' => array());
+			}
+
+			if (!isset($categories[$category]['groups'][$groupKey])) {
+				$categories[$category]['groups'][$groupKey] = array(
+					'title'         => (string) $event->detail,
+					'count'         => 0,
+					'quotes'        => array(),
+					'products'      => array(),
+					'conversations' => array(),
+					'lastSeen'      => (string) $event->created_at,
+				);
+			}
+
+			$group =& $categories[$category]['groups'][$groupKey];
+
+			$group['count']++;
+			$categories[$category]['total']++;
+			$conversationIds[(int) $event->conversation_id] = true;
+
+			// The list is DESC, so the first three quotes seen are the three most recent.
+			if (count($group['quotes']) < 3) {
+				$group['quotes'][] = array(
+					'text'      => (string) $event->outcome,
+					'reference' => (string) $event->reference,
+				);
+			}
+
+			$productTitle = ($event->product_title !== null && $event->product_title !== '') ? $event->product_title : '#'.(int) $event->product_id;
+			$group['products'][$productTitle] = true;
+			$group['conversations'][(string) $event->reference] = true;
+
+			unset($group);
+
+		}
+
+		// Categories by volume, groups by how often the gap was hit.
+		uasort($categories, function($a, $b) {
+			return $b['total'] - $a['total'];
+		});
+
+		foreach ($categories as &$category) {
+			uasort($category['groups'], function($a, $b) {
+				return $b['count'] - $a['count'];
+			});
+		}
+		unset($category);
+
+		return array(
+			'days'              => $days,
+			'total'             => count($events),
+			'conversationCount' => count($conversationIds),
+			'categories'        => $categories,
 		);
 
 	}

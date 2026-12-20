@@ -49,7 +49,6 @@ built-in search.
 
 **Visuals:**
 - [Search results: a product found by one of its options](img/site-search-results.jpeg)
-- Visual wanted: the same search in German, showing the German product texts.
 
 ![Search results on the storefront: products found by a word that names one of their options](img/site-search-results.jpeg)
 

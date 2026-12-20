@@ -39,11 +39,44 @@ where consumers check out and trade customers get quotes and negotiated discount
      gross prices to B2B groups as well, switch on **Show gross prices to B2B customers too** in the
      Settings section **Checkout**.
 3. In **Permissions**, shape what the group can do — each is a plain Yes/No:
-   - **Enable price display in configurator and cart** — turn off for a browse-only or
-     "prices on request" experience.
+   - **Enable price display in configurator and cart** — turn off for a browse-only group: its
+     people see no prices. They cannot check out either, whatever **Enable checkout** says, as they would
+     order at a price they never saw; they can ask for a quote. To show "Prices on request" in the shop
+     as well, leave this on and choose **Manual pricing** for new quotes in Settings, section **Quotes**.
    - **Enable checkout** — may they place real orders?
    - **Enable Save Order** — may they save a cart for later?
-   - **Enable Quotation Request** — may they ask for a quote instead of buying?
+   - **Enable Quotation Request** — may they ask for a quote instead of buying? With Commerce on this gives
+     direct customers and company buyers **Add to a quote** in the configurator as well, for a new quote or
+     one of their own open ones.
+   - **Prices in quotes** (Commerce) — how this group's quotes get their prices: **Use the store's
+     setting** follows Settings › Quotes, **Automatic** shows calculated prices at once, **On request** leaves
+     them to you (the group then sees no prices in the shop either). A sales
+     partner's own choice goes first; a group without price display always gets its prices from you.
+
+   Somebody who is signed in sees only the buttons that apply to them: without checkout no **Add to cart**,
+   without quotes no **Add to a quote**, and the cart's button says **Checkout**, **Request a quote** or both.
+   Where neither is on, a sentence stands in their place and asks them to contact you. **Visitors who are
+   not signed in count as the default customer group:** what it may do is what they are offered, *Buy* in
+   the product list included. Switch quotes or checkout off there and visitors do not see it; after
+   signing in their own group decides. (While you try Commerce with the classic cart buttons kept, **Add to cart** stays as long as
+   the classic cart offers something, saving the cart for example.)
+
+   A permission that is off holds for the address as well: somebody who opens the page of a hidden button
+   is sent back to the cart with the reason.
+
+   The three hold for the newer checkout too (Commerce: the cart's "Checkout / request a quote" screen,
+   "Check out now", "Add to a quote" and AI assistants ordering in the shop). A group without price
+   display or without checkout gets no "Check out now" there - its people request a quote (a group
+   without price display orders by accepting it once the store priced it; a group without checkout does
+   not order online at all, see below); a group without price display gets quotes the store prices first. The same goes for a
+   product whose own **Show prices** is off: it is not ordered straight from the cart, and its quote is
+   priced by the store.
+
+   **A group without checkout orders nothing online - not by accepting a quote either.** Its people
+   request quotes, see them and download their PDFs; where the quote would offer **Accept** it says "To
+   order, please contact us.", and assistants and the API are refused the same way. The order then
+   happens outside the shop. For a sales partner's quote the **customer's** group decides when the
+   customer has one (their account's or their company's), otherwise the partner's own group.
    - **Automated quotation download** / **Quote PDF attachment in notification** — whether a
      requested quote is instantly downloadable and/or attached to the email.
 4. In **Discount Levels**, add up to five volume tiers — each is "for net order totals starting
@@ -51,7 +84,7 @@ where consumers check out and trade customers get quotes and negotiated discount
    recurring totals have separate tiers. The **highest tier the cart qualifies for** applies
    automatically. Enter the size of the discount: **10 means 10 % off** (or 10 off as an amount).
    Negative numbers are refused ("... cannot be negative"); a percentage goes up to 100. Groups saved
-   with a negative discount before update 3.8.230 were turned into the same discount as a positive
+   with a negative discount in ConfigBox 3 were turned into the same discount as a positive
    number.
 5. **Save**.
 

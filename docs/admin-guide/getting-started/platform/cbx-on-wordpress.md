@@ -6,7 +6,7 @@ description: What is different when your CBX store runs on WordPress — logging
 
 # Run CBX on a WordPress site
 
-> **Audience:** store admins on WordPress-hosted stores · **Scope:** the few things that work differently on WordPress · **Last reviewed:** 2026-12-15
+> **Audience:** store admins on WordPress-hosted stores · **Scope:** the few things that work differently on WordPress · **Last reviewed:** 2026-12-19
 
 **What this does** — Shows you where CBX lives in the WordPress admin and how CBX
 content appears on your site's pages. Everything else in this guide — products, rules, pricing,
@@ -25,10 +25,9 @@ Magento, so this is the only WordPress-specific article you need.
 
    ![The WordPress login screen](../img/wordpress-admin-login.jpeg)
 
-2. In the left admin menu, click **CBX**. You land on the CBX **Dashboard**, with
-   the CBX menu on the left of its screen:
-
-   ![The CBX dashboard inside the WordPress admin](../img/wordpress-dashboard.jpeg)
+2. In the left admin menu, click **CBX**. You land on the CBX **Dashboard**, and the CBX menu
+   (Products, Commerce, Settings and the rest) opens in WordPress's own admin menu, under **CBX**.
+   On a phone it is folded instead: tap **CBX menu** at the top of the page.
 
 From here on, the screens are identical to every other CBX store — when an article in this
 guide says "go to **Products**" or "open **Settings**", it means this CBX menu.
@@ -77,10 +76,12 @@ with [Work the list and edit screens](../the-admin-screens.md), then build your 
   their cart.
 - **Multilingual sites** translate CBX's own texts (product names, questions, answers) in
   the CBX edit screens — the flag icons next to translatable fields. WordPress itself has only one
-  language, so the pages around the shop, their addresses and the language picker come from the add-on
-  CBX Languages, which CBX brings along, or from the plugin WPML, which CBX also works with: see
-  [Understand what several languages need on WordPress](languages-on-wordpress.md) and
-  [Install CBX Languages and add a language](install-cbx-languages.md).
+  language, so your pages, menus and the language picker need a second plugin. **CBX Languages** is free,
+  comes with CBX and covers the basics: install it with one click under **CBX → Website languages** (see
+  [Install CBX Languages and add a language](install-cbx-languages.md)). **[WPML](https://wpml.org)** is a
+  full multilingual plugin from another developer, bought separately; CBX works with it too. If WPML is
+  active, CBX Languages pauses itself. To choose between them, see
+  [Understand what several languages need on WordPress](languages-on-wordpress.md).
 - **CBX settings are not under WordPress → Settings.** They live at **CBX →
   Settings**, inside the CBX menu.
 - **Command-line tools for your developer or host.** CBX ships maintenance commands for

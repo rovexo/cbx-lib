@@ -8,23 +8,23 @@ defined('CB_VALID_ENTRY') or die();
 
 		<?php /* The post-payment resume (payments docs §15): the order is placed, its payment died —
 		         cart.js loads the checkout back into this page in the state the customer left it. */ ?>
-		<div class="wrapper-checkout-view"></div>
+		<div class="wrapper-checkout-view" aria-live="polite">
+			<div class="cb-skeleton" aria-hidden="true"><span></span><span></span></div>
+		</div>
+
+		<?php $this->renderView('dialogs'); ?>
 
 	<?php } else { ?>
 
-		<?php if ($this->showPageHeading) { ?>
-			<h1 class="page-title"><?php echo hsc($this->pageHeading);?></h1>
-		<?php } ?>
+		<h1 class="page-title cb-cart-title"><?php echo hsc($this->pageHeading);?></h1>
 
-		<div class="empty-cart-notice">
+		<div class="cb-card cb-cart-empty empty-cart-notice">
 			<p><?php echo KText::_('You have no products in your cart.');?></p>
-		</div>
 
-		<?php if ($this->showContinueButton) { ?>
-			<div class="cart-buttons">
-				<a rel="nofollow" class="btn btn-primary continue-shopping" href="<?php echo $this->urlContinueShopping;?>"><?php echo KText::_('Continue Shopping');?></a>
-			</div>
-		<?php } ?>
+			<?php if ($this->showContinueButton) { ?>
+				<a rel="nofollow" class="cb-btn cb-btn-primary continue-shopping" href="<?php echo $this->urlContinueShopping;?>"><?php echo KText::_('Continue Shopping');?></a>
+			<?php } ?>
+		</div>
 
 	<?php } ?>
 

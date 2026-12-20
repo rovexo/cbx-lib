@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/materials-reference.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/materials-reference.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one materials-reference record. `required` applies to creation; an update may send any subset.",
@@ -44,7 +44,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         },
         "title": {
@@ -70,7 +70,7 @@
             "selections": "json"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-reference.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-reference.json",
         "readOnly": [
             "id"
         ]

@@ -21,6 +21,15 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 	/** Timestamp until which an observed change may still turn into a request that has not started yet. */
 	let changedUntil = 0;
 
+	/** How long a submit waits for the questions' script, as a held click does on the other platforms. */
+	const SCRIPT_LIMIT_MS = 10000;
+
+	/** When the held submit began to wait for the questions' script. */
+	let waitingSince = 0;
+
+	/** Whether the press of the button being handled has already sent the unsaved answers again. */
+	let resentForSubmit = false;
+
 	/** The add-to-cart form whose submit is being held until ConfigBox settles. */
 	let heldSubmitForm = null;
 
@@ -45,11 +54,52 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 
 			server.injectHtml(view, 'm2configurator', 'getConfiguratorHtml', data, privateMethods.onConfiguratorLoaded);
 
+			// After a sign-in on the page (configbox/commerce2quotedialog): the person's own buying options
+			document.addEventListener('cbFinishButtonsUpdated', privateMethods.onFinishButtonsUpdated);
+
 		}
 
 	};
 
 	var privateMethods = {
+
+		/**
+		 * Brings ConfigBox's buying block of the product page (layout block cbx.product.buying, Rovexo_Cbx's
+		 * product/view/buying.phtml) in line with the person signed in now: Magento's "Add to Cart" (shown for
+		 * data-may-order="1", see configurator.css), "Add to a quote" and the sentence for somebody who may do
+		 * neither. Found by data-cb-m2-buying, wherever a store placed it. The server refuses what does not apply
+		 * anyway.
+		 *
+		 * @param {CustomEvent} event detail: mayOrder, mayQuote, needsLogin, blockedMessage
+		 */
+		onFinishButtonsUpdated: function(event) {
+
+			const options = event.detail;
+			const block = document.querySelector('[data-cb-m2-buying]');
+
+			if (!options || !block) {
+				return;
+			}
+
+			block.dataset.mayOrder = options.mayOrder ? '1' : '0';
+
+			// Taken away by configbox/commerce2quotedialog where no quote applies; else shown, secondary beside
+			// "Add to Cart" and the main button where there is no cart
+			const quoteButton = block.querySelector('[data-cb-add-to-quote]');
+			if (quoteButton) {
+				const isBusy = quoteButton.classList.contains('is-busy');
+				quoteButton.hidden = !options.mayQuote;
+				quoteButton.className = options.mayOrder ? quoteButton.dataset.besideClass : quoteButton.dataset.aloneClass;
+				quoteButton.classList.toggle('is-busy', isBusy);
+			}
+
+			const sentence = block.querySelector('.cb-m2-buying-blocked');
+			if (sentence) {
+				sentence.hidden = Boolean(options.mayOrder || options.mayQuote);
+				sentence.firstElementChild.textContent = options.blockedMessage ?? '';
+			}
+
+		},
 
 		onConfiguratorLoaded: function() {
 
@@ -86,7 +136,8 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 		 * So ConfigBox is treated as "not settled" from the moment something changes in the
 		 * configurator until its round-trip has been answered, and an add-to-cart submitted in that
 		 * window is held (see initMagento2Validation) and repeated once it settles. Three signals,
-		 * because a request does not exist yet at the moment of the change:
+		 * because a request does not exist yet at the moment of the change - and, before the questions' script has
+		 * loaded, a fourth (earlyAnswersAreWaiting()):
 		 *
 		 *   - a change in the configurator opens a SETTLE_MS window (covers the text debounce and the
 		 *     module-load gap before the request is even sent),
@@ -105,7 +156,8 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 				changedUntil = 0;
 			});
 
-			cbj(document).on('serverResponseReceived', function() {
+			// cbSelectionRequestFailed: the round-trip ended without an answer
+			cbj(document).on('serverResponseReceived cbSelectionRequestFailed', function() {
 				requestsInFlight = Math.max(0, requestsInFlight - 1);
 			});
 
@@ -117,24 +169,69 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 
 		},
 
+		/**
+		 * True while an answer given before the questions had bound their handlers still waits to be handed
+		 * to them (configurator.replayEarlyEntries()). Where their script does not come nothing is carted -
+		 * it would be the configuration without that answer - and the customer is told (releaseHeldSubmit()).
+		 */
+		earlyAnswersAreWaiting: function() {
+			return (window.cbEarlyEntries || []).length > 0 && document.querySelector('.view-configuratorpage.questions-init-done') === null;
+		},
+
 		/** True while a configurator change is unsent or its round-trip is unanswered. */
 		configboxIsSettling: function() {
-			return (requestsInFlight > 0 || Date.now() < changedUntil || configurator.isSettled() === false);
+			return (privateMethods.earlyAnswersAreWaiting() || requestsInFlight > 0 || Date.now() < changedUntil || configurator.isSettled() === false);
 		},
 
 		/** Hold this submit and repeat it as soon as ConfigBox has settled. */
 		holdSubmit: function(form) {
 
+			if (heldSubmitForm === null) {
+				waitingSince = Date.now();
+			}
 			heldSubmitForm = form;
+			privateMethods.showSubmitHeld(form, privateMethods.earlyAnswersAreWaiting());
 
 			window.clearTimeout(retryTimeout);
 			retryTimeout = window.setTimeout(privateMethods.releaseHeldSubmit, RETRY_MS);
 
 		},
 
+		/** The button shows that the press was taken; a note about an earlier one goes. */
+		showSubmitHeld: function(form, held) {
+			const button = form.querySelector('[type="submit"]');
+			button?.classList.toggle('cb-is-waiting', held);
+			button?.setAttribute('aria-busy', String(held));
+			form.querySelector('.cb-not-carted')?.remove();
+		},
+
+		/** The questions' script did not come: the button is usable again and a note says nothing was carted. */
+		giveSubmitBack: function(form) {
+			privateMethods.showSubmitHeld(form, false);
+			const text = document.querySelector('.view-m2configurator')?.dataset.notLoadedText;
+			if (!text) {
+				return;
+			}
+			const note = document.createElement('div');
+			note.className = 'message error cb-not-carted';
+			note.setAttribute('role', 'alert');
+			const inner = document.createElement('div');
+			inner.textContent = text;
+			note.append(inner);
+			const button = form.querySelector('[type="submit"]');
+			(button?.closest('.actions') ?? button ?? form.lastElementChild).after(note);
+		},
+
 		releaseHeldSubmit: function() {
 
 			if (!heldSubmitForm) {
+				return;
+			}
+
+			if (privateMethods.earlyAnswersAreWaiting() && Date.now() - waitingSince > SCRIPT_LIMIT_MS) {
+				const unsentForm = heldSubmitForm;
+				heldSubmitForm = null;
+				privateMethods.giveSubmitBack(unsentForm);
 				return;
 			}
 
@@ -145,6 +242,7 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 
 			const form = heldSubmitForm;
 			heldSubmitForm = null;
+			privateMethods.showSubmitHeld(form, false);
 
 			// configurator.js holds the same submit too (initDeferredPageNav clicks the button again on
 			// ajaxStop). ajaxStop comes in the same turn as the last response, so that click always lands
@@ -182,6 +280,21 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 							privateMethods.holdSubmit(element.form);
 							return false;
 						}
+
+						// The server does not have what the screen shows: Magento would cart another
+						// configuration, at another price. One more try, then the customer is told.
+						if (configurator.hasUnsavedSelections()) {
+							if (resentForSubmit === false) {
+								resentForSubmit = true;
+								configurator.resendUnsavedSelections();
+								privateMethods.holdSubmit(element.form);
+								return false;
+							}
+							resentForSubmit = false;
+							configurator.reportUnsavedSelections();
+							return false;
+						}
+						resentForSubmit = false;
 
 						var missingSelections = configurator.getConfiguratorData('missingProductSelections');
 
@@ -255,8 +368,9 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 		 */
 		updateMagento2Total: function(event, pricing) {
 
-			// Selections of a customer who may not see prices carry no pricing block
-			if (!pricing || !pricing.total) {
+			// Selections of a customer who may not see prices carry no pricing block, those of a product that
+			// shows its recurring price only a total without the regular one
+			if (!pricing || !pricing.total || pricing.total.price === undefined) {
 				return;
 			}
 

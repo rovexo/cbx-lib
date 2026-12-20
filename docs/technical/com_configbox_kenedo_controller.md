@@ -465,7 +465,7 @@ if ($guard !== self::GUARD_NONE && self::$internalDispatchDepth === 0 && PHP_SAP
 | `GUARD_NONE` | any request | tasks that show or read; callbacks that prove their caller themselves (see below) |
 | `GUARD_FORM` | a **POST** carrying **this session's form token** — the field `cb_form_token` or the header `X-CB-Form-Token` | **the default for every task that changes something** — storefront and back office |
 | `GUARD_API` | a POST with the token, **or** a POST no browser sent from another site (`Sec-Fetch-Site` same-origin/none; without it `Origin`/`Referer` naming this host; none of the three = not a browser) | the runtime API (`ConfigboxRuntimeApiCatalog`: configurator and cart tasks), sign-in/out, registering, the customer form — used by API clients with a cookie jar that have no page to take a token from |
-| `GUARD_LINK` | any method, but not from another site | the two low-harm cart links customized templates use: `cart/addProductToCart`, `cart/editCartPosition` (and the legacy `addtocart`, `editorder`) |
+| `GUARD_LINK` | any method, but not from another site | low-harm links of the cart and checkout: `cart/editCartPosition`, `checkout/backToCart` (and the legacy `editorder`) |
 
 **Which guard a task gets** — `getRequestGuard($task)`, in this order:
 1. what the controller declares in `getTaskGuards()` (task ⇒ `GUARD_*`);

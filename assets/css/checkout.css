@@ -1,133 +1,357 @@
-.view-checkout .trigger-save-order-address,
-.view-checkout .trigger-place-order,
-.view-checkout .trigger-capture-payment {
-	min-width:300px;
-	max-width:100%;
-	padding-left:30px;
-	padding-right:30px;
-	min-height:34px;
+/* The classic checkout (views/checkout and its parts checkoutaddress, checkoutdelivery, checkoutpayment):
+ * numbered section cards under the cart's lines; the cart's summary card stays beside them (cart.css).
+ * Tokens and the base components (cb-card, cb-section, cb-option, cb-check, cb-btn ...) are storefront.css'. */
+
+/* ---- Back to cart, above the sections (as the Commerce checkout's) ---- */
+
+.cb-content.view-checkout > .cb-checkout-back {
+	margin-bottom: var(--cb-gap-xs);
 }
 
-@media (max-width:600px) {
-	.view-checkout .trigger-save-order-address,
-	.view-checkout .trigger-place-order,
-	.view-checkout .trigger-capture-payment {
-		min-width:100%;
+.cb-content.view-checkout > .cb-checkout-back .cb-icon {
+	width: 16px;
+	height: 16px;
+}
+
+/* ---- Sections ------------------------------------------------------------------------------- *
+ * Numbered by a counter over the sections that are there: delivery and payment render nothing when there
+ * is no choice to make, and they are reloaded on their own. */
+
+.cb-content .cb-checkout-sections {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	counter-reset: cb-checkout-section;
+}
+
+.cb-content .cb-checkout-section {
+	counter-increment: cb-checkout-section;
+}
+
+.cb-content .cb-checkout-section .cb-section-number::before {
+	content: counter(cb-checkout-section);
+}
+
+/* ---- Your address --------------------------------------------------------------------------- */
+
+.cb-content .cb-checkout-addresses {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(calc(13.75 * var(--cbx-rem, 1rem)), 100%), 1fr));
+	gap: var(--cb-gap-lg) var(--cb-gap-xl);
+	align-items: start;
+}
+
+.cb-content .cb-checkout-address {
+	display: flex;
+	flex-direction: column;
+	margin: var(--cb-gap-2xs) 0 0;
+	font-style: normal;
+	line-height: 1.5;
+}
+
+.cb-content .change-order-address-wrapper {
+	grid-column: 1 / -1;
+}
+
+.cb-content .order-address-buttons {
+	margin-top: var(--cb-gap-xl);
+}
+
+/* ---- The quotation request, its thank-you page and Save cart --------------------------------- */
+
+.cb-content:is(.view-rfq, .view-saveorder, .view-rfqthankyou) {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	max-width: calc(64 * var(--cbx-rem, 1rem));
+	padding: var(--cb-gap-2xl);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-ground);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-base);
+	line-height: 1.5;
+}
+
+@media (max-width: 575.98px) {
+	.cb-content:is(.view-rfq, .view-saveorder, .view-rfqthankyou) {
+		padding: var(--cb-gap-lg);
 	}
 }
 
-.view-checkout .loading-indicator {
-	display:none;
-	margin-right:4px;
-	font-size:1.1em;
-	line-height:1.1em;
-	-webkit-transform-origin:50% 38%;
-	transform-origin:50% 38%;
-	animation: fa-spin 1.5s infinite linear;
+.cb-content .cb-request-title {
+	margin: 0 0 var(--cb-gap-xs);
+	font-family: var(--cb-font-display);
+	font-size: clamp(var(--cb-title-lg), 5vw, var(--cb-title-xl));
+	font-weight: 600;
+	line-height: 1.1;
+	color: var(--cb-text);
 }
 
-.view-checkout .processing .loading-indicator {
-	display:block;
+.cb-content.view-rfq .step-title {
+	margin-bottom: var(--cb-gap-lg);
 }
 
-.view-checkout .processing .btn-text {
-	display:none;
+.cb-content .cb-request-thanks > p {
+	margin: 0;
 }
 
-.view-checkout .step-title {
-	border-bottom:1px solid #ccc;
-	font-size:1.5em;
-	padding:0 8px 5px;
-	margin:20px -8px 10px;
+.cb-content .cb-request-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-md);
 }
 
-.view-checkout .list-options .radio {
-	margin-top: 5px;
-	margin-bottom: 5px;
+.cb-content .cb-request-thanks .cb-request-buttons {
+	margin-top: var(--cb-gap-xl);
 }
 
-.view-checkout .list-options {
-	list-style: none;
-	margin:0;
-	padding:0;
+/* ---- Review --------------------------------------------------------------------------------- *
+ * The order's own lines and totals (views/record), for the address entered - the figures placing the
+ * order commits to. The order's page (views/userorder, userorder.css) shows the same table. */
+
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table {
+	width: 100%;
+	margin: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--cb-text-md);
 }
 
-.view-checkout .order-address-block-heading {
-	font-weight:bold;
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table th,
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table td {
+	padding: calc(0.4375 * var(--cbx-rem, 1rem)) 0;
+	border: 0;
+	background: none;
+	color: var(--cb-text);
+	font-weight: 400;
+	text-align: left;
+	vertical-align: top;
 }
 
-.view-checkout .wrapper-agreements {
-	margin:20px 0;
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table thead th {
+	padding-bottom: var(--cb-gap-xs);
+	border-bottom: 1px solid var(--cb-border);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
 }
 
-.view-checkout .agreement-terms input[type=checkbox] {
-	position:relative;
-	top:-1px;
-}
-
-.view-checkout .order-overview .item-price {
-	text-align:right;
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .item-price {
+	padding-left: var(--cb-gap-lg);
+	text-align: right;
 	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
 }
 
-.view-checkout .trigger-place-order .fa {
-	display:none;
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .position-title {
+	font-weight: 600;
 }
 
-.view-checkout .trigger-place-order.processing .fa {
-	display:block;
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .position-unit-price,
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .position-tax-rate,
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .delivery-tax,
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .payment-tax,
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .position-configuration-code {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
 }
 
-.view-checkout .view-customerform .admin-only-fields {
-	display:none;
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .sub-total-merchandise td,
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .grand-total td {
+	border-top: 1px solid var(--cb-border);
 }
 
-.view-checkout .trigger-show-order-address-form .fa {
-	margin-right:3px;
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .grand-total td {
+	font-weight: 600;
 }
 
-.view-checkout #modal-terms .modal-content,
-.view-checkout #modal-refund-policy .modal-content {
-	padding-left:15px;
-	padding-right:15px;
+.cb-content:is(.view-checkout, .view-userorder) .order-overview-table .kenedo-popup-trigger {
+	display: none;
 }
 
-.view-checkout .order-overview-table {
-	width:calc(100% + 16px);
-	margin-left:-8px;
-	margin-right:-8px;
+.cb-content .cb-checkout-agreement {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0 var(--cb-gap-lg);
 }
 
-.view-checkout .order-overview-table > thead > tr > th,
-.view-checkout .order-overview-table > tbody > tr > th,
-.view-checkout .order-overview-table > tbody > tr > td {
-	border:none;
-	padding-top:3px;
-	padding-bottom: 3px;
+/* The terms and the refund policy */
+.cb-content .cb-checkout-legal {
+	color: var(--cb-text);
 }
 
-.view-checkout .order-overview-table > thead > tr > th {
-	border-bottom:1px solid #ccc;
+/* The order button: full width on a phone; from 768 px on the right, as wide as its label (at least 240 px) */
+@media (min-width: 768px) {
+	.cb-content.view-checkout .wrapper-order-buttons {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.cb-content.view-checkout .wrapper-order-buttons .button-order {
+		width: auto;
+		min-width: calc(15 * var(--cbx-rem, 1rem));
+	}
 }
 
-.view-checkout .order-overview-table .sub-total-merchandise td,
-.view-checkout .order-overview-table .grand-total td {
-	border-top:1px solid #ccc;
+/* A legacy payment connector's own form (psp_connectors/.../bridge.php) */
+.cb-content.view-checkout .payment-form .form-buttons {
+	margin: var(--cb-gap-xl) 0;
+	text-align: center;
 }
 
-.view-checkout .order-overview-table .kenedo-popup-trigger {
-	display:none;
+.cb-content.view-checkout .payment-form select {
+	width: 100%;
 }
 
-.view-checkout .wrapper-order-buttons {
-	text-align:center;
+/* ---- Save cart: the page's lead, and the dialog over the cart ------------------------------- *
+ * views/saveorder/tmpl/dialog.php, driven by configbox/saveorder. Bootstrap's modal in the storefront's dialog look
+ * (storefront.css, "Dialogs"); on a phone it fills the screen and its content scrolls between the title and the
+ * buttons. One panel shows at a time: the form, the sign-in card, saving, saved. */
+
+.cb-content .cb-save-cart-lead {
+	margin: 0;
+	color: var(--cb-text-muted);
 }
 
-.view-checkout .payment-form .form-buttons {
-	text-align:center;
-	margin:20px 0;
+.cb-content .cb-save-cart-dialog .modal-body {
+	padding-bottom: var(--cb-gap-xs);
 }
 
-.view-checkout .payment-form select {
-	width:100%;
+.cb-content .cb-save-cart-dialog .modal-footer {
+	padding-top: calc(var(--cb-gap-xl) - var(--cb-gap-xs));
+}
+
+.cb-content .cb-save-cart-panel:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	color: var(--cb-text);
+}
+
+/* "Already have an account? Sign in" */
+.cb-content .cb-save-cart-sign-in {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--cb-gap-xs);
+	padding: var(--cb-gap-xs) var(--cb-gap-md);
+	border-radius: var(--cb-radius-inner);
+	background: var(--cb-ground);
+	color: var(--cb-text);
+}
+
+.cb-content .cb-save-cart-sign-in .cb-link {
+	color: var(--cb-primary);
+}
+
+.cb-content .cb-save-cart-sign-in .cb-link.is-busy {
+	opacity: .5;
+	cursor: progress;
+}
+
+.cb-content .cb-save-cart-form-panel .cb-request-failure {
+	margin: 0;
+}
+
+/* The sign-in card stands in the dialog's body: the dialog is its card */
+.cb-content .cb-save-cart-sign-in-panel .cb-login {
+	margin: 0;
+	max-width: none;
+}
+
+.cb-content .cb-save-cart-sign-in-panel .cb-login-card {
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+}
+
+/* Saving without a form, and saved: as high as each other, so the dialog keeps its size between the two */
+.cb-content .cb-save-cart-saving,
+.cb-content .cb-save-cart-saved {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--cb-gap-sm);
+	min-height: calc(12 * var(--cbx-rem, 1rem));
+	text-align: center;
+}
+
+.cb-content .cb-save-cart-spinner,
+.cb-content .cb-save-cart-saved-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+}
+
+.cb-content .cb-save-cart-spinner {
+	border: var(--cb-line-width) solid var(--cb-primary);
+	border-top-color: transparent;
+	animation: cb-spin .8s linear infinite;
+}
+
+.cb-content .cb-save-cart-saved-icon {
+	border: var(--cb-line-width) solid var(--cb-primary);
+	color: var(--cb-primary);
+}
+
+.cb-content .cb-save-cart-saved-icon .cb-icon {
+	width: 24px;
+	height: 24px;
+}
+
+.cb-content .cb-save-cart-saved-title {
+	margin: 0;
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-sm);
+	font-weight: 600;
+	line-height: 1.25;
+	color: var(--cb-text);
+}
+
+.cb-content .cb-save-cart-saved-title:focus {
+	outline: none;
+}
+
+.cb-content .cb-save-cart-saved-text {
+	max-width: calc(26 * var(--cbx-rem, 1rem));
+	margin: 0;
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-save-cart-actions:not([hidden]) {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--cb-gap-sm);
+	width: 100%;
+}
+
+/* A dialog that fills a phone's screen has no corners, and its buttons share the width */
+@media (max-width: 575.98px) {
+	.cb-content .cb-save-cart-dialog .modal-content {
+		border-radius: 0;
+	}
+
+	.cb-content .cb-save-cart-actions > * {
+		flex: 1 1 auto;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .cb-save-cart-spinner {
+		animation-duration: 2.4s;
+	}
+}
+
+/* Saving sets up the account: the card's "New here?" links would lead away from the cart */
+.cb-content .cb-save-cart-sign-in-panel .cb-login-register {
+	display: none;
 }

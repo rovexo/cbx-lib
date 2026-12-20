@@ -20,12 +20,23 @@ This is the map. Each surface has its own detailed document; this one says which
 | **Browser (storefront)** | `/cbx-api/{controller}/{task}` | The storefront's JavaScript | Host session (public tasks) |
 | **HTTP API** | `/cbx-api/v1/{entity}[/{id}]` | Any program, anywhere | Bearer token + `area:level` scopes |
 | **MCP (back office)** | `configbox:mcp` over stdio, or `POST /cbx-api/mcp` | An AI assistant authoring or operating the store | stdio: nothing, shell access is the boundary · HTTP: the same bearer token and scopes as the HTTP API |
-| **MCP (storefront)** | `POST /cbx-api/mcp` | **A customer's own** AI assistant, shopping | Bearer token carrying `storefront:*` — obtained by the customer through OAuth 2.1, or minted by the store. Acts AS one customer; never holds back-office scopes |
+| **MCP (storefront)** | `POST /cbx-api/mcp` | **A customer's own** AI assistant, shopping | Bearer token carrying `storefront:*` — obtained by the customer through OAuth 2.1 (`/cbx-api/oauth/*`, `controllers/oauth.php`), or minted by the store. Acts AS one customer; never holds back-office scopes |
+| **Back-office assistant** | the panel in the admin (`controller=adminassistant`) | An administrator, asking the store's own AI assistant | Host session + `core.manage`; then the store's reach setting, narrowed to what that administrator may do by hand |
+| **Chat advisor** | the storefront chat (`controller=chatadvisor`) | A visitor, asking the store's AI advisor | The visitor's session — it acts inside their own request |
 | **CLI** | `configbox:*` commands | Deploys, cron, an operator | Nothing — shell access is the boundary |
 
-Five rows for four directions, because the browser arrives as two different things: an authenticated
-operator editing the catalog, and an anonymous shopper configuring a product. They share a router
-and share nothing else.
+More rows than directions: the browser arrives as an authenticated operator and as an anonymous
+shopper, and each of those can bring an AI assistant along. The two assistants are not surfaces of
+their own below the line — they are callers of the ones above it:
+
+- **The back-office assistant** runs the back-office MCP tools in-process
+  (`ConfigboxMcpHelper::executeTool()`, the same registry, scope gate and add-on check as an MCP
+  client) as the administrator at the panel (`ConfigboxMcpBackOfficeHelper::setActingUser()`). It
+  adds only `show_screen` (moves the admin's browser, writes nothing) and `attach_uploaded_image`
+  (an upload, stored through the entity pipeline). See [the authoring assistant](com_configbox_authoring_assistant.md).
+- **The chat advisor** changes a configuration or a cart through the storefront's own controller tasks
+  (`ConfigboxCliHelper::runTask()` within the visitor's request), so it gets exactly what the visitor's
+  clicks get. See [the chat advisor](com_configbox_chat_advisor.md).
 
 > Deliberately off this map: `controllers/testautomation.php`, the E2E suite's fixture-seeding
 > surface. It authenticates per request with superuser credentials and exists only for test
@@ -36,7 +47,9 @@ and share nothing else.
 
 - **Integrating another system** — the HTTP API. It is the only surface designed to be called by
   something that is not on the same machine and not a browser.
-- **Letting an assistant author a catalog** — MCP. Same pipeline, tool-shaped, no HTTP exposure.
+- **Letting an assistant author a catalog or run the store** — MCP, over stdio or `POST /cbx-api/mcp`
+  with a token; or the back-office assistant panel, which runs the same tools. Same pipeline,
+  tool-shaped.
 - **A deploy step, a migration, a scripted fix** — the CLI.
 - **Building admin or storefront UI** — the controller tasks, through
   [`server.request()`](com_configbox_frontend_requests.md).
@@ -50,6 +63,8 @@ and share nothing else.
         │                      │                    │              │            │
    KenedoController      KenedoController    ConfigboxController  Configbox   Configbox
    ::store/delete/…      (public tasks)          Apiv1            McpHelper   CliHelper
+        │                 ▲ chat advisor            │           ▲ back-office   │
+        │                 │ (runTask)               │           │ assistant     │
         │                      │                    │              │            │
         └──────────────────────┴────────┬───────────┴──────────────┘            │
                                         │                                       │
@@ -69,6 +84,21 @@ twice, one of the two places is wrong.
 request to read, an API call has a JSON body, an MCP tool has an arguments map. What must not differ
 is what happens to the resulting `$data` object.
 
+**The same holds beyond plain records**, one shared function per kind of work, called by the screen and
+by every API path alike:
+
+| Work | The one implementation | Callers |
+|---|---|---|
+| A record's fields | `ConfigboxEntityApiHelper::runStorePipeline()` | admin save, REST, MCP entity tools, store-setup tools |
+| Deciding an approval (requests, agent use, an agent's order, releasing or declining quote prices) | `ConfigboxApprovals::decide()` — a person acting; `decideAsAuthorisedCaller()` — a token | the Approvals and Commerce screens, `ConfigboxApiResourceActions` (REST and `cbx_change_commerce_record`), the storefront |
+| Other Commerce actions | the domain service (`Commerce2QuoteService`, `ConfigboxInvitationHelper`, `ConfigboxCommerce2Territory`, …) through `ConfigboxApiResourceActions::run()` on the API side | screens, REST, MCP |
+| A classic payment's state | `ConfigboxPaymentService::applyOutcome()` | the Payments screen, webhooks, polling, `cbx_change_payment` |
+| Selection, cart, checkout | the runtime controller tasks | the storefront, the chat advisor and storefront MCP (`runTask`) |
+| A calculation body | `ConfigboxCalculationAuthoringHelper::write()` | REST `body`, `cbx_set_calculation` — the one writer of a calculation as a whole |
+
+`ConfigboxApiResourceActions` passes the acting back-office user on (`$byUserId`, 0 for a token), so a
+person acting through the assistant is asked the person's permissions exactly as on the screen.
+
 The rule, stated once: **a surface may translate and may refuse; it may not re-implement.**
 
 ---
@@ -80,7 +110,8 @@ The rule, stated once: **a surface may translate and may refuse; it may not re-i
 | Browser (admin) | `core.manage` check, reads the form post, renders or answers JSON |
 | Browser (storefront) | Session-scoped cart and configuration, no permission model |
 | HTTP API | Bearer token and scope, HTTP status codes, RFC 9457 problem bodies |
-| MCP | A narrower writable entity set, `--read-only`, prose errors instead of typed ones |
+| MCP | A narrower writable entity set, the token's scopes (HTTP) or `--scope`/`--preset`/`--read-only` (stdio), prose errors instead of typed ones |
+| Back-office assistant | `core.manage`, the reach setting narrowed to the administrator (`getScopeGrant()`), per-person checks in the tools (screens they may open, approvals, the conversation journal), `show_screen` |
 | CLI | Argument parsing, exit codes |
 
 ---
@@ -102,18 +133,24 @@ Commerce 2 screens do, under names that carry no prefix). See
 and a foreign cart position answers `404` rather than `403`, because "it exists but is not yours" is
 a way to count the store's carts.
 
-**HTTP API** — a bearer token, checked before anything is read or written, with coarse `read`/`write`
-scopes. Insufficient scope is `403`, not `401`: the caller *is* authenticated and retrying with the
+**HTTP API** — a bearer token, checked before anything is read or written, with `area:level` scopes
+(`ConfigboxApiTokenHelper::getAreas()` — see [tokens and scopes](com_configbox_api_tokens_and_scopes.md)). Insufficient scope is `403`, not `401`: the caller *is* authenticated and retrying with the
 same credentials will never help. The `403` carries
 `WWW-Authenticate: Bearer error="insufficient_scope", scope="…"` - on the REST surface, and on
 `/cbx-api/mcp` for a tool call the token's scope does not cover (there with the
 `resource_metadata` pointer, and with the tool error still in the JSON-RPC body).
 
-**MCP and CLI** — **nothing, deliberately.** Their trust boundary is *shell access to the site*.
-Whoever can start the MCP server or run a `configbox:*` command can already read the database and
-edit the files; a credential prompt in front of that is theatre. This is why
-`ConfigboxEntityApiHelper` contains no authorization at all — a gate there would break those callers
-while adding nothing to the HTTP one, which authenticates before it ever arrives.
+**MCP** — **scopes, on every transport.** `ConfigboxMcpHelper::executeTool()` checks the tool's scope
+against the granted set before it runs anything. Over HTTP the grant is the bearer token's scopes;
+over stdio it is everything unless `--scope`/`--preset`/`--read-only` narrow it, because whoever can
+start the process already has shell access. **The back-office assistant** holds the grant of the
+store's reach setting, narrowed to what the administrator at the panel may do, and its tools ask the
+person again where a screen would (`ConfigboxMcpBackOfficeHelper::forCurrentUser()`).
+
+**CLI** — **nothing, deliberately.** The trust boundary is *shell access to the site*: whoever can run a
+`configbox:*` command can already read the database and edit the files; a credential prompt in front
+of that is theatre. This is why `ConfigboxEntityApiHelper` contains no authorization at all — a gate
+there would break that caller while adding nothing to the others, which authorize before they arrive.
 
 > **The rule covers the admin gate too — decided 2026-07-31.** This box used to record an
 > incoherence: admin controllers ask the *platform* for `core.manage`, a CLI process has no host
@@ -158,20 +195,27 @@ which writes the committed artifacts, from which the API description is assemble
 
 ```
   models (getPropertyDefinitions, incl. apiTitle / apiDescription)
+  + the Commerce resources (ConfigboxApiResources)
         │
    ConfigboxTypeGenerator
-        ├── generated/records/read/*.php     PHP record stubs (IDE hover)
-        ├── generated/schemas/read|write/    JSON Schema 2020-12
-        └── generated/js/records.d.ts        TypeScript declarations
+        ├── generated/records/read|write/*.php   PHP record stubs (IDE hover)
+        ├── generated/schemas/read|write/         JSON Schema 2020-12, one per entity
+        ├── generated/schemas/resources/          JSON Schema of the Commerce resources
+        └── generated/js/records.d.ts, resources.d.ts   TypeScript declarations
                     │
         ConfigboxOpenApiHelper  (inlines the schemas)
-                    ├── openapi.json
-                    ├── configbox.postman_collection.json
-                    └── api-reference.html
+                    ├── /cbx-api/v1/openapi.json
+                    ├── /cbx-api/v1/postman.json
+                    └── /cbx-api/v1/docs              (Swagger UI)
 ```
 
-`configbox:generate-types` writes the first three; `configbox:api:export` writes the last three.
-Both are committed artifacts — see [type generation](com_configbox_type_generation.md).
+`configbox:generate-types` writes `generated/`, which **is committed** in the component (`--check`
+verifies it). The OpenAPI document, the Postman collection and the HTML reference are **assembled
+per request** from those schemas and are not part of the component; `configbox:api:export` writes
+them as files for a store that wants them offline (the Joomla dev project keeps a snapshot in its
+own `api-export/`). The MCP tools' answers are described separately, by
+`ConfigboxMcpOutputSchemas`, and their reference pages are generated by `configbox:docs:reference`
+(`docs/technical/reference/mcp/`). See [type generation](com_configbox_type_generation.md).
 
 ---
 
@@ -187,5 +231,8 @@ Both are committed artifacts — see [type generation](com_configbox_type_genera
 | Browser controller tasks, in detail | [com_configbox_mvc_tasks.md](com_configbox_mvc_tasks.md) |
 | Calling them from JavaScript | [com_configbox_frontend_requests.md](com_configbox_frontend_requests.md) |
 | The configurator/cart runtime calls | [com_configbox_runtime_api.md](com_configbox_runtime_api.md) |
+| The back-office assistant | [com_configbox_authoring_assistant.md](com_configbox_authoring_assistant.md) |
+| The storefront chat advisor | [com_configbox_chat_advisor.md](com_configbox_chat_advisor.md) |
+| Every MCP tool, generated | [reference/mcp/README.md](reference/mcp/README.md) |
 | The response contract | [com_configbox_api_contract.md](com_configbox_api_contract.md) |
 | Where field descriptions come from | [com_configbox_type_generation.md](com_configbox_type_generation.md) |

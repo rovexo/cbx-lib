@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/quote-tax-rate.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/quote-tax-rate.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one quote-tax-rate record. `required` applies to creation; an update may send any subset.",
@@ -24,7 +24,7 @@
             "x-configbox-references": {
                 "entity": "quote-line",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/quote-line.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/quote-line.json"
             }
         },
         "quote_id": {
@@ -34,7 +34,7 @@
             "x-configbox-references": {
                 "entity": "quote",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/quote.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/quote.json"
             }
         },
         "rate": {
@@ -76,7 +76,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/quote-tax-rate.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/quote-tax-rate.json",
         "readOnly": [
             "id"
         ]

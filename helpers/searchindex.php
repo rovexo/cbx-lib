@@ -756,24 +756,11 @@ class ConfigboxSearchIndexHelper {
 			// stamp requestUpdate() wrote.
 			ConfigboxCatalogSearchBuiltinProvider::invalidate();
 
-			// Joomla: plg_finder_configbox listens. Importing the plugin is what makes a disabled one
-			// cost nothing - importPlugin() does not load a disabled plugin, so the event has no
-			// listener and dispatching it is a no-op.
-			if (KenedoPlatform::getName() == 'joomla') {
-
-				\Joomla\CMS\Plugin\PluginHelper::importPlugin('finder', 'configbox');
-
-				$event = new \Joomla\Event\Event('onConfigboxSearchIndexUpdate', array('productIds' => $productIds));
-				\Joomla\CMS\Factory::getApplication()->getDispatcher()->dispatch('onConfigboxSearchIndexUpdate', $event);
-
-			}
-
-			// WordPress: the adapter's search.php keeps each product's document on its hidden product
-			// posts, where WordPress's own search finds it. The function's existence is the feature
-			// detection - an adapter without it has no site search to update.
-			if (KenedoPlatform::getName() == 'wordpress' && function_exists('configbox_search_index_update')) {
-				configbox_search_index_update($productIds);
-			}
+			// The host's own search (KenedoPlatform::updateSearchIndex(): Joomla's Smart Search, WordPress's search,
+			// Magento's Catalog Search), then any search a store feeds itself (an observer in its customization
+			// folder: onConfigboxSearchIndexUpdate($productIds), the documents from getDocument()).
+			KenedoPlatform::p()->updateSearchIndex($productIds);
+			KenedoObserver::triggerEvent('onConfigboxSearchIndexUpdate', array($productIds));
 
 		}
 		catch (Throwable $e) {

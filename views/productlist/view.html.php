@@ -1,8 +1,33 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
-
+/**
+ * The product list page: the list's title and description, filter chips, sorting, an optional
+ * featured product and the product cards, a page at a time with "Show more".
+ *
+ * Every list has an address of its own. The tabs above the cards lead to the lists that share products with
+ * the store's main list, each with that row (getTabListId()).
+ *
+ * Sort and how many cards are shown are GET parameters of the page's own URL (PARAM_*), so
+ * the same page renders every state: a shared link, a reload, the back button and a visitor without
+ * JavaScript all see what the address says. configbox/productlist only fetches the same URL and
+ * swaps the results in (assets/javascript/productlist.js).
+ *
+ * @see views/productlist/tmpl/default.php
+ */
 class ConfigboxViewProductlist extends KenedoView {
+
+	/**
+	 * The category (a product list, see $categories) in an address from before every list had its own. The
+	 * controller shows that list, or sends the visitor to its address (ConfigboxControllerProductlist).
+	 */
+	const PARAM_CATEGORY = 'cb_cat';
+
+	/** The order: one of the keys of $sortOptions; the list's own order when absent */
+	const PARAM_SORT = 'cb_sort';
+
+	/** How many cards are shown: page size, twice the page size ... ("Show more") */
+	const PARAM_SHOW = 'cb_show';
 
 	public $component = 'com_configbox';
 	public $controllerName = 'productlist';
@@ -18,9 +43,107 @@ class ConfigboxViewProductlist extends KenedoView {
 	public $productList;
 
 	/**
-	 * @var ConfigboxProductData[] $products Array holding objects with product data
+	 * @var ConfigboxProductData[] Every product of the list, in the list's own order (title or manual)
 	 */
 	public $products;
+
+	/**
+	 * @var ConfigboxProductData[] The cards of this request: filtered, sorted and cut to $shownCount -
+	 *      without the featured product while it has a place of its own
+	 */
+	public $shownProducts = array();
+
+	/**
+	 * @var ConfigboxProductData|null The product shown large above the cards, null for none
+	 */
+	public $featuredProduct;
+
+	/**
+	 * @var int Products that match the filter (the featured one not counted while it is shown apart)
+	 */
+	public $matchCount = 0;
+
+	/**
+	 * @var int Cards shown
+	 */
+	public $shownCount = 0;
+
+	/**
+	 * @var int Cards shown at first and added by each "Show more" (store setting product_list_page_size)
+	 */
+	public $pageSize;
+
+	/**
+	 * @var array[] The tabs: id, title, url, current, inPlace (whether the page's script may exchange the
+	 *      list without loading the page). Empty when there are none to offer.
+	 *      A category is another product list the products of the row's list are also in.
+	 */
+	public $categories = array();
+
+	/**
+	 * @var int The list whose products the row of tabs is made of, and where "All" leads: this list, or the
+	 *      store's main list on the page of one of its categories
+	 * @see getTabListId()
+	 */
+	public $tabListId = 0;
+
+	/**
+	 * @var int The chosen category (this list, in another list's row), 0 for all products
+	 */
+	public $categoryId = 0;
+
+	/**
+	 * @var bool Whether "All" may be opened without loading the page, see $categories
+	 */
+	public $allCategoriesInPlace = false;
+
+	/**
+	 * @var string URL of the "All" chip (the current order kept)
+	 */
+	public $urlAllCategories = '';
+
+	/**
+	 * @var string Where "Show all products" leads when there are no cards: the unfiltered list when a
+	 *      category is chosen, else the store's continue-shopping list (setting continue_list_id) when
+	 *      that is another list; '' for no link
+	 */
+	public $urlShowAllProducts = '';
+
+	/**
+	 * @var string[] Sort order key => label. '' is the list's own order.
+	 */
+	public $sortOptions = array();
+
+	/**
+	 * @var string The chosen key of $sortOptions
+	 */
+	public $sort = '';
+
+	/**
+	 * @var string Where the sort form sends to (the page without its query)
+	 */
+	public $sortFormAction = '';
+
+	/**
+	 * @var string[] Hidden fields of the sort form: the page's own query parameters. Name => value.
+	 */
+	public $sortFormFields = array();
+
+	/**
+	 * @var string URL of "Show more", '' when every matching product is shown
+	 */
+	public $urlShowMore = '';
+
+	/**
+	 * @var string[] The product's list description as plain text (the card's line under the title), by product id
+	 */
+	public $teasers = array();
+
+	/**
+	 * @var array[] What stands where each product's price would be, by product id
+	 * @see ConfigboxStorefrontCatalogHelper::getPriceDisplay()
+	 */
+	public $prices = array();
 
 	/**
 	 * @var float[]\null[] Array with ratings of the listing's products. Key is the product ID.
@@ -45,26 +168,30 @@ class ConfigboxViewProductlist extends KenedoView {
 	public $productRatingCountHtml;
 
 	/**
-	 * @var boolean $showPricing Indicates if pricing shall be visible to the customer: the customer group may see prices
-	 *      and they are not given in a quote (ConfigboxConfiguratorApiHelper::canSeePricing()).
+	 * @var boolean $showPricing Whether this customer sees prices at all: the customer group may see them
+	 *      and they are not given in a quote (ConfigboxConfiguratorApiHelper::canSeePricing()). Each
+	 *      product's own switch comes on top ($prices).
 	 */
 	public $showPricing;
 
 	/**
-	 * @var boolean $showPricesOnRequest Whether "Prices on request" stands where the price would be
+	 * @var boolean $showPricesOnRequest Whether the page says "Prices on request" once, above the cards
 	 *      (ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote()).
 	 */
 	public $showPricesOnRequest = false;
 
 	/**
-	 * @var boolean $showPageHeading Whether to show the page heading or not
-	 */
-	public $showPageHeading;
-
-	/**
-	 * @var string $pageHeading The text of the page heading
+	 * @var string $pageHeading The page's H1: the list's title, or the heading the page (a Joomla menu
+	 *      item with "Show Page Heading") names
 	 */
 	public $pageHeading;
+
+	/**
+	 * @var string The browser tab's title as this view sets it: the host's ("Products"), or
+	 *      "<Category> - Products" on a category's page. configbox/productlist exchanges it inside
+	 *      document.title when the list changes in place (the host may have put its site name around it).
+	 */
+	public $documentTitle = '';
 
 	/**
 	 * @var KStorage $params Object holding Joomla parameters for that page
@@ -82,6 +209,12 @@ class ConfigboxViewProductlist extends KenedoView {
 	public $urlsAddToCart;
 
 	/**
+	 * @var string[] URLs of "Buy" by product id, '' where the product is not bought without configuring
+	 * @see ConfigboxStorefrontCatalogHelper::canBuyAsShown()
+	 */
+	public $urlsBuy;
+
+	/**
 	 * @var string[] URLs to the products' detail pages (array of strings with product IDs as keys)
 	 */
 	public $urlsProductPage;
@@ -92,7 +225,9 @@ class ConfigboxViewProductlist extends KenedoView {
 	public $urlsReviewsPage;
 
 	/**
-	 * @var string[] URLs to use for each product's image and title (array of strings with product IDs as keys)
+	 * @var string[] URLs of each product's picture and title: the detail page where there is one, else
+	 *      the configurator. A product with neither has nothing to open (hasProductLink()) and carries its
+	 *      Buy address here, for template overrides that still link it.
 	 */
 	public $urlsProductLink;
 
@@ -115,13 +250,8 @@ class ConfigboxViewProductlist extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/productlist.css';
-
-		// Only when the product finder is actually on for this visitor - the gate removes the
-		// feature rather than hiding it, assets included.
-		if (ConfigboxChatAdvisorHelper::isConfigured('productlist')) {
-			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/chatadvisor.css';
-		}
 
 		return $urls;
 
@@ -131,12 +261,8 @@ class ConfigboxViewProductlist extends KenedoView {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/productlist::initListPage';
 
-		if (ConfigboxChatAdvisorHelper::isConfigured('productlist')) {
-			$calls[] = 'configbox/chatadvisor::initPanel';
-		}
-
-		// The per-product Buy links are cart LINK tasks; the cart module intercepts them and drives
-		// the envelope endpoint, navigating on the response - see configbox/cart::initLinkTasks.
+		// The per-product Buy buttons are POST forms to the cart task; the cart module sends them through
+		// the envelope endpoint and navigates on the response - see configbox/cart::initLinkTasks.
 		$calls[] = 'configbox/cart::initLinkTasks';
 
 		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
@@ -154,6 +280,8 @@ class ConfigboxViewProductlist extends KenedoView {
 			parent::renderView('notfound');
 			return;
 		}
+
+		$this->prepareHostPage();
 
 		// In listing settings you can pick a template, use 'default' in case nothing is selected.
 		$template = (!empty($this->productList->layoutname)) ? $this->productList->layoutname : 'default';
@@ -189,8 +317,12 @@ class ConfigboxViewProductlist extends KenedoView {
 
 		// Params is stuff like show headings etc.
 		$this->params = KenedoPlatform::p()->getAppParameters();
-		$this->showPageHeading = ($this->params->get('show_page_heading', 1) && $this->params->get('page_title','') != '');
-		$this->pageHeading = ($this->params->get('page_heading','') != '') ? $this->params->get('page_heading','') : $this->productList->title;
+		// Always an H1 (as on the configurator page): the list's title, unless the page names a heading
+		// of its own. Joomla's "Show Page Heading" is off by default, so it cannot decide whether there
+		// is one - the page would have none.
+		// The page may also be another list's menu item (/products/workshop): that heading is not this one's.
+		$ownHeading = $this->isOwnHostPage() && $this->params->get('show_page_heading', 0) ? trim((string) $this->params->get('page_heading', '')) : '';
+		$this->pageHeading = ($ownHeading !== '') ? $ownHeading : (string) $this->productList->title;
 
 		// Get the products of that listing
 		$this->products = $this->getDefaultModel()->getProductsForList($this->listId);
@@ -209,47 +341,469 @@ class ConfigboxViewProductlist extends KenedoView {
 		}
 
 		// Augment product data
-		foreach ($this->products as $key=>$product) {
+		foreach ($this->products as $product) {
 
 			// Process description with content plugins
 			$product->description = trim(KenedoPlatform::p()->processContentModifiers($product->description));
 			ConfigboxViewHelper::processRelativeUrls($product->description);
 
+			$this->teasers[$product->id] = ConfigboxStorefrontCatalogHelper::plainText($product->description);
+			$this->prices[$product->id] = ConfigboxStorefrontCatalogHelper::getPriceDisplay($product);
+
+			$this->urlsProductPage[$product->id] = '';
+
 			if ($product->product_details_page_type == 'configbox_page') {
 				$this->urlsProductPage[$product->id] = KLink::getRoute('index.php?option=com_configbox&view=product&prod_id='.$product->id, false);
 			}
-			elseif($product->product_details_page_type == 'cms_page') {
-				$url = $product->product_details_url;
-				if (empty($url)) {
-					KLog::log('Product ID '.$product->id.' has detail page type cms_page, but no URL set. Not showing the details button.', 'warning');
-					$product->show_product_details_button = false;
+			elseif ($product->product_details_page_type == 'cms_page') {
+				$url = (string) $product->product_details_url;
+				if ($url === '') {
+					KLog::log('Product ID '.$product->id.' has detail page type cms_page, but no URL set. Linking to its configurator instead.', 'warning');
 				}
-				if (strpos($url, 'http') !== 0) {
-					$url = KenedoPlatform::p()->getUrlBase().'/'.ltrim($url, '/');
+				else {
+					$this->urlsProductPage[$product->id] = (strpos($url, 'http') === 0) ? $url : KenedoPlatform::p()->getUrlBase().'/'.ltrim($url, '/');
 				}
-
-				$this->urlsProductPage[$product->id] = $url;
-			}
-			else {
-				$product->show_product_details_button = false;
 			}
 
 			// Set URLs
 			$this->urlsConfiguratorPage[$product->id] = KenedoPlatform::p()->getConfiguratorPageUrl((int) $product->id, (int) $product->firstPageId);
-			$this->urlsReviewsPage[$product->id] = KLink::getRoute('index.php?option=com_configbox&view=reviews&output_mode=view_only&product_id='.$product->id, false);
+			$this->urlsReviewsPage[$product->id] = $product->showReviews ? ConfigboxRatingsHelper::getReviewsUrl($product->id) : '';
 			$this->urlsAddToCart[$product->id] = KLink::getRoute('index.php?option=com_configbox&controller=cart&task=addProductToCart&prod_id='.$product->id, false);
+			$this->urlsBuy[$product->id] = ConfigboxStorefrontCatalogHelper::canBuyAsShown($product) ? $this->urlsAddToCart[$product->id] : '';
 
-			if ($product->isConfigurable) {
-				$this->urlsProductLink[$product->id] = $this->urlsConfiguratorPage[$product->id];
-			}
-			elseif($product->product_details_page_type != 'none') {
+			if ($this->urlsProductPage[$product->id] !== '') {
 				$this->urlsProductLink[$product->id] = $this->urlsProductPage[$product->id];
+			}
+			elseif ($product->isConfigurable) {
+				$this->urlsProductLink[$product->id] = $this->urlsConfiguratorPage[$product->id];
 			}
 			else {
 				$this->urlsProductLink[$product->id] = $this->urlsAddToCart[$product->id];
 			}
 		}
 
+		$this->prepareBrowsing();
+		$this->prepareDocumentTitle();
+
+	}
+
+	/**
+	 * Whether a product's picture and title lead somewhere. Not for a product without a detail page and
+	 * without a configurator: what it has is its Buy button.
+	 *
+	 * @param object $product
+	 * @return bool
+	 */
+	protected function hasProductLink($product) {
+		return ($this->urlsProductPage[$product->id] !== '' || $product->isConfigurable);
+	}
+
+	/**
+	 * The list the host's page is for. On Joomla a list without a menu item of its own is shown under the
+	 * main list's one, and the page's title, heading and breadcrumb are that list's.
+	 *
+	 * @return int 0 when the page is no list's (/component/configbox/workshop)
+	 */
+	protected function getHostPageListId() {
+
+		if (KenedoPlatform::getName() !== 'joomla') {
+			return (int) $this->listId;
+		}
+
+		$item = KenedoRouterHelper::getJoomlaMenuItemData(KenedoPlatform::p()->getActiveMenuItemId());
+
+		return ($item && ($item->query['view'] ?? '') === 'productlist') ? (int) ($item->query['list_id'] ?? 0) : 0;
+
+	}
+
+	/**
+	 * @return bool Whether the host's page is this list's own
+	 */
+	protected function isOwnHostPage() {
+		return ($this->getHostPageListId() === (int) $this->listId);
+	}
+
+	/**
+	 * What the list says to the host's page around it: the last entry of the breadcrumb and the one address
+	 * search engines should know.
+	 */
+	protected function prepareHostPage() {
+
+		if (!$this->isOwnHostPage()) {
+			KenedoPlatform::p()->addToHostBreadcrumb((string) $this->productList->title);
+		}
+
+		KenedoPlatform::p()->setCanonicalUrl(ConfigboxStorefrontCatalogHelper::absoluteUrl(ConfigboxStorefrontCatalogHelper::getProductListUrl($this->listId, false)));
+
+	}
+
+	/**
+	 * The browser tab of a list with a page of its own keeps the host's title (a menu item's own browser
+	 * title included). Under another list's page the list comes first: "Workshop - Products".
+	 */
+	protected function prepareDocumentTitle() {
+
+		$hostTitle = trim((string) KenedoPlatform::p()->getDocumentTitle());
+		$this->documentTitle = ($hostTitle !== '') ? $hostTitle : (string) $this->productList->title;
+
+		if (!$this->isOwnHostPage()) {
+			$title = (string) $this->productList->title;
+			$this->documentTitle = ($this->getHostPageListId() && $hostTitle !== '') ? $title.' - '.$hostTitle : $title;
+			KenedoPlatform::p()->setDocumentTitle($this->documentTitle);
+		}
+
+	}
+
+	/**
+	 * Tabs, sort order, featured product and the page of cards, from the request.
+	 */
+	protected function prepareBrowsing() {
+
+		$this->tabListId = $this->getTabListId();
+		$this->categories = $this->getCategories();
+		$this->categoryId = ($this->tabListId !== (int) $this->listId) ? (int) $this->listId : 0;
+
+		$this->sortOptions = array('' => KText::_('PRODUCTLIST_SORT_RECOMMENDED', 'Recommended'));
+
+		// The store decides which choices there are besides the list's own order (Settings > Storefront pages);
+		// with none, the template leaves the sort field out.
+		$settings = CbSettings::getInstance();
+
+		// Ordering by a figure the visitor cannot see would still tell them how the prices compare.
+		if ($this->showPricing && (string) $settings->get('product_list_sort_price') !== '0') {
+			$this->sortOptions['price'] = KText::_('PRODUCTLIST_SORT_PRICE', 'Price, low to high');
+		}
+
+		// A list sorted by title already is in this order.
+		if ($this->productList->product_sorting != 0 && (string) $settings->get('product_list_sort_name') !== '0') {
+			$this->sortOptions['name'] = KText::_('PRODUCTLIST_SORT_NAME', 'Name');
+		}
+
+		$requestedSort = (string) KRequest::getKeyword(self::PARAM_SORT, '');
+		$this->sort = isset($this->sortOptions[$requestedSort]) ? $requestedSort : '';
+
+		$this->featuredProduct = NULL;
+		$featuredId = $this->getFeaturedProductId();
+
+		if ($featuredId) {
+			foreach ($this->products as $product) {
+				if ((int) $product->id === $featuredId) {
+					$this->featuredProduct = $product;
+				}
+			}
+		}
+
+		$matches = array();
+
+		foreach ($this->products as $product) {
+
+			if ($this->featuredProduct && $product === $this->featuredProduct) {
+				continue;
+			}
+
+			$matches[] = $product;
+		}
+
+		if ($this->sort === 'price') {
+			$matches = $this->sortByPrice($matches);
+		}
+		elseif ($this->sort === 'name') {
+			usort($matches, array('ConfigboxModelProductlist', 'sortProductsByTitle'));
+		}
+
+		$this->matchCount = count($matches);
+
+		$this->pageSize = ConfigboxModelProductList::getPageSize();
+		$requestedShow = (int) KRequest::getInt(self::PARAM_SHOW, 0);
+		$this->shownCount = min($this->matchCount, max($this->pageSize, $requestedShow));
+		$this->shownProducts = array_slice($matches, 0, $this->shownCount);
+
+		// "Show more" lands on the first card it added (the page reloads without JavaScript).
+		if ($this->shownCount < $this->matchCount) {
+			$nextShow = $this->shownCount + $this->pageSize;
+			$firstNew = $matches[$this->shownCount];
+			$this->urlShowMore = $this->getBrowsingUrl(array(self::PARAM_SHOW => $nextShow)).'#'.$this->getCardId($firstNew);
+		}
+
+		foreach ($this->categories as &$category) {
+			$category['url'] = $this->getTabUrl($category['id']);
+			$category['current'] = ($category['id'] === $this->categoryId);
+			$category['inPlace'] = $this->opensInPlace($category['id']);
+		}
+		unset($category);
+
+		$this->urlAllCategories = $this->getTabUrl($this->tabListId);
+		$this->allCategoriesInPlace = $this->opensInPlace($this->tabListId);
+
+		if ($this->categoryId) {
+			$this->urlShowAllProducts = $this->urlAllCategories;
+		}
+		elseif (!$this->products) {
+			$continueListId = (int) CbSettings::getInstance()->get('continue_list_id');
+			if ($continueListId && $continueListId !== (int) $this->listId) {
+				$this->urlShowAllProducts = KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.$continueListId);
+			}
+		}
+
+		$this->prepareSortForm();
+
+	}
+
+	/**
+	 * Which list's row of tabs this page shows: its own, or - on the page of a category - the one of the list
+	 * it belongs to, so that the row is the same on all of them.
+	 *
+	 * That is the store's main list if the two share products. A list without a page of its own that shares
+	 * none with it belongs to the list in the menu it shares most with. Override this for another rule.
+	 *
+	 * @return int
+	 */
+	protected function getTabListId() {
+
+		$listId = (int) $this->listId;
+		$mainListId = ConfigboxStorefrontCatalogHelper::getMainListId();
+		$sharedCounts = $this->getSharedProductCounts($listId);
+
+		if ($mainListId === $listId || isset($sharedCounts[$mainListId])) {
+			return $mainListId;
+		}
+
+		if (KenedoPlatform::getName() === 'joomla' && !KenedoPlatform::p()->hasProductListPage($listId)) {
+
+			arsort($sharedCounts);
+
+			foreach (array_keys($sharedCounts) as $otherListId) {
+				if (KenedoPlatform::p()->hasProductListPage($otherListId)) {
+					return $otherListId;
+				}
+			}
+		}
+
+		return $listId;
+
+	}
+
+	/**
+	 * @param int $listId
+	 * @return int[] The other published lists its products are in: list id => how many of them
+	 */
+	protected function getSharedProductCounts($listId) {
+
+		$counts = array();
+
+		foreach (ConfigboxAssignmentsHelper::getListProductIds($listId) as $productId) {
+			foreach (ConfigboxAssignmentsHelper::getProductListIds($productId) as $otherListId) {
+				$otherListId = (int) $otherListId;
+				if ($otherListId !== (int) $listId) {
+					$counts[$otherListId] = isset($counts[$otherListId]) ? $counts[$otherListId] + 1 : 1;
+				}
+			}
+		}
+
+		return $counts;
+
+	}
+
+	/**
+	 * The address a tab leads to: the list's own, in the order chosen here.
+	 *
+	 * @param int $listId
+	 * @return string
+	 */
+	protected function getTabUrl($listId) {
+
+		$url = ConfigboxStorefrontCatalogHelper::getProductListUrl($listId, false);
+
+		if ($this->sort === '') {
+			return $url;
+		}
+
+		return $url.(strpos($url, '?') === false ? '?' : '&').http_build_query(array(self::PARAM_SORT => $this->sort));
+
+	}
+
+	/**
+	 * Whether the page's script may show another list here without loading the page. Only where the rest of
+	 * the page stays right: the same Joomla menu item (its modules, its template) and the same list
+	 * template. What names the list outside of it is exchanged as well (getHostPartSelectors()).
+	 *
+	 * @param int $listId
+	 * @return bool
+	 */
+	protected function opensInPlace($listId) {
+
+		if (KenedoPlatform::getName() !== 'joomla' || $this->useGaEnhancedTracking) {
+			return false;
+		}
+
+		$itemId = (int) KenedoRouterHelper::getItemIdByLink('index.php?option=com_configbox&view=productlist&list_id='.(int) $listId)
+			?: (int) KenedoRouterHelper::getMainListMenuItemId();
+
+		$list = $this->getDefaultModel()->getProductList($listId);
+
+		return $itemId === (int) KenedoPlatform::p()->getActiveMenuItemId()
+			&& $list && ($list->layoutname ?: 'default') === ($this->productList->layoutname ?: 'default');
+
+	}
+
+	/**
+	 * The parts of the website around the list that name it: the script exchanges them when it shows another
+	 * list without loading the page. Joomla's breadcrumbs and language switcher; a store whose template has
+	 * others adds them here.
+	 *
+	 * @return string[] CSS selectors
+	 */
+	function getHostPartSelectors() {
+		return array('.mod-breadcrumbs', '.mod-languages');
+	}
+
+	/**
+	 * The tabs: every other published product list that holds products of the row's list. A product
+	 * list is the category - the products a store groups under one name - until the list gets a
+	 * setting that picks them.
+	 *
+	 * In the order the store chose (Settings > Storefront pages, "Order of the category chips"): by title, or as
+	 * the product lists are ordered (the lists' ordering, then their title).
+	 *
+	 * @return array[] id, title, ordering
+	 */
+	protected function getCategories() {
+
+		$categories = array();
+		$model = KenedoModel::getModel('ConfigboxModelLists');
+
+		foreach (array_keys($this->getSharedProductCounts($this->tabListId)) as $listId) {
+			$record = $model->getRecord($listId);
+			if ($record && !empty($record->published) && trim((string) $record->title) !== '') {
+				$categories[] = array('id' => $listId, 'title' => (string) $record->title, 'ordering' => (int) ($record->ordering ?? 0), 'url' => '', 'current' => false, 'inPlace' => false);
+			}
+		}
+
+		$byOrdering = ((string) CbSettings::getInstance()->get('product_list_chip_order') === 'ordering');
+
+		usort($categories, function($a, $b) use ($byOrdering) {
+			if ($byOrdering && $a['ordering'] !== $b['ordering']) {
+				return ($a['ordering'] < $b['ordering']) ? -1 : 1;
+			}
+			return strnatcasecmp($a['title'], $b['title']);
+		});
+
+		return $categories;
+
+	}
+
+	/**
+	 * @return int The product shown large above the cards - the list's featured product; 0 for none
+	 */
+	protected function getFeaturedProductId() {
+		return isset($this->productList->featured_product_id) ? (int) $this->productList->featured_product_id : 0;
+	}
+
+	/**
+	 * Cheapest first. A product without a figure for this visitor - its price hidden by its own switch,
+	 * a custom price text, "Price on request" - comes after every priced one, in the list's order.
+	 *
+	 * @param ConfigboxProductData[] $products
+	 * @return ConfigboxProductData[]
+	 */
+	protected function sortByPrice($products) {
+
+		$keyed = array();
+
+		foreach (array_values($products) as $position => $product) {
+			$amount = $this->prices[$product->id]['amount'];
+			$keyed[] = array($amount === null ? 1 : 0, $amount === null ? 0 : $amount, $position, $product);
+		}
+
+		usort($keyed, function($a, $b) {
+			return ($a[0] <=> $b[0]) ?: (($a[1] <=> $b[1]) ?: ($a[2] <=> $b[2]));
+		});
+
+		return array_column($keyed, 3);
+
+	}
+
+	/**
+	 * The fields of the sort form: whatever the page's own query carries (a non-SEF page's option,
+	 * view and list_id, a WordPress page id); the select itself is in the template.
+	 */
+	protected function prepareSortForm() {
+
+		$query = $this->getOwnQuery();
+
+		$this->sortFormFields = array();
+
+		foreach ($query as $name => $value) {
+			if (is_string($value)) {
+				$this->sortFormFields[(string) $name] = $value;
+			}
+		}
+
+		$this->sortFormAction = (string) parse_url((string) KRequest::getServer('REQUEST_URI', '/'), PHP_URL_PATH);
+
+	}
+
+	/**
+	 * The query of this request without the browsing parameters and the output mode the page's script
+	 * asks for.
+	 *
+	 * @return array
+	 */
+	protected function getOwnQuery() {
+
+		$query = array();
+		parse_str((string) parse_url((string) KRequest::getServer('REQUEST_URI', '/'), PHP_URL_QUERY), $query);
+
+		unset($query[self::PARAM_CATEGORY], $query[self::PARAM_SORT], $query[self::PARAM_SHOW], $query['output_mode']);
+
+		return $query;
+
+	}
+
+	/**
+	 * This page's URL with the current order, changed by $changes (a value of 0 or '' takes
+	 * the parameter out). Relative to the host; the page's own query parameters are kept.
+	 *
+	 * @param array $changes PARAM_* => value
+	 * @return string
+	 */
+	function getBrowsingUrl(array $changes) {
+
+		$state = array(
+			self::PARAM_SORT => $this->sort,
+			self::PARAM_SHOW => 0,
+		);
+
+		$state = array_merge($state, $changes);
+
+		$query = $this->getOwnQuery();
+
+		foreach ($state as $name => $value) {
+			if ($value !== 0 && $value !== '' && $value !== null) {
+				$query[$name] = $value;
+			}
+		}
+
+		$path = (string) parse_url((string) KRequest::getServer('REQUEST_URI', '/'), PHP_URL_PATH);
+
+		return $path.($query ? '?'.http_build_query($query) : '');
+
+	}
+
+	/**
+	 * @param object $product
+	 * @return string The id of the product's card (what "Show more" jumps to)
+	 */
+	function getCardId($product) {
+		return 'cb-product-'.(int) $product->id;
+	}
+
+	/**
+	 * "Showing 12 of 18 products"
+	 * @return string
+	 */
+	function getCountText() {
+		return sprintf(KText::_('PRODUCTLIST_SHOWING_X_OF_Y', 'Showing %s of %s products'), $this->shownCount, $this->matchCount);
 	}
 
 	/**

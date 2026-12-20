@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/state.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/state.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one state record. `required` applies to creation; an update may send any subset.",
@@ -11,7 +11,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "custom_1": {
@@ -39,7 +39,7 @@
             "x-configbox-property-type": "string"
         },
         "fips_number": {
-            "description": "FIPS code — US federal code for the state, where one applies.",
+            "description": "FIPS code — Two-digit FIPS code of a US state or Canadian province: a visitor's state is preselected with it when visitor geolocation is on. Empty for all other countries.",
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -509,7 +509,6 @@
     "patternProperties": [],
     "required": [
         "country_id",
-        "fips_number",
         "name"
     ],
     "title": "state (write)",
@@ -521,7 +520,7 @@
         "writtenBySiblingKeys": {
             "tax_class_rates": "taxclassrates — harvests `tax_rate_tcr_<taxClassId>` and `tax_code_tcr_<taxClassId>` from the request"
         },
-        "readSchema": "https://rovexo.com/configbox/schemas/read/state.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/state.json",
         "readOnly": [
             "id"
         ]

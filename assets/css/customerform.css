@@ -1,210 +1,323 @@
-.view-customerform .customer-form-sections:after {
-	content: " ";
-	visibility: hidden;
-	display: block;
-	height: 0;
-	clear: both;
+/* The customer form (views/customerform): billing and delivery address with what belongs to them, shared by the
+ * classic checkout, the quotation request, Save cart, the account page and the back office.
+ *
+ * The fields, labels and messages are the storefront's (storefront.css: cb-label, cb-field, cb-error-text). Here:
+ * their places in the form, what is shown and hidden, and the sign-in beside the form. The back office loads
+ * neither storefront.css nor its tokens - it shows Bootstrap's fields, one under the other, the two addresses side
+ * by side (.customer-form-plain). */
+
+/* ---- Rows ------------------------------------------------------------------------------------- *
+ * Things that go together stand side by side; a field the store hides leaves its room to its neighbour.
+ * Every field keeps a line for its message, which is the distance to the next row too. */
+
+.view-customerform {
+	font-family: var(--cb-font-text);
 }
 
-.view-customerform .customer-form-section {
-	margin-top:10px;
+.view-customerform .customer-form-sections {
+	max-width: calc(48 * var(--cbx-rem, 1rem));
+}
+
+.view-customerform .customer-form-row {
+	display: flex;
+	gap: 0 var(--cb-gap-lg);
+}
+
+.view-customerform .customer-form-row > .customer-field {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+/* Wide enough for "Please choose" and its message ("Choose the salutation.") on one line each: a second line
+ * would move the form when the messages appear */
+.view-customerform .customer-form-row-name > [class*="_salutation_id"] {
+	flex: 0 0 calc(11.5 * var(--cbx-rem, 1rem));
+}
+
+.view-customerform .customer-form-row-city > .customer-field {
+	flex-grow: 2;
+}
+
+.view-customerform .customer-form-row-city > [class*="_postal_code"] {
+	flex-grow: 1;
+}
+
+.view-customerform .customer-field .form-field {
+	display: flex;
+	flex-direction: column;
+	gap: calc(0.375 * var(--cbx-rem, 1rem));
+	padding-bottom: var(--cb-gap-sm);
+}
+
+/* The message's line (Bootstrap shows .invalid-feedback beside an .is-invalid control only) */
+.view-customerform .customer-field .invalid-feedback {
+	display: block;
+	width: auto;
+	min-height: 1.4em;
+	margin: 0;
+	line-height: 1.4;
+}
+
+/* The star of a field that has to be filled in. Screen readers are told by aria-required, not by the star. */
+.view-customerform .required-field .form-field:not(.customer-form-choice) > label::after {
+	content: "*" / "";
+	padding-left: .2em;
+	color: var(--cb-customerform-required-mark, var(--cb-text-muted));
+}
+
+.view-customerform .customer-field.is-invalid .cb-label {
+	color: var(--cb-danger);
+}
+
+/* "Select a country" and its like are not an answer yet */
+.view-customerform .ts-wrapper.cb-field .item:is([data-value="0"], [data-value=""]) {
+	color: var(--cb-text-muted);
+}
+
+/* ---- What is shown ------------------------------------------------------------------------------ */
+
+.view-customerform .customer-field.unused-field,
+.view-customerform .customer-field.has-no-data,
+.view-customerform .customer-field.uses-dropdown-instead,
+.view-customerform .customer-field.uses-textfield-instead {
+	display: none;
+}
+
+/* A country without states: the state's place stays, so the country keeps its width and nothing moves when the
+ * next country has some */
+.view-customerform .customer-field[class*="_state_id"].has-no-data:not(.unused-field) {
+	display: block;
+	visibility: hidden;
+}
+
+/* ---- Entries being fetched ------------------------------------------------------------------------ *
+ * The states of the chosen country (and counties, cities): a spinner where the arrow is, until they are there */
+
+.view-customerform .customer-field.is-loading .ts-wrapper {
+	opacity: 1;
+}
+
+.view-customerform .customer-field.is-loading .ts-wrapper.cb-field.single::after {
+	top: calc(50% - .5em);
+	right: 1em;
+	width: 1em;
+	height: 1em;
+	background: none;
+	-webkit-mask: none;
+	mask: none;
+	border: 2px solid currentColor;
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: cb-customerform-spin .8s linear infinite;
+}
+
+@keyframes cb-customerform-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.view-customerform .customer-field.is-loading .ts-wrapper.cb-field.single::after {
+		animation-duration: 2.4s;
+	}
+}
+
+/* ---- Billing and delivery --------------------------------------------------------------------------- */
+
+.view-customerform .text-address-heading {
+	margin-bottom: var(--cb-gap-md);
+	color: var(--cb-text);
+	font: 600 var(--cb-title-sm)/1.2 var(--cb-font-display);
+}
+
+.view-customerform .customer-form-section-delivery {
+	margin-top: var(--cb-gap-lg);
+	padding-top: var(--cb-gap-xl);
+	border-top: 1px solid var(--cb-border);
+}
+
+.view-customerform .customer-form-section-delivery .text-address-heading {
+	margin-bottom: var(--cb-gap-2xs);
 }
 
 .view-customerform .customer-form-section-delivery .customer-form-fields {
-	display:none;
+	display: none;
+	padding-top: var(--cb-gap-sm);
 }
 
 .view-customerform .show-delivery-fields .customer-form-section-delivery .customer-form-fields {
-	display:block;
+	display: block;
 }
 
-.view-customerform .customer-form-section-delivery .text-address-heading,
-.view-customerform .customer-form-section-heading .different-shipping-address-toggle {
-	display:inline-block;
+/* ---- Yes or no: newsletter, set up an account -------------------------------------------------------- */
+
+.view-customerform .customer-field .customer-form-choice {
+	flex-flow: row wrap;
+	align-items: center;
+	gap: 0 var(--cb-gap-xl);
 }
 
-.view-customerform .customer-form-section-heading .different-shipping-address-toggle {
-	margin-left:3px;
+.view-customerform .customer-form-choice .group-label {
+	display: flex;
+	flex: 0 0 100%;
+	align-items: center;
+	margin-top: var(--cb-gap-xs);
 }
 
-.view-customerform .customer-form-section-heading .different-shipping-address-toggle label {
-	margin:0;
-	display:inline-block;
+.view-customerform .customer-form-choice .cb-check {
+	gap: var(--cb-gap-sm);
 }
 
-.view-customerform .text-address-heading {
-	font-weight:bold;
+.view-customerform .customer-form-choice .invalid-feedback {
+	flex: 0 0 100%;
 }
 
-.view-customerform .customer-field:before {
-	content:'';
-	clear:both;
-	display:table;
+/* No message line held free here: the choice always has an answer */
+.view-customerform .customer-form-choice .invalid-feedback:empty {
+	min-height: var(--cb-gap-xs, calc(.5 * var(--cbx-rem, 1rem)));
 }
 
-.view-customerform .customer-field:after {
-	content:'';
-	clear:both;
-	display:table;
+/* ---- Language and time zone --------------------------------------------------------------------------- *
+ * On the storefront one quiet line with Change, the two fields under it. The line keeps its height while its text
+ * is written in (configbox/customerform::describePrefs). */
+
+.view-customerform .cb-customer-prefs-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0 var(--cb-gap-lg);
+	min-height: var(--cb-target);
+	margin: 0;
+	padding: var(--cb-gap-xs) 0;
+	border-top: 1px solid var(--cb-border);
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
 }
 
-.view-customerform .form-field {
-	position:relative;
+/* It opens something: a chevron that turns with aria-expanded */
+.view-customerform .cb-customer-prefs-change::after {
+	content: "";
+	width: .45em;
+	height: .45em;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: translateY(-.15em) rotate(45deg);
+	transition: transform .15s ease-in-out;
 }
 
-.view-customerform .customer-field {
-	margin:5px 0px;
+.view-customerform .cb-customer-prefs-change[aria-expanded="true"]::after {
+	transform: translateY(.1em) rotate(-135deg);
 }
 
-.view-customerform .unused-field {
-	display:none;
+.view-customerform .cb-customer-prefs-fields {
+	padding-top: var(--cb-gap-xs);
 }
 
-.view-customerform .has-no-data {
-	display:none;
-}
-
-.view-customerform .customer-field.uses-dropdown-instead,
-.view-customerform .customer-field.uses-textfield-instead {
-	display:none;
-}
-
-.view-customerform select {
-	width:100%;
-	margin-bottom:0px;
-}
-
-.view-customerform .ts-wrapper {
-	width:100%;
-}
-
-.view-customerform .customer-form-sections .ts-wrapper .ts-control,
-.view-customerform .customer-form-sections .form-control {
-	outline:none;
-}
-
-.view-customerform .account-exists-section {
-	display:none;
-}
-
-/* ---------------------------------------------------------------------------
-   Floating labels (Bootstrap 5 .form-floating)
-
-   Text inputs and plain selects get the stock Bootstrap behavior. The selects
-   are Tom Select-enhanced, though: Tom Select hides the <select> and injects a
-   .ts-wrapper sibling, which Bootstrap's floating CSS knows nothing about. The
-   rules below make the .ts-control take the shape of a floated .form-select and
-   keep the label permanently floated - the same resting state Bootstrap gives
-   native selects, since a select always "has a value".
-
-   The floated label is not faded on top of Bootstrap: 5.3 already fades a
-   floated label's colour, and the .65 opacity these rules used to add as well
-   (a Bootstrap 5.0-5.2 idiom) left the label at 2.5:1 - it now matches the text
-   fields' floated labels.
-
-   Colours: this form shows in the admin too, and there it follows the admin's
-   light/dark scheme through a --cb-* token (admin-theme.css). The storefront
-   does not load admin-theme.css, so there the var() resolves to its fallback,
-   which is the light value the rule has always had.
---------------------------------------------------------------------------- */
-
-.view-customerform .form-floating > .ts-wrapper .ts-control {
-	min-height: calc(calc(3.5 * var(--cbx-rem, 1rem)) + var(--bs-border-width, 1px) * 2);
-	padding-top: calc(1.625 * var(--cbx-rem, 1rem));
-	padding-bottom: calc(.625 * var(--cbx-rem, 1rem));
-	padding-left: calc(.75 * var(--cbx-rem, 1rem));
-}
-
-.view-customerform .form-floating > .ts-wrapper ~ label {
-	transform: scale(.85) translateY(calc(-.5 * var(--cbx-rem, 1rem))) translateX(calc(.15 * var(--cbx-rem, 1rem)));
-	z-index: 3;
-	pointer-events: none;
-}
-
-/* The mandatory-field star, on the floated label */
-.view-customerform .required-field .form-floating > label:after {
-	content:'*';
-	padding-left:2px;
-	color:var(--cb-customerform-required-mark, #666);
-}
-
-/* Group labels for the radio rows (newsletter / register) */
-.view-customerform .form-field .group-label {
-	display:block;
-	margin-top:4px;
-}
-
-/* ---------------------------------------------------------------------------
-   Validation (Bootstrap 5 .is-invalid + .invalid-feedback)
-
-   Bootstrap shows .invalid-feedback for a sibling .form-control/.form-select
-   carrying .is-invalid. The enhanced selects need two extras: the hidden
-   <select>'s .is-invalid must reach the .invalid-feedback that sits after the
-   injected .ts-wrapper and the label, and the visible .ts-control must show
-   the red border on the select's behalf.
---------------------------------------------------------------------------- */
-
-.view-customerform select.is-invalid ~ .invalid-feedback {
-	display:block;
-}
-
-.view-customerform select.is-invalid + .ts-wrapper .ts-control {
-	border-color: var(--bs-form-invalid-border-color, #dc3545);
-}
-
-/* Radio rows have no .form-control to carry .is-invalid - the wrapper's
-   .invalid class shows their message instead */
-.view-customerform .customer-field.invalid .invalid-feedback {
-	display:block;
-}
-
-.view-checkout .order-address-buttons {
-	text-align:center;
-	margin:20px auto;
-}
+/* ---- For customers with an account: the way to the sign-in card, above the form ---------------------------- */
 
 .view-customerform .recurring-customer-login {
-	margin-top:20px;
-	margin-bottom:20px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-sm) var(--cb-gap-xl);
+	max-width: calc(48 * var(--cbx-rem, 1rem));
+	margin-bottom: var(--cb-gap-xl);
+	padding-bottom: var(--cb-gap-xl);
+	border-bottom: 1px solid var(--cb-border);
 }
 
-.view-customerform .recurring-customer-login .login-wrapper {
-	display:none;
+.view-customerform .recurring-customer-login-text {
+	flex: 1 1 calc(15 * var(--cbx-rem, 1rem));
+	margin: 0;
+	font-size: var(--cb-text-md);
 }
 
-.view-customerform .recurring-customer-login .form-floating {
-	margin-top:10px;
-	margin-bottom:10px;
+/* ---- What the server refuses that is about no field ------------------------------------------------------- */
+
+.view-customerform .customer-form-message:empty {
+	display: none;
 }
 
-.view-customerform .recurring-customer-login .login-box,
-.view-customerform .recurring-customer-login .change-password-box,
-.view-customerform .recurring-customer-login .recover-box {
-	margin:10px 0;
+/* ---- Phones: one column ------------------------------------------------------------------------------------ */
+
+@media (max-width: 575.98px) {
+	.view-customerform .customer-form-row {
+		flex-direction: column;
+	}
+
+	.view-customerform .customer-form-row > .customer-field.customer-field {
+		flex: none;
+	}
+
+	/* A column of its own line: no gap is kept for a state that is not asked for */
+	.view-customerform .customer-field[class*="_state_id"].has-no-data:not(.unused-field) {
+		display: none;
+	}
 }
 
-.view-customerform .recurring-customer-login .change-password-box,
-.view-customerform .recurring-customer-login .recover-box {
-	display:none;
+/* ---- Back office ------------------------------------------------------------------------------------------- */
+
+.view-customerform .customer-form-plain {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 calc(1.5 * var(--cbx-rem, 1rem));
+	max-width: none;
 }
 
-.view-customerform .recurring-customer-login .wrapper-show-login-box input {
-	position:relative;
-	top:-2px;
+.view-customerform .customer-form-plain .customer-form-section {
+	flex: 1 1 calc(18 * var(--cbx-rem, 1rem));
+	min-width: 0;
+	margin: 10px 0 0;
+	padding: 0;
+	border: 0;
 }
 
-.view-customerform .recurring-customer-login .wrapper-show-login-box label {
-	margin-left:4px;
+.view-customerform .customer-form-plain .customer-form-section-heading {
+	display: flex;
+	gap: 0 var(--cbx-rem, 1rem);
+	margin-bottom: calc(.5 * var(--cbx-rem, 1rem));
 }
 
-.view-customerform .recurring-customer-login .info-text {
-	margin:5px 0;
+.view-customerform .customer-form-plain .text-address-heading {
+	margin: 0;
+	font: inherit;
+	font-weight: bold;
 }
 
-.view-customerform .recurring-customer-login .feedback {
-	margin:10px 0;
+.view-customerform .customer-form-plain .different-shipping-address-toggle {
+	display: flex;
+	gap: .4em;
 }
 
-.view-customerform .recurring-customer-login .feedback:empty {
-	display:none;
+.view-customerform .customer-form-plain .customer-form-row {
+	display: block;
+}
+
+.view-customerform .form-label {
+	margin: 0;
+}
+
+/* The back office's customer screen: one width for every field - the address columns, the fields only the back
+ * office has, and the company card below (admin.css) */
+.view-customerform .customer-form-plain .customer-field,
+.view-customerform .admin-only-fields .customer-field {
+	max-width: var(--cb-customerform-field-width, calc(28 * var(--cbx-rem, 1rem)));
+}
+
+.view-customerform .customer-form-plain .customer-field[class*="_state_id"].has-no-data {
+	display: none;
+}
+
+.view-customerform .customer-form-plain .cb-check {
+	display: inline-flex;
+	align-items: center;
+	gap: .4em;
+	margin-right: var(--cbx-rem, 1rem);
+}
+
+.view-customerform .customer-form-plain .customer-field.is-invalid .ts-wrapper {
+	border-color: var(--cb-danger);
 }

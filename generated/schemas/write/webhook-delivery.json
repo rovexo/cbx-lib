@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/webhook-delivery.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/webhook-delivery.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one webhook-delivery record. `required` applies to creation; an update may send any subset.",
@@ -140,7 +140,7 @@
             "x-configbox-references": {
                 "entity": "webhook",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/webhook.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/webhook.json"
             }
         }
     },
@@ -157,7 +157,7 @@
             "payload": "json"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/webhook-delivery.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/webhook-delivery.json",
         "readOnly": [
             "id"
         ]

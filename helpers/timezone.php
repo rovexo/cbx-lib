@@ -270,12 +270,13 @@ class ConfigboxTimeZoneHelper {
 	 * @param string $name
 	 * @param string $id
 	 * @param string $cssClasses
+	 * @param string[] $attributes More HTML attributes of the select (aria-*)
 	 * @return string HTML
 	 */
-	public static function getRecordSelectHtml($current, $name = 'timezone', $id = 'timezone', $cssClasses = 'form-select') {
+	public static function getRecordSelectHtml($current, $name = 'timezone', $id = 'timezone', $cssClasses = 'form-select', $attributes = array()) {
 		$selected = self::isValid((string) $current) ? (string) $current : '';
 		$emptyLabel = KText::_('TIMEZONE_CUSTOMER_AUTOMATIC', 'Automatic - by address, browser or store default');
-		return self::getSelectHtml($name, $id, $selected, $cssClasses, true, false, $emptyLabel);
+		return self::getSelectHtml($name, $id, $selected, $cssClasses, true, false, $emptyLabel, $attributes);
 	}
 
 	/**
@@ -286,12 +287,13 @@ class ConfigboxTimeZoneHelper {
 	 * @param string $name
 	 * @param string $id
 	 * @param string $cssClasses
+	 * @param string[] $attributes More HTML attributes of the select (aria-*)
 	 * @return string HTML
 	 */
-	public static function getAccountSelectHtml($current, $name = 'timezone', $id = 'timezone', $cssClasses = 'form-select') {
+	public static function getAccountSelectHtml($current, $name = 'timezone', $id = 'timezone', $cssClasses = 'form-select', $attributes = array()) {
 		$selected = self::getPreselectedZoneName($current);
 		$isGuess = !self::isValid($current) && self::getBrowserZoneName() === '' && $selected === self::getStoreZoneName();
-		return self::getSelectHtml($name, $id, $selected, $cssClasses, false, $isGuess);
+		return self::getSelectHtml($name, $id, $selected, $cssClasses, false, $isGuess, null, $attributes);
 	}
 
 	/**
@@ -494,11 +496,17 @@ class ConfigboxTimeZoneHelper {
 	 * @param bool $allowEmpty Offer "decided by where you are" as an empty first option
 	 * @param bool $isGuess The preselection is only the store's default: configbox/timezone.js puts the browser's zone in
 	 * @param string|null $emptyLabel Text of the empty option (default: "Decided by my address")
+	 * @param string[] $attributes More HTML attributes of the select (aria-*)
 	 * @return string HTML
 	 */
-	public static function getSelectHtml($name, $id, $selected, $cssClasses = 'form-select', $allowEmpty = false, $isGuess = false, $emptyLabel = null) {
+	public static function getSelectHtml($name, $id, $selected, $cssClasses = 'form-select', $allowEmpty = false, $isGuess = false, $emptyLabel = null, $attributes = array()) {
 
-		$html = '<select name="'.hsc($name).'" id="'.hsc($id).'" class="'.hsc($cssClasses).' cb-timezone-select" data-always-search="1" data-cb-timezone="1" data-cb-timezone-guess="'.($isGuess ? '1' : '0').'">';
+		$attributeText = '';
+		foreach ($attributes as $key => $value) {
+			$attributeText .= ' '.hsc($key).'="'.hsc((string) $value).'"';
+		}
+
+		$html = '<select name="'.hsc($name).'" id="'.hsc($id).'" class="'.hsc($cssClasses).' cb-timezone-select" data-always-search="1" data-cb-timezone="1" data-cb-timezone-guess="'.($isGuess ? '1' : '0').'"'.$attributeText.'>';
 
 		if ($allowEmpty) {
 			$html .= '<option value="">'.hsc(($emptyLabel !== null) ? $emptyLabel : KText::_('TIMEZONE_FROM_ADDRESS', 'Decided by my address')).'</option>';

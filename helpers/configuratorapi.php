@@ -237,9 +237,9 @@ class ConfigboxConfiguratorApiHelper {
 	 * The change objects in `configurationChanges` are cloned before their selection is replaced: the
 	 * engine may still hold them.
 	 *
-	 * The `pricing` block (every total, page, question and answer price) leaves only for a customer
-	 * who may see prices (canSeePricing()): the configurator page hides the figures, and the answer to
-	 * its own makeSelection call must not carry them either.
+	 * The `pricing` block (every total, page, question and answer price) leaves only with the prices
+	 * this customer may see of the product (pricingForBrowser()): the configurator page hides the
+	 * others, and the answer to its own makeSelection call must not carry them either.
 	 *
 	 * @param array $raw
 	 * @return array
@@ -250,8 +250,17 @@ class ConfigboxConfiguratorApiHelper {
 			return $raw;
 		}
 
-		if (isset($raw['pricing']) && self::canSeePricing() == false) {
-			unset($raw['pricing']);
+		if (isset($raw['pricing'])) {
+
+			// The engine prices the session's position
+			$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
+			$position = $positionModel->getPosition($positionModel->getId());
+
+			$raw['pricing'] = self::pricingForBrowser($raw['pricing'], $position ? $position->prod_id : 0);
+
+			if ($raw['pricing'] === null) {
+				unset($raw['pricing']);
+			}
 		}
 
 		foreach (array('requestedChange', 'originalValue') as $key) {
@@ -509,8 +518,11 @@ class ConfigboxConfiguratorApiHelper {
 	 * switches, and projectPricing() likewise emits `recurring` as its own key, so they are gated
 	 * separately here rather than collapsed into one answer.
 	 *
+	 * "Show Prices" comes before "Show question prices": what an answer adds is a price as well, so a
+	 * product that hides its prices hides those too, whatever their own switch says.
+	 *
 	 * @param int $productId
-	 * @return array{prices:bool, questionPrices:bool, recurring:bool}
+	 * @return array{prices:bool, questionPrices:bool, recurring:bool, recurringQuestionPrices:bool, usesRecurring:bool}
 	 */
 	public static function productPriceVisibility($productId) {
 
@@ -520,7 +532,7 @@ class ConfigboxConfiguratorApiHelper {
 			return self::$productPriceVisibility[$productId];
 		}
 
-		$closed = array('prices' => false, 'questionPrices' => false, 'recurring' => false);
+		$closed = array('prices' => false, 'questionPrices' => false, 'recurring' => false, 'recurringQuestionPrices' => false, 'usesRecurring' => false);
 
 		if (!$productId) {
 			return self::$productPriceVisibility[$productId] = $closed;
@@ -542,23 +554,115 @@ class ConfigboxConfiguratorApiHelper {
 		// product with the flag on but the feature off must not start emitting a recurring price.
 		$usesRecurring = !empty($product->use_recurring_pricing);
 
+		$prices = !empty($product->pm_regular_show_prices);
+		$recurring = $usesRecurring && !empty($product->pm_recurring_show_prices);
+
 		return self::$productPriceVisibility[$productId] = array(
-			'prices'         => !empty($product->pm_regular_show_prices),
-			'questionPrices' => !empty($product->pm_regular_show_questionprices),
-			'recurring'      => $usesRecurring && !empty($product->pm_recurring_show_prices),
+			'prices'                  => $prices,
+			'questionPrices'          => $prices && !empty($product->pm_regular_show_questionprices),
+			'recurring'               => $recurring,
+			'recurringQuestionPrices' => $recurring && !empty($product->pm_recurring_show_questionprices),
+			'usesRecurring'           => $usesRecurring,
 		);
 
 	}
 
 	/**
-	 * Both gates at once for a product's own prices (base price, per-item and total).
+	 * Both gates at once for a product's own prices (base price, per-item and total). Public: the
+	 * storefront's product list and product page print a product's price only when this says so.
 	 *
 	 * @param int $productId
 	 * @return bool
 	 */
-	protected static function mayShowPrices($productId) {
+	public static function mayShowPrices($productId) {
 		$visibility = self::productPriceVisibility($productId);
 		return self::canSeePricing() && $visibility['prices'];
+	}
+
+	/**
+	 * Both gates at once for a product's recurring price (false for a product without recurring
+	 * pricing).
+	 *
+	 * @param int $productId
+	 * @return bool
+	 */
+	public static function mayShowRecurringPrices($productId) {
+		$visibility = self::productPriceVisibility($productId);
+		return self::canSeePricing() && $visibility['recurring'];
+	}
+
+	/**
+	 * Which of a product's prices THIS customer may see - both gates at once, what the storefront's pages
+	 * and the data behind them (withoutHiddenPrices()) go by.
+	 *
+	 * The recurring prices of a product without recurring pricing follow its regular ones: they are 0 as a
+	 * rule, and no switch of their own applies to them.
+	 *
+	 * @param int $productId
+	 * @return array{regular:bool, recurring:bool, questions:bool, questionsRecurring:bool}
+	 */
+	public static function getShownPrices($productId) {
+
+		$visibility = self::productPriceVisibility($productId);
+		$open = self::canSeePricing();
+
+		return array(
+			'regular'            => $open && $visibility['prices'],
+			'recurring'          => $open && $visibility[$visibility['usesRecurring'] ? 'recurring' : 'prices'],
+			'questions'          => $open && $visibility['questionPrices'],
+			'questionsRecurring' => $open && $visibility[$visibility['usesRecurring'] ? 'recurringQuestionPrices' : 'questionPrices'],
+		);
+	}
+
+	/**
+	 * Whether a cart may show a total: every line may show its price. A total spans products, so one
+	 * line that hides its price hides the total - which would otherwise publish that very price. An
+	 * empty cart has nothing to hide.
+	 *
+	 * @param object $cartDetails ConfigboxModelCart::getCartDetails()
+	 * @param string $kind 'regular' or 'recurring'
+	 * @return bool
+	 */
+	public static function mayShowCartTotal($cartDetails, $kind = 'regular') {
+
+		if (self::canSeePricing() == false) {
+			return false;
+		}
+
+		foreach ((!empty($cartDetails->positions) ? $cartDetails->positions : array()) as $position) {
+			if (self::getShownPrices($position->prod_id)[$kind] == false) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether the customer's account shows the prices of one of their order records. A cart that is saved,
+	 * in checkout or waiting for its quotation follows the same rule as the cart page: no price the store
+	 * hides. From the quotation on the store named the price itself, and an order keeps the price it was
+	 * placed at - those show.
+	 *
+	 * @param object $orderRecord ConfigboxModelOrderrecord::getOrderRecord()
+	 * @return bool
+	 */
+	public static function mayShowRecordPrices($orderRecord) {
+
+		// Not ordered, in checkout, saved, quotation requested (ObserverOrders::onConfigBoxGetStatusCodes())
+		if (in_array((int) $orderRecord->status, array(0, 1, 8, 14), true) == false) {
+			return true;
+		}
+
+		$productIds = array();
+		foreach ($orderRecord->positions as $position) {
+			$productIds[] = (int) $position->product_id;
+		}
+
+		// The owner's customer group counts too: a mail to them is sent on a request of the store's staff as well
+		return self::canSeePricing()
+			&& (empty($orderRecord->user_id) || ConfigboxPermissionHelper::canSeePricing((int) $orderRecord->user_id))
+			&& ConfigboxCommerce2DirectOrder::productsHidePrices($productIds) == false;
 	}
 
 	/** @var bool[] Memo of pricesAreOnRequest(), by ConfigBox user id */
@@ -585,7 +689,7 @@ class ConfigboxConfiguratorApiHelper {
 
 	/**
 	 * @return bool Whether this customer's prices are given in a quote (quote pricing mode on_request,
-	 *              the customer's sales partner's or else the store's). False where the store takes
+	 *              the customer's sales partner's, else their customer group's, else the store's). False where the store takes
 	 *              no quotes at all.
 	 */
 	public static function pricesAreOnRequest() {
@@ -605,9 +709,10 @@ class ConfigboxConfiguratorApiHelper {
 			$partyId = $cbUserId ? (int) ConfigboxCommerce2Party::getPartyIdForCbUser($cbUserId, false) : 0;
 			$partner = $partyId ? ConfigboxCommerce2Partner::getApprovedPartnerForParty($partyId) : null;
 
-			// The partner's own mode, else the store's - the rule quotes are raised by. The group's price
-			// gate is not part of it here: a group that may not see prices gets no note either.
-			$mode = Commerce2QuoteService::pickPricingMode(true, $partner);
+			// The partner's own mode, else the customer group's, else the store's - the rule quotes are raised
+			// by. The group's price gate is not part of it here: a group that may not see prices gets no note
+			// either.
+			$mode = Commerce2QuoteService::pickPricingMode(true, $partner, ConfigboxUserHelper::getGroupData(ConfigboxUserHelper::getGroupId()));
 
 			return self::$pricesOnRequest[$cbUserId] = ($mode === 'on_request');
 
@@ -647,25 +752,87 @@ class ConfigboxConfiguratorApiHelper {
 	}
 
 	/**
-	 * A copy of data written into a storefront page for the browser - the configurator's product and
-	 * question records - without a single price in it, for a customer who may not see prices
-	 * (canSeePricing()). Hiding the figures in the markup is not enough when the page source still
-	 * carries them.
+	 * A copy of a product's data for the browser without the prices the customer may not see
+	 * (getShownPrices()). Hiding the figures in the markup is not enough when the page source or an
+	 * answer to the page's script still carries them.
+	 *
+	 * @param mixed $data      The product's record, or - with $ofQuestions - its questions or answers
+	 * @param int   $productId
+	 * @param bool  $ofQuestions What the questions and answers add, rather than the product's own prices
+	 * @return mixed
+	 */
+	public static function withoutHiddenPrices($data, $productId, $ofQuestions = false) {
+
+		$shown = self::getShownPrices($productId);
+		$regular = $shown[$ofQuestions ? 'questions' : 'regular'];
+		$recurring = $shown[$ofQuestions ? 'questionsRecurring' : 'recurring'];
+
+		if ($regular && $recurring) {
+			return $data;
+		}
+
+		return self::withoutPriceData($data, $regular ? 'recurring' : ($recurring ? 'regular' : 'all'));
+	}
+
+	/**
+	 * ConfigboxModelCartposition::getPricing() for the browser: without the prices the customer may not
+	 * see of the product. The parts stay where the page's script expects them, only the figures go.
+	 *
+	 * @param array $pricing
+	 * @param int   $productId
+	 * @return array|null null when the customer sees no total of the product, neither regular nor recurring
+	 */
+	public static function pricingForBrowser($pricing, $productId) {
+
+		$shown = self::getShownPrices($productId);
+
+		if ($shown['regular'] == false && $shown['recurring'] == false) {
+			return null;
+		}
+
+		// A page's subtotal is what its questions add - the price itself where only one of them has one
+		foreach (array('questions', 'answers', 'pages') as $key) {
+			if (isset($pricing[$key])) {
+				$pricing[$key] = self::withoutHiddenPrices($pricing[$key], $productId, true);
+			}
+		}
+
+		if (isset($pricing['tree']['pages'])) {
+			$pricing['tree']['pages'] = self::withoutHiddenPrices($pricing['tree']['pages'], $productId, true);
+		}
+
+		// The tax amounts are those of the regular prices
+		if ($shown['regular'] == false) {
+			$pricing['taxes'] = array();
+			$pricing['taxesFormatted'] = array();
+		}
+
+		return self::withoutHiddenPrices($pricing, $productId);
+	}
+
+	/**
+	 * A copy of data without a single price in it, or without the regular or the recurring ones.
 	 *
 	 * Drops every key that names a price (`price`, `priceNet`, `wasPrice`, `basePriceGross`,
 	 * `price_overrides`, ...) at any depth. Kept: the `pm_*` display switches and the price labels,
 	 * which are no figures. Objects are copied, never changed - the records come from caches.
 	 *
-	 * @param mixed $value
+	 * @param mixed  $value
+	 * @param string $kind 'all', 'regular' or 'recurring'
 	 * @return mixed
 	 */
-	public static function withoutPriceData($value) {
+	public static function withoutPriceData($value, $kind = 'all') {
+
+		// In the form it would be sent in (ConfigboxAnswerPresentation writes the record's own keys)
+		if ($value instanceof JsonSerializable) {
+			$value = $value->jsonSerialize();
+		}
 
 		if (is_object($value)) {
 			$copy = new stdClass();
 			foreach (get_object_vars($value) as $key => $child) {
-				if (self::namesAPrice($key) == false) {
-					$copy->$key = self::withoutPriceData($child);
+				if (self::namesAPrice($key, $kind) == false) {
+					$copy->$key = self::withoutPriceData($child, $kind);
 				}
 			}
 			return $copy;
@@ -674,8 +841,8 @@ class ConfigboxConfiguratorApiHelper {
 		if (is_array($value)) {
 			$copy = array();
 			foreach ($value as $key => $child) {
-				if (is_int($key) || self::namesAPrice($key) == false) {
-					$copy[$key] = self::withoutPriceData($child);
+				if (is_int($key) || self::namesAPrice($key, $kind) == false) {
+					$copy[$key] = self::withoutPriceData($child, $kind);
 				}
 			}
 			return $copy;
@@ -686,9 +853,10 @@ class ConfigboxConfiguratorApiHelper {
 
 	/**
 	 * @param string $key
-	 * @return bool Whether a data key carries a price (see withoutPriceData()).
+	 * @param string $kind 'all', 'regular' or 'recurring'
+	 * @return bool Whether a data key carries a price of that kind (see withoutPriceData()).
 	 */
-	protected static function namesAPrice($key) {
+	protected static function namesAPrice($key, $kind) {
 
 		$key = (string) $key;
 
@@ -696,7 +864,11 @@ class ConfigboxConfiguratorApiHelper {
 			return false;
 		}
 
-		return !(strpos($key, 'pm_') === 0 || stripos($key, 'priceLabel') === 0);
+		if (strpos($key, 'pm_') === 0 || stripos($key, 'priceLabel') === 0) {
+			return false;
+		}
+
+		return ($kind === 'all' || ($kind === 'recurring') === (stripos($key, 'recurring') !== false));
 	}
 
 	/**
@@ -923,8 +1095,8 @@ class ConfigboxConfiguratorApiHelper {
 
 	}
 
-	/** @var bool Set while getFromPrice() runs the engine, so nothing it calls can start it again. */
-	protected static $computingFromPrice = false;
+	/** @var bool Set while getStartingConfiguration() runs the engine, so nothing it calls can start it again. */
+	protected static $computingStartingConfiguration = false;
 
 	/**
 	 * What the configuration a customer starts with costs: the product's preset answers and values,
@@ -934,55 +1106,90 @@ class ConfigboxConfiguratorApiHelper {
 	 * over every combination, which no listing can afford. Where the preset answers are the cheapest
 	 * (the sample data's products are built that way), the two are the same.
 	 *
-	 * Running the engine takes a throwaway cart position (ConfigboxProductVerificationHelper), so the
-	 * result is cached per product and currency until the next cache clear - which every product
+	 * @param int $productId
+	 * @return array{net: float, gross: float}|null null when the starting configuration costs nothing
+	 *                                             or could not be priced
+	 * @see getStartingConfiguration()
+	 */
+	public static function getFromPrice($productId) {
+
+		$start = self::getStartingConfiguration($productId);
+
+		return ($start === null || $start['net'] === null) ? null : array('net' => $start['net'], 'gross' => $start['gross']);
+
+	}
+
+	/**
+	 * Whether the configuration a customer starts with can go into the cart as it is: every required
+	 * question that applies has a preset answer. The storefront offers "Buy as shown" next to
+	 * "Configure" only for such a product - adding one with a question open sends the customer to the
+	 * configurator anyway (controller cart, addProductToCart).
+	 *
+	 * @param int $productId
+	 * @return bool false as well when the starting configuration could not be built
+	 * @see getStartingConfiguration()
+	 */
+	public static function isCompleteAsShown($productId) {
+
+		$start = self::getStartingConfiguration($productId);
+
+		return ($start !== null && $start['complete']);
+
+	}
+
+	/**
+	 * The configuration a customer starts with, evaluated once: what it costs and whether it is
+	 * complete. Running the engine takes a throwaway cart position (ConfigboxProductVerificationHelper),
+	 * so the result is cached per product and currency until the next cache clear - which every product
 	 * save does. It is computed as a new visitor sees it: the store's default customer group, no
 	 * address.
 	 *
 	 * @param int $productId
-	 * @return array{net: float, gross: float}|null null when the starting configuration costs nothing
-	 *                                             or could not be priced
+	 * @return array{net: ?float, gross: ?float, complete: bool}|null null when it could not be built
 	 */
-	public static function getFromPrice($productId) {
+	protected static function getStartingConfiguration($productId) {
 
 		$productId = (int) $productId;
 
-		if (!$productId || self::$computingFromPrice) {
+		if (!$productId || self::$computingStartingConfiguration) {
 			return null;
 		}
 
 		$currency = self::getCurrencyInfo();
-		$cacheKey = 'fromprice.product_'.$productId.'_'.preg_replace('/[^a-z0-9]/i', '', (string) $currency['code']);
+		$cacheKey = 'startingconfiguration.product_'.$productId.'_'.preg_replace('/[^a-z0-9]/i', '', (string) $currency['code']);
 
 		$cached = ConfigboxCacheHelper::getFromCache($cacheKey);
 
 		if (is_array($cached)) {
-			return ($cached['net'] === null) ? null : $cached;
+			return $cached;
 		}
 
-		self::$computingFromPrice = true;
+		self::$computingStartingConfiguration = true;
 
 		try {
-			$total = ConfigboxProductVerificationHelper::getStartingPricing($productId);
+			$state = ConfigboxProductVerificationHelper::getStartingState($productId);
 		}
 		catch (Throwable $e) {
 			// Not cached: the next request tries again.
-			KLog::log('The starting price of product '.$productId.' could not be computed: '.$e->getMessage(), 'warning');
+			KLog::log('The starting configuration of product '.$productId.' could not be evaluated: '.$e->getMessage(), 'warning');
 			return null;
 		}
 		finally {
-			self::$computingFromPrice = false;
+			self::$computingStartingConfiguration = false;
 		}
 
+		$total = $state['pricing'];
 		$net = isset($total['priceNet']) ? round((float) $total['priceNet'], 4) : 0.0;
 
-		$result = ($net > 0)
-			? array('net' => $net, 'gross' => round((float) (isset($total['priceGross']) ? $total['priceGross'] : $net), 4))
-			: array('net' => null, 'gross' => null);
+		$result = array(
+			'net'      => ($net > 0) ? $net : null,
+			'gross'    => ($net > 0) ? round((float) (isset($total['priceGross']) ? $total['priceGross'] : $net), 4) : null,
+			'complete' => (bool) $state['complete'],
+		);
 
 		ConfigboxCacheHelper::writeToCache($cacheKey, $result);
 
-		return ($result['net'] === null) ? null : $result;
+		return $result;
 
 	}
 
@@ -2796,24 +3003,8 @@ class ConfigboxConfiguratorApiHelper {
 			'url'       => self::getCartUrl($cartDetails->id),
 		);
 
-		// A cart total is the one projection that SPANS products, so there is no single product whose
-		// switch decides it. The rule has to be all-or-nothing, and it has to be the strict direction:
-		// a cart holding exactly one hide-prices product would otherwise publish that product's price
-		// as "the total", which is precisely the leak the switch exists to prevent. So one
-		// price-hiding line hides the total for the whole cart. An empty cart has nothing to hide and
-		// keeps its (zero) total, which is what the cart page needs to render at all.
-		$everyLineMayShowPrices = true;
-
-		if (!empty($cartDetails->positions)) {
-			foreach ($cartDetails->positions as $position) {
-				if (!self::mayShowPrices($position->prod_id)) {
-					$everyLineMayShowPrices = false;
-					break;
-				}
-			}
-		}
-
-		if (self::canSeePricing() && $everyLineMayShowPrices) {
+		// One line that hides its price hides the total of the whole cart (mayShowCartTotal())
+		if (self::mayShowCartTotal($cartDetails)) {
 
 			// `items` is the sum of the lines after any customer-group discount — what the cart page
 			// shows. Deliberately NOT a grand total: delivery and payment are only priced once the

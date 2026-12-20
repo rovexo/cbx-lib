@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/order-line-config.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/order-line-config.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one order-line-config record. `required` applies to creation; an update may send any subset.",
@@ -30,7 +30,7 @@
             "x-configbox-references": {
                 "entity": "order-line",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/order-line.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/order-line.json"
             }
         },
         "ordering": {
@@ -96,7 +96,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/order-line-config.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/order-line-config.json",
         "readOnly": [
             "id"
         ]

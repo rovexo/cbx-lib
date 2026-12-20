@@ -12,7 +12,7 @@ references are point-in-time (component **3.8.57**, December 2026); verify again
 | Area and request-page controllers | `controllers/commerce2customer.php`, `controllers/commerce2customerrequest.php` |
 | Modes, links, tabs, the request and its decision, the queue's type registry | `helpers/commerce2customerarea.php` (`ConfigboxCommerce2CustomerArea`) |
 | The four e-mails | `helpers/commerce2customermail.php` (`ConfigboxCommerce2CustomerMail`) |
-| The area's view and tabs | `views/commerce2customer/` (`tmpl/default.php`, `tab_*.php`, `lists.php`, `companyaccount.php`) |
+| The area's view and tabs | `views/commerce2customer/` (`tmpl/default.php`, `tab_*.php`, the list parts `list_quotes.php`, `list_orders.php`, `list_filters.php`, `list_paging.php`, `list_empty.php`, `companyaccount.php`, and the parts shared with the partner area `company_change.php`, `currency_card.php`, `currency_tile.php`, `timezone_card.php`); each part is loaded with `renderView()` and can be overridden alone ([Customer area](../customization/storefront/customer-area.md#parts-and-what-they-read)) |
 | The back-office card of a company request | `views/companies/tmpl/companyrequest.php` |
 | Route parsing and building | `router.php` (the `customer-area` / `company-request` block), path words in `ConfigboxCommerce2Partner::PATH_WORDS` |
 | Settings | `models/config.php` (group `company_accounts_start`, *Direct customers*, 720-724), `helpers/commerce2settingsfields.php` |
@@ -115,12 +115,13 @@ false: a company request belongs to no sales partner, so no manager sees one, an
 ## The area
 
 One view, `commerce2customer`, with tabs from `getTabs()` (an ordered `key => label` list - a new
-tab is one entry there plus a `tab_<key>.php`):
+tab is one entry there plus a `tab_<key>.php`, which `default.php` renders with `renderView()`, so a store's
+own one in `data/customization/templates/commerce2customer/` is found too):
 
 | Tab | Shows |
 |---|---|
 | overview | counts (open quotes, orders, waiting approvals, addresses, people), the latest quotes and orders |
-| quotes / orders | the company's documents (a private customer: their own), newest first, with search, status filter and who made each |
+| quotes / orders | the company's documents (a private customer: their own), newest first, with search, status filter and who made each; the newest 25 and **Show more** (`show`, 25 more each time; `ConfigboxStorefrontCommerceHelper::getShowCount()`, `makePaging()`), search and filters over all of them |
 | approvals | orders above a colleague's limit that wait for this person - only for approvers and administrators |
 | addresses | the address book: add, edit, make default, remove; below it the person's time zone card (`timezone_card.php`) and - for somebody without a company account - the preferred currency card (`currency_card.php`; the view's `$currencyTab` says which tab holds it, the form posts `act=currency` to that tab) |
 | company | the company, the person's role and limits, the company's preferred currency (`currency_card.php`), the people, the form to add a colleague - or, without a company, the set-up form (open) or the request (on request) |
@@ -129,7 +130,8 @@ tab is one entry there plus a `tab_<key>.php`):
 | security | only where `ConfigboxAccountSecurity::isAvailable()`: password, authenticator app, backup codes, passkeys ([Account security](com_configbox_account_security.md)) |
 
 The tab row is `ConfigboxStorefrontCommerceHelper::renderAreaTabs()` (markup
-`views/commerce2partner/tmpl/tabs.php`), shared with the partner area. Every tab is a link with
+`views/commerce2partner/tmpl/tabs.php`, included through `KenedoView::findPartPath()`, so a copy in
+`data/customization/templates/commerce2partner/tabs.php` replaces it), shared with the partner area. Every tab is a link with
 `aria-current="page"` on the current one; numbers (`$tabCounts`) sit next to the label.
 `configbox/storefrontarea::initTabsEach` fits it to the width (Priority+): all tabs when they fit;
 otherwise the tabs that do not fit are hidden in the row and copied into a "More" disclosure (button
@@ -143,10 +145,11 @@ script the row is one line that scrolls sideways with a fade at the edge. Copies
 
 The quote and order pages are the shared `commerce2quote` / `commerce2order` views; their *Back*
 leads into whichever area the reader belongs to. The order page shows its number, order date, who
-ordered it ("You", the colleague's name, with the assistant when one placed it), status and payment as
-plain values; *Back* sits at the top right and under the order next to the PDF. *Continue shopping* is
-offered only on the thank-you page straight after ordering. Its stylesheet (`commerce2-checkout.css`,
-shared with checkout and payment) has a light palette only - the storefront has no dark mode. The old entry points -
+ordered it ("You", the colleague's name, with the assistant when one placed it) and who approved it,
+status and payment as badges; *Back* sits at the top right and under the order next to the PDF.
+*Continue shopping* is offered only on the thank-you page ("Thank you, we have received your order")
+straight after the checkout. It is in the storefront design (`storefront.css` + `commerce2-checkout.css`,
+shared with the Commerce checkout), so it follows the store's colour scheme, light and dark. The old entry points -
 `controller=commerce2company`, `commerce2quotes`, `commerce2addresses` without a cart - redirect
 into the area, so existing links keep working.
 
@@ -263,8 +266,9 @@ one. `#__cbx_company.change_requested` mirrors "one waits" for the list's badge 
   locked company name is required for it (the partner application's field modes do not apply).
 - Partner area: `controller=commerce2partner&tab=company`, `act=change-request|change-withdraw`.
 - Customer area: `controller=commerce2customer&tab=company`, the same two `act`s.
-- Storefront UI, shared by both areas: `views/commerce2customer/tmpl/company_change.php`, required
-  with `$changePart` = `button` ("Edit company details" in the company card's head), `status` (the
+- Storefront UI, shared by both areas: `views/commerce2customer/tmpl/company_change.php`, rendered three
+  times by each Company tab (the customer area with `renderView()`, the partner area with
+  `renderPartOf('commerce2customer', 'company_change')`), each time with `$this->changePart` = `button` ("Edit company details" in the company card's head), `status` (the
   newest request; "Change requested on … - waiting for review", applied, declined; Withdraw and
   "Change the request") and `dialog` (a Bootstrap 5 modal holding the form). The views set
   `changeRequest`, `changeSections`, `changeFieldsBySection`, `changeValues`, `countries`,
@@ -300,5 +304,4 @@ apply and decide tasks answer with the e-mails they sent. Specs in the Joomla pr
 ## Not built
 
 - Invitations sent by a company's own administrator from the Company tab (hook only, see above).
-- *Add to a quote* straight from the configurator for direct customers - they go through the cart.
 - Storefront adapters for WordPress and Magento beyond what the shared views give them.

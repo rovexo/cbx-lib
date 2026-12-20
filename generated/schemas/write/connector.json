@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/connector.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/connector.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one connector record. `required` applies to creation; an update may send any subset.",
@@ -46,10 +46,10 @@
         "entity": "connector",
         "kind": "write",
         "notWritable": {
-            "file": "file — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+            "file": "file — needs a file upload; a file name sent as the value cannot be stored"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/connector.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/connector.json",
         "readOnly": [
             "id"
         ]

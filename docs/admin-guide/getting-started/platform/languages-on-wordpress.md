@@ -1,19 +1,37 @@
 ---
 sidebar_position: 4
 sidebar_label: Languages on WordPress
-description: What a WordPress store needs to run in several languages - the add-on CBX Languages or the plugin WPML - what each does, and what it does not do.
+description: What a WordPress store needs to run in several languages - CBX Languages, which comes with CBX, or WPML, a plugin from another developer - and how to choose.
 ---
 
 # Understand what several languages need on WordPress
 
-> **Audience:** store admins on WordPress-hosted stores · **Scope:** what multilingual support needs, can and cannot do on WordPress · **Last reviewed:** 2026-12-15
+> **Audience:** store admins on WordPress-hosted stores · **Scope:** what multilingual support needs, can and cannot do on WordPress · **Last reviewed:** 2026-12-19
 
-**What this does** — Explains why a WordPress store needs a multilingual plugin to run in more than one
-language, and the two that CBX works with: the add-on **CBX Languages**, which comes with CBX, and the
-commercial plugin **WPML**. Read this before you decide how to make your site multilingual. To install the
-add-on and add a language, see [Install CBX Languages and add a language](install-cbx-languages.md).
+**What this does** — Explains why a WordPress store needs a second plugin to run in more than one language,
+and which one to choose: **CBX Languages**, which comes with CBX, or **WPML**, a plugin from another
+developer. To install the add-on and add a language, see
+[Install CBX Languages and add a language](install-cbx-languages.md).
 
-## Why WordPress needs an add-on
+## CBX Languages or WPML: the short answer
+
+| | CBX Languages | WPML |
+|---|---|---|
+| **Who makes it** | Rovexo, the makers of CBX | Another developer, OnTheGoSystems. WPML is not part of CBX. |
+| **Cost** | Free, included with CBX for WordPress | Bought separately at [wpml.org](https://wpml.org) |
+| **How to get it** | One click in the WordPress admin: **CBX → Website languages → Install and activate** | Buy, download and set it up yourself |
+| **What it is for** | The basics: your WordPress pages, menus, header, footer and site texts in several languages, and CBX in the visitor's language | A full multilingual plugin, with tools such as a translation editor and machine translation |
+| **If both are active** | Pauses itself and keeps your translations | Stays in charge, and CBX follows it |
+
+**Use CBX Languages** if you mainly need your shop and its pages in several languages. **Use WPML** if you
+already have it or need more than the basics.
+
+With CBX Languages, **nothing is translated automatically**: you or your translator write every text. With
+either plugin, you write your product texts in CBX.
+
+CBX notices by itself which of the two is active. There is nothing to set up in CBX for that.
+
+## Why WordPress needs a plugin for this
 
 CBX itself speaks several languages on every platform: each product, page, question and answer has a field
 per language (see **Settings → Store basics → Languages**). On Joomla and Magento the host website has
@@ -23,21 +41,10 @@ languages too, so a visitor's language reaches CBX on its own.
 picker of its own. Without help, a WordPress store shows CBX in that one language, however many languages
 you filled in.
 
-**Two ways to fill that gap:**
-
-- **CBX Languages** — comes with CBX, free, made for stores that mainly need their shop in several
-  languages. Most of this article is about it.
-- **WPML** — a full multilingual plugin, bought separately from wpml.org. CBX works with it directly; see
-  [Use WPML instead](#use-wpml-instead).
-
-CBX notices by itself which of the two is active and follows it. There is nothing to set up in CBX.
-
-**CBX Languages fills exactly that gap.** It gives WordPress what CBX needs to show your shop in the
-visitor's language: an address per language, a translation per page and a language picker. It is meant to
-bridge the time until WordPress can handle several languages itself; that work is planned for WordPress's
-own core. **It is not meant to be a full multilingual plugin for WordPress.** If you need translation
-memory, machine translation, translation agencies or translated e-mails, use a dedicated multilingual
-plugin instead, such as WPML (see [Use WPML instead](#use-wpml-instead)).
+CBX Languages fills exactly that gap, until WordPress can handle several languages itself; that work is
+planned for WordPress's own core. It is not meant to be a full multilingual plugin. If you need translation
+memory, machine translation, translation agencies or translated e-mails, use a dedicated plugin such as
+WPML (see [Use WPML instead](#use-wpml-instead)).
 
 ## What CBX Languages needs
 
@@ -84,13 +91,14 @@ plugin instead, such as WPML (see [Use WPML instead](#use-wpml-instead)).
 - **Other plugins' records** — events, courses and the like — get a language only if they are ordinary
   WordPress content.
 - **It does not work next to WPML, Polylang, TranslatePress or Weglot.** If one of them is active, CBX
-  Languages pauses itself and says so in the WordPress admin. It does not take over translations made with
+  Languages pauses itself and says so on the WordPress dashboard, under Plugins and under
+  **Settings → Languages**. If it is not installed yet, its install button stays greyed out. It does not take over translations made with
   those plugins. With WPML, CBX then follows WPML instead (see below).
 - **WordPress Multisite** has not been tested.
 
 ## Use WPML instead
 
-If your site already uses **WPML**, or you need what a full multilingual plugin offers, keep WPML and leave
+[WPML](https://wpml.org) is made and sold by another developer, OnTheGoSystems. If your site already uses it, or you need what a full multilingual plugin offers, keep WPML and leave
 CBX Languages out. CBX works with WPML without any add-on:
 
 - **CBX takes WPML's languages.** The languages you set up in WPML become CBX's languages for the website,
@@ -115,7 +123,8 @@ What to know before you choose WPML:
   formats — a language parameter (`?lang=de`) or a domain per language — have not been tried yet.
 - **CBX's pages are not WPML translations.** WPML lists them as not translatable, and that is intended: CBX
   makes and names them itself, one per language.
-- **WPML is bought separately** and is not part of CBX. Its own documentation covers setting it up.
+- **WPML is bought separately** at [wpml.org](https://wpml.org) and is not part of CBX. Its developer's
+  documentation covers setting it up.
 
 **Switching from one to the other:** if both are active, CBX Languages pauses itself and CBX follows WPML.
 Deactivate WPML, and CBX Languages takes over again with its own addresses. Deactivate both, and the

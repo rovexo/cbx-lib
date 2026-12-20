@@ -47,7 +47,7 @@ class Commerce2ProviderMollie extends Commerce2DelegatedProviderBase {
 			return Commerce2PaymentOutcome::declined('Mollie charges Google Pay tokens only.', 'unsupported_credential');
 		}
 
-		$response = self::json('POST', self::API_BASE.'/payments', self::headers($ctx->settings, 'cbx-pay-'.$ctx->paymentId), array(
+		$response = self::json('POST', self::API_BASE.'/payments', self::headers($ctx->settings, Commerce2PaymentService::getRequestKey($ctx->paymentId)), array(
 			'method'                => 'creditcard',
 			'googlePayPaymentToken' => $credential->token,
 			'amount'                => array('currency' => strtoupper($ctx->currency), 'value' => self::major($ctx->amount, $ctx->currency)),
@@ -94,7 +94,7 @@ class Commerce2ProviderMollie extends Commerce2DelegatedProviderBase {
 	}
 
 	public function refundDelegatedPayment($payment, $settings) {
-		$response = self::json('POST', self::API_BASE.'/payments/'.rawurlencode((string) $payment->transaction_id).'/refunds', self::headers($settings, 'cbx-refund-'.$payment->id),
+		$response = self::json('POST', self::API_BASE.'/payments/'.rawurlencode((string) $payment->transaction_id).'/refunds', self::headers($settings, Commerce2PaymentService::getRequestKey($payment->id, 'refund')),
 			array('amount' => array('currency' => strtoupper((string) $payment->currency), 'value' => self::major($payment->amount, $payment->currency))));
 		if (self::ok($response) && !empty($response['body']['id'])) {
 			return Commerce2PaymentOutcome::refunded((string) $payment->transaction_id, array('refund' => (string) $response['body']['id']));

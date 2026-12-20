@@ -84,7 +84,7 @@ class ConfigboxModelRegionalSalesManagers extends KenedoModel {
 		$propDefs['phone'] = array(
 			'name' => 'phone', 'nullable' => true,
 			'label' => KText::_('COMMERCE2_PARTNER_FIELD_PHONE', 'Phone'),
-			'type' => 'string', 'default' => null, 'required' => 0,
+			'type' => 'phone', 'countryField' => 'store', 'maxLength' => 60, 'default' => null, 'required' => 0,
 			'positionList' => 40,
 			'positionForm' => 500,
 			'apiTitle' => 'Phone',

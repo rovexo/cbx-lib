@@ -32,7 +32,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $kind                        Party type — Whether this party is a person or an organization. Decides which name fields carry meaning: a person uses `first_name`/`last_name`, an organization uses `display_name`.
  * @property string          $last_name                   Last name — Family name. Meaningful when `kind` is a person.
  * @property int|string|null $owner_agent_party_id        Customer of — The sales partner who keeps this customer. Empty for your own, direct customers.
- * @property string          $phone                       Phone — Primary contact number for the party.
+ * @property string          $phone                       Phone — Primary contact number for the party. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.
  * @property int|string      $platform_user_id            Host user account — Id of the matching user in the host system (the Joomla or WordPress user). Empty for a party that has no login.
  * @property int|string      $preferred_currency_id       Preferred currency — ID of the currency (GET /currencies) new quotes for this party are made in; null leaves it to the company or the store. Only an enabled currency is accepted; one disabled later counts as null. The commerce REST API (/v1/companies, /v1/parties) also takes the ISO code as `preferredCurrency`.
  * @property string          $tax_id                      Tax ID — Tax registration number used as a hint; the address is authoritative for tax.

@@ -59,11 +59,14 @@ Three things to know about the grid:
    ticks the boxes for a common job:
    - **author** — build and maintain the catalog.
    - **fulfilment** — work orders, and see the customers they belong to.
+   - **production** — feed the parts catalogue from the ERP and read the materials of orders.
    - **insights** — read the catalog and the advisor's conversations, to learn what visitors ask.
+   - **production** — feed the parts catalogue from an ERP and read the materials of orders.
    - **operator** — store configuration and system housekeeping; no customer or catalog access.
    - **everything** — every row at write, **except code**.
    Then adjust the boxes by hand if the job is different. Grant only what the caller actually
    needs, and untick anything it does not.
+   ![A new API key with the Presets above the grid of scopes](img/api-key-presets.jpeg)
 4. **Code** is never part of a preset. Tick it only when you are deliberately allowing
    someone to put program code on your server, and know who that is.
 5. Optionally set an **expiry date** — the key stops working at the start of that day. Leave it

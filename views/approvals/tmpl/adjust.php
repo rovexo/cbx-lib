@@ -6,10 +6,13 @@ defined('CB_VALID_ENTRY') or die();
  * "Apply" saves them (ConfigboxControllerApprovals::adjust() - ConfigboxQuotePricing::savePrices(), the
  * same as the back office and the pricing page); releasing takes what the fields hold.
  *
+ * The decision form sets, right before rendering it, $this->adjustItem (ConfigboxApprovals::getItem()) and
+ * $this->adjustEntry ($this->adjust[key]) - this item's, every round anew.
+ *
  * @var $this ConfigboxViewApprovals
- * @var object $item   ConfigboxApprovals::getItem()
- * @var array  $adjust ConfigboxViewApprovals::$adjust[$item->key]
  */
+$item = $this->adjustItem;
+$adjust = $this->adjustEntry;
 
 $d = $adjust['detail'];
 $quote = $d['quote'];
@@ -31,7 +34,7 @@ $totals = !empty($d['projection']['totals']) ? $d['projection']['totals'] : null
 	<div class="cb-approval-adjust-body">
 
 		<?php if ($belowList) { ?>
-			<div class="alert alert-warning cb-approval-below-list below-list-warning" role="status">
+			<div class="cb-notice cb-approval-below-list below-list-warning" role="status">
 				<div class="fw-semibold"><?php echo KText::_('LINE_PRICES_BELOW_LIST_TITLE', 'Below the list price');?></div>
 				<ul class="mb-0">
 					<?php foreach (ConfigboxLinePrices::describeBelowList($belowList, $currency) as $sentence) { ?>
@@ -67,8 +70,8 @@ $totals = !empty($d['projection']['totals']) ? $d['projection']['totals'] : null
 								<?php if ($editable) { ?>
 									<div class="cb-quote-pricing-unit-wrap">
 										<label class="visually-hidden" for="<?php echo hsc($fieldId);?>"><?php echo KText::_('COMMERCE2_QUOTE_UNIT_PRICE_NET', 'Unit price, net');?></label>
-										<input type="text" inputmode="decimal" class="form-control text-end cb-approval-unit-price" id="<?php echo hsc($fieldId);?>" name="<?php echo hsc(ConfigboxLinePrices::fieldName((int) $line['id']));?>" value="<?php echo hsc(Commerce2QuoteService::decimal($line['unitNet']));?>" data-list-price="<?php echo hsc($listUnit);?>" data-number="1" data-msg-number="<?php echo hsc(KText::_('COMMERCE2_PARTNER_PRICE_INVALID', '%s is not a price.'));?>" data-msg-negative="<?php echo hsc(KText::_('COMMERCE2_PARTNER_PRICE_NEGATIVE', 'A price cannot be below zero.'));?>" />
-										<button type="button" class="btn btn-link btn-sm cb-quote-pricing-reset"<?php echo $line['own'] ? '' : ' hidden';?>><?php echo KText::_('LINE_PRICES_RESET', 'Back to the list price');?></button>
+										<input type="text" inputmode="decimal" class="cb-field cb-field-price cb-approval-unit-price" id="<?php echo hsc($fieldId);?>" name="<?php echo hsc(ConfigboxLinePrices::fieldName((int) $line['id']));?>" value="<?php echo hsc(Commerce2QuoteService::decimal($line['unitNet']));?>" data-list-price="<?php echo hsc($listUnit);?>" data-number="1" data-msg-number="<?php echo hsc(KText::_('COMMERCE2_PARTNER_PRICE_INVALID', '%s is not a price.'));?>" data-msg-negative="<?php echo hsc(KText::_('COMMERCE2_PARTNER_PRICE_NEGATIVE', 'A price cannot be below zero.'));?>" />
+										<button type="button" class="cb-link cb-quote-pricing-reset"<?php echo $line['own'] ? '' : ' hidden';?>><?php echo KText::_('LINE_PRICES_RESET', 'Back to the list price');?></button>
 									</div>
 								<?php } else { ?>
 									<?php echo hsc(Commerce2QuoteService::decimal($line['unitNet']));?>
@@ -99,12 +102,12 @@ $totals = !empty($d['projection']['totals']) ? $d['projection']['totals'] : null
 			<?php if ($editable) { ?>
 				<div class="c2p-field cb-approval-adjust-discount-field">
 					<label for="<?php echo hsc($fieldPrefix.'-discount');?>"><?php echo KText::_('LINE_PRICES_DISCOUNT', 'Discount on the quote');?> (%)</label>
-					<input type="text" inputmode="decimal" class="form-control cb-approval-discount-input" id="<?php echo hsc($fieldPrefix.'-discount');?>" name="discount_pct" value="<?php echo ($quote->discount_pct !== null) ? hsc(rtrim(rtrim(Commerce2QuoteService::decimal($quote->discount_pct), '0'), '.')) : '';?>" />
+					<input type="text" inputmode="decimal" class="cb-field cb-approval-discount-input" id="<?php echo hsc($fieldPrefix.'-discount');?>" name="discount_pct" value="<?php echo ($quote->discount_pct !== null) ? hsc(rtrim(rtrim(Commerce2QuoteService::decimal($quote->discount_pct), '0'), '.')) : '';?>" />
 				</div>
 			<?php } ?>
 			<div class="c2p-field cb-approval-adjust-note-field">
 				<label for="<?php echo hsc($fieldPrefix.'-note');?>"><?php echo KText::_('QUOTE_INTERNAL_NOTE', 'Internal note');?></label>
-				<textarea class="form-control cb-approval-internal-note" id="<?php echo hsc($fieldPrefix.'-note');?>" name="internal_note" rows="2"><?php echo hsc($d['internalNote']);?></textarea>
+				<textarea class="cb-field cb-approval-internal-note" id="<?php echo hsc($fieldPrefix.'-note');?>" name="internal_note" rows="2"><?php echo hsc($d['internalNote']);?></textarea>
 				<div class="c2p-field-hint"><?php echo KText::_('QUOTE_INTERNAL_NOTE_HINT', 'Only your store\'s people see this note - never the customer or the sales partner.');?></div>
 			</div>
 		</div>
@@ -114,7 +117,7 @@ $totals = !empty($d['projection']['totals']) ? $d['projection']['totals'] : null
 		<?php } ?>
 
 		<div class="cb-approval-adjust-actions">
-			<button type="submit" name="adjust" value="1" class="btn btn-outline-primary cb-approval-adjust-apply"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('APPROVALS_ADJUST_APPLY', 'Apply');?></button>
+			<button type="submit" name="adjust" value="1" class="cb-btn cb-btn-outline cb-approval-adjust-apply"><?php echo KText::_('APPROVALS_ADJUST_APPLY', 'Apply');?></button>
 			<span class="c2p-muted small"><?php echo KText::_('APPROVALS_ADJUST_HINT', 'Apply saves your changes without deciding. The customer sees no prices until you release them.');?></span>
 		</div>
 	</div>

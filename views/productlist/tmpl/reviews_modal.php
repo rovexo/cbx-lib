@@ -1,11 +1,4 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewProductlist */
-?>
-<div id="reviews-modal" class="modal" aria-hidden="true">
-	<div class="modal-dialog modal-lg modal-dialog-centered">
-		<div class="modal-content">
-
-		</div>
-	</div>
-</div>
+/* Empty on purpose. The rating line leads to the reviews on the product's page, not to a dialog any more. An override
+ * of the product list that still renders this template would fail without it. */

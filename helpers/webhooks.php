@@ -24,6 +24,8 @@ class ConfigboxWebhookHelper {
 	const STATUS_OK = 'ok';
 	const STATUS_FAILED = 'failed';
 	const STATUS_DEAD = 'dead';
+	/** A customer webhook's delivery held longer than ConfigboxCustomerWebhooks::getHoldDays() - not sent. */
+	const STATUS_EXPIRED = 'expired';
 
 	const MODE_IMMEDIATE = 'immediate';
 	const MODE_QUEUED = 'queued';
@@ -153,7 +155,7 @@ class ConfigboxWebhookHelper {
 		if (!isset($memo[$event])) {
 			try {
 				$db = KenedoPlatform::getDb();
-				$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_webhooks` WHERE `is_active` = 1 AND FIND_IN_SET(:event, `events`)", array('event' => (string) $event));
+				$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_webhooks` WHERE ".self::listensCondition()." AND FIND_IN_SET(:event, `events`)", array('event' => (string) $event));
 				$memo[$event] = ((int) $db->loadResult() > 0);
 			}
 			catch (Throwable $e) {
@@ -217,7 +219,18 @@ class ConfigboxWebhookHelper {
 	}
 
 	/**
-	 * The active subscriptions wanting an event, secrets decrypted.
+	 * Which webhooks get a delivery made for an event: the active ones, and every customer webhook - a
+	 * paused customer webhook keeps its events (held, not attempted) until it is switched on again or
+	 * they are older than ConfigboxCustomerWebhooks::getHoldDays(). A paused store webhook gets nothing.
+	 *
+	 * @return string SQL condition on #__configbox_webhooks
+	 */
+	protected static function listensCondition() {
+		return "(`is_active` = 1 OR `owner_cb_user_id` IS NOT NULL)";
+	}
+
+	/**
+	 * The subscriptions wanting an event (see listensCondition()), secrets decrypted.
 	 *
 	 * @param string $event
 	 * @param int|null $onlyWebhookId
@@ -226,7 +239,7 @@ class ConfigboxWebhookHelper {
 	protected static function getSubscriptionsFor($event, $onlyWebhookId = null) {
 
 		$db = KenedoPlatform::getDb();
-		$sql = "SELECT * FROM `#__configbox_webhooks` WHERE `is_active` = 1 AND FIND_IN_SET(:event, `events`)";
+		$sql = "SELECT * FROM `#__configbox_webhooks` WHERE ".self::listensCondition()." AND FIND_IN_SET(:event, `events`)";
 		$params = array('event' => (string) $event);
 
 		if ($onlyWebhookId) {
@@ -526,7 +539,6 @@ class ConfigboxWebhookHelper {
 		$responseBody = curl_exec($handle);
 		$status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
 		$error = ($responseBody === false) ? (string) curl_error($handle) : '';
-		curl_close($handle);
 
 		return array('status' => $status, 'body' => ($responseBody === false) ? '' : (string) $responseBody, 'error' => $error);
 
@@ -613,6 +625,10 @@ class ConfigboxWebhookHelper {
 
 		$db = KenedoPlatform::getDb();
 		$now = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
+
+		// Customer webhooks' deliveries held too long are dropped first, so a webhook switched on again
+		// never sends them.
+		ConfigboxCustomerWebhooks::expireHeld();
 
 		$db->setPreparedQuery(
 			"SELECT `delivery`.`id` FROM `#__configbox_webhook_deliveries` AS `delivery`
@@ -731,7 +747,7 @@ class ConfigboxWebhookHelper {
 	 */
 	public static function pruneDeliveries($days = 30) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("DELETE FROM `#__configbox_webhook_deliveries` WHERE `status` IN (:ok, :dead) AND `created_at` < :before", array('ok' => self::STATUS_OK, 'dead' => self::STATUS_DEAD, 'before' => KenedoTimeHelper::getNormalizedTime('-'.max(1, (int) $days).' days', 'datetime')));
+		$db->setPreparedQuery("DELETE FROM `#__configbox_webhook_deliveries` WHERE `status` IN (:ok, :dead, :expired) AND `created_at` < :before", array('ok' => self::STATUS_OK, 'dead' => self::STATUS_DEAD, 'expired' => self::STATUS_EXPIRED, 'before' => KenedoTimeHelper::getNormalizedTime('-'.max(1, (int) $days).' days', 'datetime')));
 		$db->query();
 		return (int) $db->getAffectedRows();
 	}

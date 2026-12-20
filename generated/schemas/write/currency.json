@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/currency.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/currency.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one currency record. `required` applies to creation; an update may send any subset.",
@@ -78,7 +78,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/currency.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/currency.json",
         "readOnly": [
             "id"
         ]

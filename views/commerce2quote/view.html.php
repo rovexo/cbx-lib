@@ -10,6 +10,14 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewCommerce2Quote extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
+	/** "Quote Q-000123" */
+	function getDocumentTitleText() {
+		return trim($this->getPageTitle().' '.($this->quote->quote_number ?? ''));
+	}
+
 	public $component = 'com_configbox';
 	public $controllerName = 'commerce2quotes';
 
@@ -21,14 +29,24 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 	public $lines = array();
 	/** @var array[] line_id => frozen config rows */
 	public $configsByLine = array();
+
+	/**
+	 * @var array[] line id => the line's selections as the reader reads them (ConfigboxSelectionList::resolveLineConfigs())
+	 */
+	public $selectionsByLine = array();
+
+	/**
+	 * @var bool Whether the selections may name their prices at all on this page (each line then asks
+	 *           ConfigboxSelectionList::linePricesShown() too)
+	 */
+	public $selectionPricesShown = false;
+
 	/** @var string|null decoded billing snapshot (JSON string as stored) */
 	public $billingSnapshot;
 	/** @var string|null decoded shipping snapshot */
 	public $shippingSnapshot;
 	/** @var bool whether the current party may accept this quote */
 	public $canAccept = false;
-	/** @var string[] status key => localized label */
-	public $statusLabels = array();
 
 	/** @var bool whether this party may be shown the money yet (false while a request waits for its prices) */
 	public $showPrices = true;
@@ -39,6 +57,9 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 
 	/** @var bool whether the current person may approve or decline it */
 	public $canDecideApproval = false;
+
+	/** @var string the approve button's words: "Approve and order", or "Approve" where its requester pays first (the approval makes no order) */
+	public $approveLabel = '';
 
 	/** @var string why they may not, '' when they may */
 	public $approvalBlocker = '';
@@ -51,6 +72,8 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 
 	/** @var string why the quote cannot be accepted, in a sentence for the buyer; '' when it can */
 	public $acceptBlocker = '';
+	/** @var bool Whether the page already says why elsewhere (prices asked for, declined, the store's message, the store's approval) */
+	public $blockerIsExplained = false;
 	/** @var array|null the party the quote is for, when somebody raised it for a customer */
 	public $forCustomer = null;
 
@@ -68,6 +91,26 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 
 	public $urlSetCustomerPrices = '';
 	public $urlCustomerPdf = '';
+
+	/** @var bool Whether the reader (the sales partner that raised it) may edit the customer or give the quote to another one */
+	public $canEditCustomer = false;
+
+	/** @var string Where the customer dialog sends to */
+	public $urlSetCustomer = '';
+
+	/** @var string The dialog's choice of the partner's customers (ConfigboxCustomerSelectHelper) */
+	public $customerSelectHtml = '';
+	/** @var object|null The customer the quote is for, as the partner keeps it; null while nobody is named */
+	public $currentCustomer = null;
+
+	/** @var int The customer the quote is for now, 0 when nobody is named */
+	public $currentCustomerId = 0;
+
+	/** @var bool Whether the partner may leave the customer unnamed */
+	public $customerMayBeUnnamed = false;
+
+	/** @var string[] Which customer fields the store shows and needs (ConfigboxStorefrontCommerceHelper::getAccountFieldModes) */
+	public $customerFieldModes = array();
 	public $urlPartnerArea = '';
 	/** @var string */
 	public $urlPdf;
@@ -164,8 +207,12 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 	/** @var bool Whether the deal can be reopened (it is won or lost, and the quote did not become an order) */
 	public $dealMayReopen = false;
 
-	/** @var string The accept button's words: a sales partner records that its customer accepted */
+	/** @var string The accept button's words: "Accept and check out", "Continue to checkout" once its checkout was
+	 *       started, or a sales partner's "Customer accepted - check out". The button leads into the quote's checkout. */
 	public $acceptLabel = '';
+
+	/** @var string Under the accept button: how long the quote can still be ordered ("3 days left"), '' for no date */
+	public $acceptDaysLeft = '';
 
 	/** @var bool Whether accepting here means the partner's customer said yes (the hint under the button) */
 	public $acceptForCustomer = false;
@@ -178,6 +225,10 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/commerce2quotepage::initQuotePage';
+		// The customer block's "Edit" dialog (a sales partner's open quote).
+		if ($this->canEditCustomer) {
+			$calls[] = 'configbox/commerce2quotecustomer::initCustomerDialog';
+		}
 		return $calls;
 	}
 
@@ -261,7 +312,10 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
-		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
+		// The customer dialog's list of customers is searchable once it is long (configbox/tomselect).
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-quote.css';
 		return $urls;
 	}
 
@@ -274,7 +328,7 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 			throw new Exception(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'));
 		}
 
-		$this->partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$this->partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 
 		$quoteId = KRequest::getInt('quote_id');
 		$quoteModel = KenedoModel::getModel('ConfigboxModelQuote');
@@ -300,8 +354,6 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 		$this->billingSnapshot = $this->decodeSnapshot(isset($this->quote->billing_address_snapshot) ? $this->quote->billing_address_snapshot : null);
 		$this->shippingSnapshot = $this->decodeSnapshot(isset($this->quote->shipping_address_snapshot) ? $this->quote->shipping_address_snapshot : null);
 
-		$this->statusLabels = ConfigboxCommerceEnums::quoteStatus();
-
 		// ONE answer to "can it be accepted" and "may the money be shown", the same one the PDF and the
 		// storefront MCP tools give - a request waiting for its prices shows none and cannot be accepted.
 		$this->showPrices = Commerce2QuoteService::pricesAreReleased($this->quote);
@@ -316,11 +368,14 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 		if ($this->approval && $this->approval['status'] === ConfigboxCommerce2Mandate::APPROVAL_PENDING && $this->acceptBlocker === '') {
 			$this->approvalBlocker = ConfigboxCommerce2Mandate::getDecisionBlocker($this->quote, $this->partyId);
 			$this->canDecideApproval = ($this->approvalBlocker === '');
+			$this->approveLabel = ConfigboxCommerce2Mandate::requesterChecksOut($this->quote)
+				? KText::_('COMMERCE2_APPROVAL_APPROVE_CHECKOUT', 'Approve')
+				: KText::_('COMMERCE2_APPROVAL_APPROVE', 'Approve and order');
 			$this->canAccept = false;
 			$this->urlDecideApproval = KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('quote', $quoteId, 'approval'), false);
 		}
-		elseif ($this->canAccept && $this->showPrices) {
-			// Said before the click, so nobody is surprised by "waiting for approval".
+		elseif ($this->canAccept && $this->showPrices && (string) $this->quote->approval_status !== ConfigboxCommerce2Mandate::APPROVAL_APPROVED) {
+			// Said before the click, so nobody is surprised by "waiting for approval". An approval given counts.
 			$this->mandateExcess = ConfigboxCommerce2Mandate::getExcess($this->partyId, (float) $this->quote->total_net);
 		}
 
@@ -376,6 +431,11 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 			$this->applyCustomerPrices();
 		}
 
+		// A line's selections in the reader's language; their prices only where the money is shown, not to the
+		// customer of a sales partner (whose prices are the partner's) and not to a group that sees no prices.
+		$this->selectionsByLine = ConfigboxSelectionList::resolveLineConfigs($this->configsByLine);
+		$this->selectionPricesShown = ($this->showPrices && empty($this->readerIsPartnerCustomer) && ConfigboxPermissionHelper::canSeePricing());
+
 		// Back: where the person came from inside the partner area, otherwise the list of quotes.
 		$this->urlBack = ConfigboxCommerce2Partner::getBackUrl('quote_'.(int) $quoteId, $this->urlPartnerArea ? $this->urlPartnerArea : $this->urlBackToList);
 		$this->labelBack = KText::_('COMMERCE2_STORE_BACK', 'Back');
@@ -395,17 +455,29 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 			$this->orderNumber = (string) $db->loadResult();
 		}
 
+		$this->blockerIsExplained = in_array($this->quote->status, array('requested', Commerce2QuoteService::DECLINE_FINAL), true) || $this->storeMessage !== '' || $this->quote->store_approval_status === ConfigboxAgentAccess::STORE_PENDING;
+
 		$this->prepareValidity();
 		$this->prepareDeal($quoteId);
+		$this->prepareCustomerEdit($quoteId, $partner);
 
 		// A quote a sales partner raised for one of its customers is the partner's offer to that customer: accepting it here means the
 		// customer said yes and the partner places the order with the store (binding) - the deal is won
 		// with it (Commerce2DealService::markWonOnConversion). Anybody else accepts their own quote.
 		$forItsCustomer = ((int) $this->quote->author_party_id !== (int) $this->quote->customer_party_id) || !empty($this->quote->customer_undisclosed);
 		$this->acceptForCustomer = ($this->readerIsPartner && $forItsCustomer);
-		$this->acceptLabel = $this->acceptForCustomer
-			? KText::_('COMMERCE2_PARTNER_ACCEPT_FOR_CUSTOMER', 'Customer accepted - place the order')
-			: KText::_('COMMERCE2_STORE_ACCEPT_QUOTE');
+		// Accepting leads into the quote's checkout (Commerce2QuoteService::checkoutLink()); the quote stays open until
+		// the order is placed there, so a second visit continues it
+		if ($this->acceptForCustomer) {
+			$this->acceptLabel = KText::_('COMMERCE2_PARTNER_ACCEPT_CHECK_OUT', 'Customer accepted - check out');
+		}
+		elseif (Commerce2QuoteService::checkoutStarted($quoteId)) {
+			$this->acceptLabel = KText::_('COMMERCE2_QUOTE_CONTINUE_CHECKOUT', 'Continue to checkout');
+		}
+		else {
+			$this->acceptLabel = KText::_('COMMERCE2_QUOTE_ACCEPT_CHECK_OUT', 'Accept and check out');
+		}
+		$this->acceptDaysLeft = $this->canAccept ? Commerce2QuoteService::daysLeftText($this->quote) : '';
 	}
 
 	/**
@@ -422,6 +494,45 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 		}
 
 		return $this->readerMayWork;
+	}
+
+	/**
+	 * The customer block's "Edit": the sales partner that raised the quote changes the customer's
+	 * details or gives the quote to another customer while it is still open
+	 * (Commerce2QuoteService::setCustomer() decides again when it is sent).
+	 *
+	 * @param int         $quoteId
+	 * @param object|null $partner The reader's approved sales partner
+	 */
+	protected function prepareCustomerEdit($quoteId, $partner) {
+
+		$open = in_array((string) $this->quote->status, Commerce2QuoteService::CUSTOMER_CHANGEABLE_STATUSES, true) && empty($this->quote->converted_order_id);
+
+		if (!$partner || !$this->readerIsPartner || !$open || !$this->readerMayWorkOnQuote()) {
+			return;
+		}
+
+		$this->canEditCustomer = true;
+		$this->urlSetCustomer = KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('quote', $quoteId, 'customer'), false);
+		$this->customerMayBeUnnamed = (ConfigboxCommerce2Partner::getCustomerDisclosure($partner) !== 'required');
+		$this->customerFieldModes = ConfigboxStorefrontCommerceHelper::getAccountFieldModes();
+		$named = ((int) $this->quote->author_party_id !== (int) $this->quote->customer_party_id) && empty($this->quote->customer_undisclosed);
+		$this->currentCustomerId = $named ? (int) $this->quote->customer_party_id : 0;
+		$this->currentCustomer = $named ? ConfigboxCommerce2Party::getCustomerOfAgent($this->currentCustomerId, $this->partyId) : null;
+
+		$kept = array('new' => KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_NEW_CUSTOMER', 'A new customer'));
+		if ($this->customerMayBeUnnamed || $this->currentCustomerId === 0) {
+			$kept['0'] = KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_NO_CUSTOMER', 'Without naming a customer');
+		}
+
+		$this->customerSelectHtml = ConfigboxCustomerSelectHelper::getSelectHtml($this->partyId, array(
+			'name'       => 'customer_id',
+			'id'         => 'commerce2-quote-customer-choice',
+			'class'      => 'cb-field commerce2-quote-customer-choice',
+			'selected'   => $this->currentCustomerId,
+			'kept'       => $kept,
+			'overDialog' => true,
+		));
 	}
 
 	/**
@@ -462,18 +573,20 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 
 	/**
 	 * The status panel's validity: the last day, and - while the quote is open - how many days are left.
+	 * Only where the date counts: not while the prices are open or the quote waits for changes (it gets
+	 * its date with the prices), nor once it was declined.
 	 */
 	protected function prepareValidity() {
 
 		$validUntil = Commerce2QuoteService::validUntilDate($this->quote);
 
-		if ($validUntil === '') {
+		if ($validUntil === '' || (!$this->isExpired && !in_array($this->quote->status, array('draft', 'sent'), true))) {
 			return;
 		}
 
 		$this->validUntil = KenedoTimeHelper::getFormattedOnly($validUntil, 'date');
 
-		if ($this->isExpired || !in_array($this->quote->status, array('draft', 'sent'), true)) {
+		if ($this->isExpired) {
 			return;
 		}
 
@@ -576,6 +689,28 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 		$this->lines = array_values($priced['lines']);
 		$this->taxesByRate = $priced['taxesByRate'];
 		$this->configsByLine = $priced['configsByLine'];
+	}
+
+	/**
+	 * A line's selections: the one-line summary and "Your Selections" (ConfigboxSelectionList::renderLineDetails(),
+	 * view selectionlist, template line).
+	 *
+	 * @param object $line
+	 * @return string HTML
+	 */
+	function getLineSelectionsHtml($line) {
+		$items = isset($this->selectionsByLine[$line->id]) ? $this->selectionsByLine[$line->id] : array();
+		$code = (!empty($line->configuration_code) && CbSettings::getInstance()->get('show_configuration_code') == '1') ? (string) $line->configuration_code : '';
+		// A line without selections still names its code
+		if (count($items) === 0) {
+			return ($code === '') ? '' : '<div class="cb-hint commerce2-line-code">'.KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code').': '.hsc($code).'</div>';
+		}
+		return ConfigboxSelectionList::renderLineDetails($items, array(
+			'configurationCode' => $code,
+			'showPrices' => ConfigboxSelectionList::linePricesShown($line, $this->selectionPricesShown),
+			'doc' => $this->quote,
+			'listClass' => 'commerce2-line-config',
+		));
 	}
 
 	/**

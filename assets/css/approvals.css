@@ -30,17 +30,23 @@
 .cb-approvals-view .cb-approvals-head {
 	display: flex;
 	align-items: center;
+	justify-content: flex-start;
 	gap: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+/* The count stays beside a title that takes two lines */
+.cb-approvals-view .cb-approvals-group > .c2p-card-head h2 {
+	max-width: calc(100% - 4em);
 }
 
 .cb-approvals-view .cb-approvals-pricing-list {
 	margin-left: auto;
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
+	font-size: var(--cb-text-sm);
 }
 
 .cb-approvals-view .cb-approval-item {
 	padding: calc(1 * var(--cbx-rem, 1rem)) 0;
-	border-top: 1px solid var(--cb-border-color, rgba(0, 0, 0, 0.12));
+	border-top: 1px solid var(--cb-border);
 }
 
 .cb-approvals-view .cb-approval-item:first-of-type {
@@ -80,6 +86,7 @@
 
 .cb-approvals-view .cb-approval-decide {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: calc(0.75 * var(--cbx-rem, 1rem));
 	max-width: calc(40 * var(--cbx-rem, 1rem));
 	margin-top: calc(0.75 * var(--cbx-rem, 1rem));
@@ -113,8 +120,8 @@
 
 /* --- Adjust before deciding: a fold that looks like one (chevron, hover, focus) ---------------------- */
 .cb-approvals-view .cb-approval-adjust {
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius-sm);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
 	background: var(--cb-surface);
 }
 
@@ -126,7 +133,7 @@
 	padding: calc(0.6 * var(--cbx-rem, 1rem)) calc(0.9 * var(--cbx-rem, 1rem));
 	cursor: pointer;
 	list-style: none;
-	border-radius: var(--cb-radius-sm);
+	border-radius: var(--cb-radius-control);
 }
 
 .cb-approvals-view .cb-approval-adjust > summary::-webkit-details-marker {
@@ -134,17 +141,17 @@
 }
 
 .cb-approvals-view .cb-approval-adjust > summary:hover {
-	background: var(--cb-surface-3);
+	background: var(--cb-ground);
 }
 
 .cb-approvals-view .cb-approval-adjust > summary:focus-visible {
-	outline: 0;
-	box-shadow: var(--cb-shadow-focus);
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
 }
 
 .cb-approvals-view .cb-approval-adjust[open] > summary {
 	border-bottom: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius-sm) var(--cb-radius-sm) 0 0;
+	border-radius: var(--cb-radius-control) var(--cb-radius-control) 0 0;
 }
 
 .cb-approvals-view .cb-approval-adjust-title {
@@ -170,11 +177,12 @@
 
 .cb-approvals-view .cb-approval-adjust-body {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: calc(0.75 * var(--cbx-rem, 1rem));
 	padding: calc(0.75 * var(--cbx-rem, 1rem)) calc(0.9 * var(--cbx-rem, 1rem));
 }
 
-.cb-approvals-view .cb-approval-adjust-body .alert {
+.cb-approvals-view .cb-approval-adjust-body .cb-notice {
 	margin: 0;
 }
 
@@ -211,6 +219,11 @@
 }
 
 @media (max-width: 575.98px) {
+	/* Two figures, each on one line with its name */
+	.commerce2-partner-view.cb-approvals-view .c2p-facts.cb-approval-adjust-totals {
+		grid-template-columns: max-content max-content;
+		gap: var(--cb-gap-xs) var(--cb-gap-lg);
+	}
 	/* The lines as cards on a phone: .cb-line-cards in commerce2-partner.css. */
 	.cb-approvals-view .cb-approval-adjust-fields {
 		grid-template-columns: minmax(0, 1fr);

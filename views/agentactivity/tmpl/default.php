@@ -2,15 +2,32 @@
 defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewAgentactivity */
 
-$select = function($name, $label, array $choices, $current, $all) {
+// $groups: a label => the choices' value prefix that go under it (the rest stand first, ungrouped).
+// $details: value => a second line under the choice in the searchable list (data-detail).
+$select = function($name, $label, array $choices, $current, $all, $searchable = false, array $groups = array(), array $details = array()) {
+	$option = function($value, $text) use ($current, $details) { ?>
+		<option value="<?php echo hsc($value);?>"<?php echo isset($details[$value]) ? ' data-detail="'.hsc($details[$value]).'"' : '';?><?php echo ((string) $current === (string) $value) ? ' selected="selected"' : '';?>><?php echo hsc($text);?></option>
+	<?php };
 	?>
 	<label class="cb-agentlog-filter cb-agentlog-filter-<?php echo hsc($name);?>">
 		<span class="cb-agentlog-filter-label"><?php echo hsc($label);?></span>
-		<select name="<?php echo hsc($name);?>" class="form-select form-select-sm">
+		<select name="<?php echo hsc($name);?>" class="form-select form-select-sm"<?php echo $searchable ? ' data-cb-searchable="1" data-always-search="1"' : '';?>>
 			<option value=""><?php echo hsc($all);?></option>
-			<?php foreach ($choices as $value => $text) { ?>
-				<option value="<?php echo hsc($value);?>"<?php echo ((string) $current === (string) $value) ? ' selected="selected"' : '';?>><?php echo hsc($text);?></option>
-			<?php } ?>
+			<?php
+			foreach ($choices as $value => $text) {
+				$grouped = false;
+				foreach ($groups as $prefix) { $grouped = $grouped || (strpos((string) $value, $prefix) === 0); }
+				if (!$grouped) { $option($value, $text); }
+			}
+			foreach ($groups as $groupLabel => $prefix) {
+				$inGroup = array_filter($choices, function($value) use ($prefix) { return strpos((string) $value, $prefix) === 0; }, ARRAY_FILTER_USE_KEY);
+				if ($inGroup) { ?>
+					<optgroup label="<?php echo hsc($groupLabel);?>">
+						<?php foreach ($inGroup as $value => $text) { $option($value, $text); } ?>
+					</optgroup>
+				<?php }
+			}
+			?>
 		</select>
 	</label>
 	<?php
@@ -60,7 +77,8 @@ $select = function($name, $label, array $choices, $current, $all) {
 
 			<?php
 			$select('outcome', KText::_('AGENTLOG_FILTER_OUTCOME', 'How it ended'), $this->outcomeChoices, $this->filters['outcome'], KText::_('AGENTLOG_FILTER_ANY', 'Any'));
-			$select('actor', KText::_('AGENTLOG_FILTER_ACTOR', 'For whom'), $this->actorChoices, $this->filters['actor'], KText::_('AGENTLOG_FILTER_ANYBODY', 'Anybody'));
+			// The companies the assistants worked for, searchable (configbox/agentActivity makes it a Tom Select).
+			$select('actor', KText::_('AGENTLOG_FILTER_COMPANY', 'Company'), $this->actorChoices, $this->filters['actor'], KText::_('AGENTLOG_FILTER_ANY_COMPANY', 'Every company'), true, array(KText::_('AGENTLOG_FILTER_NO_COMPANY', 'Customers without a company') => 'u:'), $this->actorDetails);
 			?>
 
 			<?php echo $this->agentsMenuHtml;?>

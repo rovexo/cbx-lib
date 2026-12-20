@@ -127,6 +127,8 @@ class ConfigboxApiResources {
 				'path' => 'orders', 'area' => $orders, 'label' => 'Order',
 				'description' => 'A Commerce order: a faithful copy of the quote it came from (same lines, prices and tax rates), with its status, payment state and the parties involved.',
 				'table' => '#__cbx_order', 'serializer' => 'order', 'schema' => 'order',
+				// An order that waits for its online payment is nobody's yet (ConfigboxCommerce2Provisional)
+				'where' => ConfigboxCommerce2Provisional::sqlVisible(),
 				'filters' => array(
 					'status'         => array('column' => 'status', 'type' => 'enum', 'enum' => ConfigboxCommerceEnums::keys('orderStatus'), 'description' => 'Only orders with this status.'),
 					'paid'           => array('column' => 'paid', 'type' => 'bool', 'description' => 'true or false.'),
@@ -147,6 +149,8 @@ class ConfigboxApiResources {
 				'path' => 'payments', 'area' => $orders, 'label' => 'Payment',
 				'description' => 'One payment attempt against a Commerce order, as the payment provider reported it. Written by the payment service only.',
 				'table' => '#__cbx_payment',
+				// The attempts of an order that waits for its online payment come with the order, once it exists
+				'where' => "`order_id` NOT IN (SELECT `id` FROM `#__cbx_order` WHERE `awaiting_payment` = 1)",
 				'fields' => array(
 					'id'            => array('id', 'int', 'The payment\'s id.', 'nn' => true),
 					'orderId'       => array('order_id', 'int', 'The order it pays.'),

@@ -7,10 +7,10 @@ $fields = $this->addressForm['fields'];
 $place = $this->addressForm;
 ?>
 
-<section class="c2p-card commerce2-customer-addresses">
+<section class="cb-card c2p-card commerce2-customer-addresses"<?php echo $this->addressRemoved ? ' data-xhr-focus="1" tabindex="-1"' : '';?>>
 	<div class="c2p-card-head">
 		<h2><?php echo KText::_('COMMERCE2_STORE_ADDRESSES_TITLE', 'Your addresses');?></h2>
-		<a class="btn btn-primary button-commerce2-customer-add-address" href="<?php echo hsc($this->urlAddAddress);?>" data-jump-to="commerce2-customer-address-form"><?php echo KText::_('COMMERCE2_CUSTOMER_ADD_ADDRESS', 'Add an address');?></a>
+		<a class="cb-btn cb-btn-primary button-commerce2-customer-add-address" href="<?php echo hsc($this->urlAddAddress);?>" data-jump-to="commerce2-customer-address-form"><?php echo KText::_('COMMERCE2_CUSTOMER_ADD_ADDRESS', 'Add an address');?></a>
 	</div>
 
 	<?php if (!$this->addresses && $this->companyAddresses) { ?>
@@ -20,11 +20,12 @@ $place = $this->addressForm;
 	<?php } else { ?>
 		<ul class="c2p-address-list">
 			<?php foreach ($this->addresses as $address) { ?>
-				<li class="c2p-address commerce2-customer-address<?php echo ($edit && (int) $edit['addressId'] === (int) $address['addressId']) ? ' is-edited' : '';?>" data-address-id="<?php echo (int) $address['addressId'];?>">
+				<?php $isSaved = ($this->savedAddressId && $this->savedAddressId === (int) $address['addressId']); ?>
+				<li class="c2p-address commerce2-customer-address<?php echo ($edit && (int) $edit['addressId'] === (int) $address['addressId']) ? ' is-edited' : '';?><?php echo $isSaved ? ($this->savedAddressIsNew ? ' is-added' : ' is-saved') : '';?>" data-address-id="<?php echo (int) $address['addressId'];?>"<?php echo $isSaved ? ' data-xhr-focus="1" tabindex="-1"' : '';?>>
 					<div class="c2p-address-head">
 						<strong class="commerce2-customer-address-label"><?php echo hsc($address['label'] !== '' ? $address['label'] : $address['recipientName']);?></strong>
-						<?php if ($address['isDefaultBilling']) { ?><span class="c2p-badge c2p-badge-ok commerce2-customer-address-billing"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_BILLING', 'Invoice');?></span><?php } ?>
-						<?php if ($address['isDefaultShipping']) { ?><span class="c2p-badge c2p-badge-ok commerce2-customer-address-shipping"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_SHIPPING', 'Delivery');?></span><?php } ?>
+						<?php if ($address['isDefaultBilling']) { ?><span class="cb-badge cb-badge-quiet c2p-badge commerce2-customer-address-billing"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_BILLING', 'Invoice');?></span><?php } ?>
+						<?php if ($address['isDefaultShipping']) { ?><span class="cb-badge cb-badge-quiet c2p-badge commerce2-customer-address-shipping"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_SHIPPING', 'Delivery');?></span><?php } ?>
 					</div>
 					<address class="commerce2-customer-address-lines">
 						<?php foreach (array_merge(ConfigboxCountryHelper::getAddressNameLines($address['recipientName'], $address['organization']), array($address['line1'], $address['line2'], trim($address['postalCode'].' '.$address['city']))) as $line) {
@@ -33,16 +34,16 @@ $place = $this->addressForm;
 						<?php if ($address['regionLine'] !== '') { ?><span class="commerce2-customer-address-region"><?php echo hsc($address['regionLine']);?></span><?php } ?>
 					</address>
 					<div class="c2p-address-actions">
-						<a class="button-commerce2-customer-edit-address" href="<?php echo hsc($address['urlEdit']);?>"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_CHANGE', 'Change');?></a>
+						<a class="cb-link button-commerce2-customer-edit-address" href="<?php echo hsc($address['urlEdit']);?>"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_CHANGE', 'Change');?></a>
 						<?php if (!$address['isDefaultBilling'] || !$address['isDefaultShipping']) { ?>
 							<form method="post" action="<?php echo hsc($address['urlDefault']);?>" class="c2p-inline-form c2p-inline-form-plain"<?php echo ConfigboxXhrFormHelper::getActionAttributes('address-default-'.(int) $address['addressId']);?>>
 								<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
-								<button type="submit" class="btn btn-link button-commerce2-customer-default-address"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_MAKE_DEFAULT', 'Use by default');?></button>
+								<button type="submit" class="cb-link button-commerce2-customer-default-address"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_MAKE_DEFAULT', 'Use by default');?></button>
 							</form>
 						<?php } ?>
 						<form method="post" action="<?php echo hsc($address['urlDelete']);?>" class="c2p-inline-form commerce2-customer-address-delete"<?php echo ConfigboxXhrFormHelper::getActionAttributes('address-delete-'.(int) $address['addressId'], KText::_('COMMERCE2_CUSTOMER_ADDRESS_DELETE_CONFIRM', 'Remove this address? Quotes and orders keep the address they were made with.'));?>>
 							<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
-							<button type="submit" class="btn btn-link button-commerce2-customer-delete-address"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('Remove');?></button>
+							<button type="submit" class="cb-link button-commerce2-customer-delete-address"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('Remove');?></button>
 						</form>
 					</div>
 				</li>
@@ -52,7 +53,7 @@ $place = $this->addressForm;
 </section>
 
 <?php if ($this->companyAddresses) { ?>
-	<section class="c2p-card commerce2-customer-company-addresses">
+	<section class="cb-card c2p-card commerce2-customer-company-addresses">
 		<div class="c2p-card-head">
 			<h2><?php echo KText::_('COMMERCE2_CUSTOMER_COMPANY_ADDRESSES_TITLE', 'Your company\'s addresses');?></h2>
 		</div>
@@ -62,8 +63,8 @@ $place = $this->addressForm;
 				<li class="c2p-address commerce2-customer-company-address" data-address-id="<?php echo (int) $address['addressId'];?>">
 					<div class="c2p-address-head">
 						<strong class="commerce2-customer-address-label"><?php echo hsc($address['label'] !== '' ? $address['label'] : $address['recipientName']);?></strong>
-						<?php if ($address['isDefaultBilling']) { ?><span class="c2p-badge c2p-badge-ok"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_BILLING', 'Invoice');?></span><?php } ?>
-						<?php if ($address['isDefaultShipping']) { ?><span class="c2p-badge c2p-badge-ok"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_SHIPPING', 'Delivery');?></span><?php } ?>
+						<?php if ($address['isDefaultBilling']) { ?><span class="cb-badge cb-badge-quiet c2p-badge"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_BILLING', 'Invoice');?></span><?php } ?>
+						<?php if ($address['isDefaultShipping']) { ?><span class="cb-badge cb-badge-quiet c2p-badge"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_SHIPPING', 'Delivery');?></span><?php } ?>
 					</div>
 					<address class="commerce2-customer-address-lines">
 						<?php foreach (array_merge(ConfigboxCountryHelper::getAddressNameLines($address['recipientName'], $address['organization']), array($address['line1'], $address['line2'], trim($address['postalCode'].' '.$address['city']))) as $line) {
@@ -77,7 +78,7 @@ $place = $this->addressForm;
 	</section>
 <?php } ?>
 
-<form method="post" action="<?php echo hsc($this->urlSaveAddress);?>" class="c2p-card c2p-form commerce2-customer-address-form<?php echo $this->showAddressForm ? ' is-wanted' : '';?>"<?php echo ConfigboxXhrFormHelper::getFormAttributes('address');?> id="commerce2-customer-address-form"<?php echo $edit ? '' : ' data-jump-in-place="1"';?>>
+<form method="post" action="<?php echo hsc($this->urlSaveAddress);?>" class="cb-card c2p-card c2p-form commerce2-customer-address-form<?php echo $this->showAddressForm ? ' is-wanted' : '';?>"<?php echo ConfigboxXhrFormHelper::getFormAttributes('address');?> id="commerce2-customer-address-form"<?php echo $edit ? '' : ' data-jump-in-place="1"';?>>
 
 	<h2><?php echo $edit ? KText::_('COMMERCE2_CUSTOMER_EDIT_ADDRESS', 'Change address') : KText::_('COMMERCE2_CUSTOMER_ADD_ADDRESS', 'Add an address');?></h2>
 	<p class="c2p-muted c2p-form-intro"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_HINT', 'Your addresses are offered when you order or ask for a quote. Changing one does not change quotes and orders that exist.');?></p>
@@ -119,19 +120,24 @@ $place = $this->addressForm;
 		// Postal code, city, country, state, county and the city list: the shop's own searchable,
 		// cascading selects, with the customer fields' say on county and city.
 		// City and country are always needed - the address book keeps no address without them.
-		echo ConfigboxStorefrontCommerceHelper::renderAddressPlaceFields($place, $fields['postal_code'], $fields['city'], array_merge($this->addressFieldModes, array('city' => 'required', 'country_code' => 'required')));?>
+		echo ConfigboxStorefrontCommerceHelper::renderAddressPlaceFields($place, $fields['postal_code'], $fields['city'], array_merge($this->addressFieldModes, array('city' => 'required', 'country_code' => 'required')));
+		// The fields the store added to the address (part address_store_fields)
+		echo ConfigboxAddressStoreFields::renderFields(ConfigboxAddressStoreFields::FORM_CUSTOMER_AREA, 'address_', $fields['store_fields']);?>
 	</div>
 
 	<div class="c2p-form-actions">
-		<button type="submit" class="btn btn-primary button-commerce2-customer-save-address">
-			<span class="c2p-spinner" aria-hidden="true"></span>
+		<button type="submit" class="cb-btn cb-btn-primary button-commerce2-customer-save-address">
 			<?php echo KText::_('Save');?>
 		</button>
 		<?php if ($edit) { ?>
-			<a class="btn btn-outline-secondary" href="<?php echo hsc($this->tabUrls['addresses']);?>"><?php echo KText::_('Cancel');?></a>
+			<a class="cb-btn cb-btn-outline" href="<?php echo hsc($this->tabUrls['addresses']);?>"><?php echo KText::_('Cancel');?></a>
+		<?php } ?>
+		<?php if ($this->urlAddressReturn !== '') { ?>
+			<?php /* Opened from the cart exit: saving leads back there with the new address chosen; this goes back without one */ ?>
+			<a class="cb-btn cb-btn-outline commerce2-customer-address-return" href="<?php echo hsc($this->urlAddressReturn);?>"><?php echo KText::_('COMMERCE2_CUSTOMER_ADDRESS_BACK_TO_CHECKOUT', 'Back to checkout');?></a>
 		<?php } ?>
 	</div>
 </form>
 
-<?php require(__DIR__.'/timezone_card.php'); ?>
-<?php require(__DIR__.'/currency_card.php'); ?>
+<?php $this->renderView('timezone_card'); ?>
+<?php $this->renderView('currency_card'); ?>

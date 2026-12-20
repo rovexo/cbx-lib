@@ -45,6 +45,14 @@ class ConfigboxViewUserorder extends KenedoView {
 		return NULL;
 	}
 
+	function getStyleSheetUrls() {
+		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/checkout.css'; // the order's table
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/userorder.css';
+		return $urls;
+	}
+
 	function display() {
 
 		$this->prepareTemplateVars();
@@ -68,6 +76,13 @@ class ConfigboxViewUserorder extends KenedoView {
 
 		$this->renderView();
 
+	}
+
+	/**
+	 * @return string "Order 123" - the heading and the browser's title; '' for an order that is not the visitor's
+	 */
+	function getPageTitle() {
+		return $this->orderRecord ? KText::sprintf('COMMERCE2_PAYMENT_STRIPE_LINE_NAME', (int) $this->orderRecord->id) : '';
 	}
 
 	function prepareTemplateVars() {
@@ -97,12 +112,12 @@ class ConfigboxViewUserorder extends KenedoView {
 		// Put order record display into view
 		$view = KenedoView::getView('ConfigboxViewRecord');
 		$view->orderRecord = $orderRecord;
-		$view->prepareTemplateVars();
 		$view->showIn = 'confirmation';
 		$view->showChangeLinks = false;
 		$view->showProductDetails = true;
+		$view->prepareTemplateVars();
 
-		$this->orderRecordHtml = $view->getViewOutput();
+		$this->orderRecordHtml = $view->getViewOutput(ConfigboxConfiguratorApiHelper::mayShowRecordPrices($orderRecord) ? NULL : 'withoutprices');
 
 		// Add the order record status string
 		$orderStatuses = $orderModel->getOrderStatuses();
@@ -115,11 +130,19 @@ class ConfigboxViewUserorder extends KenedoView {
 		// Add the order record data
 		$this->orderRecord = $orderRecord;
 
+		KenedoPlatform::p()->setDocumentTitle($this->getPageTitle());
+
 		// Add permissions
-		$this->canCheckout = $orderRecord->status == 11 || $orderRecord->status == 14;
+		$this->canCheckout = ($orderRecord->status == 11 || $orderRecord->status == 14) && ConfigboxBuyingOptions::needsStorePrice($orderRecord) == false;
 
 		// Add urls to checkout and account
 		$this->urlCheckoutOrder = KLink::getRoute('index.php?option=com_configbox&view=cart&cart_id='.intval($orderRecord->cart_id), true);
+
+		// A quotation the store sent for a cart without shown prices: the price is settled in its record, not in the cart
+		$cart = KenedoModel::getModel('ConfigboxModelCart')->getCartData($orderRecord->cart_id);
+		if ($this->canCheckout && $cart && ConfigboxBuyingOptions::needsStorePrice($cart)) {
+			$this->urlCheckoutOrder = KLink::getRoute('index.php?option=com_configbox&view=checkout&order_id='.intval($orderRecord->id), true);
+		}
 		$this->urlBackToAccount = KLink::getRoute('index.php?option=com_configbox&view=user', true);
 
 	}

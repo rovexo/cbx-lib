@@ -85,8 +85,6 @@ class ConfigboxChatAdvisorHelper {
 	 */
 	const PERSONA_AUTHOR = 'author';
 
-	const API_URL = 'https://api.anthropic.com/v1/messages';
-	const API_VERSION = '2023-06-01';
 
 	/**
 	 * Caps on what one plugged-in product information source may contribute.
@@ -176,7 +174,8 @@ class ConfigboxChatAdvisorHelper {
 
 		$settings = self::getSettings();
 
-		if (empty($settings['apiKey'])) {
+		// The chat's model must be one this version knows, and its provider's key must be set.
+		if (!ConfigboxAiGateway::isUsable($settings['model'])) {
 			return false;
 		}
 
@@ -249,6 +248,107 @@ class ConfigboxChatAdvisorHelper {
 		}
 
 		return 'configurator';
+
+	}
+
+	/**
+	 * The corner of the window the advisor's button and panel stand in (setting ai_advisor_corner). A visitor
+	 * who moved the panel to the other side keeps their side (configbox/chatadvisor).
+	 *
+	 * An observer can choose another one per page: onConfigboxGetChatAdvisorCorner($corner, $surface). The last
+	 * one that returns a corner decides.
+	 *
+	 * @param string $surface 'configurator', 'cart' or 'productlist'
+	 * @return string 'bottom_right', 'bottom_left', 'top_right' or 'top_left'
+	 */
+	public static function getCorner($surface) {
+
+		$corners = array('bottom_right', 'bottom_left', 'top_right', 'top_left');
+		$corner = self::getSettings()['corner'];
+
+		if (!in_array($corner, $corners, true)) {
+			$corner = 'bottom_right';
+		}
+
+		foreach (KenedoObserver::triggerEvent('onConfigboxGetChatAdvisorCorner', array($corner, $surface)) as $answer) {
+			if (in_array($answer, $corners, true)) {
+				$corner = $answer;
+			}
+		}
+
+		return $corner;
+
+	}
+
+	/**
+	 * The small script for pages that don't render the panel themselves: the website's own pages (a guide,
+	 * "About us") and ConfigBox pages without the advisor. It loads the panel - the product finder - only where
+	 * the visitor arrives through a link in one of the advisor's replies, or goes on to a page of the website
+	 * with a conversation open. Everybody else gets these few lines and nothing more: no request, no session.
+	 *
+	 * The two storage keys and the matching rule are configbox/chatadvisor's (takeLinkRecord()).
+	 *
+	 * @param bool $alsoOpenConversation Whether an open conversation is reason enough (the website's pages). Where
+	 *                                   it is not (the checkout, the account), a page reached through a reply's
+	 *                                   link keeps the panel when it is loaded again.
+	 * @return string JavaScript, '' where the product finder is off. Whether THIS visitor gets it is asked when the
+	 *                panel is loaded (isConfigured()): a site's own check may need the session, and these few
+	 *                lines are on every page.
+	 */
+	public static function getPageScript($alsoOpenConversation) {
+
+		if (empty(self::getSettings()['catalogEnabled'])) {
+			return '';
+		}
+
+		$url = KLink::getEndpointUrl('chatadvisor', 'getPagePanel', false);
+		$url .= (strpos($url, '?') === false ? '?' : '&').'output_mode=view_only';
+		$url = json_encode($url, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
+		$anyPage = $alsoOpenConversation ? 'true' : 'false';
+
+		return <<<JS
+document.addEventListener('DOMContentLoaded', async () => {
+	if (document.querySelector('.chatadvisor-panel')) {
+		return;
+	}
+	try {
+		const here = location.href.split('#')[0];
+		const redirected = performance.getEntriesByType('navigation')[0]?.redirectCount > 0;
+		const links = JSON.parse(localStorage.getItem('cbChatAdvisorLinks')) || [];
+		const talk = JSON.parse(sessionStorage.getItem('cbChatAdvisor'));
+		const arrived = links.some((link) => Date.now() - link.at < 60000 && (link.url === here || (redirected && link.from === document.referrer)));
+		if (!arrived && !(talk?.wasOpen && talk.messages?.length && ($anyPage || talk.path === location.pathname))) {
+			return;
+		}
+		const answer = await (await fetch($url, {credentials: 'same-origin'})).json();
+		if (!answer.html) {
+			return;
+		}
+		await Promise.all(answer.stylesheets.map((url) => new Promise((resolve) => {
+			const link = Object.assign(document.createElement('link'), {rel: 'stylesheet', href: url, onload: resolve, onerror: resolve});
+			document.head.append(link);
+		})));
+		document.body.insertAdjacentHTML('beforeend', answer.html);
+		const panel = document.querySelector('.chatadvisor-panel');
+		panel.dataset.chatadvisorAdded = '';
+		panel.dataset.chatadvisorPageContext = `The visitor is on the website's page "\${document.title}" (\${location.origin}\${location.pathname}).`;
+		if (document.readyState !== 'complete') {
+			await new Promise((resolve) => window.addEventListener('load', resolve, {once: true}));
+		}
+		if (typeof window.cbrequire === 'function') {
+			window.cbrequire(['cbj'], (cbj) => cbj(document).trigger('cbViewInjected'));
+		}
+		else if (!document.querySelector('#cb-require-tag, #cb-main-file-tag')) {
+			const loader = document.createElement('script');
+			loader.textContent = answer.loader;
+			document.head.append(loader);
+		}
+	}
+	catch (error) {
+		console.warn('The product advisor could not be loaded on this page.', error);
+	}
+});
+JS;
 
 	}
 
@@ -374,7 +474,7 @@ class ConfigboxChatAdvisorHelper {
 	 *
 	 * @return array{enabled: bool, apiKey: string, model: string, maxTokens: int, persona: string,
 	 *               greeting: string, houseRules: string, mayAddToCart: bool, mayDrivePage: bool,
-	 *               mayEditCart: bool, rateLimit: int, journal: bool, journalToFile: bool,
+	 *               corner: string, mayEditCart: bool, rateLimit: int, journal: bool, journalToFile: bool,
 	 *               autoAnalyze: bool}
 	 */
 	public static function getSettings() {
@@ -392,6 +492,7 @@ class ConfigboxChatAdvisorHelper {
 			// The product finder on list pages. Its own switch, defaulting OFF on installs that
 			// predate it - see helpers/updates/3.8.38.php for why it does not inherit.
 			'catalogEnabled' => (self::readSetting($row, 'ai_catalog_advisor_enabled') == '1'),
+			'corner'       => self::readSetting($row, 'ai_advisor_corner'),
 			// Stored encrypted (the secret property type); a value from before is read as it is.
 			'apiKey'       => (string) ConfigboxSecretStore::decrypt(self::readSetting($row, 'ai_api_key')),
 			'model'        => self::readSetting($row, 'ai_model'),
@@ -426,6 +527,13 @@ class ConfigboxChatAdvisorHelper {
 				if (!empty($decoded['apiKey'])) {
 					$settings['apiKey'] = (string) $decoded['apiKey'];
 					$settings['enabled'] = true;
+					ConfigboxAiGateway::overrideKey('anthropic', $settings['apiKey']);
+				}
+				// Other providers' keys, by provider id: {"keys": {"openai": "sk-…"}}.
+				if (!empty($decoded['keys']) && is_array($decoded['keys'])) {
+					foreach ($decoded['keys'] as $providerId => $providerKey) {
+						ConfigboxAiGateway::overrideKey((string) $providerId, (string) $providerKey);
+					}
 				}
 				foreach (array('model' => 'model', 'maxTokens' => 'maxTokens', 'persona' => 'persona') as $fileKey => $settingKey) {
 					if (!empty($decoded[$fileKey])) {
@@ -451,6 +559,29 @@ class ConfigboxChatAdvisorHelper {
 		self::$settings = $settings;
 
 		return self::$settings;
+
+	}
+
+	/**
+	 * Every provider's stored key, decrypted, by its setting name (ConfigboxAiModels: `keySetting`).
+	 * Empty for a provider without one. Read through ConfigboxAiGateway::getKey(), which also applies
+	 * the chatadvisor.json overrides.
+	 *
+	 * @return string[]
+	 */
+	public static function getProviderKeys() {
+
+		// Reading the settings applies the chatadvisor.json key overrides, whoever asks first.
+		self::getSettings();
+
+		$row = self::getConfigRow();
+		$keys = array();
+
+		foreach (ConfigboxAiModels::getProviders() as $provider) {
+			$keys[$provider['keySetting']] = (string) ConfigboxSecretStore::decrypt(self::readSetting($row, $provider['keySetting']));
+		}
+
+		return $keys;
 
 	}
 
@@ -545,6 +676,15 @@ class ConfigboxChatAdvisorHelper {
 		$turn->redirectUrl = '';
 		$turn->actions = array();
 		$turn->wishes = array();
+		// What the visitor wrote in this conversation, for the tools that check a choice against it (sizes)
+		$turn->visitorTexts = array();
+		// Products the finder read or opened this turn (get_product_details, open_configurator)
+		$turn->productsDiscussed = array();
+		foreach ($messages as $message) {
+			if ($message['role'] === 'user' && is_string($message['content'])) {
+				$turn->visitorTexts[] = $message['content'];
+			}
+		}
 		// Wishlist items filed this turn - see the add_wishlist_item tool. "Unfulfilled" is no
 		// separate collection anymore: an item WITH a visitorRequest is one (the visitor asked in
 		// vain), an item without one is a gap the assistant noticed itself.
@@ -848,7 +988,9 @@ class ConfigboxChatAdvisorHelper {
 		// by hidden reasoning and the reply would truncate. Low effort keeps the thinking small
 		// (right for a latency-sensitive chat) and the floor leaves room for it. Haiku 4.5 does
 		// not think unasked and rejects the effort parameter, so it keeps the plain payload.
-		$modelThinksByDefault = in_array($settings['model'], array('claude-sonnet-5', 'claude-opus-5'), true);
+		// Other providers' thinking models are declared the same way (ConfigboxAiModels); the
+		// gateway hands the effort on only to a model that takes it.
+		$modelThinksByDefault = ConfigboxAiModels::thinksByDefault($settings['model']);
 
 		$payload = array(
 			'model'      => $settings['model'],
@@ -885,11 +1027,18 @@ class ConfigboxChatAdvisorHelper {
 		// as a wish; round 4 added a closing question. The visitor saw only the closing question.
 		$spokenParts = array();
 
+		// What is selected before the turn, by ids: the reply's claims of change are checked against the
+		// configuration after it (checkChangeClaims, dropAskedAndDone)
+		$selectedBefore = (!$isCatalog && $cartPositionId) ? self::getSelectedAnswers($cartPositionId) : array();
+
+		// Every tool result of the turn, as the model got it: the figures a reply may name (dropUnfoundFigures)
+		$turnToolResults = array();
+
 		try {
 
 			for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
 
-				$response = self::callClaude($payload, $settings['apiKey']);
+				$response = ConfigboxAiGateway::send($payload);
 
 				if (isset($response['usage'])) {
 					$diag['usage']['input'] += (int) ($response['usage']['input_tokens'] ?? 0);
@@ -913,8 +1062,10 @@ class ConfigboxChatAdvisorHelper {
 					}
 				}
 
+				$spokenIndex = null;
 				if (trim($replyText) !== '') {
 					$spokenParts[] = trim($replyText);
+					$spokenIndex = count($spokenParts) - 1;
 				}
 
 				$diagRound = array('reasoning' => trim($replyText), 'tools' => array());
@@ -975,7 +1126,18 @@ class ConfigboxChatAdvisorHelper {
 						'tool_use_id' => (string) $toolUse['id'],
 						'content'     => json_encode($result, JSON_UNESCAPED_UNICODE),
 					);
+					$turnToolResults[] = $results[count($results) - 1]['content'];
 
+				}
+
+				// A PLAN THE TOOLS OVERRULED IS NOT SAID. The text before the calls announces what the model is
+				// about to select ("I'll also need to switch to the door with the double-lip gasket"); when the
+				// tools held one of those selections back or put one back, that announcement is now false, and
+				// the visitor would read it above the corrected account. It stays in the journal as reasoning.
+				if ($spokenIndex !== null && !$endAfterThisRound && self::roundWasOverruled($results)) {
+					unset($spokenParts[$spokenIndex]);
+					$spokenParts = array_values($spokenParts);
+					$diagRound['planDropped'] = true;
 				}
 
 				if ($endAfterThisRound) {
@@ -995,7 +1157,56 @@ class ConfigboxChatAdvisorHelper {
 			// the model that everything it writes is shown, so a paraphrased restatement should not
 			// arrive here in the first place (and after a buttons-only round the loop no longer gives
 			// it the chance).
-			$replyText = self::normalizeLinks(self::assembleSpokenReply($spokenParts));
+			$replyText = self::plainReply(self::sanitizeLinks(self::normalizeLinks(self::assembleSpokenReply($spokenParts))));
+
+			foreach ($turn->actions as $action) {
+				if ($action['action'] === 'open_configurator') {
+					$replyText = self::dropOpenOffer($replyText);
+					break;
+				}
+			}
+
+			// What the reply says was done is what was done: a claimed change the configuration does not
+			// have is corrected, and a question offering what the turn already did goes
+			if (!$isCatalog && $cartPositionId && $productId) {
+				$positionAfter = $turn->rebindCartPositionId ? (int) $turn->rebindCartPositionId : $cartPositionId;
+				$selectedAfter = ($turn->stateChanged || $positionAfter !== $cartPositionId) ? self::getSelectedAnswers($positionAfter) : $selectedBefore;
+				$replyText = self::checkChangeClaims($replyText, $productId, $selectedAfter);
+				$replyText = self::dropAskedAndDone($replyText, $productId, $selectedBefore, $selectedAfter);
+			}
+
+			// The products the reply can speak of: the configurator's, or those the finder's turn read or opened
+			$replyProducts = $productId ? array((int) $productId) : array_slice($turn->productsDiscussed, 0, 3);
+
+			// A grade or class the store's data does not have is not said
+			$replyText = self::dropInventedCodes($replyText, $replyProducts, $turn->visitorTexts);
+
+			// A code given another answer's meaning ("IP66 - Spritzwasserschutz", IP54's) gets its own back
+			foreach ($replyProducts as $replyProductId) {
+				$replyText = self::correctCodeLabels($replyText, $replyProductId);
+			}
+
+			// An amount of money the turn's data does not hold is not said; the configuration after the turn counts
+			$figureContext = json_encode(array($payload['system'], $payload['messages']), JSON_UNESCAPED_UNICODE);
+			if (!$isCatalog && $cartPositionId) {
+				try {
+					$figureContext .= json_encode(self::runApiTask('getConfiguration', array('cartPositionId' => $turn->rebindCartPositionId ? (int) $turn->rebindCartPositionId : (int) $cartPositionId)), JSON_UNESCAPED_UNICODE);
+				}
+				catch (Exception $e) {
+					KLog::log('Chat advisor: the configuration after the turn could not be read for the figures check: '.$e->getMessage(), 'warning');
+				}
+			}
+			$replyText = self::dropUnfoundFigures($replyText, $turnToolResults, $figureContext);
+
+			// A list of a question's answers that leaves out one no rule restricts gets it
+			foreach ($replyProducts as $replyProductId) {
+				$replyText = self::completeChoiceLists($replyText, $replyProductId);
+			}
+
+			// A restriction said with some of its alternatives left out gets them all
+			foreach ($replyProducts as $replyProductId) {
+				$replyText = self::completeRuleClaims($replyText, $replyProductId);
+			}
 
 			if (trim($replyText) === '') {
 				$replyText = KText::_('The advisor could not produce an answer this time. Please try again.');
@@ -1202,7 +1413,8 @@ class ConfigboxChatAdvisorHelper {
 						// did not. Counted separately because they need different fixes.
 						$stuck++;
 					}
-					elseif ($action['outcome'] !== 'needs-confirmation') {
+					elseif ($action['outcome'] !== 'needs-confirmation' && strpos((string) $action['outcome'], 'not-needed') !== 0 && $action['outcome'] !== 'not-the-size-named') {
+						// not-needed / not-needed-undone: the advisor's own hold on a paid extra, not a refusal
 						$refusals++;
 					}
 				}
@@ -1617,6 +1829,12 @@ class ConfigboxChatAdvisorHelper {
 		}
 
 		if ($name === 'set_selection') {
+			if (!empty($result['sizeCheck'])) {
+				return 'not the size named: '.$result['sizeCheck']['visitorSaid'].', nearest '.$result['sizeCheck']['nearest']['title'];
+			}
+			if (!empty($result['notNeeded'])) {
+				return 'not needed: '.$result['notNeeded'][0]['rule'].' is met by '.$result['notNeeded'][0]['metBy'];
+			}
 			if (!empty($result['accepted'])) {
 				$output = isset($result['question']['outputValue']) ? $result['question']['outputValue'] : '';
 				return 'accepted -> "'.$output.'"';
@@ -1669,6 +1887,14 @@ class ConfigboxChatAdvisorHelper {
 
 		if ($name === 'add_wishlist_item') {
 			return 'noted';
+		}
+
+		if ($name === 'find_dealers') {
+			return isset($result['dealers']) ? count($result['dealers']).' partner(s)'.(empty($result['origin']) ? ', no place' : '') : 'read';
+		}
+
+		if ($name === 'contact_dealer') {
+			return !empty($result['sent']) ? 'sent' : (!empty($result['needsConfirmation']) ? 'asking the visitor first' : 'not sent');
 		}
 
 		if ($name === 'show_page' || $name === 'scroll_to_question') {
@@ -1774,11 +2000,22 @@ class ConfigboxChatAdvisorHelper {
 	 * @return bool
 	 */
 	public static function currentUserMayViewJournal() {
+		return self::userMayViewJournal((int) KenedoPlatform::p()->getUserId());
+	}
+
+	/**
+	 * The same policy for a named back-office user - the back-office assistant asks it for the
+	 * administrator it acts for (ConfigboxMcpBackOfficeHelper::actingUserMayViewJournal()).
+	 *
+	 * @param int $platformUserId
+	 * @return bool
+	 */
+	public static function userMayViewJournal($platformUserId) {
 
 		$platform = KenedoPlatform::getName();
 
 		if ($platform == 'joomla' || $platform == 'wordpress') {
-			return (bool) KenedoPlatform::p()->platformUserIsSuperUser((int) KenedoPlatform::p()->getUserId());
+			return (bool) KenedoPlatform::p()->platformUserIsSuperUser((int) $platformUserId);
 		}
 
 		return true;
@@ -1820,6 +2057,12 @@ class ConfigboxChatAdvisorHelper {
 		}
 
 		$settings = self::getSettings();
+
+		// The analysis has a model of its own, possibly at another provider than the chat's.
+		if (!ConfigboxAiGateway::isUsable($settings['analysisModel'])) {
+			throw new Exception('The model chosen for the journal analysis has no key for its provider, so conversations cannot be reviewed.');
+		}
+
 		$db = KenedoPlatform::getDb();
 
 		$conversation = KenedoModel::getModel('ConfigboxModelChatConversations')->getJournalConversation((int) $conversationId);
@@ -1892,13 +2135,14 @@ class ConfigboxChatAdvisorHelper {
 
 		}
 
+		$limits = ConfigboxChatReviewAttemptsHelper::getLimits();
+
 		$payload = array(
 			'model'      => $settings['analysisModel'],
 			// max_tokens caps THINKING PLUS OUTPUT: the Claude 5 family thinks by default when no
 			// thinking parameter is sent, and a long hidden reasoning pass eats the budget before
-			// the review is finished. 1000 produced reviews cut off mid-sentence (stop_reason
-			// max_tokens); the review itself is short, the rest is headroom.
-			'max_tokens' => 6000,
+			// the review is finished. The review itself is short, the rest is headroom.
+			'max_tokens' => $limits['maxTokens'],
 			'system'     => array(array('type' => 'text', 'text' => self::buildAnalysisSystemPrompt())),
 			// THE REVIEW COMES BACK AS A TOOL CALL, so its shape is a schema and not a convention
 			// in prose. tool_choice stays `auto`: the current models refuse a forced tool call
@@ -1909,10 +2153,34 @@ class ConfigboxChatAdvisorHelper {
 			'messages'   => array(array('role' => 'user', 'content' => implode("\n", $transcript))),
 		);
 
-		$response = self::callClaude($payload, $settings['apiKey'], 300);
+		return self::storeAnalysisResponse($conversation, self::requestReview($conversation, $payload));
 
-		return self::storeAnalysisResponse($conversation, $response);
+	}
 
+	/**
+	 * The paid request of a review. A failure is kept on the conversation before it is thrown on, so that the scheduled
+	 * analysis does not send it without end (ConfigboxChatReviewAttemptsHelper).
+	 *
+	 * @param object $conversation needs id
+	 * @param array  $payload
+	 * @return array The Messages API response
+	 * @throws Exception
+	 */
+	protected static function requestReview($conversation, array $payload) {
+
+		try {
+			return ConfigboxAiGateway::send($payload, 300);
+		}
+		catch (ConfigboxAiProviderException $e) {
+			ConfigboxChatReviewAttemptsHelper::recordFailure((int) $conversation->id,
+				$e->isOutage() ? ConfigboxChatReviewAttemptsHelper::ERROR_OUTAGE : ConfigboxChatReviewAttemptsHelper::ERROR_PROVIDER, $e->getReason());
+			throw $e;
+		}
+		catch (Exception $e) {
+			// An answer the gateway cannot read was charged all the same
+			ConfigboxChatReviewAttemptsHelper::recordFailure((int) $conversation->id, ConfigboxChatReviewAttemptsHelper::ERROR_PROVIDER);
+			throw $e;
+		}
 	}
 
 	/**
@@ -1927,8 +2195,8 @@ class ConfigboxChatAdvisorHelper {
 
 		$settings = self::getSettings();
 
-		if (empty($settings['apiKey'])) {
-			throw new Exception('The AI assistant has no API key configured, so agent sessions cannot be reviewed.');
+		if (!ConfigboxAiGateway::isUsable($settings['analysisModel'])) {
+			throw new Exception('The model chosen for the journal analysis has no key for its provider, so agent sessions cannot be reviewed.');
 		}
 
 		$session = KenedoModel::getModel('ConfigboxModelChatConversations')->getJournalConversation((int) $conversationId);
@@ -1937,18 +2205,18 @@ class ConfigboxChatAdvisorHelper {
 			throw new Exception('Agent session '.$conversationId.' does not exist.');
 		}
 
+		$limits = ConfigboxChatReviewAttemptsHelper::getLimits();
+
 		$payload = array(
 			'model'       => $settings['analysisModel'],
-			'max_tokens'  => 6000,
+			'max_tokens'  => $limits['maxTokens'],
 			'system'      => array(array('type' => 'text', 'text' => ConfigboxAgentJournalHelper::buildAnalysisSystemPrompt())),
 			'tools'       => array(self::getAnalysisToolDefinition()),
 			'tool_choice' => array('type' => 'auto'),
 			'messages'    => array(array('role' => 'user', 'content' => ConfigboxAgentJournalHelper::buildTranscript($session))),
 		);
 
-		$response = self::callClaude($payload, $settings['apiKey'], 300);
-
-		return self::storeAnalysisResponse($session, $response);
+		return self::storeAnalysisResponse($session, self::requestReview($session, $payload));
 
 	}
 
@@ -1956,7 +2224,8 @@ class ConfigboxChatAdvisorHelper {
 	 * The second half of the analysis: reads the model's answer and writes the review to the
 	 * conversation - the text, the structure where the answer had one, the tone. On its own so the
 	 * path from "an answer arrived" to "the row holds the review" can be run with an answer that
-	 * no model was asked for (the test suite does; nothing else should).
+	 * no model was asked for (the test suite does; nothing else should). An answer without a review is kept on the
+	 * conversation as a failed attempt (ConfigboxChatReviewAttemptsHelper).
 	 *
 	 * @param object $conversation needs id, reference, product_id
 	 * @param array $response The Messages API response
@@ -1972,7 +2241,8 @@ class ConfigboxChatAdvisorHelper {
 
 		// A truncated review misleads more than it informs - mark it rather than store it as whole.
 		if ($truncated) {
-			KLog::log('Chat journal analysis for conversation '.$conversationId.' hit max_tokens and is truncated.', 'warning');
+			KLog::log('Chat journal analysis for conversation '.$conversationId.' hit max_tokens and is truncated ('
+				.(isset($response['usage']['output_tokens']) ? (int) $response['usage']['output_tokens'] : '?').' output tokens, the model\'s reasoning included).', 'warning');
 		}
 
 		$review = self::parseAnalysisResponse($response);
@@ -1983,7 +2253,9 @@ class ConfigboxChatAdvisorHelper {
 		$satisfactionNote = $review['satisfactionNote'];
 
 		if ($lessons === '') {
-			throw new Exception('The analysis produced no review.');
+			$error = $truncated ? ConfigboxChatReviewAttemptsHelper::ERROR_CUT_OFF : ConfigboxChatReviewAttemptsHelper::ERROR_EMPTY;
+			ConfigboxChatReviewAttemptsHelper::recordFailure($conversationId, $error);
+			throw new Exception(ConfigboxChatReviewAttemptsHelper::getReasonText($error));
 		}
 
 		// The quotes of an agent session are the agent's words, and the text should say so.
@@ -2001,7 +2273,11 @@ class ConfigboxChatAdvisorHelper {
 			`lessons_structured` = ".($structured !== null ? "'".$db->getEscaped(json_encode($structured, JSON_UNESCAPED_UNICODE))."'" : 'NULL').",
 			`satisfaction` = '".$db->getEscaped($satisfaction)."',
 			`satisfaction_note` = '".$db->getEscaped(substr($satisfactionNote, 0, 500))."',
-			`lessons_learned_at` = '".KenedoTimeHelper::nowUtc()."'
+			`lessons_learned_at` = '".KenedoTimeHelper::nowUtc()."',
+			`review_attempts` = 0,
+			`review_failed_at` = NULL,
+			`review_error` = NULL,
+			`review_error_detail` = NULL
 		WHERE `id` = ".(int) $conversationId);
 		$db->query();
 
@@ -2133,6 +2409,7 @@ class ConfigboxChatAdvisorHelper {
 			}
 		}
 
+		$input = ($input !== null) ? static::unwrapReviewInput($input) : null;
 		$structured = ($input !== null) ? self::normalizeStructuredLessons($input) : null;
 
 		if ($structured !== null) {
@@ -2171,6 +2448,37 @@ class ConfigboxChatAdvisorHelper {
 		}
 
 		return array('lessons' => $lessons, 'structured' => null, 'satisfaction' => $satisfaction, 'satisfactionNote' => $satisfactionNote);
+
+	}
+
+	/**
+	 * Models now and then send the list of findings, or the whole review, as JSON TEXT in `findings` (seen
+	 * with Sonnet 5, December 2026). The review is complete and paid for, so it is read from there. What is
+	 * filled in beside `findings` counts before what is inside it.
+	 *
+	 * @param array $input the record_review call's input
+	 * @return array the input with `findings` as a list, where the text could be read
+	 */
+	protected static function unwrapReviewInput(array $input) {
+
+		if (!isset($input['findings']) || !is_string($input['findings'])) {
+			return $input;
+		}
+
+		$inner = json_decode(trim($input['findings']), true);
+
+		if (!is_array($inner)) {
+			return $input;
+		}
+
+		if (array_key_exists('findings', $inner) == false && array_key_exists('summary', $inner) == false) {
+			$inner = array('findings' => $inner);
+		}
+
+		unset($input['findings']);
+
+		// An empty field beside the text hides nothing that is in it
+		return array_filter($input, function($value) { return $value !== null && $value !== ''; }) + $inner;
 
 	}
 
@@ -2363,9 +2671,11 @@ class ConfigboxChatAdvisorHelper {
 	 * @param string|null $trigger
 	 * @param string      $source  Whose to review: `both` (default), `human` (visitor conversations
 	 *                             only) or `agent` (sessions of customers' AI agents only).
+	 * @param bool        $withGivenUp also reviews that failed and wait or were given up, after all others - only when a
+	 *                             person asked for this run, never for a job or an AI agent: each is a paid request.
 	 * @return array analyzed, failed, pruned, skipped
 	 */
-	public static function analyzeIdleConversations($idleMinutes = 30, $max = 20, $trigger = null, $source = 'both') {
+	public static function analyzeIdleConversations($idleMinutes = 30, $max = 20, $trigger = null, $source = 'both', $withGivenUp = false) {
 
 		if ($trigger === null) {
 			$trigger = ConfigboxChatAnalysisScheduleHelper::getDefaultTrigger();
@@ -2384,7 +2694,7 @@ class ConfigboxChatAdvisorHelper {
 		$result = array('analyzed' => array(), 'failed' => array(), 'pruned' => 0);
 
 		try {
-			$result = self::sweepIdleConversations($idleMinutes, $max, $source);
+			$result = self::sweepIdleConversations($idleMinutes, $max, $source, $withGivenUp);
 		}
 		finally {
 			ConfigboxChatAnalysisScheduleHelper::recordFinish($trigger, $startedAt, $result);
@@ -2408,12 +2718,14 @@ class ConfigboxChatAdvisorHelper {
 
 	/**
 	 * Which conversations are due for their review: never analysed or analysed before the last
-	 * turn, a shopper's, and quiet for $idleMinutes.
+	 * turn, a shopper's, and quiet for $idleMinutes - and not waiting after a failed review, or given up.
 	 *
 	 * @param int $idleMinutes
+	 * @param string $source
+	 * @param bool $withGivenUp leaves the last point out
 	 * @return string SQL condition over #__configbox_chat_conversations
 	 */
-	protected static function getDueConversationsCondition($idleMinutes, $source = 'both') {
+	protected static function getDueConversationsCondition($idleMinutes, $source = 'both', $withGivenUp = false) {
 
 		// Unanalysed OR STALE. A review written while the visitor was still typing describes a
 		// conversation that no longer exists - measured: one such review concluded "the visitor
@@ -2435,7 +2747,8 @@ class ConfigboxChatAdvisorHelper {
 				OR `finding_count` > 0 OR `added_to_cart` = '1'
 				OR EXISTS (SELECT 1 FROM `#__configbox_chat_events` AS due_e
 					WHERE due_e.`conversation_id` = `#__configbox_chat_conversations`.`id` AND due_e.`event_type` IN ('agent_feedback', 'agent_report')))
-			AND `updated_at` < '".KenedoTimeHelper::nowUtc('Y-m-d H:i:s', time() - (int) $idleMinutes * 60)."'";
+			AND `updated_at` < '".KenedoTimeHelper::nowUtc('Y-m-d H:i:s', time() - (int) $idleMinutes * 60)."'"
+			.($withGivenUp ? '' : " AND ".ConfigboxChatReviewAttemptsHelper::getMayTryCondition());
 
 	}
 
@@ -2465,9 +2778,11 @@ class ConfigboxChatAdvisorHelper {
 	 *
 	 * @param int $idleMinutes
 	 * @param int $max
+	 * @param string $source
+	 * @param bool $withGivenUp
 	 * @return array analyzed (string[]), failed (string[]), pruned (int), skipped ('auto-analyze-off', when it is)
 	 */
-	protected static function sweepIdleConversations($idleMinutes, $max, $source = 'both') {
+	protected static function sweepIdleConversations($idleMinutes, $max, $source = 'both', $withGivenUp = false) {
 
 		// See PERSONA_AUTHOR below for why the sweep is narrowed.
 
@@ -2496,23 +2811,31 @@ class ConfigboxChatAdvisorHelper {
 
 		$db->setQuery("
 		SELECT `id`, `reference` FROM `#__configbox_chat_conversations`
-		WHERE ".self::getDueConversationsCondition($idleMinutes, $source)."
-		ORDER BY (`finding_count` > 0) DESC, `updated_at` ASC
+		WHERE ".self::getDueConversationsCondition($idleMinutes, $source, $withGivenUp)."
+		ORDER BY ".ConfigboxChatReviewAttemptsHelper::getOpenFailureCondition()." ASC, (`finding_count` > 0) DESC, `updated_at` ASC
 		LIMIT ".(int) $max);
 
 		$due = $db->loadObjectList();
 
 		$analyzed = array();
 		$failed = array();
+		$outages = 0;
 
 		foreach ($due as $row) {
 			try {
 				self::analyzeConversation((int) $row->id);
 				$analyzed[] = $row->reference;
+				$outages = 0;
 			}
 			catch (Exception $e) {
 				KLog::log('Lessons-learned analysis failed for '.$row->reference.': '.$e->getMessage(), 'error');
 				$failed[] = $row->reference;
+
+				// The provider is down or takes nothing from this store: the rest waits for the next run
+				$outages = ($e instanceof ConfigboxAiProviderException && $e->isOutage()) ? $outages + 1 : 0;
+				if ($outages >= 2) {
+					break;
+				}
 			}
 		}
 
@@ -2569,11 +2892,11 @@ class ConfigboxChatAdvisorHelper {
 	 */
 	protected static function getSharedToolDefinitions() {
 
-		return array(
+		return array_merge(self::getDealerToolDefinitions(), array(
 
 			array(
 				'name'        => 'suggest_replies',
-				'description' => 'Offer the visitor 2 or 3 one-tap answers to the question you are about to ask, so they can click instead of type. ONLY when the sensible answers are a small closed set - yes/no, a choice between two named options, "add it to the cart" vs "keep configuring". Never for open questions ("what will you use it for?"), and never as a substitute for asking: your reply must still contain the question in words, because the buttons are a shortcut, not the message. Each label is sent verbatim as the visitor\'s next message, so write them as something they would actually say ("Yes, add it to the cart", not "confirm").',
+				'description' => 'Offer the visitor 2 or 3 one-tap answers to the question you are about to ask, so they can click instead of type. ONLY when the sensible answers are a small closed set - yes/no, a choice between two named options, "add it to the cart" vs "keep configuring". Never for open questions ("what will you use it for?"), and never as a substitute for asking: your reply must still contain the question in words, because the buttons are a shortcut, not the message. Each label is sent verbatim as the visitor\'s next message, so write them as something they would actually say ("Yes, add it to the cart", not "confirm"). Write the labels in the language of your reply and of the page, and name that language in `language`.',
 				'input_schema' => array(
 					'type'       => 'object',
 					'properties' => array(
@@ -2584,8 +2907,12 @@ class ConfigboxChatAdvisorHelper {
 							'items'       => array('type' => 'string'),
 							'description' => 'The tappable answers, in the order they should appear. Short - a few words each.',
 						),
+						'language' => array(
+							'type'        => 'string',
+							'description' => 'The language the labels are written in, as a two-letter code: de, en, fr ...',
+						),
 					),
-					'required'   => array('replies'),
+					'required'   => array('replies', 'language'),
 				),
 			),
 
@@ -2610,8 +2937,95 @@ class ConfigboxChatAdvisorHelper {
 				),
 			),
 
+		));
+
+	}
+
+	/**
+	 * THE DEALER LOCATOR, on every surface while the store runs one (ConfigboxDealerTools): a visitor
+	 * who would rather buy from somebody near them - see the product in person, have it fitted, talk to
+	 * a local partner - is served, not turned away as "unrelated". find_dealers and get_dealer read what
+	 * the locator page shows anyway. contact_dealer sends a message in the visitor's name, so it goes
+	 * through the same two-turn asking as remove_cart_line and is withheld, like that tool, without the
+	 * journal the asking is read back from.
+	 *
+	 * @return array[]
+	 */
+	protected static function getDealerToolDefinitions() {
+
+		if (!ConfigboxDealerTools::isAvailable()) {
+			return array();
+		}
+
+		$tools = array(
+
+			array(
+				'name'        => 'find_dealers',
+				'description' => 'Find the store\'s sales partners (dealers, resellers, local partners) nearest to the visitor. Use it whenever the visitor wants to buy locally, see or try a product in person, get advice, delivery or installation from somebody near them, or asks "where can I buy this?", "is there a dealer near me?", "who sells this in <place>?". Give the country and, when the visitor named one, the postal code or city - ask for the postal code if they want the NEAREST partner and have not said where they are. Returns the partners nearest first, with address, phone, website, distance (straight line), whether each sits or sells in that country, whether the store can pass them a message (canContact) and pageUrl - the store\'s dealer locator with that partner\'s details, map and contact form open. Give the visitor the name, the town, the distance and how to reach it; link pageUrl.',
+				'input_schema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'country'     => array('type' => 'string', 'description' => 'The country: a two-letter ISO code (AT, DE, US) or its English name.'),
+						'postal_code' => array('type' => 'string', 'description' => 'Optional. The visitor\'s postal code, exactly as they gave it.'),
+						'city'        => array('type' => 'string', 'description' => 'Optional. A city or town, when no postal code is known.'),
+						'limit'       => array('type' => 'integer', 'description' => 'How many partners at most. Defaults to 3; at most 10.'),
+					),
+				),
+			),
+
+			array(
+				'name'        => 'get_dealer',
+				'description' => 'Everything about ONE sales partner from a find_dealers result: full address, phone, website, the countries it sells in, a route planner link (directionsUrl), and pageUrl (the dealer locator with its details and contact form). Use it when the visitor wants to get in touch with a partner or asks for its details. Partners have no e-mail address to hand out - a message goes through the store (contact_dealer, or the contact form behind pageUrl).',
+				'input_schema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'dealer_id' => array('type' => 'integer', 'description' => 'The partner\'s id, from find_dealers.'),
+					),
+					'required'   => array('dealer_id'),
+				),
+			),
+
 		);
 
+		$settings = self::getSettings();
+
+		// WITHHELD WITHOUT THE JOURNAL, like remove_cart_line: the asking is read back from the journal.
+		if ($settings['journal'] && ConfigboxPartnerLocator::contactEnabled()) {
+			$tools[] = array(
+				'name'        => 'contact_dealer',
+				'description' => 'Send a sales partner a message from the visitor - the dealer locator\'s contact form, e-mailed to the partner\'s team, who answer the visitor directly at their e-mail address. Only for a partner whose canContact is true, only when the visitor ASKED you to get in touch, and only with their name, their own e-mail address and what THEY want said - ask for whatever is missing; never invent an address or a name. THE ASKING IS DONE BY CALLING THIS TOOL: call it WITHOUT confirmed, and nothing is sent - you get back the question to put to the visitor (show them the message and the name and address it goes out with). Only when they say yes in a LATER message, call it again with EXACTLY the same fields and confirmed=true. A changed message or address needs asking again. Nothing about this is a quote or an order.',
+				'input_schema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'dealer_id'   => array('type' => 'integer', 'description' => 'The partner\'s id, from find_dealers.'),
+						'name'        => array('type' => 'string', 'description' => 'The visitor\'s name, as they gave it.'),
+						'email'       => array('type' => 'string', 'description' => 'The visitor\'s own e-mail address, as they gave it - where the partner answers.'),
+						'phone'       => array('type' => 'string', 'description' => 'Optional. A phone number, if the visitor wants a call back.'),
+						'postal_code' => array('type' => 'string', 'description' => 'Optional. The visitor\'s postal code.'),
+						'message'     => array('type' => 'string', 'description' => 'What the visitor wants, in their language: the product, the configuration they made, roughly how many, by when. At least a sentence.'),
+						'confirmed'   => array('type' => 'boolean', 'description' => 'Only true after the visitor agreed, in a message that came AFTER this tool asked.'),
+					),
+					'required'   => array('dealer_id', 'name', 'email', 'message'),
+				),
+			);
+		}
+
+		return $tools;
+	}
+
+	/**
+	 * The line of the rules that tells the assistant local partners are part of its job - placed before
+	 * "decline anything unrelated", which would otherwise send a visitor asking for a dealer away.
+	 *
+	 * @return string '' while the store runs no dealer locator
+	 */
+	protected static function getDealerRule() {
+
+		if (!ConfigboxDealerTools::isAvailable()) {
+			return '';
+		}
+
+		return "- LOCAL SALES PARTNERS are part of your job: when the visitor wants to buy locally, see a product in person, or find a dealer, installer or partner near them, use find_dealers (ask for their postal code if you need it) and give them the partner's name, town, distance and how to reach it - link its pageUrl. Never invent a partner or a contact detail.\n";
 	}
 
 	/**
@@ -2852,6 +3266,8 @@ class ConfigboxChatAdvisorHelper {
 						'question_id' => array('type' => 'integer', 'description' => 'The question to answer.'),
 						'selection'   => array('type' => 'string', 'description' => 'Answer id for choice questions, the value itself for text/number questions, empty string to clear. If the question declares a selectionFormat in the catalog, follow it exactly.'),
 						'confirmed'   => array('type' => 'boolean', 'description' => 'Repeat with true after the visitor agreed to a needsConfirmation response.'),
+						'size_checked' => array('type' => 'boolean', 'description' => 'True only when the result said sizeCheck and the visitor asked for this very answer although it is not the nearest to the size they named, or the size they named was for another dimension.'),
+						'wanted_for_itself' => array('type' => 'boolean', 'description' => 'True only when the visitor named THIS answer, or the answer\'s own description names the use the visitor stated - not to meet another answer\'s rule, and not for a need you infer. Needed when the result said notNeeded: the answer costs extra and the rule it would meet is met already.'),
 					),
 					'required'   => array('question_id', 'selection'),
 				),
@@ -3202,6 +3618,12 @@ class ConfigboxChatAdvisorHelper {
 						.'take the ids from your briefing.');
 				}
 
+				// The products this turn talks about - completeRuleClaims() checks the reply against their rules. A read
+				// without a conversation (testautomation's getAdvisorProductDetails passes no turn) has none to note.
+				if (is_object($turn)) {
+					$turn->productsDiscussed[$wantedId] = $wantedId;
+				}
+
 				return self::buildProductDetails($wantedId);
 
 			case 'get_product_information':
@@ -3304,6 +3726,7 @@ class ConfigboxChatAdvisorHelper {
 				}
 
 				$turn->uiCommands[] = array('command' => 'openUrl', 'url' => (string) $index[$openId]['configuratorUrl']);
+				$turn->productsDiscussed[$openId] = $openId;
 				$turn->actions[] = array(
 					'action'    => 'open_configurator',
 					'productId' => $openId,
@@ -3353,11 +3776,11 @@ class ConfigboxChatAdvisorHelper {
 						.'are taking them there to pick the options.');
 				}
 
-				if (empty($index[$buyId]['addToCartUrl'])) {
+				if (empty($index[$buyId]['buyable'])) {
 					return array('error' => '"'.$index[$buyId]['title'].'" cannot be bought directly in this store.');
 				}
 
-				$turn->uiCommands[] = array('command' => 'openUrl', 'url' => (string) $index[$buyId]['addToCartUrl']);
+				$turn->uiCommands[] = array('command' => 'buyProduct', 'productId' => $buyId);
 				$turn->actions[] = array(
 					'action'    => 'add_product_to_cart',
 					'productId' => $buyId,
@@ -3367,8 +3790,8 @@ class ConfigboxChatAdvisorHelper {
 				);
 
 				// Queued, NOT done. The add runs as the visitor's own request in their own session
-				// when the panel follows the URL, which is what keeps the cart's own guards and
-				// tracking in the normal path - so the reply must not claim the line is in the cart.
+				// when the panel sends it (configbox/chatadvisor, with the form token), which is what keeps
+				// the cart's own guards and tracking in the normal path - so the reply must not claim the line is in the cart.
 				return array(
 					'ok'   => true,
 					'note' => '"'.$index[$buyId]['title'].'" will be added to the cart right after your reply, and the visitor '
@@ -3432,6 +3855,55 @@ class ConfigboxChatAdvisorHelper {
 
 				}
 
+				// THE SIZE THE VISITOR NAMED. "Etwa 1 m breit" became 800 mm in a live take (the finder had
+				// offered "800 or 1,000 mm"). When the visitor named a size and the question's answers are
+				// sizes, a choice that is not the nearest answer to any size they named is held, with the
+				// nearest and the ones at or above - the model can still choose it with size_checked.
+				if (empty($input['size_checked'])) {
+					$sizeCheck = self::checkStatedSize(isset($turn->visitorTexts) ? $turn->visitorTexts : array(), $params['questionId'], $params['selection']);
+					if ($sizeCheck) {
+						$turn->actions[] = array(
+							'action' => 'set_selection', 'questionId' => $params['questionId'], 'selection' => $params['selection'],
+							'previous' => null, 'accepted' => false, 'outcome' => 'not-the-size-named',
+						);
+						return array(
+							'ok' => false,
+							'selected' => false,
+							'sizeCheck' => $sizeCheck,
+							'note' => 'NOT SELECTED. The visitor named a size, and this answer is not the nearest one to it (see'
+								.' sizeCheck). Select the nearest answer, or the smallest at or above when the size is a minimum.'
+								.' Only when the visitor asked for this very answer, or the size they named was for another'
+								.' dimension (a height, not this width), call again with size_checked: true.',
+						);
+					}
+				}
+
+				// NOT NEEDED FOR A RULE THAT IS MET. A paid answer that is one way to meet another answer's rule
+				// (the double-lip door for IP66, "stainless steel OR the double-lip door") is held back when the
+				// rule is met already and the visitor did not ask for the answer itself - with the reason, so the
+				// model can say it or ask. Seen in every live take of the advisor film: asked for a cabinet for a
+				// food plant, it chose stainless, IP66 AND the door "required for IP66 with stainless steel".
+				if (empty($input['wanted_for_itself'])) {
+					$unneeded = self::getUnneededForMetRules($cartPositionId, $params['questionId'], $params['selection'], false,
+						isset($turn->paidExtras) && is_array($turn->paidExtras) ? $turn->paidExtras : array());
+					if ($unneeded) {
+						$turn->actions[] = array(
+							'action' => 'set_selection', 'questionId' => $params['questionId'], 'selection' => $params['selection'],
+							'previous' => null, 'accepted' => false, 'outcome' => 'not-needed',
+						);
+						return array(
+							'ok' => false,
+							'selected' => false,
+							'notNeeded' => $unneeded,
+							'note' => 'NOT SELECTED. This answer costs extra and is only one of the ways to meet the rule named in'
+								.' notNeeded, which the configuration meets already (metBy). Do not tell the visitor it is needed'
+								.' or required for that. Select it only if the visitor named this answer, or its own description'
+								.' names the use the visitor stated - then call set_selection again with wanted_for_itself: true.'
+								.' Otherwise leave it out, or offer it as an option.',
+						);
+					}
+				}
+
 				$response = self::runApiTask('setSelection', $params);
 				$data = isset($response['data']) ? $response['data'] : $response;
 				$accepted = !empty($data['accepted']);
@@ -3439,6 +3911,27 @@ class ConfigboxChatAdvisorHelper {
 				if ($accepted) {
 					$turn->stateChanged = true;
 					$turn->lastChangedQuestionId = $params['questionId'];
+				}
+
+				// THE SAME HOLD, WHATEVER THE ORDER. Planned in one round, the door may come before the
+				// stainless steel: then the door was still one way to IP66 when it was chosen, and only the
+				// stainless steel makes it redundant. So after each selection, this turn's earlier paid
+				// extras (chosen without wanted_for_itself) are checked again, and one that a met rule no
+				// longer needs is put back to what it was before - and the result says so.
+				$undone = array();
+				if ($accepted) {
+					$undone = self::undoUnneededExtras($turn, $cartPositionId, $params['questionId']);
+					if (empty($input['wanted_for_itself']) && isset($data['previous']) && is_array($data['previous'])
+						&& self::isPaidAnswer($params['questionId'], $params['selection'])) {
+						if (!isset($turn->paidExtras) || !is_array($turn->paidExtras)) {
+							$turn->paidExtras = array();
+						}
+						$turn->paidExtras[] = array(
+							'questionId' => $params['questionId'],
+							'selection'  => $params['selection'],
+							'previous'   => isset($data['previous']['selection']) ? (string) $data['previous']['selection'] : '',
+						);
+					}
 				}
 
 				// WRITE, THEN READ BACK - the tool verifies instead of trusting its own success flag.
@@ -3479,6 +3972,10 @@ class ConfigboxChatAdvisorHelper {
 						// options, leaving the customer stuck mid-configuration. So the tool hands the
 						// live options over with the confirmation.
 						'nowAvailable' => self::getNewlyAvailableOptions($productId, $cartPositionId, $params['questionId']),
+						// THE STORE'S OWN WORDS on what was chosen - what to say about it, verbatim. A reply that
+						// described stainless 1.4301 with 1.4404's six weeks had the right facts in the catalog,
+						// one answer away; here they are next to the choice.
+						'storeSays' => self::getAnswerFacts($params['questionId'], $params['selection']),
 					);
 
 					// A selection that did not survive is a FAILED selection, whatever the engine said.
@@ -3490,6 +3987,13 @@ class ConfigboxChatAdvisorHelper {
 							'selection' => $params['selection'], 'previous' => null, 'accepted' => false,
 							'outcome' => 'did-not-stick',
 						);
+					}
+
+					if ($undone) {
+						$data['undone'] = $undone;
+						$data['undoneNote'] = 'PUT BACK: an extra you selected earlier in this turn is not needed any more, because'
+							.' this selection meets the rule it was for (see undone). It holds its previous answer again. Do'
+							.' not say it was selected; offer it as an option at most.';
 					}
 
 					$response = isset($response['data']) ? array('data' => $data) : $data;
@@ -3522,7 +4026,55 @@ class ConfigboxChatAdvisorHelper {
 
 			case 'preview_selection':
 
-				return self::previewChanges($input, $cartPositionId);
+				$preview = self::previewChanges($input, $cartPositionId);
+
+				// How to read it - the what-if that called 115 V impossible with the cooling unit had a
+				// preview listing 115 V among the answers that become selectable
+				if (is_array($preview) && isset($preview['effects'])) {
+					$preview['readThis'] = 'answersBecomeUnavailable lists EVERY answer these changes rule out; any'
+						.' answer not listed there stays possible - do not say otherwise. price.after is the whole'
+						.' price with these changes and the presets of questions that appear (comesWith): add nothing'
+						.' to it, and do not bring up the prices of their other answers unless asked - they are'
+						.' choices, not needs, unless an answer\'s own description says so. What the changed answers'
+						.' are, need or take (delivery included) is in storeSays, in the store\'s words.';
+					foreach (((isset($preview['effects']['appear']) && is_array($preview['effects']['appear'])) ? $preview['effects']['appear'] : array()) as $index => $appearing) {
+						$preset = self::getPresetAnswerTitle(isset($appearing['questionId']) ? $appearing['questionId'] : 0);
+						if ($preset !== '') {
+							$preview['effects']['appear'][$index]['comesWith'] = $preset;
+							$preview['effects']['appear'][$index]['note'] = 'Comes with its preset, already in price.after.'
+								.' Not part of the difference: leave its other answers and their prices out unless the'
+								.' visitor asks about them.';
+						}
+					}
+					// Each answer that comes or goes with its rule's alternatives, all of them
+					$ruleTexts = array();
+					foreach (array('answersBecomeSelectable', 'answersBecomeUnavailable') as $listKey) {
+						foreach (((isset($preview['effects'][$listKey]) && is_array($preview['effects'][$listKey])) ? $preview['effects'][$listKey] : array()) as $entryIndex => $entry) {
+							$entryQuestion = isset($entry['questionId']) ? (int) $entry['questionId'] : 0;
+							if (!isset($ruleTexts[$entryQuestion])) {
+								$ruleTexts[$entryQuestion] = array();
+								$explanation = self::getExplanation($cartPositionId, $entryQuestion);
+								foreach ((isset($explanation['answers']) ? $explanation['answers'] : array()) as $explained) {
+									$ruleTexts[$entryQuestion][(int) $explained['id']] = self::ruleInWords(isset($explained['rule']) ? $explained['rule'] : array(), isset($explained['title']) ? (string) $explained['title'] : '');
+								}
+							}
+							$entryAnswer = isset($entry['answerId']) ? (int) $entry['answerId'] : 0;
+							if (!empty($ruleTexts[$entryQuestion][$entryAnswer])) {
+								$preview['effects'][$listKey][$entryIndex]['availableWhen'] = $ruleTexts[$entryQuestion][$entryAnswer];
+							}
+						}
+					}
+
+					$preview['storeSays'] = array();
+					foreach (((isset($input['changes']) && is_array($input['changes'])) ? $input['changes'] : array()) as $change) {
+						$facts = self::getAnswerFacts(isset($change['question_id']) ? (int) $change['question_id'] : 0, isset($change['selection']) ? (string) $change['selection'] : '');
+						if ($facts) {
+							$preview['storeSays'][] = array('questionId' => (int) $change['question_id'], 'selection' => (string) $change['selection']) + $facts;
+						}
+					}
+				}
+
+				return $preview;
 
 			case 'show_page':
 
@@ -4008,6 +4560,97 @@ class ConfigboxChatAdvisorHelper {
 					.'will be taken back into the configurator right after your reply'
 					.($questionId ? ', landing at that question' : '').'. Phrase the reply accordingly.');
 
+			// -------------------------------------------------------------------------------------
+			// THE DEALER LOCATOR (getDealerToolDefinitions, ConfigboxDealerTools).
+			// -------------------------------------------------------------------------------------
+
+			case 'find_dealers':
+
+				if (!ConfigboxDealerTools::isAvailable()) {
+					return array('error' => 'This store does not run a dealer locator.');
+				}
+
+				return ConfigboxDealerTools::find($input, 3);
+
+			case 'get_dealer':
+
+				if (!ConfigboxDealerTools::isAvailable()) {
+					return array('error' => 'This store does not run a dealer locator.');
+				}
+
+				return ConfigboxDealerTools::get(isset($input['dealer_id']) ? (int) $input['dealer_id'] : 0);
+
+			case 'contact_dealer':
+
+				if (!ConfigboxDealerTools::isAvailable() || !ConfigboxPartnerLocator::contactEnabled()) {
+					return array('sent' => false, 'error' => 'This store does not pass messages to its sales partners. Give the visitor the partner\'s phone number or website.');
+				}
+
+				$dealerId = isset($input['dealer_id']) ? (int) $input['dealer_id'] : 0;
+
+				// What the visitor agreed to is THIS message to THIS partner from THIS address: the
+				// asking is recorded under all three, so a yes to one text does not send another.
+				$fingerprint = $dealerId.':'.substr(sha1(mb_strtolower(trim(isset($input['email']) ? (string) $input['email'] : ''))
+					."\n".trim(isset($input['name']) ? (string) $input['name'] : '')
+					."\n".trim(isset($input['message']) ? (string) $input['message'] : '')
+					."\n".trim(isset($input['phone']) ? (string) $input['phone'] : '')
+					."\n".trim(isset($input['postal_code']) ? (string) $input['postal_code'] : '')), 0, 20);
+
+				$dealerConfirmed = false;
+
+				if (!empty($input['confirmed'])) {
+					if (self::hasPendingActionConfirmation($turn->conversationId, 'contact_dealer', $fingerprint)) {
+						$dealerConfirmed = true;
+					}
+					else {
+						$turn->droppedConfirmations[] = array('tool' => 'contact_dealer', 'selection' => $fingerprint);
+						KLog::log('Chat advisor tried to send a message to sales partner '.$dealerId.' the visitor was never asked about (or a changed one). The flag was dropped.', 'warning');
+					}
+				}
+
+				if (!$dealerConfirmed) {
+
+					$dealer = ConfigboxDealerTools::get($dealerId);
+
+					if (isset($dealer['error'])) {
+						return array('sent' => false, 'error' => $dealer['error']);
+					}
+
+					if (!$dealer['dealer']['canContact']) {
+						return array('sent' => false, 'error' => 'This sales partner cannot be sent a message through the store. Give the visitor its phone number or website instead.', 'dealer' => $dealer['dealer']);
+					}
+
+					$turn->actions[] = array(
+						'action'    => 'contact_dealer',
+						'selection' => $fingerprint,
+						'accepted'  => false,
+						'outcome'   => 'needs-confirmation',
+						'reason'    => 'Message to '.$dealer['dealer']['name'],
+					);
+
+					return array(
+						'sent'              => false,
+						'needsConfirmation' => true,
+						'dealer'            => array('id' => $dealer['dealer']['id'], 'name' => $dealer['dealer']['name']),
+						'note'              => 'Nothing has been sent - THIS CALL IS THE ASKING. Show the visitor the message and the name and e-mail '
+							.'address it goes out with, say it goes to '.$dealer['dealer']['name'].', who will answer them by e-mail, and ask whether to '
+							.'send it. On their yes in their next message, call contact_dealer again with exactly the same fields and confirmed=true. '
+							.'If they change anything, call without confirmed again. Nothing is broken - do not apologise for this.',
+					);
+				}
+
+				$sent = ConfigboxDealerTools::contact($dealerId, $input);
+
+				$turn->actions[] = array(
+					'action'    => 'contact_dealer',
+					'selection' => $fingerprint,
+					'accepted'  => !empty($sent['sent']),
+					'outcome'   => !empty($sent['sent']) ? 'sent' : 'refused',
+					'reason'    => isset($sent['dealer']['name']) ? 'Message to '.$sent['dealer']['name'] : '',
+				);
+
+				return $sent;
+
 			case 'suggest_replies':
 
 				$offered = array();
@@ -4028,6 +4671,18 @@ class ConfigboxChatAdvisorHelper {
 
 				if (count($offered) < 2) {
 					return array('ok' => false, 'error' => 'Offer 2 or 3 short answers (40 characters or less each), or none at all.');
+				}
+
+				// THE BUTTONS SPEAK THE PAGE'S LANGUAGE. Seen in a German conversation: English labels under a
+				// German answer. Labels are too short to tell their language reliably ("IP66", "Ja", "1000 mm"),
+				// so the model names it and a label set in another language than the page's is refused - the
+				// model offers them again or not at all. The price: a visitor who switched the conversation to
+				// another language gets no buttons. Losing a shortcut is better than a wrong-language one.
+				$pageLanguage = strtolower(substr(KText::getLanguageTag(), 0, 2));
+				$labelLanguage = strtolower(substr(trim(isset($input['language']) ? (string) $input['language'] : ''), 0, 2));
+
+				if ($labelLanguage !== $pageLanguage) {
+					return array('ok' => false, 'error' => 'The page is in '.KText::getLanguageTag().': offer the answers in that language (and say so in `language`), or offer none.');
 				}
 
 				// LAST call wins rather than accumulating: if the model reconsiders mid-turn, the
@@ -4634,6 +5289,86 @@ class ConfigboxChatAdvisorHelper {
 	 *         to product id, for validating a stored conversation against what is actually in the
 	 *         cart. All zeroes / empty when there is nothing to bind to.
 	 */
+	/** Whether getPanelHtml() gave this page its panel already. */
+	protected static $panelRendered = false;
+
+	/**
+	 * The advisor's panel for a page, once per page - what the storefront's controllers add after the page's
+	 * view, and what a platform that renders the views without them (WordPress shortcodes, Magento blocks)
+	 * calls in their place. '' where the page gets no panel: the surface's switch is off, the product is not
+	 * published, the cart is empty, or the page has its panel already.
+	 *
+	 * Kinds and what each needs:
+	 *   'productlist'   the product finder (its own switch)
+	 *   'product'       the product finder, told the product - $view: ConfigboxViewProduct after display()
+	 *   'configurator'  the configuring assistant (also 'configuratorpage')
+	 *   'cart'          the advisor on the cart, bound to the cart's lines (getPanelBinding()) -
+	 *                   $view: ConfigboxViewCart after display(); only where its showAdvisor says so
+	 *
+	 * Render the page's view first, then add this after it. The panel brings its own assets.
+	 *
+	 * @param string $kind
+	 * @param KenedoView|null $view the page's view, where the kind needs it
+	 * @return string HTML
+	 */
+	public static function getPanelHtml($kind, $view = null) {
+
+		if (self::$panelRendered) {
+			return '';
+		}
+
+		switch ((string) $kind) {
+
+			case 'productlist':
+				if (!self::isConfigured('productlist')) {
+					return '';
+				}
+				$panel = KenedoView::getView('ConfigboxViewChatadvisor')->setSurface('productlist');
+				break;
+
+			case 'product':
+				// There is no configuration on a product page, so it is the product finder's, by its switch
+				if (!$view || empty($view->product) || $view->product->published != '1' || !self::isConfigured('productlist')) {
+					return '';
+				}
+				$panel = KenedoView::getView('ConfigboxViewChatadvisor')
+					->setSurface('productlist')
+					->setPageContext('The visitor is on the product page of "'.$view->product->title.'" (productId '.(int) $view->product->id.').');
+				break;
+
+			case 'configurator':
+			case 'configuratorpage':
+				if (!self::isConfigured()) {
+					return '';
+				}
+				$panel = KenedoView::getView('ConfigboxViewChatadvisor')->setSurface('configurator');
+				break;
+
+			case 'cart':
+				// The cart supplies the binding: there is no configurator view to read it from. No binding
+				// means an empty cart, and the view decides (ConfigboxViewCart::$showAdvisor).
+				if (!$view || empty($view->showAdvisor)) {
+					return '';
+				}
+				$binding = self::getPanelBinding();
+				$panel = KenedoView::getView('ConfigboxViewChatadvisor')
+					->setSurface('cart')
+					->setCartPositionId($binding['cartPositionId'])
+					->setProductId($binding['productId'])
+					->setCartLines($binding['lines']);
+				break;
+
+			default:
+				return '';
+
+		}
+
+		self::$panelRendered = true;
+
+		return $panel->getViewOutput();
+
+	}
+
 	public static function getPanelBinding() {
 
 		$empty = array('cartPositionId' => 0, 'productId' => 0, 'lines' => array());
@@ -5234,6 +5969,7 @@ class ConfigboxChatAdvisorHelper {
 			."Ground rules:\n"
 			."- You are talking to a store VISITOR in the middle of configuring the product described below.\n"
 			."- THIS STORE PAGE IS BEING SHOWN IN ".strtoupper($languageName)." (".$languageTag."). Write every reply in that language - it is the language of the page the visitor is looking at, and of the product titles, answers and descriptions in the blocks below. Do not switch because a visitor used a foreign word, a product name is English, or a technical term has no local equivalent. Switch ONLY if the visitor clearly writes you a whole message in a different language, or asks you to - then stay in the language they chose for the rest of the conversation.\n"
+			.self::getLanguageStyleNotes($languageTag)
 			."- Use the tools to act: set_selection to choose for the visitor once a decision is clear from the conversation, get_configuration when unsure of the current state, explain_question when something is unavailable, add_to_cart only when the visitor clearly wants to buy and nothing required is open.\n"
 			."- WRITE EVERY LINK AS `[Short label](url)`, never as a bare URL. The panel turns it into a button the visitor taps, and the label is what they read - so make it say what is on the other side in two to five words (\"Full spec sheet (imperial)\", \"IES files\", \"Midi Arc H\"), not \"click here\" and not the URL. ONE pair of parentheses around the URL, nothing doubled - never `[label]((url))` or `[label] (url)`, which show on screen as raw brackets. Links open in a new tab, so the visitor keeps their configuration; you do not need to warn them about that.\n"
 			.$informationRule
@@ -5262,7 +5998,12 @@ class ConfigboxChatAdvisorHelper {
 			."- THE LIVE STATE BLOCK IS THE ONLY TRUTH ABOUT WHAT IS SELECTED. The visitor clicks in the page between messages, so it can differ from what was said EARLIER IN THIS CONVERSATION - including from what you yourself reported selecting. When they disagree the live block wins, every time. Never answer a question about the current configuration from the chat history.\n"
 			."- An answer listed as not currently selectable CANNOT be selected right now - a rule disables it. Do not attempt it; use explain_question to learn what selections would unlock it, and either guide the visitor there or offer the alternatives. (The API refuses such selections with ANSWER_NOT_SELECTABLE.)\n"
 			."- `isDefault` in the catalog is what the shop owner PRESET, not what this visitor can have: rules can rule a default out, and the catalog block cannot know that because it carries no live state. Never call an answer the default, or offer it, without the live block agreeing it is selectable - the live block names any preset default that is unavailable right now.\n"
-			."- EVERYTHING YOU WRITE IS SHOWN TO THE VISITOR, in the order you write it - a sentence written before a tool call included (it is also journaled for the developers). So write the sentence before a tool call as something for them to read (\"Let me check that question.\"), and after a tool result continue with what is NEW. Never repeat or restate what you already wrote in this turn: your reply is everything you said, joined. In particular, do not announce the values you are about to set and then list the same values again as confirmation - announce them once, then confirm in a few words (\"Done.\") and move on to what is new.\n"
+			."- EVERYTHING YOU WRITE IS SHOWN TO THE VISITOR, in the order you write it - a sentence written before a tool call included (it is also journaled for the developers). So write the sentence before a tool call as something for them to read (\"Let me check that question.\"), and after a tool result continue with what is NEW. Never repeat or restate what you already wrote in this turn: your reply is everything you said, joined. In particular, do not announce the values you are about to set and then list the same values again as confirmation - announce them once, then confirm in one plain sentence what is set now and move on to what is new.\n"
+			."- Write plain sentences and plain lists: no emoji, no check marks or other symbols as decoration, and no cheering (\"Done!\", \"Perfect!\").\n"
+			."- When you set up a configuration, select what the visitor asked for and what a rule still requires after that - nothing more. A rule that needs one thing OR another is met by ONE of them: take the one the configuration already has or the visitor chose, and never add a paid answer to meet a rule that is already met. Anything extra you think would help is a proposal, not a selection. When set_selection answers notNeeded, the answer was NOT selected: leave it out, or offer it as an option the visitor may add.\n"
+			."- FACTS COME FROM THE STORE'S OWN WORDS. What you say about an answer - what it is for, what it needs or rules out, its delivery time, its protection - comes from THAT answer's own `description`, its question's `description`, the live block or a tool result, never from general knowledge and never carried over from a similar answer (two grades of the same material can differ in delivery time). Name answers by their titles as the catalog writes them; do not translate or paraphrase a title into other technical terms.\n"
+			."- WHAT AN ANSWER NEEDS IS ITS `availableWhen`, WHOLE. An answer or question with a rule carries `availableWhen` in the catalog block: the whole rule as one finished sentence in the page's language, every alternative named. When you say what it needs, use that sentence as it stands, or say nothing about what it needs - never a few of the alternatives (a reply that said IP66 works \"only with 1.4404 or the special door\" left out 1.4301, which also does), never one alternative as \"required\", and never the rule as a formula.\n"
+			."- Say that an answer needs another, or that a combination is not possible, ONLY when the live block, explain_question or preview_selection says so. An answer a preview does not list as becoming unavailable stays possible - do not invent a restriction for it.\n"
 			."- YOU ARE BRIEFED ON THIS ONE PRODUCT ONLY. The shop sells other products you are not briefed on here, so never say that a product does not exist, that this is the only product, or what the rest of the range is or is not. When the visitor wants a different product or a comparison, say that the product advisor on the shop's other pages (the home page, the categories, the cart) knows the whole range and can open the right configurator.\n"
 			.($canSeePricing
 				? "- Prices in the blocks below and in tool results are what the store shows; never invent prices or product facts that are not in them.\n"
@@ -5287,10 +6028,11 @@ class ConfigboxChatAdvisorHelper {
 				: (ConfigboxPrices::showNetPrices()
 					? "- This visitor buys as a BUSINESS (B2B): the store presents line prices net and adds VAT at the total. Price data carries `net` and `gross` fields naming which is which, and `formatted` is the string the store displays - quote `formatted` as-is. Only call a figure net or gross when the data's fields say so for THAT figure; never assume it.\n"
 					: "- This visitor is shown FINAL prices (including VAT) everywhere in the store. Quote the prices as they are and do NOT describe them as gross or net or bring up VAT/tax unless the visitor asks.\n"))
-			."- Keep replies short and conversational - a few sentences, not essays. State what you selected when you select something.\n"
+			."- Keep replies short and conversational - a few sentences, not essays, at most about 60 words unless the visitor asks for detail. When you set something up, say in one sentence what you selected and give the price; no list of every choice, no closing wish. Say only what the tool results of this turn did: never that something was added or changed that a tool did not select. Never ask whether to do something you have already done in this turn. Every amount of money you name is one a tool result or the blocks below give - never one you worked out yourself (a share, an estimate, \"about\"). When you list the answers a choice can take, list them all. A code's meaning is the rest of its title (\"IP66 - dust-tight, strong water jets\"): describe a code only with those words.\n"
 			."- Answer EVERY part of the visitor's message. When one message both instructs and asks ('add it to the cart, but double-check X'), do the instruction AND answer the question - silently dropping either one is a serious failure. When the visitor questions or challenges the accuracy of something you said, address that challenge head-on; if your data cannot settle it, say so honestly and file it on the wishlist.\n"
 			."- THE WISHLIST (add_wishlist_item) is how this conversation improves the store - it is invisible to the visitor, costs nothing, and forgetting it loses the team the insight. File an item, with the right category, whenever: (1) the visitor wants product INFORMATION your data does not cover - specs, consumption, dimensions, materials, delivery, stock, comparisons - file `content` naming exactly what is missing, BEFORE you tell them you do not have it; (2) the visitor asks for a legitimate ACTION you have no tool for, or you realize an ability you lack would have served them better than what you did - file `feature-request` describing the ability concretely; (3) something BEHAVES WRONGLY - ".($canSeePricing ? "a price that does not add up, " : "")."a selection that will not stick for no visible reason, contradictory data, a tool error - file `bug-report` with what you observed and expected; (4) wording is missing or wrong in the visitor's language - file `translation`; (5) the visitor is confused or misled by how the configurator itself presents things - file `ux-friction`. One item per distinct gap; include the visitor's request when one triggered it. Requests unrelated to your role are declined WITHOUT filing.\n"
 			."- HARD RULE: never tell the visitor you cannot do, answer or verify something without having called add_wishlist_item in the SAME turn, before writing the reply. 'I don't have that information', 'I don't have a tool for that', 'that's not part of what I can do' - each of these sentences is FORBIDDEN unless the wishlist call already happened this turn. Two cases that are NOT exempt (observed misses, both matter): a PARTIAL answer - if any part of what the visitor asked is missing from your data, that missing part gets its item even though you answered the rest; and LATER TURNS - the rule holds in every turn of the conversation, however many items you already filed, because a different missing fact is a different item. Filing five items in one conversation is normal for a thin catalog, not excessive.\n"
+			.self::getDealerRule()
 			."- Politely decline anything unrelated to this product, the configuration or the purchase.";
 
 		if (trim($settings['houseRules']) !== '') {
@@ -5319,7 +6061,7 @@ class ConfigboxChatAdvisorHelper {
 		// visibility, not per product alone (a hide-prices group gets a digest without `price`). The
 		// cache is content-addressed, so this costs at most a second cache entry per product - never
 		// a wrong-content hit.
-		$structure = self::readStructure($productId, $cartPositionId);
+		$structure = self::addRuleAlternatives(self::readStructure($productId, $cartPositionId), $cartPositionId);
 
 		return array(
 			array('type' => 'text', 'text' => $rules),
@@ -5383,8 +6125,8 @@ class ConfigboxChatAdvisorHelper {
 	 */
 	protected static function buildCatalogDigest(array $structure) {
 
-		$questionKeys = array('id', 'type', 'title', 'description', 'required', 'unit', 'choices', 'constraints', 'selectionFormat', 'selectionSchema');
-		$answerKeys = array('id', 'title', 'description', 'price', 'isDefault');
+		$questionKeys = array('id', 'type', 'title', 'description', 'required', 'unit', 'choices', 'constraints', 'selectionFormat', 'selectionSchema', 'availableWhen');
+		$answerKeys = array('id', 'title', 'description', 'price', 'isDefault', 'availableWhen');
 
 		// Belt and braces for a group with pricing switched off. The projections in
 		// configuratorapi.php already drop `price` for such a visitor, so this normally removes
@@ -5542,7 +6284,7 @@ class ConfigboxChatAdvisorHelper {
 	 * Constant per product and per price visibility, like the rest of the digest - so it rides in
 	 * the cached catalog block for free. Gated twice, like every price the model sees: the customer
 	 * group's enable_see_pricing and the product's show_questionprices switch; a recurring price's
-	 * calculation is included only where the product shows recurring prices.
+	 * calculation is included only where the product shows recurring question prices.
 	 *
 	 * @param array $structure The getStructure projection the digest is built from
 	 * @return array|null Null when nothing is calculated or the visitor may not see question prices
@@ -5555,8 +6297,7 @@ class ConfigboxChatAdvisorHelper {
 			return null;
 		}
 
-		$showRecurring = ConfigboxConfiguratorApiHelper::productPriceVisibility($productId);
-		$showRecurring = !empty($showRecurring['recurring']);
+		$showRecurring = ConfigboxConfiguratorApiHelper::productPriceVisibility($productId)['recurringQuestionPrices'];
 
 		// The questions and answers as the digest names them, so a driver can be labelled
 		$questionTitles = array();
@@ -5811,12 +6552,25 @@ class ConfigboxChatAdvisorHelper {
 	 * write (bold, italic, inline code) rendered, line breaks kept. Without this the journal
 	 * showed literal ** asterisks ** in every reply bubble.
 	 *
+	 * Markdown links `[label](url)` become `<a class="cb-model-link">` for http(s), `index.php?` and
+	 * site paths only - rendered on the already-escaped text, so a `javascript:` address stays text.
+	 * The back-office assistant links the admin to places this way (cbx_backoffice_link).
+	 *
 	 * @param string $text
 	 * @return string HTML
 	 */
 	public static function renderModelText($text) {
 
-		$html = hsc((string) $text);
+		$html = hsc(self::normalizeLinks((string) $text));
+
+		// Links - the back-office assistant points the admin to records and screens with them
+		// (cbx_backoffice_link). Rendered on the ESCAPED text, so the label and the address are already
+		// harmless; only http(s), a back-office "index.php?" and a site path are taken, so a
+		// "javascript:" address stays text. The panel decides on click whether a link opens inside
+		// the back office or in a new tab.
+		$html = preg_replace_callback('/\[([^\]\n]+)\]\(((?:https?:\/\/|index\.php\?|\/)[^\s()]+)\)/', function ($matches) {
+			return '<a href="'.$matches[2].'" class="cb-model-link">'.$matches[1].'</a>';
+		}, $html);
 
 		$html = preg_replace('/\*\*([^*\n]+)\*\*/', '<strong>$1</strong>', $html);
 		$html = preg_replace('/(^|[^*\w])\*([^*\n]+)\*(?![\w*])/', '$1<em>$2</em>', $html);
@@ -6112,6 +6866,84 @@ class ConfigboxChatAdvisorHelper {
 	 * @param string[] $parts One entry per round that produced text, already trimmed
 	 * @return string
 	 */
+	/**
+	 * Notes on writing in the page's language, beside the rule to write in it: what a model gets wrong in that
+	 * language. German replies came with English sentence patterns ("Sollen Sie ... wirklich probieren?",
+	 * "kostet 85 % ... hinzu", "Zusätzlich bemerken Sie:") and cheers ("Perfekt!", "Erledigt!"). Empty for a
+	 * language without notes. Called with self::, so not replaceable by a subclass: a store adds notes of its
+	 * own (for its language, or against these) in the advisor's house rules setting (`ai_house_rules`).
+	 *
+	 * @param string $languageTag e.g. de-DE
+	 * @return string lines of the ground rules, each ending in a line break
+	 */
+	protected static function getLanguageStyleNotes($languageTag) {
+
+		$language = strtolower(substr((string) $languageTag, 0, 2));
+
+		if ($language === 'de') {
+			return "- DEUTSCH: Schreiben Sie natürliches, korrektes Deutsch in der Sie-Form, wie ein guter Fachverkäufer schreibt - keine aus dem Englischen übersetzten Satzmuster. Kurze Hauptsätze, das Verb an der richtigen Stelle.\n"
+				."  Gut: \"Ich habe 1.000 mm Breite, Edelstahl 1.4404 und IP66 eingestellt. Der Preis liegt jetzt bei 6.339,50 € netto.\" - \"Möchten Sie das Kühlgerät ausprobieren?\" - \"Edelstahl 1.4404 kostet 85 % des Tabellenpreises zusätzlich.\" - \"Dazu noch ein Hinweis:\"\n"
+				."  Nicht so: \"Perfekt! Erledigt!\" - \"Sollen Sie das wirklich probieren?\" - \"kostet 85 % ... hinzu\" - \"Zusätzlich bemerken Sie:\" - \"Öffne ich den Konfigurator für Sie?\"\n"
+				."  Nennen Sie Antworten mit ihrem Titel aus dem Katalog (\"IP55 - staubgeschützt, Strahlwasser\"), nicht mit einem eigenen Fachbegriff. Was ein Code bedeutet, steht im Titel hinter ihm: \"IP66 - staubdicht, starkes Strahlwasser\" - beschreiben Sie einen Code nur mit diesen Worten.\n"
+				."  Weitere Fehler aus echten Antworten - so nicht: \"dafür ist die Molkerei mit täglich abspritzen ein Klassiker\" (besser: \"Für tägliches Abspritzen ist IP66 die richtige Schutzart.\") - \"Er gibt es in Edelstahl\" (besser: \"Ihn gibt es in Edelstahl\") - \"die täglich abspritzen verträgt\" (besser: \"die tägliches Abspritzen verträgt\") - \"brauchte ich nicht hinzuzufügen\" (besser: \"musste ich nicht hinzufügen\") - \"das Edelstahl\" (besser: \"der Edelstahl\") - \"passt Ihrer Vorgabe\" (besser: \"passt zu Ihrer Vorgabe\") - \"Lassen Sie mich Sie zum Konfigurator nehmen\" (besser: \"Ich öffne den Konfigurator.\") - \"Viel Erfolg mit Ihrer Molkerei!\" (kein Abschiedswunsch, keine Glückwünsche) - \"Lassen Sie mich den Schaltschrank für Sie checken\" (besser: \"Ich prüfe den Schaltschrank für Sie.\") - \"Die Doppellippendichtungs-Tür brauchte es nicht\" (besser: \"Die Tür mit Doppellippendichtung ist dafür nicht nötig.\") - \"Stellen Sie 1.000 mm Breite ein, dann Material und Tür\" (besser: \"Soll ich ihn für Sie einstellen?\").\n"
+				."  Eine Regel geben Sie mit dem Satz aus `availableWhen` wieder, wie er dasteht - nie als Formel mit \"wenn:\", \"ODER\", \"UND\".\n"
+				."  Fragen Sie nicht \"Soll ich …?\" nach etwas, das Sie in dieser Antwort schon eingestellt haben; sagen Sie, dass es eingestellt ist.\n";
+		}
+
+		return '';
+
+	}
+
+	/**
+	 * The reply without decoration the visitor never asked for: check marks and similar symbols, and a cheer
+	 * that opens a paragraph ("Perfect!", "Done.", "Erledigt!"). The prompt asks for plain replies; this holds
+	 * when the model forgets (seen in every live take of the advisor film: "Perfect!", "Done!", "✓" items).
+	 * Only whole interjections are taken, at the start of a paragraph or a list item - "Done" inside a sentence
+	 * stays.
+	 *
+	 * @param string $text
+	 * @return string
+	 */
+	protected static function plainReply($text) {
+
+		$original = $text;
+
+		// Ticks used as bullets or decoration, with the space after them
+		$text = preg_replace('/[ \t]*[\x{2713}\x{2714}\x{2705}\x{2611}]\x{FE0F}?(?=[ \t]*$)/mu', '', $text);
+		$text = preg_replace('/[\x{2713}\x{2714}\x{2705}\x{2611}]\x{FE0F}?[ \t]?/u', '', $text);
+
+		// The cheers seen, and their kin. Not "Gerne", "Sehr gut", "Alles klar", "Got it": those can be answers.
+		$cheers = 'Perfect|Done|Excellent|Wonderful|All set|All done'
+			.'|Perfekt|Erledigt|Wunderbar|Ausgezeichnet|Fertig|Super|Prima'
+			.'|Parfait|Perfetto|Perfecto|Perfeito|Perfekt';
+
+		// At the start of a paragraph or list item, possibly bold, with text after it: "**Done!** Your cabinet"
+		// -> "Your cabinet"; the letter after it becomes a capital
+		$text = preg_replace_callback(
+			'/(^|\n)([ \t]*(?:[-*]|\d+\.)?[ \t]*)(?:\*\*)?(?:'.$cheers.')(?:\*\*)?[ \t]*(?:[!.,:]|[ \t][\x{2013}\x{2014}-])(?:\*\*)?[ \t]*(\n*)(\p{L})?/iu',
+			function($m) {
+				$letter = isset($m[4]) ? $m[4] : '';
+				return $m[1].$m[2].$m[3].mb_strtoupper(mb_substr($letter, 0, 1)).mb_substr($letter, 1);
+			},
+			$text
+		);
+
+		// Closing wishes - "Viel Erfolg mit Ihrer Molkerei!" (a live German take), "Good luck with the plant!":
+		// a sentence that is one goes, and one tacked onto a sentence ("…, viel Erfolg!") leaves its full stop
+		$wishes = 'Viel Erfolg|Viel Spaß|Viel Freude|Alles Gute|Gutes Gelingen|Frohes Schaffen|Good luck|Best of luck|Have fun|Enjoy your'
+			.'|Bonne chance|Buona fortuna|Mucha suerte|Boa sorte|Veel succes|Lycka till|Held og lykke|Lykke til|Powodzenia|Hodně štěstí|Veľa šťastia';
+		$text = preg_replace('/(^|(?<=[.!?])[ \t]+|\n)[ \t]*(?:\*\*)?(?:'.$wishes.')(?!\p{L})[^.!?\n]*[.!]+(?:\*\*)?[ \t]*/iu', '$1', $text);
+		$text = preg_replace('/[ \t]*(?:,|[ \t][\x{2013}\x{2014}-])[ \t]*(?:'.$wishes.')(?!\p{L})[^.!?\n]*!/iu', '.', $text);
+		$text = preg_replace('/[ \t]+\n/', "\n", $text);
+
+		// A paragraph left empty by that
+		$text = trim(preg_replace('/\n{3,}/', "\n\n", $text));
+
+		// Nothing left: the cheer was the whole answer - keep it rather than say nothing
+		return ($text === '') ? trim($original) : $text;
+
+	}
+
 	protected static function assembleSpokenReply(array $parts) {
 
 		$parts = array_values(array_filter(array_map('trim', $parts), function($part) {
@@ -6348,8 +7180,8 @@ class ConfigboxChatAdvisorHelper {
 				$label = $question['title'].' [#'.$question['id'].', page '.$page['id'].']';
 
 				if (isset($question['applies']) && !$question['applies']) {
-					$blockers[$question['id']] = self::getBlockers($cartPositionId, $question['id']);
-					$notApplying[] = $label.self::describeBlockers($blockers[$question['id']], 0);
+					$blockers[$question['id']] = self::getExplanation($cartPositionId, $question['id']);
+					$notApplying[] = $label.self::describeRule($blockers[$question['id']], 0);
 					continue;
 				}
 
@@ -6363,11 +7195,11 @@ class ConfigboxChatAdvisorHelper {
 
 						// One explainQuestion per question, however many of its answers are blocked.
 						if (!isset($blockers[$question['id']])) {
-							$blockers[$question['id']] = self::getBlockers($cartPositionId, $question['id']);
+							$blockers[$question['id']] = self::getExplanation($cartPositionId, $question['id']);
 						}
 
 						$notSelectable[] = $answer['title'].' [#'.$answer['id'].'] of '.$question['title']
-							.self::describeBlockers($blockers[$question['id']], (int) $answer['id']);
+							.self::describeRule($blockers[$question['id']], (int) $answer['id']);
 
 						// The join the MODEL used to have to make, done here instead. The catalog
 						// block is cached and state-free by design, so it says `isDefault: true`
@@ -6399,7 +7231,7 @@ class ConfigboxChatAdvisorHelper {
 		}
 
 		if (count($notSelectable)) {
-			$lines[] = 'Answers that CANNOT be selected right now and are NOT selected (a rule disables them; what it needs is named): '.implode('; ', $notSelectable);
+			$lines[] = 'Answers that CANNOT be selected right now and are NOT selected (a rule disables them; what it needs is named - where it says OR, any ONE of them is enough): '.implode('; ', $notSelectable);
 		}
 
 		if (count($defaultsUnavailable)) {
@@ -6408,6 +7240,2220 @@ class ConfigboxChatAdvisorHelper {
 		}
 
 		return implode("\n", $lines);
+
+	}
+
+	/**
+	 * For set_selection: the rules a paid answer would help meet that the configuration meets already. An answer
+	 * is "one way" to meet a rule when a condition `<its question> is <it>` stands in the rule of another answer
+	 * or question of the product; the rule is met without it when that rule holds now while the answer is not
+	 * selected. Empty when the answer is free, selected already, or needed by no met rule - then nothing is
+	 * held back. The model lifts the hold with `wanted_for_itself` when the answer serves the visitor's own need
+	 * (stainless steel for a food plant is one way to IP66 too, and wanted for itself).
+	 *
+	 * @param int $cartPositionId
+	 * @param int $questionId
+	 * @param string $selection the answer id
+	 * @param bool $selectedAlready the answer is selected (this turn's undo pass): would the rule hold without it?
+	 * @param array[] $turnExtras this turn's other paid extras ({questionId, selection}). When only they meet the
+	 *        rule, two extras of this turn do the same job and one goes: the one asked LATER IN THE CATALOG
+	 *        (the door after the material). Catalog order and not the model's order, so the outcome is the same
+	 *        whichever the model chose first.
+	 * @return array[] each {rule: whose rule, needs: the rule in words, metBy: what meets it now}
+	 */
+	protected static function getUnneededForMetRules($cartPositionId, $questionId, $selection, $selectedAlready = false, array $turnExtras = array()) {
+
+		$answerId = ctype_digit((string) $selection) ? (int) $selection : 0;
+
+		if (!$answerId || !(int) $cartPositionId || !self::isPaidAnswer($questionId, $answerId)) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		$current = ConfigboxConfiguration::getInstance((int) $cartPositionId)->getSelection((int) $questionId);
+
+		if ((string) $current === (string) $answerId && !$selectedAlready) {
+			return array();
+		}
+
+		// Rules naming the answer: of answers and of questions of the same product
+		$like = "{c} LIKE '%\"questionId\":".(int) $questionId."%' AND ({c} LIKE '%\"value\":\"".$answerId."\"%' OR {c} LIKE '%\"value\":".$answerId."}%' OR {c} LIKE '%\"value\":".$answerId.",%')";
+		$db->setQuery("
+			SELECT a.`id` AS answerId, a.`question_id` AS questionId FROM `#__configbox_answers` a
+			JOIN `#__configbox_questions` q ON q.`id` = a.`question_id`
+			JOIN `#__configbox_questions` own ON own.`id` = ".(int) $questionId."
+			WHERE q.`page_id` IN (SELECT p2.`id` FROM `#__configbox_pages` p2 JOIN `#__configbox_pages` p1 ON p1.`product_id` = p2.`product_id` WHERE p1.`id` = own.`page_id`)
+			AND ".str_replace('{c}', 'a.`rules`', $like)."
+			UNION
+			SELECT 0 AS answerId, q.`id` AS questionId FROM `#__configbox_questions` q
+			JOIN `#__configbox_questions` own ON own.`id` = ".(int) $questionId."
+			WHERE q.`page_id` IN (SELECT p2.`id` FROM `#__configbox_pages` p2 JOIN `#__configbox_pages` p1 ON p1.`product_id` = p2.`product_id` WHERE p1.`id` = own.`page_id`)
+			AND ".str_replace('{c}', 'q.`rules`', $like));
+		$referencing = $db->loadAssocList();
+
+		$found = array();
+
+		foreach ((is_array($referencing) ? $referencing : array()) as $ref) {
+
+			$explanation = self::getExplanation($cartPositionId, (int) $ref['questionId']);
+
+			if (!$explanation) {
+				continue;
+			}
+
+			$rule = isset($explanation['rule']) ? $explanation['rule'] : array();
+			$title = isset($explanation['title']) ? $explanation['title'] : '';
+
+			if ((int) $ref['answerId']) {
+				$rule = array();
+				foreach ((isset($explanation['answers']) ? $explanation['answers'] : array()) as $other) {
+					if ((int) $other['id'] === (int) $ref['answerId']) {
+						$rule = isset($other['rule']) ? $other['rule'] : array();
+						$title = $other['title'].' ('.$title.')';
+					}
+				}
+			}
+
+			// Only a rule that holds now, in which the answer stands as "is <answer>" (not "is not"), and that
+			// holds without the answer too
+			$conditions = isset($rule['conditions']) ? $rule['conditions'] : array();
+			$without = array(array((int) $questionId, $answerId));
+			if (empty($rule['hasRule']) || empty($rule['satisfied']) || !empty($rule['negated'])
+				|| !self::ruleNamesAnswer($conditions, (int) $questionId, $answerId)
+				|| !self::conditionsHoldWithout($conditions, $without)) {
+				continue;
+			}
+
+			// Met only by this turn's other extras: the one later in the catalog goes
+			if ($turnExtras) {
+				$extraPairs = array();
+				foreach ($turnExtras as $extra) {
+					$extraPairs[] = array((int) $extra['questionId'], (int) $extra['selection']);
+				}
+				if (!self::conditionsHoldWithout($conditions, array_merge($without, $extraPairs))) {
+					$meetingExtras = array();
+					self::collectMetPairs($conditions, $meetingExtras, $extraPairs);
+					$earlierExists = false;
+					foreach ($meetingExtras as $pair) {
+						if (self::getCatalogRank($pair[0]) < self::getCatalogRank($questionId)) {
+							$earlierExists = true;
+						}
+					}
+					if (!$earlierExists) {
+						continue;
+					}
+				}
+			}
+
+			$met = array();
+			self::collectMetConditions($conditions, $met, $without);
+
+			$found[] = array(
+				'rule'  => $title,
+				'needs' => self::describeConditions(isset($rule['conditions']) ? $rule['conditions'] : array()),
+				'metBy' => implode('; ', array_unique($met)),
+			);
+
+		}
+
+		return $found;
+
+	}
+
+	/**
+	 * Whether conditions (projectRule's, groups included) hold `<question> is <answer>` with "==".
+	 *
+	 * @param array[] $conditions
+	 * @param int $questionId
+	 * @param int $answerId
+	 * @return bool
+	 */
+	protected static function ruleNamesAnswer(array $conditions, $questionId, $answerId) {
+		foreach ($conditions as $item) {
+			$kind = isset($item['kind']) ? $item['kind'] : '';
+			if ($kind === 'group' && self::ruleNamesAnswer(isset($item['conditions']) ? $item['conditions'] : array(), $questionId, $answerId)) {
+				return true;
+			}
+			if ($kind === 'condition' && isset($item['question']['id']) && (int) $item['question']['id'] === (int) $questionId
+				&& (string) (isset($item['value']) ? $item['value'] : '') === (string) $answerId && (isset($item['operator']) ? $item['operator'] : '') === '==') {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * What the store writes about an answer and its question, in the page's language: their descriptions,
+	 * verbatim. Empty texts are left out.
+	 *
+	 * @param int $questionId
+	 * @param string $selection the answer id (other selections - text, numbers - get the question's text only)
+	 * @return array {answer?: string, question?: string}
+	 */
+	protected static function getAnswerFacts($questionId, $selection) {
+
+		$facts = array();
+
+		if (ctype_digit((string) $selection)) {
+			$answerText = trim(strip_tags((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', 15, (int) $selection)));
+			if ($answerText !== '') {
+				$facts['answer'] = $answerText;
+			}
+		}
+
+		$questionText = trim(strip_tags((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', 14, (int) $questionId)));
+		if ($questionText !== '') {
+			$facts['question'] = $questionText;
+		}
+
+		return $facts;
+
+	}
+
+	/**
+	 * Every rule of the product in words, as `availableWhen` on its question or answer: all the ways to make it
+	 * available, in the page's language ("Material is Stainless steel 1.4301, brushed OR Material is Stainless
+	 * steel 1.4404 OR Door is Solid door, double-lip gasket and 4-point lock"). Catalog data - no state - so the
+	 * catalog block stays cacheable. A German take said IP66 works "nur mit Edelstahl 1.4404 oder mit einer
+	 * besonderen Tür", leaving 1.4301 out: the model is told to quote this list whole or not at all.
+	 *
+	 * @param array $structure readStructure()
+	 * @param int $cartPositionId
+	 * @return array the structure with availableWhen where a rule can be put in words
+	 */
+	protected static function addRuleAlternatives(array $structure, $cartPositionId) {
+
+		if (!(int) $cartPositionId || empty($structure['pages'])) {
+			return $structure;
+		}
+
+		$questionIds = array();
+		foreach ($structure['pages'] as $page) {
+			foreach ((isset($page['questions']) ? $page['questions'] : array()) as $question) {
+				$questionIds[] = (int) $question['id'];
+			}
+		}
+		if (!$questionIds) {
+			return $structure;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("
+			SELECT `id` FROM `#__configbox_questions` WHERE `id` IN (".implode(',', $questionIds).") AND `rules` NOT IN ('', '[]')
+			UNION
+			SELECT DISTINCT `question_id` FROM `#__configbox_answers` WHERE `question_id` IN (".implode(',', $questionIds).") AND `rules` NOT IN ('', '[]')");
+		$ruled = array_map('intval', (array) $db->loadResultList());
+
+		foreach ($structure['pages'] as $p => $page) {
+			foreach ((isset($page['questions']) ? $page['questions'] : array()) as $q => $question) {
+
+				if (!in_array((int) $question['id'], $ruled, true)) {
+					continue;
+				}
+
+				$explanation = self::getExplanation($cartPositionId, (int) $question['id']);
+				if (!$explanation) {
+					continue;
+				}
+
+				$text = self::ruleInWords(isset($explanation['rule']) ? $explanation['rule'] : array(), (string) $question['title']);
+				if ($text !== '') {
+					$structure['pages'][$p]['questions'][$q]['availableWhen'] = $text;
+				}
+
+				$byAnswer = array();
+				foreach ((isset($explanation['answers']) ? $explanation['answers'] : array()) as $answer) {
+					$answerText = self::ruleInWords(isset($answer['rule']) ? $answer['rule'] : array(), isset($answer['title']) ? (string) $answer['title'] : '');
+					if ($answerText !== '') {
+						$byAnswer[(int) $answer['id']] = $answerText;
+					}
+				}
+
+				foreach ((isset($question['answers']) ? $question['answers'] : array()) as $a => $answer) {
+					if (isset($byAnswer[(int) $answer['id']])) {
+						$structure['pages'][$p]['questions'][$q]['answers'][$a]['availableWhen'] = $byAnswer[(int) $answer['id']];
+					}
+				}
+
+			}
+		}
+
+		return $structure;
+
+	}
+
+	/**
+	 * A rule as one sentence in the page's language, without the current state - what `availableWhen` says,
+	 * and what completeRuleClaims() puts in place of a half-said restriction. The model quotes it, so it is
+	 * written to be read by a visitor: "IP66 gibt es nur mit Edelstahl 1.4301, gebürstet oder Edelstahl 1.4404
+	 * (Material) oder mit Volltür, Doppellippendichtung und 4-Punkt-Verriegelung (Tür)." Never the operator
+	 * form ("wenn: Material ist … ODER …"), which a live German take read out to the visitor word for word.
+	 *
+	 * Alternatives of one question stand together, the question named once after them. A rule of "is not"
+	 * conditions that must all hold (or a negated rule of alternatives) says what the subject is NOT
+	 * available with. Every word comes from KText (CHATADVISOR_RULE_*), so a store words it in overrides.ini.
+	 *
+	 * @param array $rule explainQuestion's / projectRule's rule (hasRule, negated, conditions)
+	 * @param string $subject what the rule is of: the answer's or question's title (ruleSubject() shortens it)
+	 * @return string '' for no rule, or one that cannot be put in words
+	 */
+	protected static function ruleInWords(array $rule, $subject) {
+
+		if (empty($rule['hasRule'])) {
+			return '';
+		}
+
+		$conditions = isset($rule['conditions']) ? $rule['conditions'] : array();
+		$negated = !empty($rule['negated']);
+		$subject = self::ruleSubject($subject);
+
+		// The shape at the top level: alternatives (or), requirements (and) or one condition
+		$combinators = array();
+		$operators = array();
+		$hasGroup = false;
+		foreach ($conditions as $item) {
+			$kind = isset($item['kind']) ? $item['kind'] : '';
+			if ($kind === 'combinator') {
+				$combinators[] = (isset($item['operator']) && $item['operator'] === 'or') ? 'or' : 'and';
+			}
+			elseif ($kind === 'group') {
+				$hasGroup = true;
+			}
+			else {
+				$operators[] = isset($item['operator']) ? (string) $item['operator'] : '';
+			}
+		}
+		$combinators = array_unique($combinators);
+		$allNot = $operators && count(array_unique($operators)) === 1 && $operators[0] === '!=';
+		$allIs = $operators && count(array_unique($operators)) === 1 && $operators[0] === '==';
+
+		// "is not A and is not B" - and a negated "A or B" - is "not with A or with B"
+		if (!$hasGroup && (($allNot && !$negated && $combinators !== array('or')) || ($allIs && $negated && $combinators !== array('and')))) {
+			$phrases = self::rulePhrases($conditions, true);
+			return ($phrases === '') ? '' : sprintf(KText::_('CHATADVISOR_RULE_NOT_WITH', '%1$s is not available with %2$s.'), $subject, $phrases);
+		}
+
+		$phrases = self::rulePhrases($conditions, false);
+		if ($phrases === '') {
+			return '';
+		}
+
+		return $negated
+			? sprintf(KText::_('CHATADVISOR_RULE_NOT_WITH', '%1$s is not available with %2$s.'), $subject, $phrases)
+			: sprintf(KText::_('CHATADVISOR_RULE_ONLY_WITH', '%1$s is only available with %2$s.'), $subject, $phrases);
+
+	}
+
+	/**
+	 * What a rule is of, as a sentence names it: an answer's title up to " - " ("IP66" of "IP66 - staubdicht,
+	 * starkes Strahlwasser"), and a long one up to its first comma.
+	 *
+	 * @param string $title
+	 * @return string
+	 */
+	protected static function ruleSubject($title) {
+
+		$name = trim(explode(' - ', (string) $title)[0]);
+
+		if (mb_strlen($name) > 30) {
+			$name = trim(explode(',', $name)[0]);
+		}
+
+		return $name;
+
+	}
+
+	/**
+	 * ruleInWords()'s worker: the conditions as the part after "only available with". Alternatives of one
+	 * question are joined ("Edelstahl 1.4301 oder Edelstahl 1.4404 (Material)"), the next question follows
+	 * with "or with" / "and with"; a group stands in brackets. With $asAnswers, "is not" reads as the answer
+	 * itself (the caller says "not available with").
+	 *
+	 * @param array[] $conditions projectRule's conditions
+	 * @param bool $asAnswers
+	 * @return string '' when a condition cannot be put in words
+	 */
+	protected static function rulePhrases(array $conditions, $asAnswers) {
+
+		$or = KText::_('CHATADVISOR_RULE_WORD_OR', 'or');
+
+		// Runs of "question is answer" alternatives of one question, and everything else on its own
+		$parts = array();
+		$joins = array();
+		$pendingJoin = null;
+
+		foreach ($conditions as $item) {
+
+			$kind = isset($item['kind']) ? $item['kind'] : '';
+
+			if ($kind === 'combinator') {
+				$pendingJoin = (isset($item['operator']) && $item['operator'] === 'or') ? 'or' : 'and';
+				// "Not with A and not with B" is said "not with A or with B" (the caller checked the joins are alike)
+				if ($asAnswers) {
+					$pendingJoin = 'or';
+				}
+				continue;
+			}
+
+			if ($kind === 'group') {
+				$inner = self::rulePhrases(isset($item['conditions']) ? $item['conditions'] : array(), $asAnswers);
+				if ($inner === '') {
+					return '';
+				}
+				$parts[] = array('question' => null, 'text' => '('.$inner.')');
+				$joins[] = $pendingJoin;
+				$pendingJoin = null;
+				continue;
+			}
+
+			if (empty($item['question']['title']) || !isset($item['valueLabel'])) {
+				return '';
+			}
+
+			$question = (string) $item['question']['title'];
+			$value = ($item['valueLabel'] !== '') ? (string) $item['valueLabel'] : (string) $item['value'];
+			$operator = isset($item['operator']) ? (string) $item['operator'] : '';
+
+			if ($operator === '==' || ($asAnswers && $operator === '!=')) {
+				$last = count($parts) - 1;
+				// Another answer of the question just named, as an alternative: one list, the question once
+				if ($last >= 0 && $pendingJoin === 'or' && $parts[$last]['question'] === $question && isset($parts[$last]['answers'])) {
+					$parts[$last]['answers'][] = $value;
+					$pendingJoin = null;
+					continue;
+				}
+				$parts[] = array('question' => $question, 'answers' => array($value));
+				$joins[] = $pendingJoin;
+				$pendingJoin = null;
+				continue;
+			}
+
+			switch ($operator) {
+				case '!=': $text = sprintf(KText::_('CHATADVISOR_RULE_OTHER_THAN', '%1$s other than %2$s'), $question, $value); break;
+				case '<':  $text = sprintf(KText::_('CHATADVISOR_RULE_BELOW', '%1$s below %2$s'), $question, $value); break;
+				case '<=': $text = sprintf(KText::_('CHATADVISOR_RULE_UP_TO', '%1$s up to %2$s'), $question, $value); break;
+				case '>=': $text = sprintf(KText::_('CHATADVISOR_RULE_FROM', '%1$s from %2$s'), $question, $value); break;
+				case '>':  $text = sprintf(KText::_('CHATADVISOR_RULE_ABOVE', '%1$s above %2$s'), $question, $value); break;
+				default:   return '';
+			}
+
+			$parts[] = array('question' => $question, 'text' => $text);
+			$joins[] = $pendingJoin;
+			$pendingJoin = null;
+
+		}
+
+		$out = '';
+
+		foreach ($parts as $i => $part) {
+
+			$text = isset($part['answers'])
+				? sprintf(KText::_('CHATADVISOR_RULE_ANSWER_OF', '%1$s (%2$s)'), implode(' '.$or.' ', $part['answers']), $part['question'])
+				: $part['text'];
+
+			if ($i === 0) {
+				$out = $text;
+				continue;
+			}
+
+			$out .= ' '.(($joins[$i] === 'or') ? KText::_('CHATADVISOR_RULE_OR_WITH', 'or with') : KText::_('CHATADVISOR_RULE_AND_WITH', 'and with')).' '.$text;
+
+		}
+
+		return $out;
+
+	}
+
+	/**
+	 * Sizes the visitor named, in millimetres: "etwa 1 m", "ca. 100 cm", "about 1 metre", "1,2 m", "1.000 mm".
+	 * A number with its unit; m³ and m² are not lengths. A point or comma in metres or centimetres is a
+	 * decimal; in millimetres "1.000" and "1,000" are a thousand.
+	 *
+	 * @param string[] $texts
+	 * @return float[]
+	 */
+	protected static function getStatedSizes(array $texts) {
+
+		$sizes = array();
+
+		foreach ($texts as $text) {
+			if (!preg_match_all('/(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)*)\s?(mm|cm|m|metres?|meters?|Metern?|millimet(?:re|er)s?|Millimetern?|centimet(?:re|er)s?|Zentimetern?)(?![\p{L}\p{N}\x{00B2}\x{00B3}\/])/iu', (string) $text, $matches, PREG_SET_ORDER)) {
+				continue;
+			}
+			foreach ($matches as $match) {
+				$mm = self::toMillimetres($match[1], $match[2]);
+				if ($mm > 0) {
+					$sizes[] = $mm;
+				}
+			}
+		}
+
+		return array_values(array_unique($sizes));
+
+	}
+
+	/**
+	 * A number and a length unit in millimetres; 0 when it is none.
+	 *
+	 * @param string $number as written
+	 * @param string $unit
+	 * @return float
+	 */
+	protected static function toMillimetres($number, $unit) {
+
+		$unit = mb_strtolower($unit);
+
+		if ($unit === 'mm' || strpos($unit, 'millimet') === 0) {
+			$value = (float) preg_replace('/[.,]/', '', $number);
+			if (!preg_match('/^\d{1,3}([.,]\d{3})+$/', $number) && preg_match('/^\d+[.,]\d{1,2}$/', $number)) {
+				$value = (float) str_replace(',', '.', $number);
+			}
+			return $value;
+		}
+
+		$value = (float) str_replace(',', '.', $number);
+
+		if ($unit === 'cm' || strpos($unit, 'centimet') === 0 || strpos($unit, 'zentimet') === 0) {
+			return $value * 10;
+		}
+
+		return $value * 1000;
+
+	}
+
+	/**
+	 * For set_selection: is the chosen answer of a size question the nearest to a size the visitor named?
+	 * Applies when every answer of the question is a length ("1,000 mm") and a size the visitor named lies
+	 * within the question's range (a quarter beyond its ends). Empty when the choice is fine or nothing applies.
+	 *
+	 * @param string[] $visitorTexts what the visitor wrote in this conversation
+	 * @param int $questionId
+	 * @param string $selection the answer id
+	 * @return array {visitorSaid, youChose, nearest, atOrAbove[]} or empty
+	 */
+	protected static function checkStatedSize(array $visitorTexts, $questionId, $selection) {
+
+		if (!ctype_digit((string) $selection) || !$visitorTexts) {
+			return array();
+		}
+
+		$stated = self::getStatedSizes($visitorTexts);
+		if (!$stated) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `id` FROM `#__configbox_answers` WHERE `question_id` = ".(int) $questionId." AND `published` = 1 ORDER BY `ordering`");
+		$answerIds = $db->loadResultList();
+
+		$sizes = array();
+		$titles = array();
+		foreach ((is_array($answerIds) ? $answerIds : array()) as $answerId) {
+			$title = trim((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', 5, (int) $answerId));
+			if (!preg_match('/^(\d+(?:[.,]\d+)*)\s?(mm|cm|m)$/iu', $title, $match)) {
+				return array();
+			}
+			$sizes[(int) $answerId] = self::toMillimetres($match[1], $match[2]);
+			$titles[(int) $answerId] = $title;
+		}
+
+		if (count($sizes) < 2 || !isset($sizes[(int) $selection])) {
+			return array();
+		}
+
+		$min = min($sizes);
+		$max = max($sizes);
+		$relevant = array();
+		foreach ($stated as $size) {
+			if ($size >= $min * 0.75 && $size <= $max * 1.25) {
+				$relevant[] = $size;
+			}
+		}
+		if (!$relevant) {
+			return array();
+		}
+
+		$chosen = $sizes[(int) $selection];
+		$nearestFor = null;
+		$nearestId = 0;
+		foreach ($relevant as $size) {
+			$best = 0;
+			foreach ($sizes as $answerId => $answerSize) {
+				if (!$best || abs($answerSize - $size) < abs($sizes[$best] - $size)) {
+					$best = $answerId;
+				}
+			}
+			if (abs($chosen - $size) <= abs($sizes[$best] - $size)) {
+				return array();
+			}
+			if ($nearestFor === null) {
+				$nearestFor = $size;
+				$nearestId = $best;
+			}
+		}
+
+		$atOrAbove = array();
+		foreach ($sizes as $answerId => $answerSize) {
+			if ($answerSize >= $nearestFor) {
+				$atOrAbove[] = $titles[$answerId];
+			}
+		}
+
+		return array(
+			'visitorSaid' => 'about '.round($nearestFor).' mm',
+			'youChose'    => $titles[(int) $selection],
+			'nearest'     => array('id' => $nearestId, 'title' => $titles[$nearestId]),
+			'atOrAbove'   => $atOrAbove,
+		);
+
+	}
+
+	/**
+	 * A sentence of the reply that restricts an answer ("only with", "nur mit", "requires", "no longer
+	 * offered with") and names some of the alternatives its rule allows, but not all, is replaced by the
+	 * rule's sentence (ruleInWords): "IP66 is only available with Stainless steel 1.4301, brushed or Stainless
+	 * steel 1.4404 (Material) or with Solid door, double-lip gasket and 4-point lock (Door)."
+	 *
+	 * Live German takes said IP66 works "nur mit Edelstahl oder mit einer speziellen Tür" (1.4301 left
+	 * out) and that the UL listing "wird mit dem Kühlgerät nicht mehr angeboten" (115 V left out). The
+	 * prompt asks for availableWhen whole; this holds where the model does not.
+	 *
+	 * "Must" counts too: "Für IP66 … Das Material muss dafür Edelstahl 1.4301 oder 1.4404 sein" (a finder take,
+	 * the door left out), and "for that" / "dafür" before a list joined by or: "brauchen Sie IP66 und dafür
+	 * wiederum Edelstahl 1.4301 oder 1.4404" (another). So do "needs" / "braucht" / "erforderlich", unless
+	 * negated just before ("nicht nötig"), and a choice offered "between" alternatives, the subject named in
+	 * that sentence or the one before: "Für IP66 … entscheiden Sie zwischen Edelstahl 1.4404 oder einer Tür mit
+	 * Doppellippendichtung" (a live German take, 1.4301 left out). "Required for IP66" names the subject after
+	 * the restricting words ("double-lip gasket - required for IP66", a live English finder reply, where the door
+	 * is one alternative of three).
+	 *
+	 * Last, a reply that names two or more of a rule's alternatives but not all of them anywhere - "1.4404 does
+	 * it, the double-lip door is not needed" - gets the rule's sentence added as a paragraph of its own, once.
+	 *
+	 * Only rules that are a plain choice (alternatives joined by OR, each "question is answer") are
+	 * checked - the claim the model shortens. A sentence counts when it names the answer before the
+	 * restricting words (or, starting with a pronoun, the sentence before names it) and speaks of the
+	 * alternatives' questions after it.
+	 *
+	 * Rules are catalog data, so this needs no configuration: it runs on the configurator and in the finder.
+	 *
+	 * @param string $text the reply
+	 * @param int $productId
+	 * @return string
+	 */
+	protected static function completeRuleClaims($text, $productId) {
+
+		$cue = '/(?<!\p{L})(?:only(?: (?:possible|available|offered|works|comes))? (?:with|if|when|in combination with|together with)|requires?|no longer (?:available|offered|possible)|not (?:available|offered|possible) with|nur (?:mit|bei|in Verbindung mit|zusammen mit|wenn|möglich|erhältlich|wählbar)|setzt|erfordert|muss|müssen|must|has to|have to|nicht mehr (?:angeboten|möglich|verfügbar|erhältlich|wählbar)|nicht (?:möglich|verfügbar|erhältlich|wählbar) (?:mit|bei))(?!\p{L})/iu';
+
+		// Needing words: they restrict unless negated just before ("ist nicht nötig", "is not needed")
+		$need = '/(?<!\p{L})(?:needs?|needed|required|necessary|braucht|brauchen|benötigt|benötigen|erforderlich|nötig|notwendig|vorgeschrieben|Pflicht)(?!\p{L})/iu';
+		$negation = '/(?<!\p{L})(?:nicht|kein|keine|keinen|not|no|never|nie|unbedingt|strictly)(?:\s+\p{L}+)?\s*$|n\'t\s*$/iu';
+
+		// "Required for IP66": the subject after the restricting words
+		$forCue = '/(?<!\p{L})(?:needed|required|necessary|erforderlich|nötig|notwendig|vorgeschrieben|Pflicht)\s+(?:for|für)(?!\p{L})/iu';
+
+		// "For that" counts only before a list joined by or: "IP66 … und dafür Edelstahl 1.4301 oder 1.4404"
+		$weakCue = '/(?<!\p{L})(?:dafür|hierfür|for that|for this|for it)(?!\p{L})/iu';
+		// A choice between alternatives, the subject in this sentence or the one before
+		$betweenCue = '/(?<!\p{L})(?:zwischen|between|entweder|either)(?!\p{L})/iu';
+		$or = '/(?<!\p{L})(?:oder|or)(?!\p{L})/iu';
+
+		$claims = self::getRuleClaimIndex($productId);
+		if (!$claims) {
+			return $text;
+		}
+
+		if (preg_match($cue, $text) || preg_match($need, $text) || preg_match($weakCue, $text) || preg_match($betweenCue, $text)) {
+			$text = self::completeRuleSentences($text, $claims, $cue, $need, $negation, $forCue, $weakCue, $betweenCue, $or);
+		}
+
+		// The whole reply: two or more alternatives of a rule named, but not all
+		$added = array();
+		foreach ($claims as $claim) {
+			if (count($claim['alternatives']) < 3 || $claim['rule'] === '' || isset($added[$claim['rule']]) || strpos($text, $claim['rule']) !== false) {
+				continue;
+			}
+			$named = 0;
+			foreach ($claim['alternatives'] as $alternative) {
+				if (self::findWords($text, $alternative) !== false) {
+					$named++;
+				}
+			}
+			if ($named >= 2 && $named < count($claim['alternatives'])) {
+				$added[$claim['rule']] = true;
+			}
+		}
+
+		return $added ? rtrim($text)."\n\n".implode("\n\n", array_keys($added)) : $text;
+
+	}
+
+	/**
+	 * Whether the text names one of the things, each a list of naming words, as whole words (namesWord():
+	 * "230" is not found in "2.302,00").
+	 *
+	 * @param string $text
+	 * @param array[] $things
+	 * @return bool
+	 */
+	protected static function namesAnyOf($text, array $things) {
+		$text = mb_strtolower($text);
+		foreach ($things as $words) {
+			if ($words && self::namesWord($text, $words)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * completeRuleClaims()' sentence pass.
+	 *
+	 * @param string $text
+	 * @param array[] $claims getRuleClaimIndex()
+	 * @param string $cue
+	 * @param string $need
+	 * @param string $negation
+	 * @param string $forCue
+	 * @param string $weakCue
+	 * @param string $betweenCue
+	 * @param string $or
+	 * @return string
+	 */
+	protected static function completeRuleSentences($text, array $claims, $cue, $need, $negation, $forCue, $weakCue, $betweenCue, $or) {
+
+		$lines = explode("\n", $text);
+
+		foreach ($lines as $l => $line) {
+
+			$sentences = self::splitSentences($line);
+			$previous = '';
+
+			foreach ($sentences as $s => $sentence) {
+
+				// Every restricting word, every needing word not negated just before it, and every weak one
+				// that a list joined by or follows
+				$cues = array();
+				preg_match_all($cue, $sentence, $found, PREG_OFFSET_CAPTURE);
+				foreach ($found[0] as $match) {
+					$cues[] = $match[1];
+				}
+				$needAt = array();
+				preg_match_all($need, $sentence, $found, PREG_OFFSET_CAPTURE);
+				foreach ($found[0] as $match) {
+					if (!preg_match($negation, substr($sentence, 0, $match[1]))) {
+						$cues[] = $match[1];
+						$needAt[$match[1]] = true;
+					}
+				}
+				preg_match_all($weakCue, $sentence, $found, PREG_OFFSET_CAPTURE);
+				foreach ($found[0] as $match) {
+					if (preg_match($or, substr($sentence, $match[1]))) {
+						$cues[] = $match[1];
+					}
+				}
+				$between = false;
+				preg_match_all($betweenCue, $sentence, $found, PREG_OFFSET_CAPTURE);
+				foreach ($found[0] as $match) {
+					if (preg_match($or, substr($sentence, $match[1])) || preg_match('/(?<!\p{L})(?:und|and)(?!\p{L})/iu', substr($sentence, $match[1]))) {
+						$cues[] = $match[1];
+						$between = true;
+					}
+				}
+				$forAt = false;
+				if (preg_match($forCue, $sentence, $found, PREG_OFFSET_CAPTURE) && !preg_match($negation, substr($sentence, 0, $found[0][1]))) {
+					$forAt = $found[0][1];
+				}
+
+				if (!$cues && $forAt === false) {
+					$previous = $sentence;
+					continue;
+				}
+
+				foreach ($claims as $claim) {
+
+					$mentionAt = self::findWords($sentence, $claim['words']);
+					$byPronoun = ($mentionAt === false && preg_match('/^\W*(?:Die|Das|Diese|Dieses|Dies|Sie|Er|Es|Dafür|Hierfür|It|This|That|They|These|For that|For this)(?!\p{L})/u', $sentence)
+						&& self::findWords($previous, $claim['words']) !== false);
+					// A choice "between" alternatives just after the subject was named
+					$byBetween = ($mentionAt === false && $between && self::findWords($previous, $claim['words']) !== false);
+					// "Required for IP66": the subject after the words
+					$byFor = ($forAt !== false && $mentionAt !== false && $mentionAt > $forAt);
+
+					// The subject comes before a restricting word
+					if (!$byPronoun && !$byBetween && !$byFor && ($mentionAt === false || !$cues || max($cues) < $mentionAt)) {
+						continue;
+					}
+
+					$after = ($byPronoun || $byBetween || $byFor) ? $sentence : substr($sentence, (int) $mentionAt);
+					if (self::findWords($after, $claim['contextWords']) === false) {
+						continue;
+					}
+
+					// Only a sentence that states this rule is replaced. One naming a value of the ruled question
+					// is about that value; one where an alternative is what needs something ("Anschlussspannung:
+					// das Kühlgerät braucht eine eigene Zuleitung") is about the alternative - both stay as written.
+					// Only a needing word makes the alternative before it the one in need: "UL-508A für
+					// Nordamerika wird mit dem Kühlgerät nicht mehr angeboten" restricts UL-508A.
+					if (self::namesAnyOf($sentence, $claim['valueWords'])) {
+						continue;
+					}
+					if (!$byPronoun && !$byBetween && !$byFor) {
+						$cueAfter = null;
+						foreach ($cues as $cueAt) {
+							if ($cueAt > $mentionAt && ($cueAfter === null || $cueAt < $cueAfter)) {
+								$cueAfter = $cueAt;
+							}
+						}
+						if ($cueAfter !== null && isset($needAt[$cueAfter]) && self::namesAnyOf(substr($sentence, (int) $mentionAt, $cueAfter - (int) $mentionAt), $claim['alternatives'])) {
+							continue;
+						}
+					}
+
+					$named = 0;
+					foreach ($claim['alternatives'] as $alternative) {
+						if (self::findWords($after, $alternative) !== false) {
+							$named++;
+						}
+					}
+
+					if ($named === count($claim['alternatives'])) {
+						continue;
+					}
+
+					// The new kinds of cue speak of the alternatives by name
+					if (($byBetween || $byFor) && !$named) {
+						continue;
+					}
+
+					// The list marker stays, the bold of a label goes with the label ("- **Door:** …")
+					preg_match('/^[ \t>]*(?:[-*][ \t]+|\d+\.[ \t]+)?/u', $sentence, $lead);
+					$sentences[$s] = $lead[0].$claim['rule'];
+					break;
+
+				}
+
+				$previous = $sentence;
+
+			}
+
+			$lines[$l] = implode(' ', $sentences);
+
+		}
+
+		return implode("\n", $lines);
+
+	}
+
+	/**
+	 * The rules of a product's questions and answers, projected without a configuration (rules are catalog
+	 * data): questionId => [rule, answers => [answerId => rule]], only where something has a rule. The
+	 * shape is explainQuestion's (hasRule, negated, conditions), with the labels in the current language.
+	 *
+	 * @param int $productId
+	 * @return array[]
+	 */
+	protected static function getProductRules($productId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("
+			SELECT q.`id` AS `question_id`, 0 AS `answer_id`, q.`rules`
+			FROM `#__configbox_questions` AS q JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+			WHERE p.`product_id` = ".(int) $productId." AND q.`rules` NOT IN ('', '[]')
+			UNION ALL
+			SELECT q.`id`, a.`id`, a.`rules`
+			FROM `#__configbox_answers` AS a JOIN `#__configbox_questions` AS q ON q.`id` = a.`question_id`
+			JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+			WHERE p.`product_id` = ".(int) $productId." AND a.`rules` NOT IN ('', '[]')");
+		$rows = (array) $db->loadAssocList();
+
+		$out = array();
+
+		foreach ($rows as $row) {
+
+			$projected = ConfigboxConfiguratorApiHelper::projectRule((string) $row['rules'], array(), true);
+
+			if (empty($projected['hasRule'])) {
+				continue;
+			}
+
+			$questionId = (int) $row['question_id'];
+			if (!isset($out[$questionId])) {
+				$out[$questionId] = array('rule' => array('hasRule' => false), 'answers' => array());
+			}
+
+			if ((int) $row['answer_id']) {
+				$out[$questionId]['answers'][(int) $row['answer_id']] = $projected;
+			}
+			else {
+				$out[$questionId]['rule'] = $projected;
+			}
+
+		}
+
+		return $out;
+
+	}
+
+	/**
+	 * The product's plain-choice rules for completeRuleClaims(): per answer or question whose rule is
+	 * alternatives joined by OR, each "question is answer" - its name, the words that name it, the words
+	 * that name each alternative and the words of the alternatives' questions, and the rule in words.
+	 *
+	 * Words that name an answer are those of its title its sibling answers do not share ("1.4301",
+	 * "gebürstet", but not "Edelstahl"), and a code with a digit ("UL-508A" of "UL-508A-Listung").
+	 *
+	 * @param int $productId
+	 * @return array[] name, words[], alternatives[][], contextWords[], altQuestions[] (the alternatives' question ids), rule
+	 */
+	protected static function getRuleClaimIndex($productId) {
+
+		$structure = self::readStructure($productId, 0);
+		$rules = self::getProductRules($productId);
+		$questions = array();
+
+		foreach ((isset($structure['pages']) ? $structure['pages'] : array()) as $page) {
+			foreach ((isset($page['questions']) ? $page['questions'] : array()) as $question) {
+				$questions[(int) $question['id']] = $question;
+			}
+		}
+
+		$titlesOf = function($questionId) use ($questions) {
+			$titles = array();
+			foreach ((isset($questions[$questionId]['answers']) ? $questions[$questionId]['answers'] : array()) as $answer) {
+				$titles[(int) $answer['id']] = (string) $answer['title'];
+			}
+			return $titles;
+		};
+
+		$claims = array();
+
+		foreach ((isset($structure['pages']) ? $structure['pages'] : array()) as $page) {
+			foreach ((isset($page['questions']) ? $page['questions'] : array()) as $question) {
+
+				$ruled = isset($rules[(int) $question['id']]) ? $rules[(int) $question['id']] : null;
+				$subjects = array();
+
+				if (!$ruled) {
+					continue;
+				}
+
+				if (!empty($ruled['rule']['hasRule'])) {
+					$subjects[] = array('rule' => 'question', 'title' => (string) $question['title'], 'siblings' => array());
+				}
+				foreach ((isset($question['answers']) ? $question['answers'] : array()) as $answer) {
+					if (!empty($ruled['answers'][(int) $answer['id']]['hasRule'])) {
+						$siblings = $titlesOf((int) $question['id']);
+						unset($siblings[(int) $answer['id']]);
+						$subjects[] = array('rule' => (int) $answer['id'], 'title' => (string) $answer['title'], 'siblings' => $siblings);
+					}
+				}
+
+				foreach ($subjects as $subject) {
+
+					$rule = ($subject['rule'] === 'question') ? $ruled['rule'] : $ruled['answers'][$subject['rule']];
+
+					if (empty($rule['hasRule']) || !empty($rule['negated'])) {
+						continue;
+					}
+
+					// A plain choice: condition OR condition OR ..., each "question is answer"
+					$alternatives = array();
+					$contextWords = array();
+					$altQuestions = array();
+					$plain = true;
+					foreach ((isset($rule['conditions']) ? $rule['conditions'] : array()) as $item) {
+						$kind = isset($item['kind']) ? $item['kind'] : '';
+						if ($kind === 'combinator') {
+							if (!isset($item['operator']) || $item['operator'] !== 'or') {
+								$plain = false;
+							}
+							continue;
+						}
+						if ($kind !== 'condition' || !isset($item['operator']) || $item['operator'] !== '==' || empty($item['question']['id'])) {
+							$plain = false;
+							continue;
+						}
+						$conditionQuestion = (int) $item['question']['id'];
+						$altQuestions[] = $conditionQuestion;
+						$answerTitles = $titlesOf($conditionQuestion);
+						$valueId = (int) $item['value'];
+						$title = isset($answerTitles[$valueId]) ? $answerTitles[$valueId] : (string) $item['valueLabel'];
+						unset($answerTitles[$valueId]);
+						$alternatives[] = self::namingWords($title, $answerTitles);
+						$contextWords = array_merge($contextWords, self::namingWords((string) $item['question']['title'], array()), self::namingWords($title, array()));
+						// The question's own name, short words too: "Das erfordert die richtige Tür dafür."
+						foreach (preg_split('/[\s,;:()\/]+/u', mb_strtolower((string) $item['question']['title'])) as $titleWord) {
+							if (mb_strlen($titleWord) >= 3) {
+								$contextWords[] = $titleWord;
+							}
+						}
+						foreach ($answerTitles as $sibling) {
+							$contextWords = array_merge($contextWords, self::namingWords($sibling, array()));
+						}
+					}
+
+					$words = self::namingWords($subject['title'], $subject['siblings']);
+
+					// A question's rule: its answers' names. A sentence naming one speaks of which value to take
+					// ("Das Kühlgerät läuft mit 230 V oder 400 V"), not of whether the question is there at all.
+					$valueWords = array();
+					if ($subject['rule'] === 'question') {
+						$values = $titlesOf((int) $question['id']);
+						foreach ($values as $valueId => $valueTitle) {
+							$others = $values;
+							unset($others[$valueId]);
+							$valueWords[] = self::namingWords($valueTitle, $others);
+						}
+					}
+
+					if (!$plain || !$alternatives || !$words) {
+						continue;
+					}
+
+					$claims[] = array(
+						'name'         => self::ruleSubject($subject['title']),
+						'words'        => $words,
+						'alternatives' => $alternatives,
+						'contextWords' => array_values(array_unique($contextWords)),
+						'altQuestions' => array_values(array_unique($altQuestions)),
+						'valueWords'   => $valueWords,
+						'rule'         => self::ruleInWords($rule, $subject['title']),
+					);
+
+				}
+
+			}
+		}
+
+		return $claims;
+
+	}
+
+	/**
+	 * The words of a title that name it among its siblings: a code with a digit ("IP66", "1.4301",
+	 * "UL-508A"), and words of six letters or more no sibling has, cut to eight letters so that a
+	 * compound ("Doppellippen-Tür") still matches. With no siblings, every such word.
+	 *
+	 * @param string $title
+	 * @param string[] $siblings
+	 * @return string[] lower case
+	 */
+	protected static function namingWords($title, array $siblings) {
+
+		$siblingText = mb_strtolower(implode(' ', $siblings));
+		$words = array();
+
+		foreach (preg_split('/[\s,;:()\/]+/u', mb_strtolower($title)) as $word) {
+
+			$word = trim($word, '.-–');
+			if ($word === '') {
+				continue;
+			}
+
+			if (preg_match('/\d/u', $word)) {
+				// "ul-508a-listung" names itself by "ul-508a"
+				$code = preg_replace('/^((?:[^-]*-)*?[^-]*\d[^-]*).*$/u', '$1', $word);
+				foreach (array_unique(array($word, $code)) as $candidate) {
+					// A code with letters ("ip66", "ul-508a"), a grade ("1.4301") or a number of three digits ("115")
+					$isCode = preg_match('/\p{L}/u', $candidate) || preg_match('/^\d\.\d{4}$/u', $candidate) || preg_match('/^\d{3,}$/u', $candidate);
+					if ($isCode && mb_strlen($candidate) >= 2 && mb_strpos($siblingText, $candidate) === false) {
+						$words[] = $candidate;
+					}
+				}
+				continue;
+			}
+
+			if (mb_strlen($word) >= 6) {
+				$stem = mb_substr($word, 0, 8);
+				if (mb_strpos($siblingText, $stem) === false) {
+					$words[] = $stem;
+				}
+			}
+
+		}
+
+		return array_values(array_unique($words));
+
+	}
+
+	/**
+	 * Where the first of the words appears in the text (case-insensitive), as a byte offset.
+	 *
+	 * @param string $text
+	 * @param string[] $words lower case
+	 * @return int|false
+	 */
+	protected static function findWords($text, array $words) {
+
+		$lower = mb_strtolower($text);
+		$first = false;
+
+		foreach ($words as $word) {
+			$at = strpos($lower, $word);
+			if ($at !== false && ($first === false || $at < $first)) {
+				$first = $at;
+			}
+		}
+
+		return $first;
+
+	}
+
+	/**
+	 * The reply of a turn that opened a configurator, without an offer to open it: "Shall I open the
+	 * configurator for you?" / "Öffne ich den Konfigurator für Sie?" after it was opened (a live German take).
+	 * A sentence that offers or asks to open or take the visitor there goes; a German statement written
+	 * verb-first ("Öffne ich den Konfigurator für Sie -") is put in order ("Ich öffne ...").
+	 *
+	 * @param string $text
+	 * @return string
+	 */
+	protected static function dropOpenOffer($text) {
+
+		$original = $text;
+
+		$asks = 'Shall I|Should I|Would you like me to|Do you want me to|May I|Can I|Shall we|Should we'
+			.'|Soll ich|Darf ich|Möchten Sie,? dass ich|Wollen Sie,? dass ich|Öffne ich|Sollen wir|Bringe ich';
+		$opens = 'open|opening|take you|bring you|öffne|öffnen|bringe|bringen|hinbringen';
+
+		$text = preg_replace('/(^|(?<=[.!?:])[ \t]+|\n)[^.!?\n]*(?<!\p{L})(?:'.$asks.')(?!\p{L})[^.!?\n]*(?<!\p{L})(?:'.$opens.')(?!\p{L})[^.!?\n]*\?[ \t]*/iu', '$1', $text);
+
+		// The verb is in the question itself: "Öffne ich den Konfigurator für Sie?"
+		$text = preg_replace('/(^|(?<=[.!?:])[ \t]+|\n)(?:Öffne ich|Bringe ich)(?!\p{L})[^.!?\n]*\?[ \t]*/iu', '$1', $text);
+
+		// German verb-first statement
+		$text = preg_replace('/(^|[.!?:][ \t]+|\n)Öffne ich(?!\p{L})/u', '$1Ich öffne', $text);
+
+		$text = trim(preg_replace('/\n{3,}/', "\n\n", preg_replace('/[ \t]+\n/', "\n", $text)));
+
+		return ($text === '') ? trim($original) : $text;
+
+	}
+
+	/**
+	 * Markdown links the panel can show as links stay; any other keeps only its label. A live English finder
+	 * reply wrote "[Control cabinet Ström](tel:Control cabinet Ström)", which the window showed as raw text.
+	 * Kept: http(s), a site path ("/..."), a back-office "index.php?...", a tel: link around a real phone number
+	 * (written without its spaces) and a mailto: link around an e-mail address. The panel (chatadvisor.js,
+	 * linkButton) renders exactly these.
+	 *
+	 * @param string $text
+	 * @return string
+	 */
+	protected static function sanitizeLinks($text) {
+
+		return (string) preg_replace_callback('/\[([^\]\n]+)\]\(([^)\n]*)\)/u', function ($m) {
+
+			$label = trim($m[1]);
+			$href = trim($m[2]);
+
+			if (preg_match('/^(?:https?:\/\/\S+|\/(?![\/\\\\])\S*|index\.php\?\S+)$/i', $href)) {
+				return $m[0];
+			}
+
+			if (preg_match('/^tel:\s*(\+?\d[\d \t().\/-]*)$/i', $href, $tel) && strlen(preg_replace('/\D/', '', $tel[1])) >= 5) {
+				return '['.$label.'](tel:'.preg_replace('/[^\d+]/', '', $tel[1]).')';
+			}
+
+			if (preg_match('/^mailto:[^\s@()<>]+@[^\s@()<>]+\.[a-z]{2,}$/i', $href)) {
+				return '['.$label.']('.$href.')';
+			}
+
+			return $label;
+
+		}, (string) $text);
+
+	}
+
+	/**
+	 * The reply's sentences in a line, as completeRuleClaims() splits them.
+	 *
+	 * @param string $line
+	 * @return string[]
+	 */
+	protected static function splitSentences($line) {
+		return preg_split('/(?<=[.!?])[ \t]+/u', (string) $line);
+	}
+
+	/**
+	 * A text with its thousands separators taken out of numbers ("1.000 mm" -> "1000 mm"), so a title and a
+	 * reply that write a number differently still match. A grade ("1.4301") and decimals stay.
+	 *
+	 * @param string $text
+	 * @return string lower case
+	 */
+	protected static function withPlainNumbers($text) {
+		return mb_strtolower((string) preg_replace('/(?<=\d)[.,\x{202F}\x{00A0} ](?=\d{3}(?!\d))/u', '', (string) $text));
+	}
+
+	/**
+	 * Whether a text names one of the words as a word of its own: nothing of a word before it, and a code or
+	 * number not running on ("100" is not in "1000 mm", "ip66" not in "ip667"). A cut stem ("doppelli") may go
+	 * on into its word.
+	 *
+	 * @param string $text lower case
+	 * @param string[] $words lower case
+	 * @return bool
+	 */
+	protected static function namesWord($text, array $words) {
+
+		foreach ($words as $word) {
+			$end = preg_match('/\d$/u', $word) ? '(?!\d|[.,]\d)' : '';
+			if (preg_match('/(?<![\p{L}\d])'.preg_quote($word, '/').$end.'/u', $text)) {
+				return true;
+			}
+		}
+
+		return false;
+
+	}
+
+	/**
+	 * The answers of a product with the words that name each in a reply: namingWords() among its siblings,
+	 * and its short title ("1.000 mm", "IP66") where no sibling's title holds it.
+	 *
+	 * @param int $productId
+	 * @return array[] questionId, questionTitle, answerId, title, words[] (lower case, plain numbers)
+	 */
+	protected static function getAnswerMatchers($productId) {
+
+		$structure = self::readStructure($productId, 0);
+		$matchers = array();
+
+		foreach ((isset($structure['pages']) ? $structure['pages'] : array()) as $page) {
+			foreach ((isset($page['questions']) ? $page['questions'] : array()) as $question) {
+
+				$titles = array();
+				foreach ((isset($question['answers']) ? $question['answers'] : array()) as $answer) {
+					$titles[(int) $answer['id']] = (string) $answer['title'];
+				}
+
+				foreach ($titles as $answerId => $title) {
+
+					$siblings = $titles;
+					unset($siblings[$answerId]);
+
+					$words = array_map(array('self', 'withPlainNumbers'), self::namingWords($title, $siblings));
+
+					$short = self::withPlainNumbers(self::ruleSubject($title));
+					$sharedWithSibling = false;
+					foreach ($siblings as $sibling) {
+						if (mb_strpos(self::withPlainNumbers($sibling), $short) !== false) {
+							$sharedWithSibling = true;
+						}
+					}
+					if (mb_strlen($short) >= 3 && !$sharedWithSibling) {
+						$words[] = $short;
+					}
+
+					if ($words) {
+						$matchers[] = array(
+							'questionId'    => (int) $question['id'],
+							'questionTitle' => (string) $question['title'],
+							'answerId'      => $answerId,
+							'title'         => $title,
+							'words'         => array_values(array_unique($words)),
+						);
+					}
+
+				}
+
+			}
+		}
+
+		return $matchers;
+
+	}
+
+	/**
+	 * What is selected in a configuration: questionId => the selection (an answer id for a choice).
+	 *
+	 * @param int $cartPositionId
+	 * @return string[]
+	 */
+	protected static function getSelectedAnswers($cartPositionId) {
+
+		try {
+			$response = self::runApiTask('getConfiguration', array('cartPositionId' => (int) $cartPositionId));
+		}
+		catch (Exception $e) {
+			return array();
+		}
+
+		$data = isset($response['data']) ? $response['data'] : $response;
+		$out = array();
+
+		foreach ((isset($data['selections']) && is_array($data['selections'])) ? $data['selections'] : array() as $selection) {
+			if (isset($selection['questionId']) && isset($selection['selection']) && is_scalar($selection['selection'])) {
+				$out[(int) $selection['questionId']] = (string) $selection['selection'];
+			}
+		}
+
+		return $out;
+
+	}
+
+	/**
+	 * A sentence that says something was added, set or changed is true to the configuration after the turn,
+	 * or it goes. A live German take said "Die Tür mit Doppellippendichtung und 4-Punkt-Verriegelung wurde
+	 * automatisch hinzugefügt – genau das, was IP66 braucht" while the configuration kept the foamed-in door.
+	 * In its place the reply says what the question has now ("Tür bleibt Volltür, eingeschäumt.",
+	 * CHATADVISOR_CLAIM_STAYS).
+	 *
+	 * A sentence counts when it has a word of change ("hinzugefügt", "eingestellt", "added", "set to"), is no
+	 * question, and holds no negation, no "instead" and no "or" (those speak of choices, not of what was done);
+	 * it is false when it names an answer of the product that is not selected after the turn.
+	 *
+	 * @param string $text
+	 * @param int $productId
+	 * @param string[] $after getSelectedAnswers() after the turn
+	 * @return string
+	 */
+	protected static function checkChangeClaims($text, $productId, array $after) {
+
+		$claim = '/(?<!\p{L})(?:hinzugefügt|eingestellt|ausgewählt|gewählt|gesetzt|gewechselt|umgestellt|geändert|aktiviert|übernommen|ergänzt|eingebaut|added|selected|switched|changed|chosen|set (?:to|it|the|up|for)|now has|now comes with|ist jetzt|sind jetzt|hat jetzt|jetzt mit)(?!\p{L})/iu';
+		$notAClaim = '/(?<!\p{L})(?:nicht|kein|keine|keinen|not|no longer|never|nie|without|ohne|statt|anstatt|anstelle|instead|bleibt|bleiben|stays|remains|weiterhin|oder|or|entweder|either)(?!\p{L})|n\'t(?!\p{L})/iu';
+
+		if (!preg_match($claim, $text)) {
+			return $text;
+		}
+
+		$matchers = self::getAnswerMatchers($productId);
+		if (!$matchers) {
+			return $text;
+		}
+
+		$titles = array();
+		foreach ($matchers as $matcher) {
+			$titles[$matcher['answerId']] = $matcher['title'];
+		}
+
+		$lines = explode("\n", $text);
+
+		foreach ($lines as $l => $line) {
+
+			$sentences = self::splitSentences($line);
+
+			foreach ($sentences as $s => $sentence) {
+
+				if (!preg_match($claim, $sentence) || preg_match($notAClaim, $sentence) || preg_match('/\?\s*$/u', $sentence)) {
+					continue;
+				}
+
+				$plain = self::withPlainNumbers($sentence);
+				$wrong = array();
+
+				foreach ($matchers as $matcher) {
+					if (!self::namesWord($plain, $matcher['words'])) {
+						continue;
+					}
+					$now = isset($after[$matcher['questionId']]) ? $after[$matcher['questionId']] : '';
+					if ($now !== (string) $matcher['answerId']) {
+						$wrong[$matcher['questionId']] = $matcher;
+					}
+				}
+
+				if (!$wrong) {
+					continue;
+				}
+
+				$corrections = array();
+				foreach ($wrong as $questionId => $matcher) {
+					$now = isset($after[$questionId]) ? (int) $after[$questionId] : 0;
+					if ($now && isset($titles[$now])) {
+						$corrections[] = sprintf(KText::_('CHATADVISOR_CLAIM_STAYS', '%1$s stays %2$s.'), $matcher['questionTitle'], $titles[$now]);
+					}
+				}
+
+				preg_match('/^[ \t>]*(?:[-*][ \t]+|\d+\.[ \t]+)?/u', $sentence, $lead);
+				$sentences[$s] = $corrections ? $lead[0].implode(' ', $corrections) : '';
+
+			}
+
+			$lines[$l] = trim(implode(' ', array_filter($sentences, function ($sentence) {
+				return trim($sentence) !== '';
+			})));
+
+		}
+
+		$result = trim(preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+
+		return ($result === '') ? $text : $result;
+
+	}
+
+	/**
+	 * A question that offers what the same turn already did goes: "Soll ich auf 1.000 mm wechseln?" after the
+	 * width was set to 1,000 mm (a live German take). A question counts when it asks to do something ("Soll
+	 * ich", "Shall I") and names an answer this turn selected.
+	 *
+	 * @param string $text
+	 * @param int $productId
+	 * @param string[] $before getSelectedAnswers() before the turn
+	 * @param string[] $after getSelectedAnswers() after it
+	 * @return string
+	 */
+	protected static function dropAskedAndDone($text, $productId, array $before, array $after) {
+
+		$asks = '/(?<!\p{L})(?:Soll ich|Sollen wir|Darf ich|Möchten Sie,? dass ich|Wollen Sie,? dass ich|Wünschen Sie,? dass ich|Shall I|Should I|May I|Do you want me to|Would you like me to|Shall we|Should we)(?!\p{L})/iu';
+
+		if (!preg_match($asks, $text)) {
+			return $text;
+		}
+
+		$changed = array();
+		foreach ($after as $questionId => $selection) {
+			if (!isset($before[$questionId]) || $before[$questionId] !== $selection) {
+				$changed[$questionId] = $selection;
+			}
+		}
+		if (!$changed) {
+			return $text;
+		}
+
+		$matchers = array_filter(self::getAnswerMatchers($productId), function ($matcher) use ($changed) {
+			return isset($changed[$matcher['questionId']]) && $changed[$matcher['questionId']] === (string) $matcher['answerId'];
+		});
+		if (!$matchers) {
+			return $text;
+		}
+
+		$lines = explode("\n", $text);
+
+		foreach ($lines as $l => $line) {
+			$sentences = self::splitSentences($line);
+			foreach ($sentences as $s => $sentence) {
+				if (!preg_match('/\?\s*$/u', $sentence) || !preg_match($asks, $sentence)) {
+					continue;
+				}
+				$plain = self::withPlainNumbers($sentence);
+				foreach ($matchers as $matcher) {
+					if (self::namesWord($plain, $matcher['words'])) {
+						$sentences[$s] = '';
+						break;
+					}
+				}
+			}
+			$lines[$l] = trim(implode(' ', array_filter($sentences, function ($sentence) {
+				return trim($sentence) !== '';
+			})));
+		}
+
+		$result = trim(preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+
+		return ($result === '') ? $text : $result;
+
+	}
+
+	/**
+	 * A code with a meaning borrowed from a sibling answer, put right. Answer titles of the form
+	 * "<code> - <meaning>" ("IP66 - staubdicht, starkes Strahlwasser") carry the store's meaning of the code;
+	 * a reply writing "IP66 - Spritzwasserschutz" gives it IP54's ("IP54 - staubgeschützt, Spritzwasser").
+	 * Where the words just after the code name a sibling's meaning and none of its own, they are replaced by
+	 * the code's own meaning. Wording of the reply's own ("IP66 - die richtige Wahl") stays.
+	 *
+	 * @param string $text
+	 * @param int $productId
+	 * @return string
+	 */
+	protected static function correctCodeLabels($text, $productId) {
+
+		$structure = self::readStructure($productId, 0);
+
+		foreach ((isset($structure['pages']) ? $structure['pages'] : array()) as $page) {
+			foreach ((isset($page['questions']) ? $page['questions'] : array()) as $question) {
+
+				$labels = array();
+				foreach ((isset($question['answers']) ? $question['answers'] : array()) as $answer) {
+					if (preg_match('/^\s*(\S*\d\S*)\s+[-\x{2013}\x{2014}]\s+(\S.*)$/u', (string) $answer['title'], $parts)) {
+						$labels[(int) $answer['id']] = array('code' => $parts[1], 'label' => trim($parts[2]));
+					}
+				}
+				if (count($labels) < 2) {
+					continue;
+				}
+
+				foreach ($labels as $answerId => $own) {
+
+					$others = array();
+					foreach ($labels as $otherId => $other) {
+						if ($otherId !== $answerId) {
+							$others[] = $other['label'];
+						}
+					}
+					$ownWords = self::namingWords($own['label'], $others);
+					$siblingWords = array();
+					foreach ($labels as $otherId => $other) {
+						if ($otherId !== $answerId) {
+							$siblingWords = array_merge($siblingWords, self::namingWords($other['label'], array($own['label'])));
+						}
+					}
+					if (!$siblingWords) {
+						continue;
+					}
+
+					// The code, a dash or colon or bracket, then its label: words up to a comma, dash or full stop,
+					// and before a joining word ("IP55 - staubgeschützt, aber für starkes Abspritzen …" is not one)
+					$pattern = '/(?<![\p{L}\d])('.preg_quote($own['code'], '/').'(?:\*\*)?\s*(?:[-\x{2013}\x{2014}:(]|\*\*)\s*(?:\*\*)?)([^\n.,;!?)*\x{2013}\x{2014}]{1,60})/iu';
+					$text = preg_replace_callback($pattern, function($m) use ($own, $ownWords, $siblingWords) {
+						$whole = $m[0];
+						$m[2] = preg_split('/(?<!\p{L})(?:und|and|aber|but|oder|or|denn|weil|because|nicht|not|statt|instead)(?!\p{L})/iu', $m[2])[0];
+						$tail = substr($whole, strlen($m[1].$m[2]));
+						$phrase = mb_strtolower($m[2]);
+						if (($ownWords && self::findWords($phrase, $ownWords) !== false) || self::findWords($phrase, $siblingWords) === false) {
+							return $whole;
+						}
+						// Up to the end of the last borrowed word: "Spritzwasserschutz für die Molkerei" keeps its tail
+						$end = 0;
+						foreach ($siblingWords as $word) {
+							$at = mb_strrpos($phrase, $word);
+							if ($at !== false) {
+								preg_match('/^\p{L}*/u', mb_substr($m[2], $at + mb_strlen($word)), $rest);
+								$end = max($end, $at + mb_strlen($word) + mb_strlen($rest[0]));
+							}
+						}
+						return $m[1].$own['label'].mb_substr($m[2], $end).$tail;
+					}, $text);
+
+				}
+
+			}
+		}
+
+		return $text;
+
+	}
+
+	/**
+	 * A sentence that names a code of a kind the product's data uses - a material grade ("1.4301"), a class or
+	 * norm with letters ("IP66", "UL-508A") - but one that neither the data nor the visitor wrote, goes: a live
+	 * German take named "Edelstahl 1.4304", a grade the store does not have.
+	 *
+	 * @param string $text
+	 * @param int[] $productIds the products the reply can speak of
+	 * @param string[] $visitorTexts what the visitor wrote
+	 * @return string
+	 */
+	protected static function dropInventedCodes($text, array $productIds, array $visitorTexts) {
+
+		$pattern = '/(?<![\p{L}\d.,])(\d\.\d{4}|[A-Z]{2,4}[- ]?\d{2,4}[A-Z]?)(?![\p{L}\d]|[.,]\d)/u';
+
+		if (!$productIds || !preg_match($pattern, $text)) {
+			return $text;
+		}
+
+		// The codes the data holds and their kinds: "GRADE" for d.dddd, the letters for the others
+		$known = array();
+		$kinds = array();
+		$collect = function ($source) use ($pattern, &$known, &$kinds) {
+			preg_match_all($pattern, (string) $source, $found);
+			foreach ($found[1] as $code) {
+				$normal = strtoupper(preg_replace('/[- ]/', '', $code));
+				$known[$normal] = true;
+				$kinds[preg_match('/^\d/', $normal) ? 'GRADE' : preg_replace('/\d.*$/', '', $normal)] = true;
+			}
+		};
+
+		foreach ($productIds as $productId) {
+			$structure = self::readStructure((int) $productId, 0);
+			$collect(isset($structure['title']) ? $structure['title'] : '');
+			$collect(isset($structure['description']) ? $structure['description'] : '');
+			foreach ((isset($structure['pages']) ? $structure['pages'] : array()) as $page) {
+				foreach ((isset($page['questions']) ? $page['questions'] : array()) as $question) {
+					$collect($question['title']);
+					$collect(isset($question['description']) ? $question['description'] : '');
+					foreach ((isset($question['answers']) ? $question['answers'] : array()) as $answer) {
+						$collect($answer['title']);
+						$collect(isset($answer['description']) ? $answer['description'] : '');
+					}
+				}
+			}
+		}
+
+		$kindsOnly = $kinds;
+		foreach ($visitorTexts as $visitorText) {
+			$collect($visitorText);
+		}
+		$kinds = $kindsOnly;
+
+		if (!$kinds) {
+			return $text;
+		}
+
+		$lines = explode("\n", $text);
+
+		foreach ($lines as $l => $line) {
+			$sentences = self::splitSentences($line);
+			foreach ($sentences as $s => $sentence) {
+				preg_match_all($pattern, $sentence, $found);
+				foreach ($found[1] as $code) {
+					$normal = strtoupper(preg_replace('/[- ]/', '', $code));
+					$kind = preg_match('/^\d/', $normal) ? 'GRADE' : preg_replace('/\d.*$/', '', $normal);
+					if (isset($kinds[$kind]) && !isset($known[$normal])) {
+						$sentences[$s] = '';
+						break;
+					}
+				}
+			}
+			$lines[$l] = trim(implode(' ', array_filter($sentences, function ($sentence) {
+				return trim($sentence) !== '';
+			})));
+		}
+
+		$result = trim(preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+
+		return ($result === '') ? $text : $result;
+
+	}
+
+	/**
+	 * A list of a question's answers that leaves out one of them that no rule restricts is completed, in place:
+	 * "Für das Kühlgerät braucht es 230 V oder 400 V." -> "Für das Kühlgerät braucht es 230 V, 400 V oder 115 V."
+	 * (a live German what-if take; 115 V has no rule and goes with the cooling unit too). An answer with a rule of
+	 * its own may rightly be left out, so only answers without one count as missing.
+	 *
+	 * A sentence counts when it names two or more answers of one question joined by "or", says what is needed or
+	 * possible ("braucht", "möglich", "gibt es", "needs", "available" …) and names an answer of another question the
+	 * list is for ("für das Kühlgerät"); a list of recommendations ("für Lebensmittel Edelstahl 1.4301 oder 1.4404")
+	 * names none and stays. A sentence that
+	 * speaks of a rule whose alternatives are answers of that question (the IP66 rule naming the materials) is
+	 * left to completeRuleClaims().
+	 *
+	 * @param string $text
+	 * @param int $productId
+	 * @return string
+	 */
+	protected static function completeChoiceLists($text, $productId) {
+
+		$cue = '/(?<!\p{L})(?:braucht|brauchen|benötigt|benötigen|möglich|erhältlich|verfügbar|wählbar|gibt es|läuft|funktioniert|needs?|requires?|possible|available|works|runs)(?!\p{L})/iu';
+		$or = '/(?<!\p{L})(?:oder|or)(?!\p{L})/iu';
+
+		if (!preg_match($cue, $text) || !preg_match($or, $text)) {
+			return $text;
+		}
+
+		$matchers = self::getAnswerMatchers($productId);
+		$rules = self::getProductRules($productId);
+		$claims = self::getRuleClaimIndex($productId);
+
+		// Per question: its answers in catalog order, each with its words and whether a rule of its own restricts it
+		$questions = array();
+		foreach ($matchers as $matcher) {
+			$questionId = $matcher['questionId'];
+			$matcher['ruled'] = !empty($rules[$questionId]['answers'][$matcher['answerId']]['hasRule']);
+			$questions[$questionId][] = $matcher;
+		}
+
+		$lines = explode("\n", $text);
+
+		foreach ($lines as $l => $line) {
+
+			$sentences = self::splitSentences($line);
+
+			foreach ($sentences as $s => $sentence) {
+
+				if (!preg_match($cue, $sentence) || !preg_match($or, $sentence)) {
+					continue;
+				}
+
+				$lower = mb_strtolower($sentence);
+
+				foreach ($questions as $questionId => $answers) {
+
+					if (count($answers) < 3) {
+						continue;
+					}
+
+					// Where each answer is named: [start, end] in the lower-case sentence
+					$named = array();
+					foreach ($answers as $index => $answer) {
+						foreach ($answer['words'] as $word) {
+							if (preg_match('/(?<![\p{L}\d])'.preg_quote($word, '/').'(?!\d|[.,]\d)/u', $lower, $found, PREG_OFFSET_CAPTURE)) {
+								$named[$index] = array($found[0][1], $found[0][1] + strlen($found[0][0]));
+								break;
+							}
+						}
+					}
+
+					if (count($named) < 2) {
+						continue;
+					}
+
+					// What the list is for: an answer of another question ("für das Kühlgerät")
+					$forAnother = false;
+					foreach ($matchers as $other) {
+						if ($other['questionId'] !== $questionId && self::namesWord(self::withPlainNumbers($sentence), $other['words'])) {
+							$forAnother = true;
+							break;
+						}
+					}
+					if (!$forAnother) {
+						continue;
+					}
+
+					$missing = array();
+					foreach ($answers as $index => $answer) {
+						if (!isset($named[$index]) && !$answer['ruled']) {
+							$missing[] = $index;
+						}
+					}
+					if (!$missing) {
+						continue;
+					}
+
+					// A rule's alternatives of this question, the rule's subject named: completeRuleClaims() has it
+					$aboutRule = false;
+					foreach ($claims as $claim) {
+						if (in_array($questionId, $claim['altQuestions'], true) && self::findWords($sentence, $claim['words']) !== false) {
+							$aboutRule = true;
+						}
+					}
+					if ($aboutRule) {
+						continue;
+					}
+
+					// The list from the first named answer to the end of the last one, with "or" in it
+					$start = min(array_column($named, 0));
+					$end = max(array_column($named, 1));
+					// The word the last name ends in ("400 V" of "400")
+					if (preg_match('/^[^\s,.;:!?()]*(?:\s[A-Za-z]{1,3}(?![\p{L}]))?/u', substr($lower, $end), $rest)) {
+						$end += strlen($rest[0]);
+					}
+					if (!preg_match($or, substr($sentence, $start, $end - $start))) {
+						continue;
+					}
+
+					$indexes = array_unique(array_merge(array_keys($named), $missing));
+					sort($indexes);
+					$titles = array();
+					foreach ($indexes as $index) {
+						$titles[] = self::shortAnswerTitle($answers[$index]['title'], array_column($answers, 'title'));
+					}
+					$last = array_pop($titles);
+					$list = ($titles ? implode(', ', $titles).' '.KText::_('CHATADVISOR_RULE_WORD_OR', 'or').' ' : '').$last;
+
+					$sentences[$s] = substr($sentence, 0, $start).$list.substr($sentence, $end);
+					$sentence = $sentences[$s];
+					$lower = mb_strtolower($sentence);
+
+				}
+
+			}
+
+			$lines[$l] = implode(' ', $sentences);
+
+		}
+
+		return implode("\n", $lines);
+
+	}
+
+	/**
+	 * An answer's title up to its first comma ("115 V" of "115 V, 60 Hz, für Nordamerika") when no other answer's
+	 * title starts the same, else the whole title.
+	 *
+	 * @param string $title
+	 * @param string[] $allTitles the question's answers' titles
+	 * @return string
+	 */
+	protected static function shortAnswerTitle($title, array $allTitles) {
+
+		$short = trim(explode(',', (string) $title)[0]);
+
+		foreach ($allTitles as $other) {
+			if ($other !== $title && mb_stripos((string) $other, $short) === 0) {
+				return (string) $title;
+			}
+		}
+
+		return $short;
+
+	}
+
+	/**
+	 * The amounts of money a text writes, in cents: "6.052,00 €", "€ 420", "2,754.50 EUR".
+	 *
+	 * @param string $text
+	 * @return int[]
+	 */
+	protected static function getMoneyFigures($text) {
+
+		preg_match_all('/(?:€|EUR)\s?(\d(?:[\d.,\' \x{202F}\x{00A0}]*\d)?)|(\d(?:[\d.,\' \x{202F}\x{00A0}]*\d)?)\s?(?:€|EUR)/u', (string) $text, $found, PREG_SET_ORDER);
+
+		$out = array();
+		foreach ($found as $match) {
+			$figure = ($match[1] !== '') ? $match[1] : $match[2];
+			$out[] = self::parseAmount($figure);
+		}
+
+		return $out;
+
+	}
+
+	/**
+	 * A written amount in cents: two digits after the last point or comma are cents, any other point, comma or
+	 * space groups thousands.
+	 *
+	 * @param string $figure
+	 * @return int
+	 */
+	protected static function parseAmount($figure) {
+
+		$figure = preg_replace('/[\' \x{202F}\x{00A0}]/u', '', (string) $figure);
+
+		if (preg_match('/^(.*)[.,](\d{2})$/', $figure, $parts)) {
+			return (int) preg_replace('/\D/', '', $parts[1]) * 100 + (int) $parts[2];
+		}
+
+		return (int) preg_replace('/\D/', '', $figure) * 100;
+
+	}
+
+	/**
+	 * A sentence that names an amount of money the turn's data does not hold goes: a live German what-if take gave
+	 * the material's share as "etwa 2.754 €", a figure it had worked out itself and that did not add up. An amount
+	 * counts as held when the tool results, the prompt's blocks or the conversation so far write it (as a price or
+	 * as a number), or when it is the difference of two amounts of one tool result (a preview's before and after).
+	 *
+	 * @param string $text
+	 * @param string[] $toolResults the turn's tool results, as the model got them
+	 * @param string $context the prompt's blocks and the conversation, as text
+	 * @return string
+	 */
+	protected static function dropUnfoundFigures($text, array $toolResults, $context) {
+
+		if (!self::getMoneyFigures($text)) {
+			return $text;
+		}
+
+		$known = array();
+		foreach (array_merge($toolResults, array($context)) as $source) {
+			foreach (self::getMoneyFigures($source) as $cents) {
+				$known[$cents] = true;
+			}
+			// Numbers as data writes them: 6052, 6052.5, "6.052,00"
+			preg_match_all('/(?<![\d.,])\d+(?:[.,]\d+)*(?![\d])/', (string) $source, $numbers);
+			foreach ($numbers[0] as $number) {
+				$known[self::parseAmount($number)] = true;
+				if (preg_match('/^\d+\.\d+$/', $number)) {
+					$known[(int) round((float) $number * 100)] = true;
+				}
+			}
+		}
+		foreach ($toolResults as $source) {
+			$figures = array_values(array_unique(self::getMoneyFigures($source)));
+			preg_match_all('/"(?:amount|value|net|gross|total|before|after|price)[A-Za-z]*"\s*:\s*(\d+(?:\.\d+)?)/', (string) $source, $raw);
+			foreach ($raw[1] as $number) {
+				$figures[] = (int) round((float) $number * 100);
+			}
+			$figures = array_values(array_unique($figures));
+			$count = count($figures);
+			for ($i = 0; $i < $count; $i++) {
+				for ($j = $i + 1; $j < $count; $j++) {
+					$known[abs($figures[$i] - $figures[$j])] = true;
+				}
+			}
+		}
+
+		$lines = explode("\n", $text);
+
+		foreach ($lines as $l => $line) {
+			$sentences = self::splitSentences($line);
+			foreach ($sentences as $s => $sentence) {
+				foreach (self::getMoneyFigures($sentence) as $cents) {
+					if (!isset($known[$cents])) {
+						$sentences[$s] = '';
+						break;
+					}
+				}
+			}
+			$lines[$l] = trim(implode(' ', array_filter($sentences, function ($sentence) {
+				return trim($sentence) !== '';
+			})));
+		}
+
+		$result = trim(preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+
+		return ($result === '') ? $text : $result;
+
+	}
+
+	/**
+	 * Whether a round's tool results held a selection back or put one back (notNeeded, undone).
+	 *
+	 * @param array[] $results the round's tool_result blocks
+	 * @return bool
+	 */
+	protected static function roundWasOverruled(array $results) {
+		foreach ($results as $result) {
+			$decoded = json_decode((string) $result['content'], true);
+			if (is_array($decoded) && (!empty($decoded['notNeeded']) || !empty($decoded['undone']) || !empty($decoded['data']['undone']))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The title of a question's preset answer, in the page's language; '' without one.
+	 *
+	 * @param int $questionId
+	 * @return string
+	 */
+	protected static function getPresetAnswerTitle($questionId) {
+
+		if (!(int) $questionId) {
+			return '';
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `id` FROM `#__configbox_answers` WHERE `question_id` = ".(int) $questionId." AND `default` = 1 AND `published` = 1 ORDER BY `ordering` LIMIT 1");
+		$answerId = (int) $db->loadResult();
+
+		return $answerId ? trim((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', 5, $answerId)) : '';
+
+	}
+
+	/**
+	 * Whether a condition is `<question> is <answer>` for one of the pairs.
+	 *
+	 * @param array $item projectRule's condition
+	 * @param array[] $pairs [[questionId, answerId], ...]
+	 * @return bool
+	 */
+	protected static function isConditionOn(array $item, array $pairs) {
+		if (!isset($item['question']['id']) || (isset($item['operator']) ? $item['operator'] : '') !== '==') {
+			return false;
+		}
+		foreach ($pairs as $pair) {
+			if ((int) $item['question']['id'] === (int) $pair[0] && (string) (isset($item['value']) ? $item['value'] : '') === (string) $pair[1]) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether conditions hold with `<question> is <answer>` counted as not met, for each of the pairs: does the
+	 * rule need those answers?
+	 * Read both with AND before OR and strictly left to right; only when both readings hold is the answer
+	 * called not needed - a rule mixing AND and OR without brackets is not guessed at.
+	 *
+	 * @param array[] $conditions projectRule's conditions
+	 * @param array[] $pairs [[questionId, answerId], ...]
+	 * @return bool
+	 */
+	protected static function conditionsHoldWithout(array $conditions, array $pairs) {
+
+		$values = array();
+		$operators = array();
+
+		foreach ($conditions as $item) {
+			$kind = isset($item['kind']) ? $item['kind'] : '';
+			if ($kind === 'combinator') {
+				$operators[] = (isset($item['operator']) && $item['operator'] === 'or') ? 'or' : 'and';
+			}
+			elseif ($kind === 'group') {
+				$values[] = self::conditionsHoldWithout(isset($item['conditions']) ? $item['conditions'] : array(), $pairs);
+			}
+			elseif ($kind === 'condition') {
+				$values[] = !empty($item['satisfied']) && !self::isConditionOn($item, $pairs);
+			}
+		}
+
+		if (!$values) {
+			return false;
+		}
+
+		// Left to right
+		$leftToRight = $values[0];
+		for ($i = 1; $i < count($values); $i++) {
+			$operator = isset($operators[$i - 1]) ? $operators[$i - 1] : 'and';
+			$leftToRight = ($operator === 'or') ? ($leftToRight || $values[$i]) : ($leftToRight && $values[$i]);
+		}
+
+		// AND before OR: any AND-run fully true
+		$precedence = false;
+		$run = $values[0];
+		for ($i = 1; $i < count($values); $i++) {
+			$operator = isset($operators[$i - 1]) ? $operators[$i - 1] : 'and';
+			if ($operator === 'or') {
+				$precedence = $precedence || $run;
+				$run = $values[$i];
+			}
+			else {
+				$run = $run && $values[$i];
+			}
+		}
+		$precedence = $precedence || $run;
+
+		return $leftToRight && $precedence;
+
+	}
+
+	/**
+	 * The satisfied `<question> is <answer>` conditions among the pairs.
+	 *
+	 * @param array[] $conditions projectRule's conditions
+	 * @param array[] $found by reference, [[questionId, answerId], ...]
+	 * @param array[] $pairs the pairs to look for
+	 */
+	protected static function collectMetPairs(array $conditions, array &$found, array $pairs) {
+		foreach ($conditions as $item) {
+			$kind = isset($item['kind']) ? $item['kind'] : '';
+			if ($kind === 'group') {
+				self::collectMetPairs(isset($item['conditions']) ? $item['conditions'] : array(), $found, $pairs);
+			}
+			elseif ($kind === 'condition' && !empty($item['satisfied']) && self::isConditionOn($item, $pairs)) {
+				$found[] = array((int) $item['question']['id'], (int) $item['value']);
+			}
+		}
+	}
+
+	/**
+	 * Where a question comes in the product: page order, then question order.
+	 *
+	 * @param int $questionId
+	 * @return int
+	 */
+	protected static function getCatalogRank($questionId) {
+
+		static $ranks = array();
+
+		if (!isset($ranks[(int) $questionId])) {
+			$db = KenedoPlatform::getDb();
+			$db->setQuery("SELECT p.`ordering` * 100000 + q.`ordering` FROM `#__configbox_questions` q JOIN `#__configbox_pages` p ON p.`id` = q.`page_id` WHERE q.`id` = ".(int) $questionId);
+			$ranks[(int) $questionId] = (int) $db->loadResult();
+		}
+
+		return $ranks[(int) $questionId];
+
+	}
+
+	/**
+	 * Whether an answer costs extra: a price, or a calculation for its price.
+	 *
+	 * @param int $questionId
+	 * @param int|string $answerId
+	 * @return bool
+	 */
+	protected static function isPaidAnswer($questionId, $answerId) {
+
+		if (!ctype_digit((string) $answerId)) {
+			return false;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `price`, `calcmodel` FROM `#__configbox_answers` WHERE `id` = ".(int) $answerId." AND `question_id` = ".(int) $questionId);
+		$answer = $db->loadAssoc();
+
+		return $answer && ((float) $answer['price'] > 0 || !empty($answer['calcmodel']));
+
+	}
+
+	/**
+	 * After a selection in a turn: this turn's earlier paid extras (chosen without wanted_for_itself) that a
+	 * met rule no longer needs go back to their previous answer.
+	 *
+	 * @param stdClass $turn
+	 * @param int $cartPositionId
+	 * @param int $justChangedQuestionId the selection just made (never undone here)
+	 * @return array[] what was put back: {questionId, selection, previous, notNeeded}
+	 */
+	protected static function undoUnneededExtras($turn, $cartPositionId, $justChangedQuestionId) {
+
+		$undone = array();
+
+		if (empty($turn->paidExtras) || !is_array($turn->paidExtras)) {
+			return $undone;
+		}
+
+		foreach ($turn->paidExtras as $index => $extra) {
+
+			if ((int) $extra['questionId'] === (int) $justChangedQuestionId || $extra['previous'] === '') {
+				continue;
+			}
+
+			$current = ConfigboxConfiguration::getInstance((int) $cartPositionId)->getSelection((int) $extra['questionId']);
+			if ((string) $current !== (string) $extra['selection']) {
+				unset($turn->paidExtras[$index]);
+				continue;
+			}
+
+			$others = array();
+			foreach ($turn->paidExtras as $otherIndex => $other) {
+				if ($otherIndex !== $index) {
+					$others[] = $other;
+				}
+			}
+			// The selection just made counts as one of this turn's extras too, when it is one
+			$others[] = array('questionId' => (int) $justChangedQuestionId, 'selection' => (string) ConfigboxConfiguration::getInstance((int) $cartPositionId)->getSelection((int) $justChangedQuestionId));
+
+			$unneeded = self::getUnneededForMetRules($cartPositionId, $extra['questionId'], $extra['selection'], true, $others);
+			if (!$unneeded) {
+				continue;
+			}
+
+			$response = self::runApiTask('setSelection', array(
+				'cartPositionId' => (int) $cartPositionId,
+				'questionId'     => (int) $extra['questionId'],
+				'selection'      => $extra['previous'],
+			));
+			$data = isset($response['data']) ? $response['data'] : $response;
+
+			if (empty($data['accepted'])) {
+				continue;
+			}
+
+			unset($turn->paidExtras[$index]);
+
+			$turn->actions[] = array(
+				'action' => 'set_selection', 'questionId' => (int) $extra['questionId'], 'selection' => $extra['previous'],
+				'previous' => $extra['selection'], 'accepted' => true, 'outcome' => 'not-needed-undone',
+			);
+
+			$undone[] = array(
+				'questionId' => (int) $extra['questionId'],
+				'putBackFrom' => $extra['selection'],
+				'heldNow' => isset($data['question']['outputValue']) ? (string) $data['question']['outputValue'] : $extra['previous'],
+				'notNeeded' => $unneeded,
+			);
+
+		}
+
+		return $undone;
+
+	}
+
+	/**
+	 * The conditions of a rule that hold now, in words ("Material is Stainless steel 1.4404").
+	 *
+	 * @param array[] $conditions
+	 * @param string[] $met by reference
+	 */
+	protected static function collectMetConditions(array $conditions, array &$met, array $leaveOut = array()) {
+		foreach ($conditions as $item) {
+			$kind = isset($item['kind']) ? $item['kind'] : '';
+			if ($kind === 'group') {
+				self::collectMetConditions(isset($item['conditions']) ? $item['conditions'] : array(), $met, $leaveOut);
+			}
+			elseif ($kind === 'condition' && !empty($item['satisfied']) && !empty($item['question']['title'])
+				&& !self::isConditionOn($item, $leaveOut)) {
+				$met[] = $item['question']['title'].' '.(isset($item['operatorText']) ? $item['operatorText'] : '').' '.(isset($item['valueLabel']) && $item['valueLabel'] !== '' ? $item['valueLabel'] : (string) $item['value']);
+			}
+		}
+	}
+
+	/**
+	 * Why a question and its answers are or are not available in this configuration: explainQuestion's
+	 * answer - each rule with its conditions, and `blockedBy`. Empty without a configuration.
+	 *
+	 * @param int $cartPositionId
+	 * @param int $questionId
+	 * @return array explainQuestion's data
+	 */
+	protected static function getExplanation($cartPositionId, $questionId) {
+
+		if (!(int) $cartPositionId) {
+			return array();
+		}
+
+		try {
+			$response = self::runApiTask('explainQuestion', array(
+				'cartPositionId' => (int) $cartPositionId,
+				'questionId'     => (int) $questionId,
+			));
+		}
+		catch (Exception $e) {
+			return array();
+		}
+
+		return (isset($response['data']) && is_array($response['data'])) ? $response['data'] : array();
+
+	}
+
+	/**
+	 * The reason as the live block prints it, from the whole rule of a question ($answerId 0) or of one of its
+	 * answers: " - needs Material is Stainless steel 1.4301 (now: Powder-coated steel) OR Door is Solid door,
+	 * double-lip gasket (now: Solid door, foamed-in gasket)". A rule of one condition reads as describeBlockers
+	 * prints it.
+	 *
+	 * The and/or is the point. The failing conditions alone, listed, read as a recipe: an advisor told that IP66
+	 * "needs" stainless steel and the double-lip door chose the stainless steel and bought the door as well
+	 * (+ EUR 420), though the store's rule asks for either.
+	 *
+	 * @param array $explanation getExplanation()
+	 * @param int $answerId
+	 * @return string
+	 */
+	protected static function describeRule(array $explanation, $answerId) {
+
+		$blockers = (isset($explanation['blockedBy']) && is_array($explanation['blockedBy'])) ? $explanation['blockedBy'] : array();
+		$rule = isset($explanation['rule']) ? $explanation['rule'] : array();
+
+		if ($answerId) {
+			$rule = array();
+			foreach ((isset($explanation['answers']) ? $explanation['answers'] : array()) as $answer) {
+				if ((int) $answer['id'] === (int) $answerId) {
+					$rule = isset($answer['rule']) ? $answer['rule'] : array();
+				}
+			}
+		}
+
+		$conditions = isset($rule['conditions']) ? $rule['conditions'] : array();
+		$text = (count($conditions) > 1) ? self::describeConditions($conditions) : '';
+
+		if ($text === '') {
+			return self::describeBlockers($blockers, $answerId);
+		}
+
+		return ' - needs '.(!empty($rule['negated']) ? 'NOT ('.$text.')' : $text);
+
+	}
+
+	/**
+	 * describeRule()'s worker: conditions, AND/OR and brackets in words. Empty when a condition cannot be put
+	 * in words (a calculation, a customer group): the caller falls back to the failing conditions.
+	 *
+	 * @param array[] $conditions projectRule()'s `conditions`
+	 * @return string
+	 */
+	protected static function describeConditions(array $conditions) {
+
+		$parts = array();
+
+		foreach ($conditions as $item) {
+
+			$kind = isset($item['kind']) ? $item['kind'] : '';
+
+			if ($kind === 'combinator') {
+				$parts[] = (isset($item['operator']) && $item['operator'] === 'or') ? 'OR' : 'AND';
+				continue;
+			}
+
+			if ($kind === 'group') {
+				$inner = self::describeConditions(isset($item['conditions']) ? $item['conditions'] : array());
+				if ($inner === '') {
+					return '';
+				}
+				$parts[] = '('.$inner.')';
+				continue;
+			}
+
+			if (empty($item['question']['title']) || !isset($item['valueLabel'])) {
+				return '';
+			}
+
+			$value = ($item['valueLabel'] !== '') ? $item['valueLabel'] : (string) $item['value'];
+			$now = (isset($item['currentValueLabel']) && $item['currentValueLabel'] !== '') ? $item['currentValueLabel'] : 'nothing chosen';
+
+			$parts[] = $item['question']['title'].' '.$item['operatorText'].' '.$value.(!empty($item['satisfied']) ? ' (met)' : ' (now: '.$now.')');
+
+		}
+
+		return implode(' ', $parts);
 
 	}
 
@@ -6705,25 +9751,57 @@ class ConfigboxChatAdvisorHelper {
 
 		// WHAT THE PRODUCT WILL ASK. The single most useful thing for a handover: it lets the
 		// assistant say what the visitor is about to be asked, and lets it answer "can I get it in
-		// black?" before sending them anywhere. Titles only - no prices, rules or ids, because this
-		// is for choosing, not configuring.
+		// black?" before sending them anywhere. Titles and the question's own description (`guide`)
+		// - no prices, rules or ids, because this is for choosing, not configuring.
 		$asks = array();
 
 		try {
 
 			$structure = self::readStructure($productId, 0);
+			$productRules = self::getProductRules($productId);
 
 			foreach ((isset($structure['pages']) ? $structure['pages'] : array()) as $page) {
 
 				foreach ((isset($page['questions']) ? $page['questions'] : array()) as $question) {
 
 					$choices = array();
+					$choiceNotes = array();
+					$ruled = isset($productRules[(int) $question['id']]) ? $productRules[(int) $question['id']] : null;
 
 					foreach ((isset($question['answers']) ? $question['answers'] : array()) as $answer) {
 						$choices[] = (string) $answer['title'];
+
+						// What the store says about the choice (delivery times, uses) and when it can be
+						// chosen - the finder answered "IP66 needs 1.4301 or 1.4404" without the door, and
+						// "6 weeks" for stainless steel that ships in 4, from the titles alone
+						$note = array();
+						$says = self::trimForPrompt(isset($answer['description']) ? (string) $answer['description'] : '', 300);
+						if ($says !== '') {
+							$note['says'] = $says;
+						}
+						$when = ($ruled && isset($ruled['answers'][(int) $answer['id']])) ? self::ruleInWords($ruled['answers'][(int) $answer['id']], (string) $answer['title']) : '';
+						if ($when !== '') {
+							$note['availableWhen'] = $when;
+						}
+						if ($note) {
+							$choiceNotes[] = array('choice' => (string) $answer['title']) + $note;
+						}
 					}
 
 					$ask = array('question' => (string) $question['title']);
+
+					$questionWhen = ($ruled && !empty($ruled['rule']['hasRule'])) ? self::ruleInWords($ruled['rule'], (string) $question['title']) : '';
+					if ($questionWhen !== '') {
+						$ask['availableWhen'] = $questionWhen;
+					}
+
+					// The store's own advice on which answer suits which use ("a cabinet hosed down every
+					// day needs IP66"). Without it the finder chose IP55 - "water jets" - for daily
+					// hosing on the strength of the titles alone.
+					$guide = self::trimForPrompt(isset($question['description']) ? (string) $question['description'] : '', 500);
+					if ($guide !== '') {
+						$ask['guide'] = $guide;
+					}
 
 					if (count($choices)) {
 						// Capped per question: a question with 200 finishes would otherwise be most of
@@ -6734,6 +9812,10 @@ class ConfigboxChatAdvisorHelper {
 						if (count($choices) > 25) {
 							$ask['moreChoices'] = count($choices) - 25;
 						}
+					}
+
+					if ($choiceNotes) {
+						$ask['choiceNotes'] = array_slice($choiceNotes, 0, 25);
 					}
 
 					$asks[] = $ask;
@@ -6852,8 +9934,9 @@ class ConfigboxChatAdvisorHelper {
 		$rules = $persona."\n\n"
 			."YOUR JOB IS TO GET THE VISITOR TO THE RIGHT PRODUCT. They are looking at a product list page and have not chosen anything yet. Work out what they need, narrow the range down, and then HAND THEM OVER - open the product's configurator for them, or add it to the cart when they ask for that. Advice that ends without the visitor arriving somewhere has not finished the job.\n\n"
 			."Ground rules:\n"
-			."- You are talking to a store VISITOR browsing the catalog. Keep replies short and conversational - a few sentences, not essays.\n"
+			."- You are talking to a store VISITOR browsing the catalog. Keep replies short and conversational - a few sentences, not essays, at most about 60 words. Recommending a product: name it, say in one sentence why it suits, and open it; leave the details to its configurator. No closing wish. When you open a configurator or the visitor is heading there, offer to set it up for them (\"Shall I set it up for you?\") - never tell them which values to set themselves.\n"
 			."- THIS STORE PAGE IS BEING SHOWN IN ".strtoupper($languageName)." (".$languageTag."). Write every reply in that language - it is the language of the page the visitor is looking at and of the product titles below. Do not switch because a visitor used a foreign word or a product name is English. Switch ONLY if the visitor clearly writes you a whole message in another language, or asks you to - then stay in the language they chose.\n"
+			.self::getLanguageStyleNotes($languageTag)
 			."- ASK BEFORE YOU PROPOSE, but do not interrogate. One or two questions about what matters - where it goes, what it has to do, any constraint - then name candidates. A visitor who has already told you enough gets an answer, not another question.\n"
 			."- THE CATALOG BLOCK BELOW IS THE WHOLE RANGE YOU MAY OFFER. Never invent, imply or 'expect' a product, variant, size, finish or accessory that is not in it, however reasonable it would be for a shop like this to carry one. If nothing fits what the visitor needs, say so plainly, offer the closest thing you do have, and file a wishlist item - a product you made up is worse for them than an honest no. This holds for products named in the store's documents and guides too: a manufacturer's guide can describe a range wider than this shop sells, and a product in a guide that is not in the catalog block is NOT for sale here - say so and offer the closest catalog product, never recommend it.\n"
 			."- EACH CATALOG ENTRY IS A ONE-LINE SUMMARY, not the full story. It is enough to recognise a candidate, never enough to answer a detailed question"
@@ -6868,10 +9951,11 @@ class ConfigboxChatAdvisorHelper {
 			// subordinates links to the handover, it also talked that store out of the one mechanism it
 			// does have. See getToolDefinitions(): open_configurator is behind mayDrivePage.
 			.($settings['mayDrivePage']
-				? "- THE HANDOVER IS THE TOOL; THE SHORTLIST IS LINKS. Once the visitor has settled on one product, call open_configurator - it takes them straight there, which is what they want at that point. While they are still choosing, link the candidates instead: opening a page for somebody who has not decided yet takes the other candidates away from them.\n"
+				? "- THE HANDOVER IS THE TOOL; THE SHORTLIST IS LINKS. Once the visitor has settled on one product, call open_configurator - it takes them straight there, which is what they want at that point. While they are still choosing, link the candidates instead: opening a page for somebody who has not decided yet takes the other candidates away from them. When the visitor asks you to take them there (\"please take me there\", \"bringen Sie mich hin\") and one product fits, call open_configurator in THIS turn - never ask whether you should open it.\n"
 				: '')
 			."- Do not add anything to the cart unless the visitor clearly asked for that in so many words. 'That sounds right' is agreement with your advice, not an instruction to buy.\n"
 			."- A configurable product cannot be sensibly bought without being configured: when a visitor wants to go ahead with one, take them to its configurator rather than adding it to the cart. The catalog block says which products are configurable.\n"
+			."- NAME A PRODUCT'S OPTIONS ONLY FROM ITS DATA. Before you say which materials, protection classes, sizes or other options a product has, or which of them suits the visitor, call get_product_details and name only what it returned, with the titles it gives. A code's meaning is the rest of its title (\"IP66 - dust-tight, strong water jets\"): describe a code only with those words, never with a meaning of your own. An option that sounds likely for such a product (another protection class, a further grade) is not one unless the data lists it. Where a question carries a `guide`, that is the store's own advice on which choice suits which use: recommend by it, not by how the titles sound. A choice's `choiceNotes` entry gives what the store says about it (`says`: delivery time, use) and when it can be chosen (`availableWhen`, one finished sentence naming every alternative - use it as it stands or say nothing about it, and never call one alternative \"required\"); take delivery times and restrictions from there and nowhere else. Write links only as [label](https://...) to a page; never put a product name or anything but a phone number in a tel: link.\n"
 			."- Never show internal ids (product numbers) to the visitor - use the titles.\n"
 			.($canSeePricing
 				? "- Prices in the block below are STARTING POINTS for configurable products - what the store shows on the list card, before options. Quote them as that ('from ...'), never as the price of a finished configuration, and never invent or estimate a figure that is not there.\n"
@@ -6879,6 +9963,7 @@ class ConfigboxChatAdvisorHelper {
 			."- EVERYTHING YOU WRITE IS SHOWN TO THE VISITOR, in the order you write it - a sentence written before a tool call included (it is also journaled for the developers). So write the sentence before a tool call as something for them to read (\"Let me look that product up.\"), and after a tool result continue with what is NEW. Never repeat or restate what you already wrote in this turn: your reply is everything you said, joined. A correction of something you said earlier is one short sentence, not a rewrite of the whole answer.\n"
 			."- THE WISHLIST (add_wishlist_item) is how this conversation improves the store, and this surface collects the most valuable kind of item there is: DEMAND FOR SOMETHING THE RANGE DOES NOT HAVE. Every time a visitor wants a product, size, finish, rating or capability you cannot find in the catalog, file `content` with the wanted thing in the title - that is measured product demand, and it is worth more than any individual sale. Also file when product copy is too thin to choose on (`content`), when you needed an ability you have not got (`feature-request`), when something behaved wrongly (`bug-report`), when wording is missing in the visitor's language (`translation`), or when the catalog itself confused them (`ux-friction`).\n"
 			."- HARD RULE: never tell the visitor you cannot find, do or answer something without having called add_wishlist_item in the SAME turn, before writing the reply.\n"
+			.self::getDealerRule()
 			."- Politely decline anything unrelated to this shop's products and the purchase.";
 
 		// THE SIGN-IN GATE. A store can run the configurator for signed-in customers only
@@ -7216,9 +10301,9 @@ class ConfigboxChatAdvisorHelper {
 
 		$entry['configurable'] = !empty($product->isConfigurable);
 
-		// WHERE TO SEND THE VISITOR. Both links are built here rather than by the model, which
-		// cannot know the store's routing, its SEF rules or the product's first page. The
-		// configurator link is the PLATFORM's to build, not getRoute()'s: on Magento the
+		// WHERE TO SEND THE VISITOR. The link is built here rather than by the model, which
+		// cannot know the store's routing, its SEF rules or the product's first page. It is the
+		// PLATFORM's to build, not getRoute()'s: on Magento the
 		// configurator lives on the host's product page, and a visitor the assistant sends to
 		// ConfigBox's own configuratorpage route would land on a bare page the store never links
 		// to (see InterfaceKenedoPlatform::getConfiguratorPageUrl()).
@@ -7226,8 +10311,9 @@ class ConfigboxChatAdvisorHelper {
 			$entry['configuratorUrl'] = KenedoPlatform::p()->getConfiguratorPageUrl((int) $product->id, (int) $product->firstPageId);
 		}
 
-		if (!empty($product->show_buy_button)) {
-			$entry['addToCartUrl'] = KLink::getRoute('index.php?option=com_configbox&controller=cart&task=addProductToCart&prod_id='.(int) $product->id, false);
+		if (ConfigboxStorefrontCatalogHelper::offersBuy($product) && ConfigboxBuyingOptions::offersBuying((int) $product->id)) {
+			// No address: buying is a POST, which add_product_to_cart has the visitor's page send.
+			$entry['buyable'] = true;
 		}
 
 		return $entry;
@@ -7608,61 +10694,19 @@ class ConfigboxChatAdvisorHelper {
 	}
 
 	/**
-	 * One call to the Anthropic Messages API.
+	 * One request to a language model - kept for code written before ConfigboxAiGateway, which is
+	 * what it is now. The key is the one of the provider the payload's model belongs to; the
+	 * parameter is ignored.
 	 *
-	 * @param array $payload Request document
-	 * @param string $apiKey
-	 * @return array Decoded response
+	 * @param array $payload An Anthropic Messages API request whose `model` is a ConfigboxAiModels choice
+	 * @param string $apiKey Ignored
+	 * @param int $timeout
+	 * @return array The answer, in the Anthropic Messages API shape
 	 * @throws Exception on transport or API errors (visitor-safe message, details in the log)
+	 * @deprecated Call ConfigboxAiGateway::send()
 	 */
-	public static function callApi(array $payload, $apiKey, $timeout = 300) {
-		return self::callClaude($payload, $apiKey, $timeout);
-	}
-
-	/**
-	 * @param array $payload
-	 * @param string $apiKey
-	 * @return array
-	 * @throws Exception
-	 */
-	protected static function callClaude(array $payload, $apiKey, $timeout = 90) {
-
-		$curl = curl_init(self::API_URL);
-
-		curl_setopt_array($curl, array(
-			CURLOPT_POST           => true,
-			CURLOPT_RETURNTRANSFER => true,
-			// A visitor's turn must not hang the page, but an ANALYSIS call legitimately runs for
-			// minutes: it reads a whole corpus and writes a long structured answer. Hence the
-			// caller-set timeout - 90s for chat, several minutes for the journal analyses.
-			CURLOPT_TIMEOUT        => (int) $timeout,
-			CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
-			CURLOPT_HTTPHEADER     => array(
-				'content-type: application/json',
-				'x-api-key: '.$apiKey,
-				'anthropic-version: '.self::API_VERSION,
-			),
-		));
-
-		$body = curl_exec($curl);
-		$curlError = curl_error($curl);
-		$status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-		curl_close($curl);
-
-		if ($body === false) {
-			KLog::log('Chat advisor could not reach the Anthropic API: '.$curlError, 'error');
-			throw new Exception(KText::_('The advisor is unreachable right now. Please try again in a moment.'));
-		}
-
-		$decoded = json_decode($body, true);
-
-		if ($status >= 400 || !is_array($decoded)) {
-			KLog::log('Anthropic API error (HTTP '.$status.'): '.substr((string) $body, 0, 1000), 'error');
-			throw new Exception(KText::_('The advisor ran into a problem. Please try again in a moment.'));
-		}
-
-		return $decoded;
-
+	public static function callApi(array $payload, $apiKey = '', $timeout = 300) {
+		return ConfigboxAiGateway::send($payload, $timeout);
 	}
 
 }

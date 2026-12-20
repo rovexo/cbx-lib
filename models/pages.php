@@ -226,7 +226,6 @@ class ConfigboxModelPages extends KenedoModel {
 
 	/**
 	 * Checks for duplicate URL segments (label) and runs the parent checks.
-	 * Copies old URL segments into the old_labels table if all checks are ok.
 	 *
 	 * THROWS on refusal, never returns false (exceptions conversion). Callers catch
 	 * KenedoValidationException; comparing the return value against false is dead code.
@@ -250,8 +249,6 @@ class ConfigboxModelPages extends KenedoModel {
 		if ($response === false) {
 			return false;
 		}
-
-		$this->storeOldUrlSegments($data);
 
 		return true;
 
@@ -288,10 +285,7 @@ class ConfigboxModelPages extends KenedoModel {
 	 * @return bool
 	 */
 	function afterDelete($id) {
-		$db = KenedoPlatform::getDb();
-		$query = "DELETE FROM `#__configbox_oldlabels` WHERE `key` = ".(int)$id." AND `type` = 18";
-		$db->setQuery($query);
-		$db->query();
+		ConfigboxUrlSegmentHelper::forgetFormerSegments(ConfigboxUrlSegmentHelper::TYPE_PAGE, (int) $id);
 		return true;
 	}
 
@@ -376,52 +370,6 @@ class ConfigboxModelPages extends KenedoModel {
 		}
 
 		return true;
-
-	}
-
-	/**
-	 * Checks if the URL segment has changed. If so, the methods stores a copy in the oldlabels table.
-	 * @param object $data
-	 */
-	protected function storeOldUrlSegments($data) {
-
-		if (KenedoPlatform::getName() == 'magento2') {
-			return;
-		}
-
-		// In case of inserts, don't act
-		if ($this->isInsert($data)) {
-			return;
-		}
-
-		// Get the current URL segments (The ones that will get replaced)
-		$db = KenedoPlatform::getDb();
-		$query = "
-		SELECT segment.text, segment.language_tag, p.product_id
-		FROM `#__configbox_strings` AS segment
-		LEFT JOIN `#__configbox_pages` AS p ON p.id = ".intval($data->id)."
-		WHERE segment.key = ".intval($data->id)." AND segment.type = 18 AND p.id = ".intval($data->id);
-		$db->setQuery($query);
-		$currentSegments = $db->loadObjectList('language_tag');
-
-		// Get the active languages
-		$languages = KenedoLanguageHelper::getActiveLanguages();
-
-		foreach ($languages as $language) {
-
-			// Prepare segment value for convenience
-			$newSegment = $data->{KenedoLanguageHelper::getTranslationKey('label', $language->tag)};
-			$currentSegment = !empty($currentSegments[$language->tag]->text) ? $currentSegments[$language->tag]->text : '';
-
-			if ($currentSegment && $newSegment != $currentSegment) {
-				$query = "
-					REPLACE INTO `#__configbox_oldlabels` (`key`, `type`, `label`, `language_tag`, `created`, `prod_id`)
-					VALUES (".intval($data->id).", 18, '".$db->getEscaped($currentSegment)."', '".$db->getEscaped($language->tag)."', ".time().", ".intval($currentSegments[$language->tag]->product_id).")";
-				$db->setQuery($query);
-				$db->query();
-			}
-
-		}
 
 	}
 

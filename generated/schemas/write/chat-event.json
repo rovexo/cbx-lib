@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/chat-event.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/chat-event.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one chat-event record. `required` applies to creation; an update may send any subset.",
@@ -23,7 +23,7 @@
             "x-configbox-references": {
                 "entity": "chat-conversation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-conversation.json"
             }
         },
         "detail": {
@@ -95,7 +95,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "round": {
@@ -124,7 +124,7 @@
             "x-configbox-references": {
                 "entity": "chat-turn",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/chat-turn.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-turn.json"
             }
         }
     },
@@ -141,7 +141,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/chat-event.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-event.json",
         "readOnly": [
             "id"
         ]

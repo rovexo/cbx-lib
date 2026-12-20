@@ -71,6 +71,11 @@ class ConfigboxModelTemplates extends KenedoModel {
 		
 		foreach ($files as $file) {
 
+			// An overridden part of the page (filter.php, reviews_modal.php ...) is no template for a whole list
+			if ($file !== 'default.php' && is_file(KenedoPlatform::p()->getComponentDir('com_configbox').'/views/productlist/tmpl/'.$file)) {
+				continue;
+			}
+
 			$fileoption = new stdClass();
 			$fileoption->value = preg_replace('#\.[^.]*$#', '', $file);
 			$fileoption->title = ucwords( preg_replace('#\.[^.]*$#', '', $file) );

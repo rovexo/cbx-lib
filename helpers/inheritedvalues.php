@@ -175,7 +175,7 @@ class ConfigboxInheritedValues {
 		$group = $groupId ? ConfigboxUserHelper::getGroupData($groupId) : null;
 
 		if (!$group || !empty($group->enable_see_pricing)) {
-			$mode = Commerce2QuoteService::pickPricingMode(true, $record);
+			$mode = Commerce2QuoteService::pickPricingMode(true, $record, $group);
 			$choices = ConfigboxCommerceEnums::quotePricingMode();
 			return array('hint' => sprintf(KText::_('COMMERCE2_PRICING_IN_EFFECT', 'In effect: %s'), $choices[$mode]));
 		}
@@ -183,6 +183,27 @@ class ConfigboxInheritedValues {
 		return array(
 			'hint' => sprintf(KText::_('COMMERCE2_PRICING_GROUP_GATE', 'In effect: Manual pricing - the customer group %s may not see prices, so this company\'s quotes are always price requests, whatever is chosen here.'), self::groupTitle($groupId)),
 		);
+	}
+
+	/**
+	 * A customer group's "Prices in quotes". "Use the store's setting" names the store's value already; what
+	 * the field cannot say on its own is that a group without price display gets its quotes priced by the
+	 * store, whatever is chosen - and that a sales partner's own setting comes first.
+	 *
+	 * @param object         $record A customer group
+	 * @param KenedoProperty $property
+	 * @return array hint
+	 */
+	public static function groupQuotePricing($record, $property) {
+
+		if (isset($record->enable_see_pricing) && empty($record->enable_see_pricing)) {
+			return array('hint' => KText::_('GROUP_QUOTE_PRICING_GATE', 'In effect: on request - this group may not see prices, so its quotes get them from you, whatever is chosen here.'));
+		}
+
+		$choices = ConfigboxCommerceEnums::groupQuotePricingMode();
+		$mode = Commerce2QuoteService::pickPricingMode(true, null, $record);
+
+		return array('hint' => sprintf(KText::_('COMMERCE2_PRICING_IN_EFFECT', 'In effect: %s'), $choices[$mode]));
 	}
 
 	/**
@@ -313,7 +334,7 @@ class ConfigboxInheritedValues {
 	protected static function getSettingsDefinitions() {
 
 		if (self::$settingsDefinitions === null) {
-			self::$settingsDefinitions = KenedoModel::getModel('ConfigboxModelConfig')->getPropertyDefinitions();
+			self::$settingsDefinitions = KenedoModel::getModel('ConfigboxModelConfig')->getEffectivePropertyDefinitions();
 		}
 
 		return self::$settingsDefinitions;

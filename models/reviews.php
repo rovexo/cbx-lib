@@ -72,6 +72,9 @@ class ConfigboxModelReviews extends KenedoModel {
 				'5.0'=>5,
 			),
 			'default'=>'5.0',
+			'positionList'=>40,
+			'canSortBy'=>true,
+			'listValue'=>array('ConfigboxModelReviews', 'getRatingCellHtml'),
 			'positionForm'=>300,
 			'apiTitle'=>'Rating',
 			'apiDescription'=>'Score given, on the store\'s review scale.',
@@ -85,6 +88,8 @@ class ConfigboxModelReviews extends KenedoModel {
 			'controller'=>'adminreviews',
 			'options'=>'USE_TEXTAREA',
 			'style'=>'height:200px',
+			'positionList'=>50,
+			'listValue'=>array('ConfigboxModelReviews', 'getCommentCellHtml'),
 			'positionForm'=>400,
 			'apiTitle'=>'Comment',
 			'apiDescription'=>'The review text.',
@@ -95,6 +100,8 @@ class ConfigboxModelReviews extends KenedoModel {
 			'label'=>KText::_('Creation date'),
 			'type'=>'datetime',
 			'default'=>'',
+			'positionList'=>60,
+			'canSortBy'=>true,
 			'positionForm'=>500,
 			'apiTitle'=>'Submitted',
 			'apiDescription'=>'When the review was left.',
@@ -144,6 +151,8 @@ class ConfigboxModelReviews extends KenedoModel {
 			'positionList'=>140,
 			'canSortBy'=>true,
 			'addDropdownFilter'=>true,
+			// A review a visitor writes waits unpublished until the store approves it (storeReview())
+			'filterChoices'=>array('1' => KText::_('REVIEWS_FILTER_APPROVED', 'Approved'), '0' => KText::_('REVIEWS_FILTER_WAITING', 'Waiting for approval')),
 			'listCellWidth'=>'60px',
 			'positionForm'=>000,
 		);
@@ -152,9 +161,227 @@ class ConfigboxModelReviews extends KenedoModel {
 
 	}
 
+	/**
+	 * The rating in the back office's list: stars, with the number for screen readers.
+	 *
+	 * @param object $record
+	 * @return string HTML
+	 */
+	public static function getRatingCellHtml($record) {
+
+		$rating = (float) $record->rating;
+
+		if ($rating <= 0) {
+			return '<span class="text-body-secondary cb-review-rating-none">'.hsc(KText::_('No rating')).'</span>';
+		}
+
+		$full = (int) round($rating);
+		$stars = str_repeat('★', $full).str_repeat('☆', max(0, 5 - $full));
+		$label = sprintf(KText::_('REVIEWS_RATING_OF_FIVE', '%s of 5 stars'), ConfigboxCurrencyHelper::getFormattedDecimal($rating, 1));
+
+		return '<span class="cb-review-rating" data-rating="'.hsc((string) $rating).'" role="img" aria-label="'.hsc($label).'" title="'.hsc($label).'">'.$stars.'</span>';
+	}
+
+	/**
+	 * The start of a review's text in the back office's list.
+	 *
+	 * @param object $record
+	 * @return string HTML
+	 */
+	public static function getCommentCellHtml($record) {
+
+		$text = trim(preg_replace('/\s+/u', ' ', (string) $record->comment));
+		$max = 80;
+
+		if (mb_strlen($text) > $max) {
+			$text = rtrim(mb_substr($text, 0, $max - 1)).'…';
+		}
+
+		return '<span class="cb-review-excerpt">'.hsc($text).'</span>';
+	}
+
+	/**
+	 * @return int How many reviews wait for the store's approval
+	 */
+	public function countWaiting() {
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT COUNT(*) FROM `".$this->getTableName()."` WHERE `published` = '0'");
+		return (int) $db->loadResult();
+	}
+
 	// ------ end of folded-in admin model ------
 
+	/** Most characters a visitor's name and text may have */
+	const NAME_MAX = 100;
+	const COMMENT_MAX = 5000;
 
+	/** The form field nobody sees. A bot fills it in; what it sends is dropped. */
+	const HONEYPOT = 'review_website';
+
+	/** Session key of what was typed into a form that was refused as a plain post (no script) */
+	const DRAFT_KEY = 'cb_review_draft';
+
+	/**
+	 * @param int $productId
+	 * @return bool Whether the product exists, is published and shows reviews (the settings', else the product's switch)
+	 */
+	function takesReviews($productId) {
+
+		if ((int) $productId <= 0) {
+			return false;
+		}
+
+		$product = KenedoModel::getModel('ConfigboxModelProduct')->getProduct((int) $productId);
+
+		return ($product && $product->published == '1' && !empty($product->showReviews));
+
+	}
+
+	/**
+	 * A store's own fields (model_property_customization/reviews.php) that the form asks visitors for: those with
+	 * 'askInReviewForm' => true. Others stay in the back office - the form is open to anybody.
+	 *
+	 * @return KenedoProperty[] Keys are the names, in the order of positionForm
+	 */
+	function getReviewFormProperties() {
+		return $this->getPropertiesWithSetting('askInReviewForm');
+	}
+
+	/**
+	 * A store's own fields that show with a review on the storefront: those with 'showInReview' => true.
+	 *
+	 * @return KenedoProperty[] Keys are the names, in the order of positionForm
+	 */
+	function getReviewDisplayProperties() {
+		return $this->getPropertiesWithSetting('showInReview');
+	}
+
+	/**
+	 * @param string $setting
+	 * @return KenedoProperty[]
+	 */
+	protected function getPropertiesWithSetting($setting) {
+		return array_filter($this->getProperties(), function($property) use ($setting) {
+			return $property->getPropertyDefinition($setting, false) == true && $property->isVisible();
+		});
+	}
+
+	/**
+	 * The review in the request: what the form asks for, and nothing else of the record.
+	 *
+	 * @return object
+	 */
+	function getReviewFromRequest() {
+
+		$review = new stdClass();
+		$review->product_id = KRequest::getInt('productId', 0);
+		$review->name = trim((string) KRequest::getString('name', ''));
+		$review->comment = trim((string) KRequest::getVar('comment', '', 'METHOD', 'string'));
+		$review->rating = KRequest::getString('rating', '');
+
+		foreach ($this->getReviewFormProperties() as $property) {
+			$property->getDataFromRequest($review);
+		}
+
+		return $review;
+
+	}
+
+	/**
+	 * Checks a visitor's review, a store's own fields and observers included. Event: onConfigboxBeforeStoreReview
+	 * (&$review, &$problems).
+	 *
+	 * @param object $review See getReviewFromRequest(). An observer may change it.
+	 * @return string[] Field => REQUIRED, TOO_LONG or the message for the visitor; empty when all is well
+	 */
+	function checkReview($review) {
+
+		$problems = $this->getReviewProblems($review->name, $review->comment, $review->rating);
+
+		foreach ($this->getReviewFormProperties() as $name => $property) {
+
+			$value = $review->$name;
+
+			try {
+
+				$property->check($review);
+
+				if (is_string($value) && mb_strlen($value, 'UTF-8') > $this->getMaxLength($name)) {
+					$problems[$name] = 'TOO_LONG';
+				}
+				elseif ((string) $value !== '' && $property->getValueSet() && !array_key_exists($value, $property->getValueSet())) {
+					$problems[$name] = 'REQUIRED';
+				}
+
+			}
+			catch (KenedoValidationException $e) {
+				$problems[$name] = $e->getMessage();
+			}
+		}
+
+		KenedoObserver::triggerEvent('onConfigboxBeforeStoreReview', array(&$review, &$problems));
+
+		return $problems;
+
+	}
+
+	/**
+	 * @param string $field name, comment or a field of the store's own
+	 * @return int Most characters a visitor may write there
+	 */
+	function getMaxLength($field) {
+
+		if ($field === 'name') {
+			return self::NAME_MAX;
+		}
+
+		$properties = $this->getReviewFormProperties();
+
+		if (isset($properties[$field]) && preg_match('/^(?:var)?char\((\d+)\)/i', (string) $properties[$field]->getDataType(), $match)) {
+			return (int) $properties[$field]->getPropertyDefinition('maxLength', $match[1]);
+		}
+
+		return self::COMMENT_MAX;
+
+	}
+
+	/**
+	 * What keeps a visitor's review from being stored.
+	 *
+	 * @param string $name
+	 * @param string $comment
+	 * @param int|string $rating
+	 * @return string[] Field (rating, comment, name) => REQUIRED or TOO_LONG, empty when all is well
+	 */
+	function getReviewProblems($name, $comment, $rating) {
+
+		$problems = array();
+
+		// Whole stars only
+		if (!preg_match('/^[1-5]$/D', (string) $rating)) {
+			$problems['rating'] = 'REQUIRED';
+		}
+
+		foreach (array('comment' => array($comment, self::COMMENT_MAX), 'name' => array($name, self::NAME_MAX)) as $field => $entry) {
+
+			list($text, $max) = $entry;
+
+			if (trim((string) $text) === '') {
+				$problems[$field] = 'REQUIRED';
+			}
+			elseif (mb_strlen(trim((string) $text), 'UTF-8') > $max) {
+				$problems[$field] = 'TOO_LONG';
+			}
+		}
+
+		return $problems;
+
+	}
+
+	/**
+	 * @param int $productId
+	 * @return object[] The approved reviews with all fields of the model, newest first
+	 */
 	function getReviews($productId) {
 
 		if (function_exists('getReviews')) {
@@ -162,14 +389,12 @@ class ConfigboxModelReviews extends KenedoModel {
 			return $reviews;
 		}
 
-		$db = KenedoPlatform::getDb();
+		return $this->getRecords(
+			array('reviews.product_id' => array((int) $productId), 'reviews.published' => '1'),
+			array(),
+			array(array('propertyName' => 'date_created', 'direction' => 'DESC'), array('propertyName' => 'id', 'direction' => 'DESC'))
+		);
 
-		$query = "SELECT * FROM `#__configbox_reviews` WHERE `product_id` = ".intval($productId)." AND `published` = '1' ORDER BY `date_created` DESC";
-		$db->setQuery($query);
-		$reviews = $db->loadObjectList();
-		
-		return $reviews;
-		
 	}
 
 	/**
@@ -194,6 +419,9 @@ class ConfigboxModelReviews extends KenedoModel {
 	}
 
 	/**
+	 * Counts the approved reviews. The average leaves out those without a rating (0, "No rating" in the back office);
+	 * it is NULL where there is none.
+	 *
 	 * @param int[] $productIds
 	 * @return array[] Keys are product ids, value is an array with keys average and count
 	 */
@@ -213,7 +441,7 @@ class ConfigboxModelReviews extends KenedoModel {
 		}
 
 		$query = "
-		SELECT AVG(`rating`) AS `average`, COUNT(*) AS `count`, `product_id`
+		SELECT AVG(NULLIF(`rating`, 0)) AS `average`, COUNT(*) AS `count`, `product_id`
 		FROM `#__configbox_reviews`
 		WHERE `product_id` IN (".implode(', ', $productIds).") AND `published` = '1'
 		GROUP BY `product_id`
@@ -224,8 +452,8 @@ class ConfigboxModelReviews extends KenedoModel {
 
 		foreach($infos as $productId=>$info) {
 			$ratings[$productId] = array(
-				'average' => round($info['average'], 1),
-				'count' => $info['count'],
+				'average' => ($info['average'] === NULL) ? NULL : round($info['average'], 1),
+				'count' => (int) $info['count'],
 			);
 		}
 
@@ -233,18 +461,44 @@ class ConfigboxModelReviews extends KenedoModel {
 
 	}
 	
-	function storeReview($productId, $name, $comment, $rating, $languageTag = NULL) {
-		
+	/**
+	 * Stores a visitor's review, unpublished: it shows once the store has approved it.
+	 *
+	 * @param int $productId
+	 * @param string $name
+	 * @param string $comment
+	 * @param int $rating Whole stars, 1 to 5
+	 * @param string|null $languageTag NULL for the language of the page
+	 * @param object|null $review The review as checkReview() left it, for the store's own fields in it
+	 * @return bool false when something is missing
+	 * @throws Exception when the database refuses
+	 */
+	function storeReview($productId, $name, $comment, $rating, $languageTag = NULL, $review = NULL) {
+
 		if (function_exists('storeReview')) {
 			$result = storeReview($productId, $name, $comment, $rating, $languageTag);
 			return $result;
 		}
-		
-		if (!trim($name) or !trim($comment)) {
+
+		if ($this->getReviewProblems($name, $comment, $rating)) {
 			return false;
 		}
-		
+
 		$object = new stdClass();
+
+		// A store's own fields: what was typed, else their default
+		foreach ($this->getProperties() as $property) {
+			$this->setDeclaredDefault($object, $property);
+		}
+
+		foreach ($this->getReviewFormProperties() as $field => $property) {
+			if ($review && isset($review->$field)) {
+				$object->$field = $review->$field;
+				$property->prepareForStorage($object);
+			}
+		}
+
+		$object->id = 0;
 		$object->name = $name;
 		$object->rating = $rating;
 		$object->comment = $comment;
@@ -253,50 +507,82 @@ class ConfigboxModelReviews extends KenedoModel {
 		$object->date_created = KenedoTimeHelper::getNormalizedTime('NOW','datetime');
 		$object->product_id = $productId;
 
-		$db = KenedoPlatform::getDb();
-		$success = $db->insertObject('#__configbox_reviews', $object, 'id');
-		
-		return $success;
-		
+		$stored = clone $object;
+		$this->store($object);
+		$stored->id = $object->id;
+
+		KenedoObserver::triggerEvent('onConfigboxAfterStoreReview', array($stored));
+
+		return true;
+
 	}
-	
-	function notifyOnReview($id, $kind, $name, $comment, $rating) {
-		
-		if (constant('CONFIGBOX_REVIEW_NOTIFICATION_EMAIL') == '') {
-			return false;
-		}
-		
+
+	/**
+	 * Tells the store about a new review (setting "Review notification email"), in the store's language. Event:
+	 * onConfigboxReviewNotification (&$mail, $review), $mail with recipient, senderEmail, senderName, subject and body;
+	 * an empty recipient sends nothing.
+	 *
+	 * @param int $id
+	 * @param string $kind
+	 * @param string $name
+	 * @param string $comment
+	 * @param int $rating
+	 * @param object|null $review See storeReview()
+	 * @return bool Whether a mail went out
+	 */
+	function notifyOnReview($id, $kind, $name, $comment, $rating, $review = NULL) {
+
 		$originalLanguageTag = KText::getLanguageTag();
-		
-		if (CbSettings::getInstance()->get('language_tag') != KText::getLanguageTag()) {
-			KText::setLanguage( CbSettings::getInstance()->get('language_tag') );
+		$storeLanguageTag = CbSettings::getInstance()->get('language_tag');
+
+		try {
+
+			if ($storeLanguageTag != $originalLanguageTag) {
+				KText::setLanguage($storeLanguageTag);
+			}
+
+			$shopData = ConfigboxStoreHelper::getStoreRecord();
+
+			$subject = KText::sprintf('New Review from %s', $name);
+			$body = KText::_('A new review was created. Please review it at Order Management - Reviews.');
+
+			if ($rating) {
+				$body .= "\n\n".KText::sprintf('Rating is %s stars.', $rating);
+			}
+
+			if ($comment) {
+				$body .= "\n\n".KText::_('Review comment is')."\n".$comment;
+			}
+
+			foreach ($this->getReviewFormProperties() as $field => $property) {
+				if ($review && isset($review->$field) && (string) $review->$field !== '') {
+					$body .= "\n\n".$property->getPropertyDefinition('label', $field)."\n".$property->getOutputValueFromRecordData($review);
+				}
+			}
+
+			$mail = (object) array(
+				'recipient' => trim((string) CbSettings::getInstance()->get('review_notification_email')),
+				'senderEmail' => $shopData->shopemailsales,
+				'senderName' => $shopData->shopname,
+				'subject' => $subject,
+				'body' => $body,
+			);
+
+			KenedoObserver::triggerEvent('onConfigboxReviewNotification', array(&$mail, $review));
+
+			if ($mail->recipient === '') {
+				return false;
+			}
+
+			return (bool) KenedoPlatform::p()->sendEmail($mail->senderEmail, $mail->senderName, $mail->recipient, $mail->subject, $mail->body);
+
 		}
-		
-		$shopData 	= ConfigboxStoreHelper::getStoreRecord();
-				
-		$email = new stdClass();
-		$email->fromEmail = $shopData->shopemailsales;
-		$email->fromName = $shopData->shopname;
-		$email->to = CbSettings::getInstance()->get('review_notification_email');
-		$email->subject = KText::sprintf('New Review from %s',$name);
-		$email->body = KText::_('A new review was created. Please review it at Order Management - Reviews.');
-		
-		if ($rating) {
-			$email->body .= "\n\n".KText::sprintf('Rating is %s stars.',$rating);
+		finally {
+			if (KText::getLanguageTag() != $originalLanguageTag) {
+				KText::setLanguage($originalLanguageTag);
+			}
 		}
-		
-		if ($comment) {
-			$email->body .= "\n\n".KText::_('Review comment is');
-			$email->body .= "\n".$comment;
-		}
-		
-		$success = KenedoPlatform::p()->sendEmail($email->fromEmail, $email->fromName, $email->to, $email->subject, $email->body);
-		
-		if ($originalLanguageTag != KText::getLanguageTag()) {
-			KText::setLanguage($originalLanguageTag);
-		}
-		
-		return $success;
+
 	}
-	
+
 }

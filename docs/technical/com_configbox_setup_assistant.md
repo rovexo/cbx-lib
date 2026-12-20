@@ -4,7 +4,7 @@
 > `helpers/setupchecks.php` (`ConfigboxSetupChecks::CHECKS`), `controllers/adminsetupassistant.php`,
 > `views/adminsetupassistant`, `assets/javascript/setupAssistant.js`, `assets/css/setupassistant.css`
 > · **Specs:** `tests/specs/backend/setup-assistant.spec.ts`, `setup-assistant-shortcuts.spec.ts`,
-> `setup-assistant-recommendations.spec.ts`, `setup-assistant-guide.spec.ts` · **Admin guide:**
+> `setup-assistant-recommendations.spec.ts`, `setup-assistant-ai-provider.spec.ts`, `setup-assistant-guide.spec.ts` · **Admin guide:**
 > `docs/admin-guide/getting-started/run-the-setup-wizard.md` ("Set up the store": the first-run wizard,
 > then the assistant) and `getting-started/setup-assistant-step-by-step.md` (a section per step - the
 > decision help every step's Read more opens) · **Since:** 2026-12-13
@@ -71,7 +71,7 @@ information too), the guide opens in the drawer, and the step's own work is on t
 | procurement | how many PunchOut accounts exist, the cXML and OCI addresses with Copy, and `PUNCHOUT_ADMIN_NO_ORDERS` while purchase orders are not taken; the network account and each connection's settings stay on **PunchOut and purchase orders** (full-page forms) |
 | summary | **Next: your first product** - Products in a new tab, two product articles in the drawer, the Assistant tab |
 
-Checklist items a step settles on the page (`$inlineItems`: `groups-backfill`, `payment-methods`) are
+Checklist items a step settles on the page (`$inlineItems`: `groups-backfill`, `payment-methods`, `ai-assistant-key`) are
 listed without their link to another screen, on the server and when the script redraws the box.
 A step's `links` show under **More settings, in a new tab:**.
 
@@ -157,8 +157,8 @@ check asks for one; the AI agent request approver (`agent_request_approver`) is 
 ## The starting-data note
 
 The first step (`features`) shows a note that the install set up currencies, tax classes and tax
-rates, linking to `reference_lists_start` and `countries_start` in the Settings - not steps (Martin:
-setup stays short for people demoing). Not on Magento (the host keeps them).
+rates, linking to `reference_lists_start` and `countries_start` in the Settings - not steps (setup
+stays short for people demoing). Not on Magento (the host keeps them).
 
 ## Tasks (`ConfigboxControllerAdminsetupassistant`)
 
@@ -195,6 +195,30 @@ slugs - ids are never cast to int.
 dialog whose body is an `.intra-list`: Kenedo opens New/edit in the stacked `.intra-list-modal-nested`
 dialog (validation in its `.cb-messages`), Save refreshes the list. On `hidden.bs.modal` (native
 listener) `getCustomerGroups` refills the select.
+
+## The AI assistant step's provider
+
+The step shows the Settings' own `ai_model` picker ("Provider · Model") and a key field per provider
+that has a model for the chat (`ConfigboxAiModels::getProvidersFor(USE_CHAT)`) - a provider verified
+later joins by itself. There is no provider setting: the model decides it.
+
+- **One key on show.** `getAiKeyChoices()` says which model choices need which key; the view turns it
+  into `$shownFor` (field => other field, values). The template writes `data-shown-for` /
+  `data-shown-for-values` and hides the others on the server, `showDependentFields()` follows the
+  picker. The Settings' key fields have no `appliesWhen`: there every key shows. `next()` does not post a
+  hidden field, so its stored key stays.
+- **Nothing chosen yet** preselects the property's default, the model the advisor runs on then.
+- **`$fieldHelps`** replaces a property's `helpText` on the step where that one speaks of the Settings
+  screen.
+- **The evaluation moves with the chat.** `ai_analysis_model` is a setting of its own, Claude by default.
+  Left alone, a store with another provider's key only never got an analysis or a recommendation, and a
+  store that changed provider kept sending whole conversations to the old one - both silently. So
+  `storeStep` asks `getSeparateAnalysisModel()` before the save: while the analysis model has no key, or is
+  the chat's model, it moves to the new one (`moveAnalysisToChatModel()`). One chosen apart, with its key,
+  stays, and the model's help names it. The Settings do not do this: there both pickers are in view.
+- **Changing the model hides "Still missing"**, which speaks of the stored choice, until the next save.
+
+The providers themselves: [AI providers](com_configbox_ai_providers.md).
 
 ## The sales partners step's fix
 

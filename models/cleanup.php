@@ -19,10 +19,12 @@ class ConfigboxModelCleanup extends KenedoModel {
 				$this->cleanupTemporaryUsers();
 				$this->cleanupUnorderedOrderRecords();
 				$this->markExpiredQuotes();
+				$this->settleProvisionalOrders();
 				$this->deleteExpiredLabels();
 				$this->sweepOrphanedUploads();
 				$this->deleteExpiredAssistantConversations();
 				$this->pruneAgentLog();
+				$this->prunePhoneAssumptions();
 				$this->pruneOauth();
 				$this->syncPartSources();
 				$this->deliverWebhooks();
@@ -50,7 +52,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 	/**
 	 * Quotes past their validity get the status expired (Commerce2QuoteService::markExpiredQuotes()).
 	 */
-	private function markExpiredQuotes() {
+	protected function markExpiredQuotes() {
 		if (ConfigboxUpdateHelper::tableExists('#__cbx_quote') == false) {
 			return;
 		}
@@ -65,7 +67,27 @@ class ConfigboxModelCleanup extends KenedoModel {
 		}
 	}
 
-	private function deliverWebhooks() {
+	/**
+	 * Orders that wait for their online payment (ConfigboxCommerce2Provisional): open payments are asked about at
+	 * the provider - one paid while no webhook reached us becomes its order now -, and provisional orders older than
+	 * the retention that never saw money are dropped.
+	 */
+	protected function settleProvisionalOrders() {
+		if (ConfigboxUpdateHelper::tableFieldExists('#__cbx_order', 'awaiting_payment') == false) {
+			return;
+		}
+		try {
+			$report = ConfigboxCommerce2Provisional::housekeeping();
+			if ($report['settled'] || $report['dropped']) {
+				KLog::log('Commerce: '.$report['settled'].' waiting order(s) paid meanwhile became orders; '.$report['dropped'].' never-paid one(s) dropped.', 'cleanup');
+			}
+		}
+		catch (Exception $e) {
+			KLog::log('Settling the orders that wait for their payment failed: '.$e->getMessage(), 'error');
+		}
+	}
+
+	protected function deliverWebhooks() {
 
 		$report = ConfigboxWebhookHelper::deliverDue(200, false, ConfigboxScheduledJobsHelper::TRIGGER_MAINTENANCE);
 		$pruned = ConfigboxWebhookHelper::pruneDeliveries(30);
@@ -82,7 +104,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 	 *
 	 * @see ConfigboxOauthHelper::prune()
 	 */
-	private function pruneOauth() {
+	protected function pruneOauth() {
 
 		$report = ConfigboxOauthHelper::prune();
 
@@ -99,7 +121,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 	 *
 	 * @see ConfigboxPartSyncHelper::runScheduled()
 	 */
-	private function syncPartSources() {
+	protected function syncPartSources() {
 
 		// Part sources are the bill of materials add-on.
 		if (!ConfigboxBomHelper::isAvailable()) {
@@ -120,7 +142,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 	 *
 	 * @see ConfigboxQuestionUpload::sweepOrphanedFiles()
 	 */
-	private function sweepOrphanedUploads() {
+	protected function sweepOrphanedUploads() {
 
 		// The question type classes load lazily, by type name, through the question class
 		$uploadType = ConfigboxQuestion::getTypeClassName('upload');
@@ -142,7 +164,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 	 *
 	 * @see ConfigboxAdminAssistantHelper::pruneExpiredConversations()
 	 */
-	private function deleteExpiredAssistantConversations() {
+	protected function deleteExpiredAssistantConversations() {
 
 		$report = ConfigboxAdminAssistantHelper::pruneExpiredConversations();
 
@@ -157,7 +179,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 	 *
 	 * @see ConfigboxAgentLogHelper::prune()
 	 */
-	private function pruneAgentLog() {
+	protected function pruneAgentLog() {
 
 		$report = ConfigboxAgentLogHelper::prune();
 
@@ -166,6 +188,14 @@ class ConfigboxModelCleanup extends KenedoModel {
 				.$report['expiredDetail'].' of the finest level older than '.$report['detailDays'].' days); '.$report['remaining'].' kept.', 'cleanup');
 		}
 
+	}
+
+	/** What phone numbers looked like before their country code was assumed is kept for a while only. */
+	protected function prunePhoneAssumptions() {
+		$removed = ConfigboxPhoneUpgradeHelper::prune();
+		if ($removed) {
+			KLog::log('Phone numbers: removed the text from before of '.$removed.' numbers whose country code was assumed more than '.ConfigboxPhoneUpgradeHelper::KEEP_DAYS.' days ago.', 'cleanup');
+		}
 	}
 
 	public function getLastCleanupTs() {
@@ -186,7 +216,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 		$db->query();
 	}
 
-	private function isTimeForCleanup() {
+	protected function isTimeForCleanup() {
 
 		$lastCleanup = $this->getLastCleanupTs();
 		if ($lastCleanup === null) {
@@ -212,7 +242,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 		}
 	}
 
-	private function cleanupUnorderedOrderRecords() {
+	protected function cleanupUnorderedOrderRecords() {
 
 		$minimumTimestamp = $this->tsNow - (CbSettings::getInstance()->get('unorderedtime', 0) * 3600);
 
@@ -249,7 +279,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 	 * Removes all temporary users (along with their carts, orders and connected data)
 	 * @return bool true if no errors occurred, false otherwise
 	 */
-	private function cleanupTemporaryUsers() {
+	protected function cleanupTemporaryUsers() {
 
 		$minimumTimestampUser = $this->tsNow - (CbSettings::getInstance()->get('usertime', 0) * 3600);
 
@@ -316,7 +346,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 	 * @param int $minimumTimestampUser
 	 * @return int[]
 	 */
-	private function getOldTemporaryUsers($minimumTimestampUser) {
+	protected function getOldTemporaryUsers($minimumTimestampUser) {
 		$db = KenedoPlatform::getDb();
 		$query = "
 			SELECT `id` 
@@ -328,7 +358,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 
 	}
 
-	private function deleteOrders($orderIds) {
+	protected function deleteOrders($orderIds) {
 
 		// delete() THROWS on refusal since the exceptions conversion. The cleanup treats a refusal
 		// as "not deleted this round" and carries on - a scheduled cleanup must not die (and leave
@@ -345,7 +375,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 		}
 	}
 
-	private function deleteCarts($cartIds) {
+	protected function deleteCarts($cartIds) {
 
 		while (count($cartIds)) {
 			$cartIdsToDelete = array_splice($cartIds, 0, 100);
@@ -403,7 +433,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 
 	}
 
-	private function deleteExpiredLabels() {
+	protected function deleteExpiredLabels() {
 
 		$mimimumTimestamp = $this->tsNow - (CbSettings::getInstance()->get('labelexpiry', 0) * 86400);
 

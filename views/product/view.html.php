@@ -63,9 +63,72 @@ class ConfigboxViewProduct extends KenedoView {
 	public $urlAddToCart;
 
 	/**
-	 * @var string $urlReviews The URL for the product's reviews page
+	 * @var bool Whether "Buy" / "Buy as shown" puts the product in a cart that can only become a quote: the visitor may
+	 *      ask for quotes, not order (ConfigboxBuyingOptions::forConfigurator(), as the configurator's buttons). The
+	 *      buttons then say "Ask for a quote" / "Ask for a quote as shown".
 	 */
-	public $urlReviews;
+	public $buyLeadsToQuote = false;
+
+	/**
+	 * @var string URL of "Buy" / "Buy as shown", '' where the product is not bought without configuring
+	 * @see ConfigboxStorefrontCatalogHelper::canBuyAsShown()
+	 */
+	public $urlBuy = '';
+
+	/**
+	 * @var bool Whether the long description has a "Buy" button of its own ({linkbuy})
+	 */
+	protected $descriptionHasBuyButton = false;
+
+	/**
+	 * @var array What stands where the price would be
+	 * @see ConfigboxStorefrontCatalogHelper::getPriceDisplay()
+	 */
+	public $price = array();
+
+	/**
+	 * @var string The word after the price: "net" or "incl. tax"
+	 */
+	public $priceNote = '';
+
+	/**
+	 * @var string[][] The facts beside the buttons: label, value (plain text)
+	 */
+	public $facts = array();
+
+	/**
+	 * @var string URL of the product list the product is in (the breadcrumb), '' for none
+	 */
+	public $urlList = '';
+
+	/**
+	 * @var string Title of that list
+	 */
+	public $listTitle = '';
+
+	/**
+	 * @var bool Whether the page draws its breadcrumb itself - false where the host keeps the trail
+	 *      (Joomla's pathway: the product is added to it instead)
+	 * @see InterfaceKenedoPlatform::addToHostBreadcrumb()
+	 */
+	public $showBreadcrumb = false;
+
+	/**
+	 * @var string Where the product's reviews are read: the section at the end of this page
+	 */
+	public $urlReviews = '';
+
+	/**
+	 * @var string Stars, average and number of reviews for under the title, '' where the product shows no reviews
+	 * @see ConfigboxRatingsHelper::getRatingLineHtml()
+	 */
+	public $ratingLine = '';
+
+	/**
+	 * @var string The reviews section, '' where the product shows no reviews
+	 * @see ConfigboxViewReviews
+	 */
+	public $reviews = '';
 
 	/**
 	 * @var boolean $showPricing Indicates if pricing shall be visible to the customer: the customer group may see prices
@@ -91,18 +154,24 @@ class ConfigboxViewProduct extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		// In the head rather than only on the slideshow's own wrapper, so the page is laid out
 		// right from the first paint.
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/productmedia.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/product.css';
+		// Here rather than only with the section, which comes last: no reviews without their layout
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/reviews.css';
 		return $urls;
 	}
 
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/productmedia::initGalleries';
+		// The host's pinned header, for the sticky info column (--cb-host-header-height)
+		$calls[] = 'configbox/stickytop::init';
 
-		// The Buy link is a cart LINK task; the cart module intercepts it and drives the envelope
-		// endpoint, navigating on the response - see configbox/cart::initLinkTasks.
+		// Buy is a POST form to the cart task; the cart module sends it through the envelope endpoint
+		// and navigates on the response - see configbox/cart::initLinkTasks.
 		$calls[] = 'configbox/cart::initLinkTasks';
 
 		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
@@ -129,7 +198,13 @@ class ConfigboxViewProduct extends KenedoView {
 
 		// Prepare some variables that aren't practical to set up in the model
 		$this->urlAddToCart = KLink::getRoute('index.php?option=com_configbox&controller=cart&task=addProductToCart&prod_id='.$this->product->id, false);
-		$this->urlReviews = KLink::getRoute('index.php?option=com_configbox&view=reviews&product_id='.$this->product->id, false);
+
+		if ($this->product->showReviews) {
+			$reviewsView = KenedoView::getView('ConfigboxViewReviews')->setProductId($this->product->id)->setPartOfProductPage();
+			$this->reviews = $reviewsView->getHtml();
+			$this->ratingLine = ConfigboxRatingsHelper::getRatingLineHtml($this->product->id, $reviewsView->average, $reviewsView->count);
+			$this->urlReviews = ConfigboxRatingsHelper::getReviewsUrl($this->product->id);
+		}
 
 		if ($this->product->isConfigurable) {
 			$this->urlConfiguratorPage = KenedoPlatform::p()->getConfiguratorPageUrl((int) $this->product->id, (int) $this->product->firstPageId, true);
@@ -142,7 +217,32 @@ class ConfigboxViewProduct extends KenedoView {
 		$this->showPricing = ConfigboxConfiguratorApiHelper::canSeePricing();
 		$this->showPricesOnRequest = ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote();
 
-		// Replace placeholders with data
+		// Both price gates: the customer's and the product's own switch.
+		$this->price = ConfigboxStorefrontCatalogHelper::getPriceDisplay($this->product);
+		$this->priceNote = ConfigboxPrices::showNetPrices() ? KText::_('PRODUCT_PAGE_PRICE_NET', 'net') : KText::_('PRODUCT_PAGE_PRICE_INCL_TAX', 'incl. tax');
+		$this->urlBuy = ConfigboxStorefrontCatalogHelper::canBuyAsShown($this->product) ? $this->urlAddToCart : '';
+		$this->buyLeadsToQuote = $this->urlBuy !== '' && $this->leadsToQuote();
+		$this->facts = $this->getFacts();
+
+		$listId = ConfigboxStorefrontCatalogHelper::getBreadcrumbListId((int) $this->product->id);
+
+		if ($listId) {
+			$list = KenedoModel::getModel('ConfigboxModelLists')->getRecord($listId);
+			if ($list) {
+				$this->urlList = KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.(int) $list->id, false);
+				$this->listTitle = (string) $list->title;
+			}
+		}
+
+		// The tab names the product, not the list the page was reached through (the host may add its site name).
+		KenedoPlatform::p()->setDocumentTitle((string) $this->product->title);
+
+		$hostKeepsTrail = KenedoPlatform::p()->addToHostBreadcrumb((string) $this->product->title);
+		$this->showBreadcrumb = (!$hostKeepsTrail && $this->urlList !== '');
+
+		// Replace placeholders with data. In a link's address the HTML filter has encoded the braces on saving.
+		$this->product->longdescription = preg_replace('/%7B(linkbuy|linkimage|linkconfigure)%7D/', '{$1}', $this->product->longdescription);
+		$this->product->longdescription = $this->getBuyLinksAsButtons($this->product->longdescription);
 		$this->product->longdescription = str_replace('{linkbuy}', $this->urlAddToCart, $this->product->longdescription);
 		$this->product->longdescription = str_replace('{linkimage}', $this->product->prod_image_href, $this->product->longdescription);
 		$this->product->longdescription = str_replace('{linkconfigure}', $this->urlConfiguratorPage, $this->product->longdescription);
@@ -150,20 +250,20 @@ class ConfigboxViewProduct extends KenedoView {
 		$this->product->longdescription = str_replace('#linkbuy', $this->urlAddToCart, $this->product->longdescription);
 		$this->product->longdescription = str_replace('#linkconfigure', $this->urlConfiguratorPage, $this->product->longdescription);
 
-		if ($this->showPricing) {
-			$this->product->longdescription = str_replace('{productprice}','<span class="product_price">'.cbprice($this->product->price).'</span>', $this->product->longdescription);
-			$this->product->longdescription = str_replace('{productpricerecurring}','<span class="product_price_recurring">'.cbprice($this->product->priceRecurring).'</span>', $this->product->longdescription);
-		}
-		else {
-			$this->product->longdescription = str_replace('{productprice}','', $this->product->longdescription);
-			$this->product->longdescription = str_replace('{productpricerecurring}','', $this->product->longdescription);
-		}
+		$showPrice = ConfigboxConfiguratorApiHelper::mayShowPrices($this->product->id);
+		$showRecurring = ConfigboxConfiguratorApiHelper::mayShowRecurringPrices($this->product->id);
+		$this->product->longdescription = str_replace('{productprice}', $showPrice ? '<span class="product_price">'.cbprice($this->product->price).'</span>' : '', $this->product->longdescription);
+		$this->product->longdescription = str_replace('{productpricerecurring}', $showRecurring ? '<span class="product_price_recurring">'.cbprice($this->product->priceRecurring).'</span>' : '', $this->product->longdescription);
 
 		$this->product->description = trim(KenedoPlatform::p()->processContentModifiers($this->product->description));
 		$this->product->longdescription = trim(KenedoPlatform::p()->processContentModifiers($this->product->longdescription));
 
 		ConfigboxViewHelper::processRelativeUrls($this->product->description);
 		ConfigboxViewHelper::processRelativeUrls($this->product->longdescription);
+
+		if ($this->descriptionHasBuyButton) {
+			$this->product->longdescription .= $this->getDescriptionBuyForm();
+		}
 
 		// Deal with product detail panes
 		$this->showProductDetailPanes = false;
@@ -201,16 +301,108 @@ class ConfigboxViewProduct extends KenedoView {
 		// json-ld output
 		if(CbSettings::getInstance()->get('structureddata') == 1
 			&& CbSettings::getInstance()->get('structureddata_in') == 'product') {
-			$this->structuredData = json_encode($this->getDefaultModel()->getStructuredData($this->product->id));
+			$this->structuredData = json_encode($this->getDefaultModel()->getStructuredData($this->product->id, $this->reviews !== ''));
 		}
 
 	}
 
 	/**
+	 * "Buy" links an author wrote into the long description - `<a href="{linkbuy}">` or `href="#linkbuy"` -
+	 * as buttons: buying changes the cart, so it is a POST with the form token. Each button keeps the link's
+	 * content and attributes and belongs, by its form attribute, to the one form after the description
+	 * (getDescriptionBuyForm()) - a form inside a paragraph would tear the paragraph apart.
+	 *
+	 * A placeholder anywhere else stays an address.
+	 *
+	 * @param string $html
+	 * @return string
+	 */
+	protected function getBuyLinksAsButtons($html) {
+
+		$formId = $this->getDescriptionBuyFormId();
+
+		$withButtons = preg_replace_callback('#<a(\s(?:[^>"\']|"[^"]*"|\'[^\']*\')*+)>(.*?)</a\s*>#is', function($link) use ($formId) {
+
+			if (!preg_match('/\shref\s*=\s*(["\']?)\s*(?:\{linkbuy\}|\#linkbuy)\s*\1(?:\s|$)/i', $link[1])) {
+				return $link[0];
+			}
+
+			$this->descriptionHasBuyButton = true;
+
+			preg_match_all('/([a-z_:][-\w:.]*)(?:\s*=\s*("[^"]*"|\'[^\']*\'|[^\s"\'>]+))?/i', $link[1], $matches, PREG_SET_ORDER);
+
+			$linkOnly = array('href', 'target', 'rel', 'download', 'hreflang', 'ping', 'referrerpolicy', 'type', 'role', 'name', 'form');
+			$attributes = '';
+			$class = '';
+
+			foreach ($matches as $match) {
+				$name = strtolower($match[1]);
+				if ($name === 'class') {
+					$class = isset($match[2]) ? trim($match[2], '"\' ') : '';
+				}
+				elseif (!in_array($name, $linkOnly, true)) {
+					$attributes .= ' '.$match[0];
+				}
+			}
+
+			// Without a class of the author's it was a text link, and looks like one.
+			$class = 'cb-description-buy '.($class !== '' ? $class : 'cb-description-buy-text');
+
+			return '<button type="submit" form="'.$formId.'" class="'.$class.'"'.$attributes.'>'.$link[2].'</button>';
+
+		}, $html);
+
+		return ($withButtons === null) ? $html : $withButtons;
+
+	}
+
+	/** The form the description's Buy buttons send; nothing of it is seen. */
+	protected function getDescriptionBuyForm() {
+		return '<form class="cb-buy-form" id="'.$this->getDescriptionBuyFormId().'" method="post" action="'.hsc($this->urlAddToCart).'">'.ConfigboxFormTokenHelper::getHiddenField().'</form>';
+	}
+
+	protected function getDescriptionBuyFormId() {
+		return 'cb-description-buy-'.(int) $this->product->id;
+	}
+
+	/**
+	 * The facts beside the buttons - what the product's data already says: its article number and its
+	 * dispatch time.
+	 *
+	 * @return string[][] label, value
+	 */
+	protected function getFacts() {
+
+		$facts = array();
+
+		if (trim((string) $this->product->sku) !== '') {
+			$facts[] = array('label' => KText::_('PRODUCT_FACT_SKU', 'Article number'), 'value' => trim((string) $this->product->sku));
+		}
+
+		$days = (int) $this->product->dispatch_time;
+
+		if ($days > 0) {
+			$value = ($days === 1) ? KText::_('PRODUCT_FACT_DISPATCH_ONE_DAY', '1 day') : sprintf(KText::_('PRODUCT_FACT_DISPATCH_DAYS', '%s days'), $days);
+			$facts[] = array('label' => KText::_('PRODUCT_FACT_DISPATCH', 'Dispatch time'), 'value' => $value);
+		}
+
+		return $facts;
+
+	}
+
+	/**
 	 * Looks into the listing's specified template name and uses it (or overrides of it)
-	 * @param NULL|string $template IGNORED!
+	 * @param NULL|string $template NULL for the product page (the product's own template), else a part's name
 	 */
 	function renderView($template = NULL) {
+
+		// A part of the page (metadata, a store's own part of its product template) is looked up like any view's
+		// part. This method used to ignore the name and render the whole page again, so a template's
+		// $this->renderView('metadata') - and any part a store split off - recursed until PHP gave up.
+		if ($template !== NULL && $template !== '') {
+			parent::renderView($template);
+			return;
+		}
 
 		if (KenedoPlatform::p()->getDocumentType() == 'html') {
 			$this->addAssets();
@@ -244,6 +436,17 @@ class ConfigboxViewProduct extends KenedoView {
 	function setProductId($productId) {
 		$this->productId = $productId;
 		return $this;
+	}
+
+
+	/**
+	 * Whether this visitor gets the quote and not the cart for this product, as in the configurator.
+	 *
+	 * @return bool
+	 */
+	protected function leadsToQuote() {
+		$options = ConfigboxBuyingOptions::forConfigurator((int) $this->product->id);
+		return $options['cart'] == false && $options['quote'] == true;
 	}
 
 }

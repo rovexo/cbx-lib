@@ -93,6 +93,8 @@ $openSuffix = '&return='.KLink::base64UrlEncode($this->getListUrl(array('limitst
 				KText::_('CHAT_JOURNAL_FILTER_TIP_UNHAPPY', 'Conversations whose tone the analysis judged negative or mixed, from the visitor\'s own words. Only analysed conversations can match.')),
 			'unanalyzed'      => array(KText::_('Unanalyzed'),      '',
 				KText::_('CHAT_JOURNAL_FILTER_TIP_UNANALYZED', 'Conversations without a current review - never analysed, or the visitor carried on after the last analysis.')),
+			'review_given_up' => array(KText::_('CHAT_JOURNAL_FILTER_GIVEN_UP', 'Review given up'), 'cadv-hue-error',
+				KText::_('CHAT_JOURNAL_FILTER_TIP_GIVEN_UP', 'Conversations whose review failed several times, so that it is not tried again automatically. Open one to see why and to try again.')),
 		);
 		?>
 		<?php // THE INFO ICON SITS NEXT TO THE PILL, NOT IN IT. Inside the <label>, a click on the icon
@@ -230,7 +232,10 @@ $openSuffix = '&return='.KLink::base64UrlEncode($this->getListUrl(array('limitst
 					</td>
 					<td class="cadv-number cadv-muted"><?php echo (int) $conversation->tokens_in;?> / <?php echo (int) $conversation->tokens_out;?></td>
 					<td>
-						<?php if ($conversation->lessons_learned_at && $conversation->lessons_learned_at < $conversation->updated_at) { ?>
+						<?php $failure = empty($conversation->review_failed_at) ? null : ConfigboxChatReviewAttemptsHelper::getState((int) $conversation->id); ?>
+						<?php if ($failure && $failure['givenUp']) { ?>
+							<span class="cadv-chip cadv-hue-error cadv-review-given-up" title="<?php echo hsc($failure['reason']);?>"><?php echo KText::_('CHAT_REVIEW_CHIP_GIVEN_UP', 'given up');?></span>
+						<?php } elseif ($conversation->lessons_learned_at && $conversation->lessons_learned_at < $conversation->updated_at) { ?>
 							<span class="cadv-chip cadv-hue-unfulfilled" title="<?php echo hsc(KText::sprintf('Analysed %s, but the conversation continued until %s - the review is out of date.', $conversation->lessons_learned_at, $conversation->updated_at));?>"><?php echo KText::_('stale');?></span>
 						<?php } elseif ($conversation->lessons_learned_at) { ?>
 							<span class="cadv-chip cadv-hue-analyzed" title="<?php echo hsc($conversation->lessons_learned_at);?>">&#10003;</span>

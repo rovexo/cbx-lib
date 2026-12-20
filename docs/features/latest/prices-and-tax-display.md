@@ -41,7 +41,9 @@ data or an AI assistant. And a configurable product whose base price is 0 reads 
 - **Prices on request hide every figure**: product list, product page, configurator, cart, mini cart,
   the page's structured data (JSON-LD), `llms.txt`, the AI assistant and connected AI agents.
   → [Quotations and saved carts](../../admin-guide/orders/quotations-and-saved-carts.md)
-- **Tax by place**: a rate per tax class with overrides per country, state, county and city.
+- **Tax by place**: a rate per tax class with overrides per country, state, county and city - the
+  most specific place with a rate wins, rates are never added. 0 % is a rate, so a single state, county
+  or city can be tax-free.
 - **EU VAT rules built in**: VAT-free intra-Community supplies to business customers with a VAT ID of
   their own EU country, VAT-free exports outside the EU (Northern Ireland counted as EU), VAT on
   domestic sales and on consumers in other EU countries - with the exemption note on the documents.
@@ -64,8 +66,6 @@ still show prices, and taxes come from Magento.
 **Visuals:**
 - [A customer group: tax display mode and permissions](../../admin-guide/commerce/img/customer-group-edit.jpeg) — dark version too
 - [The quote screen where staff release prices](../../admin-guide/orders/img/commerce-quote.jpeg) — dark version too
-- Visual wanted: the configurator with "Prices on request – you receive them with your quote" in place
-  of the price; a product card reading "from € …"; a cart with "VAT 19 %" next to the tax amount.
 
 ---
 

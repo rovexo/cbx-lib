@@ -34,12 +34,13 @@ define(['cbj', 'kenedo', 'configbox/server', 'configbox/disclosure', 'cbj.ui',],
 	let privateMethods = {
 
 		/**
-		 * The filters a Filters button folds: the first .cb-filters after its toolbar.
+		 * The filters a Filters button folds: the collapsible filter blocks after its toolbar - the properties'
+		 * filters and a list's own panel (KenedoView::$listFiltersHtml) go together.
 		 * @param {Element} button
 		 * @returns {jQuery}
 		 */
 		getToggledFilters: function(button) {
-			return cbj(button).closest('.cb-toolbar').nextAll('.cb-filters--collapsible').first();
+			return cbj(button).closest('.cb-toolbar').nextAll('.cb-filters--collapsible');
 		},
 
 		/**
@@ -48,12 +49,12 @@ define(['cbj', 'kenedo', 'configbox/server', 'configbox/disclosure', 'cbj.ui',],
 		 * @returns {string}
 		 */
 		getFiltersStorageKey: function(filters) {
-			const list = filters.closest('.cb-list');
+			const list = filters.first().closest('.cb-list');
 			const instanceKey = list.find('.cb-list-data-list_instance_key').first().data('value');
 			if (instanceKey) {
 				return 'cb-filters-shown:' + instanceKey;
 			}
-			const view = filters.closest('.kenedo-view');
+			const view = filters.first().closest('.kenedo-view');
 			const viewName = ((view.attr('class') || '').match(/view-([a-z0-9_]+)/) || [])[1] || 'list';
 			return 'cb-filters-shown:' + viewName;
 		},
@@ -312,7 +313,7 @@ define(['cbj', 'kenedo', 'configbox/server', 'configbox/disclosure', 'cbj.ui',],
 		bindViewSetupHandlers: function() {
 
 			// The CB3-era 'view-adminelement' and 'view-adminoptionassignment' registrations
-			// (shapediver group hiding) died with the element->question rename — no view has
+			// (visualisation group hiding) died with the element->question rename — no view has
 			// carried those names since — and are gone for good with the registry.
 
 			// Tree toggles for the main menu. Document-delegated, so it needs no view present
@@ -337,6 +338,18 @@ define(['cbj', 'kenedo', 'configbox/server', 'configbox/disclosure', 'cbj.ui',],
 				privateMethods.storeFiltersShown(filters, !shown);
 				cbj(this).attr('aria-expanded', shown ? 'false' : 'true');
 			});
+
+			// A folding card (details.cb-fold) names its state on its header as well - one opened before this
+			// ran included. `toggle` does not bubble, hence the capture.
+			const syncFoldState = (fold) => {
+				fold.querySelector(':scope > .cb-fold-summary')?.setAttribute('aria-expanded', fold.open ? 'true' : 'false');
+			};
+			document.querySelectorAll('details.cb-fold').forEach(syncFoldState);
+			document.addEventListener('toggle', (event) => {
+				if (event.target.matches?.('details.cb-fold')) {
+					syncFoldState(event.target);
+				}
+			}, true);
 
 			privateMethods.applyStoredFilterStates();
 			cbj(document).on('cbViewInjected', function() {
@@ -384,6 +397,48 @@ define(['cbj', 'kenedo', 'configbox/server', 'configbox/disclosure', 'cbj.ui',],
 				field.find('.cb-secret-clear').prop('disabled', false).val('1');
 				field.find('.cb-secret-stored').addClass('d-none');
 				field.find('.cb-secret-removed').removeClass('d-none');
+			});
+
+			// Check key (secret fields with `keyCheck`): asks the service whether the key works - the one
+			// typed in when the field is open and filled, the stored one otherwise. The key never comes
+			// back; the answer is a sentence, shown under the button.
+			cbj(document).on('click', '.cb-secret-check .trigger-check-secret', async function() {
+
+				const btn = cbj(this);
+
+				if (btn.hasClass('cb-busy')) {
+					return;
+				}
+
+				const wrapper = btn.closest('.property-body');
+				const input = wrapper.find('.cb-secret-input');
+				const result = btn.siblings('.cb-secret-check-result');
+				const typed = (input.length && !input.prop('disabled')) ? String(input.val() ?? '').trim() : '';
+				const data = Object.assign({}, btn.data('params') ?? {});
+
+				if (typed !== '') {
+					data.key = typed;
+				}
+
+				btn.addClass('cb-busy').prop('disabled', true);
+				result.removeClass('text-success text-danger').text('');
+
+				try {
+					const response = await server.request(btn.data('controller'), btn.data('task'), data);
+					const answer = response.data ?? {};
+					const ok = response.ok && answer.ok === true;
+					const message = answer.message ?? (response.errors[0] ?? '');
+					result.addClass(ok ? 'text-success' : 'text-danger')
+						.html('<span class="fa ' + (ok ? 'fa-check-circle' : 'fa-exclamation-triangle') + ' me-1" aria-hidden="true"></span>')
+						.append(document.createTextNode(message));
+				}
+				catch (error) {
+					result.addClass('text-danger').text(error.message);
+				}
+				finally {
+					btn.removeClass('cb-busy').prop('disabled', false);
+				}
+
 			});
 
 			// A single row's eye: that row's rule text, and back.

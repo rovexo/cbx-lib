@@ -176,6 +176,12 @@ interface InterfaceKenedoPlatform {
 	public function renderHtmlEditor($dataFieldKey, $content, $width, $height, $cols, $rows);
 	public function sendEmail($from, $fromName, $recipient, $subject, $body, $isHtml = false, $cc = NULL, $bcc = NULL, $attachmentPath = NULL);
 	public function getGeneratorTag();
+
+	/**
+	 * Adds a generator meta tag to the page's head, next to the host's own (which stays).
+	 * @param string $string Plain text
+	 * @see ConfigboxViewHelper::addGeneratorTag()
+	 */
 	public function setGeneratorTag($string);
 	public function getUrlBase();
 	public function getUrlBaseAssets();
@@ -184,6 +190,47 @@ interface InterfaceKenedoPlatform {
 	public function setDocumentMimeType($mime);
 	public function getDocumentTitle();
 	public function setDocumentTitle($string);
+	/**
+	 * Appends the current page to the host's own breadcrumb trail, where the host keeps one (Joomla's
+	 * pathway, which its breadcrumbs module shows). A view that would otherwise draw a breadcrumb of
+	 * its own draws none when this answers true - two trails on one page say the same thing twice.
+	 *
+	 * @param string $title The page's name in the trail
+	 * @param string $url   Its address, '' for the current page (not linked)
+	 * @return bool true when the host keeps the trail, false when the view has to draw its own
+	 */
+	public function addToHostBreadcrumb($title, $url = '');
+	/**
+	 * Whether a product list has a page of its own on the storefront, in the current language: a published
+	 * menu item on Joomla, the list's published post on WordPress. Magento shows no ConfigBox lists.
+	 *
+	 * @param int $listId
+	 * @return bool
+	 */
+	public function hasProductListPage($listId);
+	/**
+	 * Whether the website itself uses a word as an address, so that a ConfigBox record with it would not be
+	 * reached: on WordPress a published page or post, or another record's hidden post. Asked when a product
+	 * or a product list gets its URL segment; a taken word gets a number behind it (industry-2). ConfigBox's
+	 * own words, products and lists are checked before (ConfigboxUrlSegmentHelper::getFreeSegment()).
+	 *
+	 * A host whose addresses cannot collide with ConfigBox's answers false: on Joomla ConfigBox's words
+	 * stand behind a menu item.
+	 *
+	 * @param string $word        The URL segment, as it would be stored
+	 * @param string $languageTag The language it is for (de-DE)
+	 * @param string $recordType  'list' or 'product': what gets the word
+	 * @param int    $recordId    Its id, 0 for a new one. What this record uses itself does not count.
+	 * @return bool
+	 */
+	public function isAddressWordTaken($word, $languageTag, $recordType, $recordId);
+	/**
+	 * Names the one address of the page for search engines (<link rel="canonical">): the page also answers
+	 * under others (a sort order, "Show more"). Nothing to do for a host that prints its own.
+	 *
+	 * @param string $url Absolute
+	 */
+	public function setCanonicalUrl($url);
 	public function setMetaTag($tag,$content);
 	public function isLoggedIn();
 	public function getUserId();
@@ -211,6 +258,28 @@ interface InterfaceKenedoPlatform {
 	public function registerUser($data,$groupIds = array());
 	public function isAuthorized($task,$userId = NULL, $minGroupId = NULL);
 	public function changeUserPassword($userId, $passwordClear);
+
+	/**
+	 * Sets the language a platform user sees the site in, where the platform keeps one per account (Joomla: the
+	 * user's site language; WordPress: the user's locale). Nothing is changed where it already is that one.
+	 * @param int $userId Platform user id
+	 * @param string $languageTag e.g. de-DE
+	 * @return bool|null true when it was changed, false when it already was that one, NULL where the platform
+	 *          keeps no language per account, or none for that language (Magento keeps it as the customer's store view)
+	 */
+	public function setUserLanguage($userId, $languageTag);
+
+	/**
+	 * Hands ConfigBox products to the host's own site search, so that it re-reads them (or drops one that is no
+	 * longer indexable: ConfigboxSearchIndexHelper::isIndexable()). Called once per request with every product the
+	 * request changed (ConfigboxSearchIndexHelper::flushPendingUpdates()), and by a full run. The documents come from
+	 * ConfigboxSearchIndexHelper::getDocument(); the platform only puts them where its search finds them.
+	 * Joomla: the plg_finder_configbox Smart Search adapter; WordPress: the plugin's search.php; Magento: the module's
+	 * Model\Search\SiteSearchAdapter (Magento's Catalog Search index).
+	 * @param int[] $productIds ConfigBox product ids
+	 * @return bool|null true when handed over, NULL where the platform has no site search adapter (or it is off)
+	 */
+	public function updateSearchIndex(array $productIds);
 	public function passwordsMatch($passwordClear, $passwordEncrypted);
 	public function getRootDirectory();
 	public function getAppParameters();
@@ -261,6 +330,17 @@ interface InterfaceKenedoPlatform {
 	 * @return bool
 	 */
 	public function hostOwnsCheckout();
+
+	/**
+	 * Whether the HOST has the shop's product lists and product pages, so that ConfigBox's own must not
+	 * show a second set of them. True on Magento, whose catalogue sells the products and embeds the
+	 * configurator in its product page; false on Joomla, WordPress and standalone.
+	 *
+	 * Everything that shows or links to ConfigBox's list or product page asks for the rule through
+	 * ConfigboxStorefrontCatalogHelper (requireOwnProductPages(), getProductUrl(), getProductListUrl()).
+	 * @return bool
+	 */
+	public function hostOwnsProductPages();
 
 	/**
 	 * Creates a host account (a customer login) for a person ConfigBox is about to know - a sales partner's
@@ -695,6 +775,16 @@ interface InterfaceKenedoPlatform {
 	 * @return bool
 	 */
 	public function storefrontMenuItemExists(array $page, $languageTag);
+
+	/**
+	 * Hides or shows again the menu items ConfigBox made for a page, e.g. the dealer locator's while
+	 * it is switched off - so a switched-off feature leaves no dead entry in the menu.
+	 *
+	 * @param array $page    A page of ConfigboxSetupMenu::getPages()
+	 * @param bool  $visible
+	 * @return int How many items changed (0 where the platform has no such menu items)
+	 */
+	public function setStorefrontMenuItemsVisible(array $page, $visible);
 
 	/**
 	 * Adds a menu item for a page to the storefront's main menu of a language.

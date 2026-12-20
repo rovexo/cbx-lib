@@ -29,15 +29,35 @@ class ConfigboxViewBlockcart extends KenedoView {
 	public $totalKeyRecurring;
 
 	/**
+	 * @var string Property name of a line's total in cartDetails->positions, as the cart page shows it
+	 */
+	public $lineKey;
+
+	/**
+	 * @var string Same as lineKey for the recurring price
+	 */
+	public $lineKeyRecurring;
+
+	/**
 	 * @var string CSS classes for the block's wrapper
 	 */
 	public $wrapperClasses;
 
 	/**
-	 * @var bool Whether the block shows prices: the customer group may see prices and they are not given in a quote
-	 *      (ConfigboxConfiguratorApiHelper::canSeePricing()).
+	 * @var bool Whether the block shows its total: the customer may see prices and no line hides its price
+	 *      (ConfigboxConfiguratorApiHelper::mayShowCartTotal()).
 	 */
 	public $showPricing = true;
+
+	/**
+	 * @var bool The same for the recurring total
+	 */
+	public $showRecurringPricing = true;
+
+	/**
+	 * @var array[] Which prices each line shows, by position id (ConfigboxConfiguratorApiHelper::getShownPrices())
+	 */
+	public $shownPrices = array();
 
 	/**
 	 * @return NULL
@@ -63,15 +83,24 @@ class ConfigboxViewBlockcart extends KenedoView {
 		}
 
 		$this->cartDetails = $cartDetails;
-		$this->showPricing = ConfigboxConfiguratorApiHelper::canSeePricing();
+		$this->showPricing = ConfigboxConfiguratorApiHelper::mayShowCartTotal($cartDetails);
+		$this->showRecurringPricing = ConfigboxConfiguratorApiHelper::mayShowCartTotal($cartDetails, 'recurring');
+
+		foreach (($cartDetails && !empty($cartDetails->positions) ? $cartDetails->positions : array()) as $positionId => $position) {
+			$this->shownPrices[$positionId] = ConfigboxConfiguratorApiHelper::getShownPrices($position->prod_id);
+		}
 
 		if ( ConfigboxPrices::showNetPrices() ) {
 			$this->totalKey = 'totalNet';
 			$this->totalKeyRecurring = 'totalRecurringNet';
+			$this->lineKey = 'totalUnreducedNet';
+			$this->lineKeyRecurring = 'totalUnreducedRecurringNet';
 		}
 		else {
 			$this->totalKey = 'totalGross';
 			$this->totalKeyRecurring = 'totalRecurringGross';
+			$this->lineKey = 'totalUnreducedGross';
+			$this->lineKeyRecurring = 'totalUnreducedRecurringGross';
 		}
 
 		$wrapperClasses = array(

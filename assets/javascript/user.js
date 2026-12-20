@@ -1,14 +1,25 @@
 /**
  * @module configbox/user
  */
-define(['cbj', 'configbox/customerform', 'configbox/server'], function(cbj, customerForm, server) {
+define(['cbj', 'configbox/customerform', 'configbox/server', 'configbox/fielderrors'], function(cbj, customerForm, server, fieldErrors) {
 
     "use strict";
 
     /**
+     * Turns a button busy (its label says what is happening, a second press does nothing) and back.
+     *
+     * @param {HTMLElement} button
+     * @param {boolean} busy
+     */
+    const setBusy = (button, busy) => {
+        button.classList.toggle('is-busy', busy);
+        button.setAttribute('aria-busy', busy ? 'true' : 'false');
+    };
+
+    /**
      * @exports configbox/user
      */
-    var module = {
+    const module = {
 
         initUserPage: function() {
 
@@ -16,12 +27,10 @@ define(['cbj', 'configbox/customerform', 'configbox/server'], function(cbj, cust
             // The sign-in form is configbox/loginForm's (on this page and in the sign-in modal).
             cbj(document).on('submit', '.cb-register-form', module.onSubmitRegister);
 
-            // Typing again clears a failed attempt's invalid marks and message
-            cbj(document).on('keyup', '.cb-register-form .form-control', function() {
-                const form = cbj(this).closest('form');
-                form.find('.is-invalid').removeClass('is-invalid');
-                form.find('.cb-register-messages').removeClass('alert alert-danger').text('');
-                form.find('.invalid-feedback').text('');
+            // A changed field is no longer marked
+            cbj(document).on('input change', '.cb-register-form :input', function() {
+                fieldErrors.clearMark(this);
+                this.form?.querySelector('.cb-register-messages').replaceChildren();
             });
 
             // The forms of the page are handled from here on. A register form sent before this (a click
@@ -33,8 +42,8 @@ define(['cbj', 'configbox/customerform', 'configbox/server'], function(cbj, cust
 
         /**
          * Registers over the cbx-api, then goes wherever the form said to go - same shape as
-         * configbox/loginForm's sign-in. The password confirmation is checked here first so the obvious typo
-         * never leaves the browser.
+         * configbox/loginForm's sign-in. The fields are checked here first, so the obvious typo never leaves
+         * the browser; what the server refuses stands under its field or above the buttons.
          *
          * @param {Event} event
          * @returns {Promise<void>}
@@ -43,37 +52,58 @@ define(['cbj', 'configbox/customerform', 'configbox/server'], function(cbj, cust
 
             event.preventDefault();
 
-            const form = cbj(this);
-            const box = form.find('.cb-register-messages').first();
+            const form = this;
+            const button = form.querySelector('button[type="submit"]');
 
-            const password = form.find('input[name=password]').val();
-            const passwordConf = form.find('input[name=passwordconf]');
-
-            if (password !== passwordConf.val()) {
-                passwordConf.addClass('is-invalid');
-                passwordConf.closest('.form-floating').find('.invalid-feedback').text(
-                    box.data('mismatch-text') || 'The password confirmation does not match the password.'
-                );
+            if (button.classList.contains('is-busy')) {
                 return;
             }
 
-            const response = await server.submitForm(form.get(0));
+            const fields = Array.from(form.querySelectorAll('.cb-form-field input[name]'));
+            fields.forEach((field) => fieldErrors.setMark(field, fieldErrors.getProblem(field)));
+
+            if (fieldErrors.focusFirstInvalid(form)) {
+                return;
+            }
+
+            const messages = form.querySelector('.cb-register-messages');
+            messages.replaceChildren();
+            setBusy(button, true);
+
+            let response;
+
+            try {
+                // The bare answer: without it the host puts its page around the JSON, and no refusal can be read
+                response = await server.submitForm(form, {output_mode: 'view_only'});
+            }
+            catch (e) {
+                setBusy(button, false);
+                messages.textContent = e.message;
+                return;
+            }
 
             if (!response.ok) {
-                form.find('.form-control').addClass('is-invalid');
-                if (box.length) {
-                    box.addClass('alert alert-danger').text(response.errors.join(' '));
-                }
-                else {
-                    window.alert(response.errors.join('\n'));
+
+                setBusy(button, false);
+
+                response.validationIssues.forEach((issue) => {
+                    const field = fields.find((candidate) => candidate.name === issue.field);
+                    if (field) {
+                        fieldErrors.setMark(field, issue.message);
+                    }
+                });
+
+                if (!fieldErrors.focusFirstInvalid(form)) {
+                    messages.textContent = response.errors.join(' ');
                 }
                 return;
             }
 
-            // Registered but not signed in (rare): the login page makes more sense than the account page
-            const target = (response.data && response.data.loggedIn === false)
-                ? form.find('input[name=return_failure]').val()
-                : form.find('input[name=return_success]').val();
+            // Registered but not signed in (rare): the login page makes more sense than the account page.
+            // The button stays busy, the page is on its way.
+            const target = (response.data?.loggedIn === false)
+                ? form.querySelector('input[name=return_failure]').value
+                : form.querySelector('input[name=return_success]').value;
 
             window.location.href = target ? decodeURIComponent(target) : window.location.href;
 
@@ -88,22 +118,28 @@ define(['cbj', 'configbox/customerform', 'configbox/server'], function(cbj, cust
          */
         onSaveUserData: async function() {
 
-            const button = cbj(this);
+            const button = this;
 
-            // Deal with multiple clicks
-            if (button.hasClass('processing')) {
+            if (button.classList.contains('is-busy') || !customerForm.validate()) {
                 return;
             }
 
-            // Add the spinner to the button
-            button.addClass('processing');
+            setBusy(button, true);
 
-            const data = customerForm.getCustomerFormData();
-            const response = await server.request('user', 'store', data);
+            let response;
 
-            button.removeClass('processing');
+            try {
+                response = await server.request('user', 'store', customerForm.getCustomerFormData());
+            }
+            catch (e) {
+                setBusy(button, false);
+                window.alert(e.message);
+                return;
+            }
 
             if (!response.ok) {
+
+                setBusy(button, false);
 
                 if (response.validationIssues.length) {
                     customerForm.displayValidationIssues(response.validationIssues);
@@ -115,16 +151,14 @@ define(['cbj', 'configbox/customerform', 'configbox/server'], function(cbj, cust
 
             }
 
-            // Remove any validation issues
-            customerForm.removeValidationIssues();
+            // Saved: the button stays busy while the account page loads
+            const url = button.closest('.view-user').dataset.urlAfterStore;
 
-            const url = button.closest('.view-user').data('url-after-store');
-
-            if (!url) {
-                console.log('No redirect URL defined for after storing user data.');
+            if (url) {
+                window.location.href = url;
             }
             else {
-                window.location.href = url;
+                setBusy(button, false);
             }
 
         }

@@ -214,6 +214,26 @@ class ConfigboxModelProducts extends KenedoModel {
 			'positionForm' => 110010,
 		);
 
+		// The shape of the gallery's pictures: a modifier class that sets --cb-gallery-ratio (views/productmedia,
+		// productmedia.css); the large view in the dialog keeps showing each picture whole.
+		$propDefs['gallery_ratio'] = array(
+			'name' => 'gallery_ratio', 'dataType' => 'varchar(8)',
+			'platforms' => array('joomla', 'standalone', 'wordpress'),
+			'label' => KText::_('GALLERY_RATIO_LABEL', 'Gallery picture shape'),
+			'tooltip' => KText::_('GALLERY_RATIO_TOOLTIP', 'The shape of the pictures in the product page slideshow and of its small pictures. Choose the one closest to your photos: a picture of another shape is trimmed to fit, and the large view shows it whole.'),
+			'type' => 'dropdown',
+			'choices' => array(
+				'4-3' => KText::_('GALLERY_RATIO_4_3', 'Landscape 4:3'),
+				'3-2' => KText::_('GALLERY_RATIO_3_2', 'Landscape 3:2'),
+				'16-9' => KText::_('GALLERY_RATIO_16_9', 'Wide 16:9'),
+				'1-1' => KText::_('GALLERY_RATIO_1_1', 'Square 1:1'),
+			),
+			'default' => '4-3',
+			'positionForm' => 110015,
+			'apiTitle' => 'Gallery picture shape',
+			'apiDescription' => 'The aspect ratio of the product page slideshow\'s picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only.',
+		);
+
 		$propDefs['product_media'] = array(
 			'name' => 'product_media',
 			'platforms' => array('joomla', 'standalone', 'wordpress'),
@@ -257,12 +277,11 @@ class ConfigboxModelProducts extends KenedoModel {
 			'items' => array(
 				'none'=>KText::_('No Visualisation'),
 				'composite' => KText::_('Composite Image'),
-				'shapediver' => KText::_('ShapeDiver 3D Model'),
 			),
 			'default' => 'none',
 			'positionForm' => 110200,
 			'apiTitle'=>'Visualisation',
-			'apiDescription'=>'Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers\' images over `visualization_base_image`, ordered by each answer\'s `visualization_stacking`; `shapediver` embeds a live 3D model driven by the questions flagged `is_shapediver_control`.',
+			'apiDescription'=>'Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers\' images over `visualization_base_image`, ordered by each answer\'s `visualization_stacking`.',
 		);
 
 		$propDefs['visualization_base_image'] = array (
@@ -284,19 +303,6 @@ class ConfigboxModelProducts extends KenedoModel {
 			),
 			'apiTitle'=>'Base image',
 			'apiDescription'=>'Bottom layer of a `composite` visualisation, over which the selected answers\' images are stacked. Ignored for the other visualisation types. The record also carries read-only `visualization_base_image_href` and `visualization_base_image_path`.',
-		);
-
-		$propDefs['shapediver_model_data'] = array(
-			'name'=>'shapediver_model_data', 'dataType' => 'text',
-			'label'=>KText::_('ShapeDiver Model'),
-			'type'=>'shapedivermodel',
-			'required'=>1,
-			'positionForm'=>110400,
-			'appliesWhen'=>array(
-				'visualization_type'=>'shapediver',
-			),
-			'apiTitle'=>'ShapeDiver model',
-			'apiDescription'=>'Configuration payload identifying the ShapeDiver model to load. Only used when `visualization_type` is `shapediver`.',
 		);
 
 		$propDefs['visualization_end'] = array(
@@ -619,7 +625,21 @@ class ConfigboxModelProducts extends KenedoModel {
 			'default' => 1,
 			'positionForm' => 362000,
 			'apiTitle'=>'Show buy button',
-			'apiDescription'=>'Whether the configurator offers an add-to-cart action. Off makes the product configurable but not purchasable - the usual setting for a quote-only product.',
+			'apiDescription'=>'Whether the product list and the product page offer Buy. Off, neither does; for a configurable product `show_buy_as_shown` decides as well.',
+		);
+
+		// Not gated on show_buy_button (appliesWhen): kenedo.js fills a field it shows again with its
+		// default, so switching the buy button off and on would turn a stored "no" back into "yes".
+		$propDefs['show_buy_as_shown'] = array(
+			'name' => 'show_buy_as_shown',
+			'platforms' => array('joomla', 'standalone', 'wordpress'),
+			'label' => KText::_('BUY_AS_SHOWN_LABEL', 'Offer to buy it as shown, without configuring'),
+			'tooltip' => KText::_('BUY_AS_SHOWN_TOOLTIP', 'Only for a product with a configurator whose buy button is shown. Yes – where the preset answers already make a complete configuration, the product list and the product page offer Buy beside Configure. No – customers always go through the configurator.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 362100,
+			'apiTitle'=>'Offer to buy it as shown',
+			'apiDescription'=>'For a configurable product with `show_buy_button` on: whether the product list and the product page offer Buy beside Configure when the preset answers already make a complete configuration. Off, the customer always goes through the configurator.',
 		);
 
 		$propDefs['show_product_details_button'] = array(
@@ -661,7 +681,7 @@ class ConfigboxModelProducts extends KenedoModel {
 			'name'=>'description',
 			'platforms' => array('joomla', 'standalone', 'wordpress'),
 			'label'=>KText::_('Description in product lists'),
-			'tooltip'=>KText::_('This content has no effect on the built-in list design, but can be used for custom list designs.'),
+			'tooltip'=>KText::_('PRODUCT_DESCRIPTION_IN_LISTS_TIP', 'Shown on the product\'s card in product lists (as plain text, two lines at most) and beside the pictures on the product page.'),
 			'type'=>'translatable',
 			'langType'=>11,
 			'required'=>0,
@@ -750,6 +770,41 @@ class ConfigboxModelProducts extends KenedoModel {
 			'name' => 'display_end',
 			'type' => 'groupend',
 			'positionForm' => 369000,
+		);
+
+		// Its own group in the gap after "Display in configurator": a position inside another group's
+		// range would render inside that group.
+		$propDefs['page_layout_start'] = array(
+			'name' => 'page_layout_start',
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'type' => 'groupstart',
+			'title' => KText::_('PAGE_LAYOUT_GROUP', 'Page layout'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 369100,
+		);
+
+		$propDefs['page_layout'] = array(
+			'name' => 'page_layout',
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'label' => KText::_('PAGE_LAYOUT_LABEL', 'Configurator page layout'),
+			'tooltip' => KText::_('PAGE_LAYOUT_PRODUCT_TOOLTIP', 'Where the product picture, the configuration overview and the questions go on this product\'s configurator pages - for desktop, tablet and phone. Store default uses the layout chosen in Settings.'),
+			'type' => 'pagelayout',
+			'allowStoreDefault' => true,
+			'nullable' => true,
+			'default' => '',
+			'hideAdminLabel' => true,
+			'tooltipAsText' => true,
+			'positionForm' => 369200,
+			'apiTitle' => 'Configurator page layout',
+			'apiDescription' => 'Where the product picture (`visualization`), the selections overview (`overview`) and the questions (`configurator`) go on the configurator page, per screen size: a preset by name, or `custom` with `desktop`, `tablet` and `phone`. `{"preset":"default"}` uses the store\'s default (settings `page_layout`). Normalised on write: the questions are always visible, each block appears once, a left column width outside 3-9 becomes 7. A block hidden at every size is not rendered. Not used on Magento.',
+		);
+
+		$propDefs['page_layout_end'] = array(
+			'name' => 'page_layout_end',
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'type' => 'groupend',
+			'positionForm' => 369300,
 		);
 
 		$propDefs['detail_panes_start'] = array(
@@ -991,7 +1046,7 @@ class ConfigboxModelProducts extends KenedoModel {
 		$propDefs['pm_regular_show_prices'] = array(
 			'name'=>'pm_regular_show_prices', 'nullable' => false,
 			'label'=>KText::_('Show Prices'),
-			'apiDescription'=>'Whether the overview of the one-off (regular) prices shows prices, or only lists what was selected. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
+			'apiDescription'=>'Whether customers see the one-off (regular) prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure and the cart has no total; the product can then be quoted, not ordered. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
 			'type'=>'dropdown',
 			'default'=>2,
 			'choices'=> array(1=>KText::_('CBYES'), 0=>KText::_('CBNO'), 2=>KText::_('Use default from settings')),
@@ -1021,7 +1076,7 @@ class ConfigboxModelProducts extends KenedoModel {
 		$propDefs['pm_regular_show_questionprices'] = array(
 			'name'=>'pm_regular_show_questionprices', 'nullable' => false,
 			'label'=>KText::_('Show question prices'),
-			'apiDescription'=>'Whether the overview of the one-off (regular) prices shows a price per question. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
+			'apiDescription'=>'Whether customers see what each question and answer adds to the one-off (regular) price, and each configurator page\'s subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product\'s price and total stay. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
 			'type'=>'dropdown',
 			'default'=>2,
 			'choices'=> array(1=>KText::_('CBYES'), 0=>KText::_('CBNO'), 2=>KText::_('Use default from settings')),
@@ -1046,18 +1101,6 @@ class ConfigboxModelProducts extends KenedoModel {
 			'default'=>2,
 			'choices'=> array(1=>KText::_('CBYES'), 0=>KText::_('CBNO'), 2=>KText::_('Use default from settings')),
 			'positionForm' => 720000,
-		);
-
-		$propDefs['pm_regular_show_cart_button'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'platformDefaults' => array('magento2' => 0),
-			'name' => 'pm_regular_show_cart_button',
-			'label' => KText::_('Show cart button'),
-			'apiDescription'=>'Whether the overview of the one-off (regular) prices carries its own add-to-cart button. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
-			'type' => 'dropdown',
-			'default' => 2,
-			'items' => array(1 => KText::_('CBYES'), 0 => KText::_('CBNO'), 2 => KText::_('Use default from settings')),
-			'positionForm' => 730000,
 		);
 
 		$propDefs['pm_price_module_end_regular'] = array(
@@ -1089,7 +1132,7 @@ class ConfigboxModelProducts extends KenedoModel {
 		$propDefs['pm_recurring_show_prices'] = array(
 			'name'=>'pm_recurring_show_prices', 'nullable' => false,
 			'label'=>KText::_('Show Prices'),
-			'apiDescription'=>'Whether the overview of the recurring prices shows prices, or only lists what was selected. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
+			'apiDescription'=>'Whether customers see the recurring prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
 			'type'=>'dropdown',
 			'default'=>2,
 			'choices'=> array(1=>KText::_('CBYES'), 0=>KText::_('CBNO'), 2=>KText::_('Use default from settings')),
@@ -1119,7 +1162,7 @@ class ConfigboxModelProducts extends KenedoModel {
 		$propDefs['pm_recurring_show_questionprices'] = array(
 			'name'=>'pm_recurring_show_questionprices', 'nullable' => false,
 			'label'=>KText::_('Show question prices'),
-			'apiDescription'=>'Whether the overview of the recurring prices shows a price per question. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
+			'apiDescription'=>'Whether customers see what each question and answer adds to the recurring price, and each configurator page\'s subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product\'s price and total stay. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
 			'type'=>'dropdown',
 			'default'=>2,
 			'choices'=> array(1=>KText::_('CBYES'), 0=>KText::_('CBNO'), 2=>KText::_('Use default from settings')),
@@ -1144,18 +1187,6 @@ class ConfigboxModelProducts extends KenedoModel {
 			'default'=>2,
 			'choices'=> array(1=>KText::_('CBYES'), 0=>KText::_('CBNO'), 2=>KText::_('Use default from settings')),
 			'positionForm' => 820000,
-		);
-
-		$propDefs['pm_recurring_show_cart_button'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'platformDefaults' => array('magento2' => 0),
-			'name' => 'pm_recurring_show_cart_button',
-			'label' => KText::_('Show cart button'),
-			'apiDescription'=>'Whether the overview of the recurring prices carries its own add-to-cart button. This product\'s own choice: 1 = yes, 0 = no, 2 = follow the store\'s setting of the same name.',
-			'type' => 'dropdown',
-			'default' => 2,
-			'items' => array(1 => KText::_('CBYES'), 0 => KText::_('CBNO'), 2 => KText::_('Use default from settings')),
-			'positionForm' => 830000,
 		);
 
 		$propDefs['price_module_end_recurring'] = array(
@@ -1531,10 +1562,10 @@ class ConfigboxModelProducts extends KenedoModel {
 			'pm_show_regular_first' => null, 'pm_show_delivery_options' => null, 'pm_show_payment_options' => null, 'pm_show_net_in_b2c' => null,
 			'pm_regular_show_overview' => null, 'pm_regular_show_prices' => null, 'pm_regular_show_categories' => null,
 			'pm_regular_show_questions' => null, 'pm_regular_show_questionprices' => null, 'pm_regular_expand_categories' => null,
-			'pm_regular_show_taxes' => null, 'pm_regular_show_cart_button' => null,
+			'pm_regular_show_taxes' => null,
 			'pm_recurring_show_overview' => null, 'pm_recurring_show_prices' => null, 'pm_recurring_show_categories' => null,
 			'pm_recurring_show_questions' => null, 'pm_recurring_show_questionprices' => null, 'pm_recurring_expand_categories' => null,
-			'pm_recurring_show_taxes' => null, 'pm_recurring_show_cart_button' => null,
+			'pm_recurring_show_taxes' => null,
 		);
 
 		foreach ($storeSettingFields as $name => $setting) {
@@ -1595,7 +1626,14 @@ class ConfigboxModelProducts extends KenedoModel {
 		// In case we got labels (CB for Magento doesn't), auto-fill labels if nec.
 		$props = $this->getProperties();
 		if (!empty($props['label'])) {
+
+			$typedTags = ConfigboxUrlSegmentHelper::getTypedLanguageTags($data);
 			$this->fillEmptyUrlSegments($data);
+
+			// A word that is taken gets a number behind it, as on product lists
+			foreach (ConfigboxUrlSegmentHelper::freeSegments(ConfigboxUrlSegmentHelper::TYPE_PRODUCT, $data, $typedTags) as $notice) {
+				$this->addStoreNotice($notice);
+			}
 		}
 
 		// The materials list's revision is the change log's counter, never the form's: the field is
@@ -1689,12 +1727,11 @@ class ConfigboxModelProducts extends KenedoModel {
 
 	/**
 	 * Checks for duplicate URL segments (label) and runs the parent checks.
-	 * Copies old URL segments into the old_labels table if all checks are ok.
 	 *
 	 * THROWS on refusal, never returns false (exceptions conversion). Callers catch
 	 * KenedoValidationException; comparing the return value against false is dead code.
 	 *
-	 * @see ConfigboxModelProducts::checkForDuplicateUrlSegment, ConfigboxModelProducts::storeOldUrlSegments
+	 * @see ConfigboxModelProducts::checkForDuplicateUrlSegment
 	 * @param object $data
 	 * @param string $context
 	 * @return true
@@ -1714,8 +1751,6 @@ class ConfigboxModelProducts extends KenedoModel {
 		if ($response === false) {
 			return false;
 		}
-
-		$this->storeOldUrlSegments($data);
 
 		return true;
 
@@ -1763,9 +1798,7 @@ class ConfigboxModelProducts extends KenedoModel {
 	function afterDelete( $id ) {
 
 		$db = KenedoPlatform::getDb();
-		$query = "DELETE FROM `#__configbox_oldlabels` WHERE `key` = ".(int)$id." AND `type` = 17";
-		$db->setQuery($query);
-		$db->query();
+		ConfigboxUrlSegmentHelper::forgetFormerSegments(ConfigboxUrlSegmentHelper::TYPE_PRODUCT, (int) $id);
 
 		$query = "DELETE FROM `#__configbox_xref_list_product` WHERE `product_id` = ".(int)$id;
 		$db->setQuery($query);
@@ -1879,52 +1912,6 @@ class ConfigboxModelProducts extends KenedoModel {
 		}
 
 		return true;
-
-	}
-
-	/**
-	 * Checks if the URL segment has changed. If so, the methods stores a copy in the oldlabels table.
-	 * @param object $data
-	 */
-	protected function storeOldUrlSegments($data) {
-
-		if (KenedoPlatform::getName() == 'magento2') {
-			return;
-		}
-
-		// In case of inserts, don't act
-		if ($this->isInsert($data)) {
-			return;
-		}
-
-		// Get the current URL segments (The ones that will get replaced)
-		$db = KenedoPlatform::getDb();
-		$query = "
-		SELECT segment.text, segment.language_tag, p.id AS product_id
-		FROM `#__configbox_strings` AS segment
-		LEFT JOIN `#__configbox_products` AS p ON p.id = ".intval($data->id)."
-		WHERE segment.key = ".intval($data->id)." AND segment.type = 17 AND p.id = ".intval($data->id);
-		$db->setQuery($query);
-		$currentSegments = $db->loadObjectList('language_tag');
-
-		// Get the active languages
-		$languages = KenedoLanguageHelper::getActiveLanguages();
-
-		foreach ($languages as $language) {
-
-			// Prepare segment value for convenience
-			$newSegment = $data->{KenedoLanguageHelper::getTranslationKey('label', $language->tag)};
-			$currentSegment = !empty($currentSegments[$language->tag]->text) ? $currentSegments[$language->tag]->text : '';
-
-			if ($currentSegment && $newSegment != $currentSegment) {
-				$query = "
-					REPLACE INTO `#__configbox_oldlabels` (`key`, `type`, `label`, `language_tag`, `created`, `prod_id`)
-					VALUES (".intval($data->id).", 17, '".$db->getEscaped($currentSegment)."', '".$db->getEscaped($language->tag)."', ".time().", ".intval($currentSegments[$language->tag]->product_id).")";
-				$db->setQuery($query);
-				$db->query();
-			}
-
-		}
 
 	}
 

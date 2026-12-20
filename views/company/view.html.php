@@ -202,9 +202,7 @@ class ConfigboxViewCompany extends KenedoView {
 		$this->urlChangeShowCurrent = KLink::getRoute($base.'&task=edit&id='.(int) $this->record->id.'&change_view=current', false);
 		$this->urlChangeFill = KLink::getRoute($base.'&task=edit&id='.(int) $this->record->id, false);
 
-		ob_start();
-		require(__DIR__.'/tmpl/changerequest.php');
-		$this->contentAfterTitle .= ob_get_clean();
+		$this->contentAfterTitle .= $this->getViewOutput('changerequest');
 	}
 
 	/**
@@ -235,7 +233,7 @@ class ConfigboxViewCompany extends KenedoView {
 		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_quote` WHERE `author_party_id` IN (".$ownerIds.")");
 		$this->counts['quotes'] = (int) $db->loadResult();
 
-		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_order` WHERE `author_party_id` IN (".$ownerIds.")");
+		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_order` WHERE `author_party_id` IN (".$ownerIds.") AND ".ConfigboxCommerce2Provisional::sqlVisible());
 		$this->counts['orders'] = (int) $db->loadResult();
 
 		// A sales partner's figures are links into the customers, quotes and orders lists, filtered to
@@ -251,7 +249,7 @@ class ConfigboxViewCompany extends KenedoView {
 			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_quote` WHERE `sales_partner_id` = ".(int) $this->partner->id);
 			$this->counts['quotes'] = (int) $db->loadResult();
 
-			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_order` WHERE `sales_partner_id` = ".(int) $this->partner->id);
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_order` WHERE `sales_partner_id` = ".(int) $this->partner->id." AND ".ConfigboxCommerce2Provisional::sqlVisible());
 			$this->counts['orders'] = (int) $db->loadResult();
 
 			$texts = array(
@@ -358,9 +356,7 @@ class ConfigboxViewCompany extends KenedoView {
 			return '';
 		}
 
-		ob_start();
-		require(__DIR__.'/tmpl/summary.php');
-		return ob_get_clean();
+		return $this->getViewOutput('summary');
 	}
 
 }

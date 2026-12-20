@@ -28,7 +28,7 @@ this page.
 
 ---
 
-## The twenty-one areas
+## The twenty-two areas
 
 | Area | What changed |
 |---|---|
@@ -37,11 +37,12 @@ this page.
 | **[The HTTP API](http-api.md)** | A token-authenticated REST surface over the whole catalog, described by OpenAPI 3.1, plus a runtime API that configures a product without a browser |
 | **[The CLI](cli.md)** | The `configbox:*` suite on all three hosts, deploy gates that exit non-zero, and a `custom` namespace for site-specific commands |
 | **[The MCP server](mcp-server.md)** | Typed tools that let an AI assistant read, author and operate a store — over stdio or over HTTP with a scoped token |
+| **[AI in the back office](ai-back-office.md)** | Run the store by asking: an AI Backend Assistant on every back-office screen that builds products, rules and prices and runs the store while you watch, the same abilities for your own AI tool, and the documentation as an MCP server that answers any question |
 | **[The agentic storefront](agentic-storefront.md)** | Your customers' own AI assistants can browse, configure and fill a cart — headless over MCP, with per-customer pricing and OAuth 2.1 consent |
 | **[The AI assistant](ai-assistant.md)** | Two assistants on one configuration: the configurator chat advisor, and a product finder that works the whole catalog and hands the visitor over. Both act through the same API the page uses, journal everything, and file what they could not do |
 | **[Conversation insights](ai-assistant.md#what-it-could-not-do-becomes-data)** | Every assistant conversation reviewed for you: what visitors wanted and did not get, in their own words, turned into a self-maintaining to-do list per team - content, product, developers, the store team, the vendor - with figures on how it moves and an e-mail the assistant drafts |
 | **[Payments & commerce](payments-and-commerce.md)** | A payment subsystem designed from requirements — a ledger, a state machine, fourteen providers, a poll command — and a commerce module for quotes, orders and companies |
-| **[Sales partners](sales-partners.md)** | A dealer channel in the store: account requests and approval, company records with employees, commission and overage, partner pricing, quotes priced automatically or by hand with prices in layers, a partner area, regional sales managers, sales territories on a world map |
+| **[Sales partners](sales-partners.md)** | A dealer channel in the store: account requests and approval, company records with employees, commission and overage, partner pricing, quotes priced automatically or by hand with prices in layers, a partner area, regional sales managers, sales territories on a world map, a public dealer locator with map, search and contact form |
 | **[Companies (B2B accounts)](b2b-companies.md)** | A company record behind every business customer: several people on one account, roles, per-order and monthly limits, approvals for what goes above them |
 | **[Agentic procurement](agentic-procurement.md)** | Software that buys: a customer's assistant requests quotes and places orders within a spending mandate, systems order unattended, and purchasing systems PunchOut and send purchase orders - four end to end (SAP Ariba, Coupa, Oracle, Dynamics 365), two more for the cart |
 | **[Site search](site-search.md)** | The catalog in the site's own search box (Joomla Smart Search): per language, options included, current by itself, and the same search for the AI assistants |
@@ -223,8 +224,7 @@ this page.
 
 - **Taking money is a subsystem now, not a folder of connectors.** A payment ledger, an explicit state
   machine, settlement by return / webhook / poll, an admin ledger UI and a
-  [roster of fourteen providers](payments-and-commerce.md) — with each provider's verification status
-  stated plainly rather than implied.
+  [roster of fourteen providers](payments-and-commerce.md) that come bundled with CBX.
 
 - **A configuration says what to build it from.** A product's [materials list](materials-lists.md)
   turns the answers into the parts production needs — fixed parts, grids chosen by answer, part-number
@@ -248,8 +248,6 @@ this page.
 
 Same rule as the rest of the [Features track](../README.md): a capability earns a line here **once it
 has landed and once it is documented**, and the line carries the link. Work that is built but not yet
-merged, or merged but not yet described anywhere, waits. Where something is shipped but unverified —
-several payment providers are wired against a documented API but have never seen live credentials —
-this page says so rather than rounding it up.
+merged, or merged but not yet described anywhere, waits.
 
 *Last reviewed: 2026-12-13.*

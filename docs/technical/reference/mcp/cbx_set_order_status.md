@@ -2,7 +2,7 @@
 
 # cbx_set_order_status
 
-Set an order's status. Goes through the order model, so the status rules and any side effects a status change carries still run. List the "sales-order" entity to find order ids and the status values this store uses.
+Set the status of an order of the store's OLDER checkout (the back office's "Orders" under Legacy checkout, or under Shop where Commerce is off). Goes through the order model, so the status rules and any side effects a status change carries still run. NOT for a Commerce order: the "sales-order" entity is a different table with different ids - a Commerce order's status changes with cbx_change_commerce_record (type "order", change "update", arguments {"status": ...}).
 
 | | |
 |---|---|

@@ -184,5 +184,8 @@ foreach ($publicFolders as $folder) {
 // In case the default product image is not there, copy it from the system's image folder
 if (!is_file(KenedoPlatform::p()->getDirDataStore().'/public/default_images/default_prod_image.jpg')) {
 	$src = KenedoPlatform::p()->getDirAssets().'/images/default_prod_image.jpg';
-	copy($src, KenedoPlatform::p()->getDirDataStore().'/public/default_images/default_prod_image.jpg');
+	// Not shipped any more: 3.8.331 brings the picture that replaced it
+	if (is_file($src)) {
+		copy($src, KenedoPlatform::p()->getDirDataStore().'/public/default_images/default_prod_image.jpg');
+	}
 }

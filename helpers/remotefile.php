@@ -559,7 +559,6 @@ class ConfigboxRemoteFileHelper {
 		$error = curl_error($handle);
 		$location = (string) curl_getinfo($handle, CURLINFO_REDIRECT_URL);
 
-		curl_close($handle);
 		fclose($file);
 
 		if ($tooBig) {

@@ -16,7 +16,14 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxApiResourceSchemas {
 
-	const SCHEMA_BASE_ID = 'https://www.cbx-configurator.com/schemas/cbx/resources/';
+	/**
+	 * The root every CBX schema `$id` is built on: `resources/<type>.json` here, and the entity schemas'
+	 * `read/<entity>.json` / `write/<entity>.json` (ConfigboxTypeGenerator), which also name it in their
+	 * `readSchema` and foreign-key `schema` references. Identifiers, not addresses anyone fetches.
+	 */
+	const SCHEMA_ROOT_ID = 'https://www.cbx-configurator.com/schemas/cbx/';
+
+	const SCHEMA_BASE_ID = self::SCHEMA_ROOT_ID.'resources/';
 
 	/**
 	 * Every resource's schema, by type.

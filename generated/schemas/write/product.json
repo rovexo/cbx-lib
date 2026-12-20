@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/product.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/product.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one product record. `required` applies to creation; an update may send any subset.",
@@ -191,6 +191,24 @@
             ],
             "x-configbox-property-type": "string"
         },
+        "gallery_ratio": {
+            "default": "4-3",
+            "description": "Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "1-1",
+                "16-9",
+                "3-2",
+                "4-3"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
         "gtin": {
             "description": "GTIN — Global Trade Item Number (EAN/UPC), 8 to 14 digits. Published in the catalogue and in the product page's structured data.",
             "type": "string",
@@ -265,6 +283,162 @@
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
+        },
+        "page_layout": {
+            "description": "A preset by name, or \"custom\" with the arrangement per screen size. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "properties": {
+                "preset": {
+                    "type": "string",
+                    "enum": [
+                        "default",
+                        "standard",
+                        "configurator-left",
+                        "picture-top",
+                        "one-column",
+                        "no-picture",
+                        "custom"
+                    ],
+                    "description": "standard: picture and overview left, questions right; configurator-left: mirrored; picture-top: picture full width, questions and overview below; one-column; no-picture: questions and overview only; custom: the three screen sizes below apply. default: the store's default layout (Settings)."
+                },
+                "desktop": {
+                    "type": "object",
+                    "description": "Desktop (from 992 px) or tablet (768-991 px): the width of the left column and where each block goes.",
+                    "properties": {
+                        "left": {
+                            "type": "integer",
+                            "minimum": 3,
+                            "maximum": 9,
+                            "description": "Width of the left column in the 12-column grid; the right column takes the rest."
+                        },
+                        "blocks": {
+                            "type": "array",
+                            "description": "Each block once; the order is the order within its place.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "block": {
+                                        "type": "string",
+                                        "enum": [
+                                            "visualization",
+                                            "overview",
+                                            "configurator"
+                                        ],
+                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                    },
+                                    "place": {
+                                        "type": "string",
+                                        "enum": [
+                                            "top",
+                                            "left",
+                                            "right"
+                                        ],
+                                        "description": "top: full width above the columns; left or right: a column."
+                                    },
+                                    "visible": {
+                                        "type": "boolean",
+                                        "description": "Whether the block shows at this size. Always true for the configurator."
+                                    }
+                                },
+                                "required": [
+                                    "block",
+                                    "place",
+                                    "visible"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "tablet": {
+                    "type": "object",
+                    "description": "Desktop (from 992 px) or tablet (768-991 px): the width of the left column and where each block goes.",
+                    "properties": {
+                        "left": {
+                            "type": "integer",
+                            "minimum": 3,
+                            "maximum": 9,
+                            "description": "Width of the left column in the 12-column grid; the right column takes the rest."
+                        },
+                        "blocks": {
+                            "type": "array",
+                            "description": "Each block once; the order is the order within its place.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "block": {
+                                        "type": "string",
+                                        "enum": [
+                                            "visualization",
+                                            "overview",
+                                            "configurator"
+                                        ],
+                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                    },
+                                    "place": {
+                                        "type": "string",
+                                        "enum": [
+                                            "top",
+                                            "left",
+                                            "right"
+                                        ],
+                                        "description": "top: full width above the columns; left or right: a column."
+                                    },
+                                    "visible": {
+                                        "type": "boolean",
+                                        "description": "Whether the block shows at this size. Always true for the configurator."
+                                    }
+                                },
+                                "required": [
+                                    "block",
+                                    "place",
+                                    "visible"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "phone": {
+                    "type": "object",
+                    "description": "A phone (below 768 px) is one column: the order and what shows.",
+                    "properties": {
+                        "blocks": {
+                            "type": "array",
+                            "description": "Each block once, top to bottom.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "block": {
+                                        "type": "string",
+                                        "enum": [
+                                            "visualization",
+                                            "overview",
+                                            "configurator"
+                                        ],
+                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                    },
+                                    "visible": {
+                                        "type": "boolean",
+                                        "description": "Whether the block shows on a phone. Always true for the configurator."
+                                    }
+                                },
+                                "required": [
+                                    "block",
+                                    "visible"
+                                ]
+                            }
+                        }
+                    }
+                }
+            },
+            "required": [
+                "preset"
+            ],
+            "type": "object",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "pagelayout"
         },
         "page_nav_block_on_missing_selections": {
             "default": 2,
@@ -371,26 +545,6 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
-        "pm_recurring_show_cart_button": {
-            "default": 2,
-            "description": "Show cart button — Whether the overview of the recurring prices carries its own add-to-cart button. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
-            "enum": [
-                "0",
-                "1",
-                "2"
-            ],
-            "type": "string",
-            "x-configbox-logical-type": "enum",
-            "x-configbox-platform-defaults": {
-                "magento2": 0
-            },
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
-            "x-configbox-property-type": "dropdown"
-        },
         "pm_recurring_show_categories": {
             "default": 2,
             "description": "Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
@@ -417,7 +571,7 @@
         },
         "pm_recurring_show_prices": {
             "default": 2,
-            "description": "Show Prices — Whether the overview of the recurring prices shows prices, or only lists what was selected. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "description": "Show Prices — Whether customers see the recurring prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
                 "0",
                 "1",
@@ -429,7 +583,7 @@
         },
         "pm_recurring_show_questionprices": {
             "default": 2,
-            "description": "Show question prices — Whether the overview of the recurring prices shows a price per question. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "description": "Show question prices — Whether customers see what each question and answer adds to the recurring price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
                 "0",
                 "1",
@@ -476,26 +630,6 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
-        "pm_regular_show_cart_button": {
-            "default": 2,
-            "description": "Show cart button — Whether the overview of the one-off (regular) prices carries its own add-to-cart button. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
-            "enum": [
-                "0",
-                "1",
-                "2"
-            ],
-            "type": "string",
-            "x-configbox-logical-type": "enum",
-            "x-configbox-platform-defaults": {
-                "magento2": 0
-            },
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
-            "x-configbox-property-type": "dropdown"
-        },
         "pm_regular_show_categories": {
             "default": 2,
             "description": "Show Configurator Pages — Whether the overview of the one-off (regular) prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
@@ -522,7 +656,7 @@
         },
         "pm_regular_show_prices": {
             "default": 2,
-            "description": "Show Prices — Whether the overview of the one-off (regular) prices shows prices, or only lists what was selected. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "description": "Show Prices — Whether customers see the one-off (regular) prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure and the cart has no total; the product can then be quoted, not ordered. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
                 "0",
                 "1",
@@ -534,7 +668,7 @@
         },
         "pm_regular_show_questionprices": {
             "default": 2,
-            "description": "Show question prices — Whether the overview of the one-off (regular) prices shows a price per question. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
+            "description": "Show question prices — Whether customers see what each question and answer adds to the one-off (regular) price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
                 "0",
                 "1",
@@ -793,7 +927,7 @@
             "x-configbox-references": {
                 "entity": "product-list",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product-list.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product-list.json"
             }
         },
         "published": {
@@ -820,22 +954,21 @@
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
-        "shapediver_model_data": {
-            "description": "ShapeDiver model — Configuration payload identifying the ShapeDiver model to load. Only used when `visualization_type` is `shapediver`.",
-            "type": "string",
-            "x-configbox-applies-when": {
-                "visualization_type": {
-                    "in": [
-                        "shapediver"
-                    ]
-                }
-            },
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "shapedivermodel"
+        "show_buy_as_shown": {
+            "default": 1,
+            "description": "Offer to buy it as shown — For a configurable product with `show_buy_button` on: whether the product list and the product page offer Buy beside Configure when the preset answers already make a complete configuration. Off, the customer always goes through the configurator. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
         },
         "show_buy_button": {
             "default": 1,
-            "description": "Show buy button — Whether the configurator offers an add-to-cart action. Off makes the product configurable but not purchasable - the usual setting for a quote-only product. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Show buy button — Whether the product list and the product page offer Buy. Off, neither does; for a configurable product `show_buy_as_shown` decides as well. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
             "x-configbox-platforms": [
@@ -883,7 +1016,7 @@
             "x-configbox-references": {
                 "entity": "tax-class",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/tax-class.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/tax-class.json"
             }
         },
         "taxclass_recurring_id": {
@@ -898,7 +1031,7 @@
             "x-configbox-references": {
                 "entity": "tax-class",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/tax-class.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/tax-class.json"
             }
         },
         "title": {
@@ -928,11 +1061,10 @@
         },
         "visualization_type": {
             "default": "none",
-            "description": "Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`; `shapediver` embeds a live 3D model driven by the questions flagged `is_shapediver_control`.",
+            "description": "Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`.",
             "enum": [
                 "composite",
-                "none",
-                "shapediver"
+                "none"
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
@@ -1033,17 +1165,17 @@
         "entity": "product",
         "kind": "write",
         "notWritable": {
-            "materials_groups": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "materials_references": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "materials_rows": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "partner_group_rates": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "prod_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage",
-            "product_detail_panes": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "product_media": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "visualization_base_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+            "materials_groups": "childentries — is a list of records of their own; store them through their own entity",
+            "materials_references": "childentries — is a list of records of their own; store them through their own entity",
+            "materials_rows": "childentries — is a list of records of their own; store them through their own entity",
+            "partner_group_rates": "childentries — is a list of records of their own; store them through their own entity",
+            "prod_image": "image — needs a file upload; a file name sent as the value cannot be stored",
+            "product_detail_panes": "childentries — is a list of records of their own; store them through their own entity",
+            "product_media": "childentries — is a list of records of their own; store them through their own entity",
+            "visualization_base_image": "image — needs a file upload; a file name sent as the value cannot be stored"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/product.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json",
         "readOnly": [
             "id"
         ]

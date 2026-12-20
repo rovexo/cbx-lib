@@ -110,7 +110,7 @@ class Commerce2ProviderPayu extends Commerce2DelegatedProviderBase {
 
 	public function refundDelegatedPayment($payment, $settings) {
 		$response = self::json('POST', self::base($settings).'/api/v2_1/orders/'.rawurlencode((string) $payment->transaction_id).'/refunds',
-			array('Authorization: Bearer '.self::accessToken($settings)), array('refund' => array('description' => 'Refund '.(int) $payment->id, 'extRefundId' => 'cbx-refund-'.(int) $payment->id)));
+			array('Authorization: Bearer '.self::accessToken($settings)), array('refund' => array('description' => 'Refund '.(int) $payment->id, 'extRefundId' => Commerce2PaymentService::getRequestKey($payment->id, 'refund'))));
 		if (($response['body']['status']['statusCode'] ?? '') === 'SUCCESS') {
 			return Commerce2PaymentOutcome::refunded((string) $payment->transaction_id, array('refund' => (string) ($response['body']['refund']['refundId'] ?? '')));
 		}

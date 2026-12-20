@@ -47,9 +47,13 @@ class ConfigboxViewQuote extends KenedoView {
 	/** @var object[] line id => the line row, for the list price beside the store's own */
 	public $lineRows = array();
 
+	/** @var array[] line id => the line's selections as the reader reads them (ConfigboxSelectionList::resolveLineConfigs()) */
+	public $selectionsByLine = array();
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/quotelineprices::init';
+		$calls[] = 'configbox/quoteRecord::initOnce';
 		return $calls;
 	}
 
@@ -71,6 +75,11 @@ class ConfigboxViewQuote extends KenedoView {
 	/** @var string The deal's status (open, won, lost), '' without a deal */
 	public $dealStatus = '';
 
+	/**
+	 * @var string The key of the deal's stage, '' for none - for scripts and tests, the page shows the name
+	 */
+	public $dealStageKey = '';
+
 	/** @var array[] class, label, text: the quote's dates, in the reader's time zone */
 	public $dateFacts = array();
 
@@ -79,6 +88,27 @@ class ConfigboxViewQuote extends KenedoView {
 
 	/** @var string Label above it: declined or returned */
 	public $storeMessageLabel = '';
+
+	/** @var int How much AI assistants did that led to this quote or changed it (entries of the agent log) */
+	public $agentEntries = 0;
+
+	/** @var string[] class => text: the approvals the quote waits for, since when and for whom */
+	public $approvalWaits = array();
+
+	/** @var bool Whether the prices are in a form: to release them, or to save the store's own */
+	public $showsPriceForm = false;
+
+	/** @var bool Whether the unit prices are fields */
+	public $hasPriceFields = false;
+
+	/** @var string The order the quote became: its number, '' for none */
+	public $orderNumber = '';
+
+	/** @var string The order's page in the back office, '' for none */
+	public $urlOrder = '';
+
+	/** @var string[] The lines the store itself put below the list price, a sentence each */
+	public $belowListSentences = array();
 
 	/**
 	 * @return ConfigboxModelQuote
@@ -120,6 +150,22 @@ class ConfigboxViewQuote extends KenedoView {
 		$this->urlInternalNote = KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=saveInternalNote', false);
 		$this->urlPdf = KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=downloadPdf&output_mode=view_only&id='.(int) $this->record->id, false);
 
+		// The order it became, both ways: the order's page links back here
+		if (!empty($this->quote['orderId'])) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT `order_number` FROM `#__cbx_order` WHERE `id` = :id AND ".ConfigboxCommerce2Provisional::sqlVisible(), array('id' => (int) $this->quote['orderId']));
+			$this->orderNumber = (string) $db->loadResult();
+			if ($this->orderNumber !== '') {
+				$this->urlOrder = KLink::getRoute('index.php?option=com_configbox&controller=salesorders&task=edit&id='.(int) $this->quote['orderId'], false);
+			}
+		}
+
+		$this->agentEntries = (int) ConfigboxAgentLogHelper::countLedTo('quote', (int) $this->record->id);
+		$this->approvalWaits = $this->getApprovalWaits();
+		$this->showsPriceForm = $this->awaitsRelease;
+		$this->hasPriceFields = ($this->awaitsRelease && ConfigboxLinePrices::staffMaySetPrices());
+		$this->belowListSentences = ConfigboxLinePrices::describeBelowList(ConfigboxLinePrices::getBelowListLines((int) $this->record->id), (string) $this->quote['currency']);
+
 		$this->detail = ConfigboxQuotePricing::getDetail((int) $this->record->id);
 
 		if (!$this->detail) {
@@ -133,12 +179,15 @@ class ConfigboxViewQuote extends KenedoView {
 		// Prices of the store's own (ConfigboxLinePrices): the store's setting, an open quote, a manager's scope.
 		$this->setPricesBlocker = ConfigboxLinePrices::getStaffBlocker($row, true);
 		$this->maySetPrices = ($this->setPricesBlocker === '');
+		$this->showsPriceForm = ($this->awaitsRelease || $this->maySetPrices);
+		$this->hasPriceFields = ($this->showsPriceForm && ConfigboxLinePrices::staffMaySetPrices());
 		$this->urlSetPrices = KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=setLinePrices', false);
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT * FROM `#__cbx_quote_line` WHERE `quote_id` = :id", array('id' => (int) $row->id));
 		$lineRows = $db->loadObjectList('id');
 		$this->lineRows = $lineRows ? $lineRows : array();
+		$this->selectionsByLine = $this->lineRows ? ConfigboxSelectionList::resolveLineConfigs(KenedoModel::getModel('ConfigboxModelQuote')->getQuoteLineConfigs(array_keys($this->lineRows))) : array();
 
 		if ($this->isPartnerQuote) {
 			$this->urlPdfCustomer = KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=downloadPdf&output_mode=view_only&copy=customer&id='.(int) $this->record->id, false);
@@ -155,6 +204,30 @@ class ConfigboxViewQuote extends KenedoView {
 				? KText::_('QUOTE_STORE_MESSAGE_RETURNED', 'Returned for changes - your message to the customer')
 				: KText::_('QUOTE_STORE_MESSAGE_DECLINED', 'Declined - your message to the customer');
 		}
+	}
+
+	/**
+	 * Since when the quote waits for an approval - the customer's company's or the store's own.
+	 *
+	 * @return string[] class => text
+	 */
+	protected function getApprovalWaits() {
+
+		$waits = array();
+		$approval = !empty($this->quote['approval']) ? $this->quote['approval'] : null;
+		$storeApproval = !empty($this->quote['storeApproval']) ? $this->quote['storeApproval'] : null;
+
+		if ($approval && $approval['status'] === 'pending' && $this->quote['status'] !== 'converted') {
+			$waits['cb-quote-company-approval-requested'] = KText::_('COMMERCE2_QUOTE_WAITS_FOR_COMPANY_APPROVAL', 'Waits for an approval in the customer\'s company').'. '
+				.ConfigboxCommerce2Mandate::describeRequest($approval['requestedAt'], $approval['requestedBy'] ? $approval['requestedBy']['name'] : '');
+		}
+
+		if ($storeApproval && $storeApproval['status'] === ConfigboxAgentAccess::STORE_PENDING && !empty($storeApproval['requestedAt'])) {
+			$waits['cb-quote-store-approval-requested'] = KText::_('AGENT_ORDER_STATUS_WAITING', 'Waiting for your approval').'. '
+				.ConfigboxCommerce2Mandate::describeRequest($storeApproval['requestedAt']);
+		}
+
+		return $waits;
 	}
 
 	/**
@@ -190,19 +263,9 @@ class ConfigboxViewQuote extends KenedoView {
 		}
 		$facts[KText::_('QUOTE_FACT_NAME', 'Name')] = (string) $party->display_name;
 
-		$address = Commerce2QuoteService::decode($row->billing_address_snapshot);
-		if (is_array($address)) {
-			$lines = array_filter(array(
-				isset($address['organization']) ? $address['organization'] : '',
-				isset($address['recipient_name']) ? $address['recipient_name'] : '',
-				isset($address['line1']) ? $address['line1'] : '',
-				isset($address['line2']) ? $address['line2'] : '',
-				trim((isset($address['postal_code']) ? $address['postal_code'] : '').' '.(isset($address['city']) ? $address['city'] : '')),
-				isset($address['country_code']) ? $address['country_code'] : '',
-			), function($line) { return trim((string) $line) !== ''; });
-			if ($lines) {
-				$facts[KText::_('QUOTE_FACT_BILLING_ADDRESS', 'Billing address')] = implode("\n", $lines);
-			}
+		$lines = ConfigboxCommerceHelper::getAddressLines(Commerce2QuoteService::decode($row->billing_address_snapshot));
+		if ($lines) {
+			$facts[KText::_('QUOTE_FACT_BILLING_ADDRESS', 'Billing address')] = implode("\n", $lines);
 		}
 
 		$email = (string) $party->email;
@@ -274,12 +337,18 @@ class ConfigboxViewQuote extends KenedoView {
 			$facts[KText::_('QUOTE_FACT_PRICING_GROUP', 'Pricing group')] = $this->getGroupTitle((int) $partner->customer_group_id);
 		}
 
-		$rates = Commerce2CommissionService::resolveRates($partner, 0);
-		if (isset($rates['commissionPercent'])) {
-			$facts[KText::_('QUOTE_FACT_COMMISSION', 'Commission')] = rtrim(rtrim(number_format((float) $rates['commissionPercent'], 2, '.', ''), '0'), '.').' %';
+		// The rates frozen with the quote - not the partner's rates of today, which the amounts below do not use.
+		if ($this->row && $this->row->commission_pct !== null && $this->row->commission_pct !== '') {
+			$facts[KText::_('QUOTE_FACT_COMMISSION', 'Commission')] = ConfigboxCommerceHelper::getFormattedPercent($this->row->commission_pct);
 		}
-		if (isset($rates['overagePercent'])) {
-			$facts[KText::_('QUOTE_FACT_OVERAGE', 'Overage share')] = rtrim(rtrim(number_format((float) $rates['overagePercent'], 2, '.', ''), '0'), '.').' %';
+		$overages = array();
+		foreach ($this->lineRows as $lineRow) {
+			if ($lineRow->overage_pct !== null && $lineRow->overage_pct !== '') {
+				$overages[(string) (float) $lineRow->overage_pct] = $lineRow->overage_pct;
+			}
+		}
+		if (count($overages) === 1) {
+			$facts[KText::_('QUOTE_FACT_OVERAGE', 'Overage share')] = ConfigboxCommerceHelper::getFormattedPercent(reset($overages));
 		}
 
 		return $facts;
@@ -303,6 +372,13 @@ class ConfigboxViewQuote extends KenedoView {
 		};
 
 		$add('cb-quote-date-created', KText::_('QUOTE_DATE_CREATED', 'Created'), $when($row->created_at));
+
+		// Who raised it - where that is not the customer and not the sales partner the box beside names already.
+		$raisedBy = !empty($this->quote['raisedBy']) ? $this->quote['raisedBy'] : null;
+		$partnerName = ($this->isPartnerQuote && !empty($this->detail['partner'])) ? (string) $this->detail['partner']->company_name : '';
+		if ($raisedBy && (int) $row->author_party_id !== (int) $row->customer_party_id && (string) $raisedBy['name'] !== $partnerName) {
+			$add('cb-quote-raised-by', KText::_('COMMERCE2_DOC_LABEL_AUTHOR'), (string) $raisedBy['name']);
+		}
 		$add('cb-quote-date-updated', KText::_('QUOTE_DATE_UPDATED', 'Last changed'), $when($row->updated_at));
 		$add('cb-quote-date-requested', KText::_('QUOTE_DATE_REQUESTED', 'Prices requested'), ($row->pricing_mode === 'on_request') ? $when($this->detail['requestedAt']) : '');
 
@@ -356,6 +432,7 @@ class ConfigboxViewQuote extends KenedoView {
 		}
 
 		$this->dealStatus = $deal['status'];
+		$this->dealStageKey = ($deal['stageKey'] !== null) ? (string) $deal['stageKey'] : '';
 		$labels = Commerce2DealService::statusLabels();
 		$date = function($value) {
 			return $value ? KenedoTimeHelper::getFormattedOnly($value, 'date') : '';
@@ -363,9 +440,9 @@ class ConfigboxViewQuote extends KenedoView {
 
 		$facts = array(
 			KText::_('DEAL_LABEL_STATUS', 'Deal') => $labels[$deal['status']],
-			KText::_('DEAL_LABEL_STAGE', 'Stage') => ($deal['stageName'] !== null) ? $deal['stageName'].' ('.$deal['stageKey'].')' : '—',
+			KText::_('DEAL_LABEL_STAGE', 'Stage') => ($deal['stageName'] !== null) ? $deal['stageName'] : '—',
 			KText::_('DEAL_LABEL_PROBABILITY', 'Win probability') => ($deal['probability'] !== null) ? $deal['probability'].' %' : '—',
-			KText::_('DEAL_LABEL_VALUE', 'Value to the customer, net') => $deal['value'].' '.$deal['currency'],
+			KText::_('DEAL_LABEL_VALUE', 'Value to the customer, net') => ConfigboxCurrencyHelper::getFormattedIn($deal['value'], $deal['currency']),
 			KText::_('DEAL_LABEL_EXPECTED_CLOSE', 'Expected close') => $deal['expectedCloseDate'] ? $date((string) $row->deal_expected_close_date) : '—',
 			KText::_('DEAL_LABEL_STAGE_CHANGED', 'In this stage since') => $date((string) $row->deal_stage_changed_at),
 		);
@@ -379,6 +456,31 @@ class ConfigboxViewQuote extends KenedoView {
 		}
 
 		return array_filter($facts, function($text) { return $text !== ''; });
+	}
+
+
+	/**
+	 * A line's selections as the customer's pages show them - the one-line summary and "Selections", every
+	 * question with its answer by the product's pages, each answer's price, the configuration code at the end
+	 * (ConfigboxSelectionList::renderLineDetails(), view selectionlist, template line). Staff see the prices.
+	 *
+	 * @param int    $lineId
+	 * @param string $configurationCode
+	 * @return string HTML ('' for a line without selections and code)
+	 */
+	public function getLineSelectionsHtml($lineId, $configurationCode = '') {
+		$items = isset($this->selectionsByLine[(int) $lineId]) ? $this->selectionsByLine[(int) $lineId] : array();
+		$code = (string) $configurationCode;
+		if (count($items) === 0) {
+			return ($code === '') ? '' : '<div class="small cb-quote-line-code">'.KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code').': '.hsc($code).'</div>';
+		}
+		return ConfigboxSelectionList::renderLineDetails($items, array(
+			'configurationCode' => $code,
+			'showPrices' => true,
+			'doc' => $this->row,
+			'listClass' => 'small text-body-secondary cb-quote-line-selections',
+			'heading' => KText::_('BACKOFFICE_LINE_SELECTIONS', 'Selections'),
+		));
 	}
 
 }

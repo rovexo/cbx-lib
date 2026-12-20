@@ -44,8 +44,8 @@ class ConfigboxChatReconcilerHelper {
 
 		$settings = ConfigboxChatAdvisorHelper::getSettings();
 
-		if (empty($settings['apiKey'])) {
-			throw new Exception('The AI assistant has no API key configured, so the backlog cannot be reconciled.');
+		if (!ConfigboxAiGateway::isUsable($settings['analysisModel'])) {
+			throw new Exception('The model chosen for the journal analysis has no key for its provider, so the backlog cannot be reconciled.');
 		}
 
 		$db = KenedoPlatform::getDb();
@@ -161,7 +161,7 @@ class ConfigboxChatReconcilerHelper {
 			$validRefs[$conversation->reference] = (int) $conversation->id;
 		}
 
-		$response = ConfigboxChatAdvisorHelper::callApi(array(
+		$response = ConfigboxAiGateway::send(array(
 			'model'      => $settings['analysisModel'],
 			// max_tokens caps hidden thinking PLUS visible text on the Claude 5 family, and this
 			// call both reasons over the whole backlog and emits sizeable JSON. 6000 starved the
@@ -170,7 +170,7 @@ class ConfigboxChatReconcilerHelper {
 			'max_tokens' => 16000,
 			'system'     => array(array('type' => 'text', 'text' => self::buildSystemPrompt())),
 			'messages'   => array(array('role' => 'user', 'content' => self::buildUserPrompt($batch))),
-		), $settings['apiKey']);
+		), 300);
 
 		// A capped answer is almost certainly cut mid-JSON - name the real cause instead of
 		// letting the parse error below suggest the model misbehaved.

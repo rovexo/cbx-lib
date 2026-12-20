@@ -11,6 +11,7 @@ class ConfigboxViewWpconfigurator extends KenedoView {
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/jquery.ui-1.12.1/jquery-ui-prefixed.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/configurator.css';
 		return $urls;
 	}
@@ -34,6 +35,20 @@ class ConfigboxViewWpconfigurator extends KenedoView {
 
 	function prepareTemplateVars() {
 
+		// Notes what a visitor answers before the questions are bound. Has to be in the page: what the
+		// configurator's own view declares is lost in the XHR that brings it.
+		KenedoPlatform::p()->addScriptDeclaration(ConfigboxViewConfiguratorpage::getEarlyEntriesJs(), true, true);
+
+		// The configurator itself comes by XHR, after the page has its <title>: set the same title here,
+		// so the tab names product and page (and configurator.js finds the part it exchanges on a switch).
+		$pageModel = KenedoModel::getModel('ConfigboxModelConfiguratorpage');
+		$page = $this->pageId ? $pageModel->getPage((int) $this->pageId) : null;
+		if ($page && !empty($page->product_id)) {
+			$product = KenedoModel::getModel('ConfigboxModelProduct')->getProduct((int) $page->product_id);
+			if ($product) {
+				KenedoPlatform::p()->setDocumentTitle(ConfigboxViewConfiguratorpage::getDocumentTitleFor($product, $page, count($pageModel->getPages((int) $page->product_id))));
+			}
+		}
 	}
 
 	/**

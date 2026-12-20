@@ -28,11 +28,14 @@ if (isset($this->filterInputs)) {
 ?>
 <?php
 // A list's filters are folded away behind a toolbar Filters button, shown only when there is a filter to
-// show (see KenedoViewHelper::addFilterToggle). A filter in use is never hidden.
-$hasFilterToggle = ($visibleFilterCount > 0);
+// show (see KenedoViewHelper::addFilterToggle). A filter in use is never hidden. A list's own filter
+// panel ($this->listFiltersHtml) folds behind the same button.
+$hasOwnFilters = (isset($this->listFiltersHtml) && $this->listFiltersHtml !== '');
+$ownFiltersInUse = ($hasOwnFilters && !empty($this->listFiltersInUse));
+$hasFilterToggle = ($visibleFilterCount > 0 || $hasOwnFilters);
 $taskButtonsHtml = (count($this->pageTasks)) ? KenedoViewHelper::renderTaskItems($this->pageTasks, 'list') : '';
 if ($hasFilterToggle) {
-	$taskButtonsHtml = KenedoViewHelper::addFilterToggle($taskButtonsHtml, $hasActiveFilter);
+	$taskButtonsHtml = KenedoViewHelper::addFilterToggle($taskButtonsHtml, ($hasActiveFilter || $ownFiltersInUse));
 }
 
 // A rule column shows its "show all rules" eye only if a row on this page has a rule.
@@ -74,6 +77,10 @@ $listToolbarTitle = $this->getListToolbarTitle();
 
 <?php if ($this->contentAfterTitle) { ?>
 	<div class="cb-after-title"><?php echo $this->contentAfterTitle;?></div>
+<?php } ?>
+
+<?php if ($hasOwnFilters) { ?>
+    <div class="cb-list-own-filters cb-filters--collapsible<?php echo $ownFiltersInUse ? ' cb-filters--active' : '';?>"><?php echo $this->listFiltersHtml;?></div>
 <?php } ?>
 
 <?php if (isset($this->filterInputs) && count($this->filterInputs)) { ?>
@@ -172,6 +179,13 @@ $listToolbarTitle = $this->getListToolbarTitle();
 </table>
 
 </div>
+
+<?php
+if (!$this->records) {
+	$isFiltered = ($hasActiveFilter || $this->listFilterResetUrl !== '');
+	echo KenedoViewHelper::getEmptyListHtml($isFiltered, $this->listFilterResetUrl);
+}
+?>
 
 <?php if (trim($this->pagination)) { ?>
 	<div class="cb-pagination"><?php echo $this->pagination;?></div>

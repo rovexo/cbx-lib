@@ -134,11 +134,13 @@ class KenedoPropertyQuestiontype extends KenedoPropertyDropdown {
 		$alternatives = $this->getChoicesForStoredType($stored);
 		unset($alternatives[$stored]);
 
+		// With the English text as fallback: the entity API stores outside the back office, where backend.ini is not
+		// loaded, and its answer named the bare key (question-type-lock.spec.ts)
 		if (count($alternatives)) {
-			$message = KText::sprintf('QUESTION_TYPE_CHANGE_REFUSED_COMPATIBLE', $labelOf($stored), $labelOf($requested), implode(', ', $alternatives));
+			$message = sprintf(KText::_('QUESTION_TYPE_CHANGE_REFUSED_COMPATIBLE', 'The type cannot change from %s to %s once the question is saved. Its rules, calculations and settings depend on it. It can only become %s.'), $labelOf($stored), $labelOf($requested), implode(', ', $alternatives));
 		}
 		else {
-			$message = KText::sprintf('QUESTION_TYPE_CHANGE_REFUSED', $labelOf($stored), $labelOf($requested));
+			$message = sprintf(KText::_('QUESTION_TYPE_CHANGE_REFUSED', 'The type cannot change from %s to %s once the question is saved. Its rules, calculations and settings depend on it. Create a new question for the other type.'), $labelOf($stored), $labelOf($requested));
 		}
 
 		throw KenedoValidationException::forProperty($this, $message);

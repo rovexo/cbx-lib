@@ -33,7 +33,8 @@ wrapper.find('.review-form').slideUp();
 ```
 
 Four lines longer, and it is the difference between a review form that lies to the customer and one
-that doesn't. Read on for why — the first example is real code, and it has a real bug.
+that doesn't. Read on for why — the first example is real code as it stood until December 2026, and it had a real bug
+(today: `assets/javascript/reviews.js`).
 
 ---
 

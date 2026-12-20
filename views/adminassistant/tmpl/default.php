@@ -160,7 +160,7 @@ defined('CB_VALID_ENTRY') or die();
 		      // never lined up: the textarea grows to fit what is typed (fitComposer) and a
 		      // fixed-height button beside it can be bottom-aligned or centred, and looks wrong
 		      // either way as the box grows. Inside, the button has a corner to sit in. ?>
-		<form class="cb-assistant-composer">
+		<form class="cb-assistant-composer" method="post">
 
 			<label class="visually-hidden" for="cb-assistant-input"><?php echo hsc(KText::_('Message to the assistant'));?></label>
 

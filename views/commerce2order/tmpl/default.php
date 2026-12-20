@@ -1,6 +1,13 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewCommerce2Order */
+/**
+ * @var $this ConfigboxViewCommerce2Order
+ *
+ * A Commerce order: straight after the checkout the thank-you head ("we have received your order" - a new
+ * order is pending, not confirmed), otherwise "Order <number>" with Back. Then the facts (number, date, who
+ * ordered and who approved it, status, payment), the addresses and payment instructions, the lines with their
+ * totals - and for an order the host shop placed, its number and its shipping.
+ */
 
 /** Render a decoded address snapshot as lines, or a dash when absent. */
 $renderSnapshot = function($snap) {
@@ -16,9 +23,13 @@ $renderSnapshot = function($snap) {
 	if ($cityLine !== '') { $parts[] = hsc($cityLine); }
 	$regionLine = ConfigboxCountryHelper::getRegionLine(isset($snap['country_code']) ? $snap['country_code'] : '', isset($snap['subdivision_code']) ? $snap['subdivision_code'] : '');
 	if ($regionLine !== '') { $parts[] = hsc($regionLine); }
+	// The fields the store added to the address
+	foreach (ConfigboxAddressStoreFields::getSnapshotLines($snap) as $line) { $parts[] = hsc($line); }
 	echo implode('<br />', $parts);
 };
 $statusLabel = isset($this->statusLabels[$this->order->status]) ? $this->statusLabels[$this->order->status] : $this->order->status;
+// Confirmed and shipped are the order moving on (filled); pending waits (outlined); completed and cancelled are over (quiet)
+$statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), true) ? 'cb-badge-strong' : (in_array($this->order->status, array('completed', 'cancelled'), true) ? 'cb-badge-quiet' : '');
 ?>
 <div <?php echo $this->getViewAttributes();?>>
 
@@ -26,93 +37,96 @@ $statusLabel = isset($this->statusLabels[$this->order->status]) ? $this->statusL
 
 		<?php if ($this->justPlaced) { ?>
 			<div class="commerce2-order-confirmation">
-				<span class="commerce2-confirm-check" aria-hidden="true">
-					<svg viewBox="0 0 52 52" width="44" height="44" role="img"><circle cx="26" cy="26" r="24" fill="none" class="commerce2-check-ring"/><path fill="none" class="commerce2-check-mark" d="M14 27 l8 8 l16 -18"/></svg>
-				</span>
-				<h1 class="commerce2-order-title"><?php echo KText::_('COMMERCE2_STORE_ORDER_THANK_YOU');?></h1>
-				<p class="commerce2-order-intro"><?php echo KText::_('COMMERCE2_STORE_ORDER_CONFIRMED_INTRO');?></p>
+				<span class="commerce2-confirm-check" aria-hidden="true"><?php echo ConfigboxStorefrontIconHelper::get('check');?></span>
+				<div class="commerce2-order-confirmation-text">
+					<h1 class="commerce2-order-title"><?php echo KText::_('COMMERCE2_STORE_ORDER_RECEIVED', 'Thank you, we have received your order');?></h1>
+					<p class="commerce2-order-intro"><?php echo KText::_('COMMERCE2_STORE_ORDER_RECEIVED_INTRO', 'A copy of these details is saved to your account.');?></p>
+				</div>
 			</div>
 		<?php } else { ?>
-			<?php // The title, and Back at the top right - the page can be long, the buttons under it far away. ?>
+			<?php // The title, and the page's one Back at the top right. ?>
 			<div class="commerce2-order-head">
-				<h1 class="page-title"><?php echo hsc($this->getPageTitle());?> <?php echo hsc($this->order->order_number);?></h1>
-				<a class="btn btn-outline-secondary button-commerce2-order-back-top" href="<?php echo hsc($this->urlBack);?>"><?php echo KText::_('COMMERCE2_STORE_BACK', 'Back');?></a>
+				<h1 class="page-title commerce2-order-heading"><?php echo hsc($this->getPageTitle());?> <?php echo hsc($this->order->order_number);?></h1>
+				<a class="cb-btn cb-btn-outline commerce2-back-link button-commerce2-order-back button-commerce2-order-back-top" href="<?php echo hsc($this->urlBack);?>"><?php echo KText::_('COMMERCE2_STORE_BACK', 'Back');?></a>
 			</div>
 		<?php } ?>
 
-		<div class="commerce2-order-meta-bar">
-			<div class="commerce2-order-meta-item">
-				<span class="commerce2-meta-label"><?php echo KText::_('COMMERCE2_STORE_ORDER_NUMBER');?></span>
-				<span class="commerce2-meta-value"><?php echo hsc($this->order->order_number);?></span>
-			</div>
-			<?php if ($this->hostOrderRef !== '') { ?>
-				<div class="commerce2-order-meta-item commerce2-order-host-number">
-					<span class="commerce2-meta-label"><?php echo KText::_('COMMERCE2_STORE_HOST_ORDER_NUMBER', 'Number in the shop');?></span>
-					<span class="commerce2-meta-value"><?php echo hsc($this->hostOrderRef);?></span>
+		<section class="cb-card commerce2-order-meta-bar">
+			<dl class="cb-facts">
+				<div class="cb-fact commerce2-order-meta-item">
+					<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('COMMERCE2_STORE_ORDER_NUMBER');?></dt>
+					<dd class="commerce2-meta-value"><?php echo hsc($this->order->order_number);?></dd>
 				</div>
-			<?php } ?>
-			<div class="commerce2-order-meta-item commerce2-order-date">
-				<span class="commerce2-meta-label"><?php echo KText::_('COMMERCE2_STORE_ORDER_DATE', 'Order date');?></span>
-				<span class="commerce2-meta-value"><?php echo hsc(KenedoTimeHelper::getFormatted($this->order->created_at, 'date'));?></span>
-			</div>
-			<?php // Who placed it: "You", or the colleague's name - with the assistant when one placed it for them. ?>
-			<div class="commerce2-order-meta-item commerce2-order-author<?php echo (ConfigboxAgentAccess::getAgentLabel($this->order) !== '') ? ' by-agent' : '';?>">
-				<span class="commerce2-meta-label"><?php echo KText::_('COMMERCE2_CUSTOMER_COLUMN_ORDERED_BY', 'Ordered by');?></span>
-				<span class="commerce2-meta-value"><?php echo hsc(ConfigboxAgentAccess::getAuthorLine($this->order, $this->partyId));?></span>
-			</div>
-			<?php if (!empty($this->order->cost_center)) { ?>
-				<div class="commerce2-order-meta-item commerce2-order-cost-center">
-					<span class="commerce2-meta-label"><?php echo KText::_('COMMERCE2_STORE_COST_CENTER', 'Cost centre');?></span>
-					<span class="commerce2-meta-value"><?php echo hsc($this->order->cost_center);?></span>
-				</div>
-			<?php } ?>
-			<?php if (ConfigboxUserHelper::getUserId() && ConfigboxAgentLogHelper::countLedTo('order', (int) $this->order->id, (int) ConfigboxUserHelper::getUserId())) { ?>
-				<div class="commerce2-order-meta-item commerce2-order-agent-activity">
-					<span class="commerce2-meta-label"><?php echo KText::_('AGENT_DOC_AGENT', 'Agent');?></span>
-					<span class="commerce2-meta-value"><a href="<?php echo hsc(ConfigboxAgentLogHelper::getAccountLedToLink('order', (int) $this->order->id));?>"><?php echo KText::_('AGENTLOG_WHAT_THE_AGENT_DID', 'What the agent did for this');?></a></span>
-				</div>
-			<?php } ?>
-			<div class="commerce2-order-meta-item">
-				<span class="commerce2-meta-label"><?php echo KText::_('Status');?></span>
-				<span class="commerce2-meta-value commerce2-order-status status-<?php echo hsc($this->order->status);?>"><?php echo hsc($statusLabel);?></span>
-			</div>
-			<div class="commerce2-order-meta-item">
-				<span class="commerce2-meta-label"><?php echo KText::_('COMMERCE2_PAYMENT_LABEL_PAID');?></span>
-				<?php if ($this->isPaid) { ?>
-					<span class="commerce2-meta-value commerce2-order-paid status-paid"><?php echo KText::_('COMMERCE2_PAYMENT_PAID_YES');?></span>
-				<?php } else { ?>
-					<span class="commerce2-meta-value commerce2-order-paid status-unpaid"><?php echo KText::_('COMMERCE2_PAYMENT_PAID_NO');?></span>
+				<?php if ($this->hostOrderRef !== '') { ?>
+					<div class="cb-fact commerce2-order-meta-item commerce2-order-host-number">
+						<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('COMMERCE2_STORE_HOST_ORDER_NUMBER', 'Number in the shop');?></dt>
+						<dd class="commerce2-meta-value"><?php echo hsc($this->hostOrderRef);?></dd>
+					</div>
 				<?php } ?>
-			</div>
-		</div>
-
-		<?php if ($this->paymentInstructionsHtml) { ?>
-			<section class="commerce2-card commerce2-payment-instructions">
-				<h3 class="commerce2-card-title"><?php echo KText::_('COMMERCE2_PAYMENT_INSTRUCTIONS_TITLE');?></h3>
-				<?php /* Provider-built, already hsc()-escaped inside the provider. */ echo $this->paymentInstructionsHtml; ?>
-			</section>
-		<?php } ?>
+				<div class="cb-fact commerce2-order-meta-item commerce2-order-date">
+					<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('COMMERCE2_STORE_ORDER_DATE', 'Order date');?></dt>
+					<dd class="commerce2-meta-value"><?php echo hsc(KenedoTimeHelper::getFormatted($this->order->created_at, 'date'));?></dd>
+				</div>
+				<?php // Who placed it: "You", or the colleague's name - with the assistant when one placed it for them. ?>
+				<div class="cb-fact commerce2-order-meta-item commerce2-order-author<?php echo (ConfigboxAgentAccess::getAgentLabel($this->order) !== '') ? ' by-agent' : '';?>">
+					<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('COMMERCE2_CUSTOMER_COLUMN_ORDERED_BY', 'Ordered by');?></dt>
+					<dd class="commerce2-meta-value"><?php echo hsc(ConfigboxAgentAccess::getAuthorLine($this->order, $this->partyId));?></dd>
+				</div>
+				<?php if ($this->approvedBy !== '') { ?>
+					<div class="cb-fact commerce2-order-meta-item commerce2-order-approved-by">
+						<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('COMMERCE2_PDF_APPROVED_BY', 'Approved by');?></dt>
+						<dd class="commerce2-meta-value"><?php echo hsc($this->approvedBy);?></dd>
+					</div>
+				<?php } ?>
+				<?php if (!empty($this->order->cost_center)) { ?>
+					<div class="cb-fact commerce2-order-meta-item commerce2-order-cost-center">
+						<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('COMMERCE2_STORE_COST_CENTER', 'Cost centre');?></dt>
+						<dd class="commerce2-meta-value"><?php echo hsc($this->order->cost_center);?></dd>
+					</div>
+				<?php } ?>
+				<?php if (ConfigboxUserHelper::getUserId() && ConfigboxAgentLogHelper::countLedTo('order', (int) $this->order->id, (int) ConfigboxUserHelper::getUserId())) { ?>
+					<div class="cb-fact commerce2-order-meta-item commerce2-order-agent-activity">
+						<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('AGENT_DOC_AGENT', 'Agent');?></dt>
+						<dd class="commerce2-meta-value"><a class="cb-link" href="<?php echo hsc(ConfigboxAgentLogHelper::getAccountLedToLink('order', (int) $this->order->id));?>"><?php echo KText::_('AGENTLOG_WHAT_THE_AGENT_DID', 'What the agent did for this');?></a></dd>
+					</div>
+				<?php } ?>
+				<div class="cb-fact commerce2-order-meta-item">
+					<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('Status');?></dt>
+					<dd class="commerce2-meta-value"><span class="cb-badge <?php echo $statusBadge;?> commerce2-order-status status-<?php echo hsc($this->order->status);?>"><?php echo hsc($statusLabel);?></span></dd>
+				</div>
+				<div class="cb-fact commerce2-order-meta-item">
+					<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('COMMERCE2_PAYMENT_LABEL_PAID');?></dt>
+					<?php if ($this->isPaid) { ?>
+						<dd class="commerce2-meta-value"><span class="cb-badge cb-badge-quiet commerce2-order-paid status-paid"><?php echo KText::_('COMMERCE2_PAYMENT_PAID_YES');?></span></dd>
+					<?php } else { ?>
+						<dd class="commerce2-meta-value"><span class="cb-badge commerce2-order-paid status-unpaid"><?php echo KText::_('COMMERCE2_PAYMENT_PAID_NO');?></span></dd>
+					<?php } ?>
+				</div>
+			</dl>
+		</section>
 
 		<div class="commerce2-card-grid">
-			<section class="commerce2-card">
-				<h3 class="commerce2-card-title"><?php echo KText::_('COMMERCE2_STORE_SHIPPING_ADDRESS');?></h3>
+			<section class="cb-card commerce2-card">
+				<h2 class="cb-eyebrow commerce2-card-title"><?php echo KText::_('COMMERCE2_STORE_SHIPPING_ADDRESS');?></h2>
 				<address class="commerce2-address-block"><?php $renderSnapshot($this->shippingSnapshot); ?></address>
 			</section>
-			<section class="commerce2-card">
-				<h3 class="commerce2-card-title"><?php echo KText::_('COMMERCE2_STORE_BILLING_ADDRESS');?></h3>
+			<section class="cb-card commerce2-card">
+				<h2 class="cb-eyebrow commerce2-card-title"><?php echo KText::_('COMMERCE2_STORE_BILLING_ADDRESS');?></h2>
 				<address class="commerce2-address-block"><?php $renderSnapshot($this->billingSnapshot); ?></address>
 			</section>
+			<?php $this->renderView('payment'); ?>
 		</div>
 
-		<section class="commerce2-card commerce2-lines-card">
+		<section class="cb-card commerce2-lines-card">
+
 			<table class="commerce2-lines-table">
 				<thead>
 					<tr>
-						<th class="col-item"><?php echo KText::_('COMMERCE2_STORE_LINE_ITEM');?></th>
-						<th class="col-qty"><?php echo KText::_('COMMERCE2_STORE_LINE_QTY');?></th>
-						<th class="col-num"><?php echo KText::_('COMMERCE2_STORE_LINE_NET');?></th>
-						<th class="col-num col-tax-rate"><?php echo KText::_('COMMERCE2_STORE_LINE_TAX_RATE', 'Tax rate');?></th>
-						<th class="col-num"><?php echo KText::_('COMMERCE2_STORE_LINE_TAX');?></th>
+						<th scope="col" class="col-item"><?php echo KText::_('COMMERCE2_STORE_LINE_ITEM');?></th>
+						<th scope="col" class="col-qty"><?php echo KText::_('COMMERCE2_STORE_LINE_QTY');?></th>
+						<th scope="col" class="col-num"><?php echo KText::_('COMMERCE2_STORE_LINE_NET');?></th>
+						<th scope="col" class="col-num col-tax-rate"><?php echo KText::_('COMMERCE2_STORE_LINE_TAX_RATE', 'Tax rate');?></th>
+						<th scope="col" class="col-num"><?php echo KText::_('COMMERCE2_STORE_LINE_TAX');?></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -122,92 +136,90 @@ $statusLabel = isset($this->statusLabels[$this->order->status]) ? $this->statusL
 					?>
 						<tr class="commerce2-line">
 							<td class="col-item">
-								<strong><?php echo hsc($title);?></strong>
-								<?php if (!empty($line->configuration_code) && CbSettings::getInstance()->get('show_configuration_code') == '1') { ?>
-									<div class="commerce2-line-code"><?php echo KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code');?>: <?php echo hsc($line->configuration_code);?></div>
-								<?php } ?>
-								<?php echo ConfigboxSelectionList::renderList(ConfigboxSelectionList::fromLineConfigs(isset($this->configsByLine[$line->id]) ? $this->configsByLine[$line->id] : array()), array('listClass' => 'commerce2-line-config'));?>
+								<strong class="commerce2-line-title"><?php echo hsc($title);?></strong>
+								<?php // The selections, with the configuration code at the end of their list ?>
+								<?php echo $this->getLineSelectionsHtml($line);?>
 							</td>
-							<td class="col-qty" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_QTY'));?>"><?php echo (int) $line->quantity;?></td>
+							<td class="col-qty" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_QTY'));?>"><?php echo ConfigboxCurrencyHelper::getFormattedInteger($line->quantity);?></td>
 							<td class="col-num" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_NET'));?>"><?php echo cbdocprice($line->line_total_net, $this->order);?></td>
 							<td class="col-num commerce2-tax-rate" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_TAX_RATE', 'Tax rate'));?>"><?php echo ($line->tax_rate !== null) ? cbtaxrate(round((float) $line->tax_rate, 2)) : '';?></td>
 							<td class="col-num commerce2-line-tax" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_TAX'));?>"><?php echo cbdocprice($line->tax_amount, $this->order);?></td>
 						</tr>
 					<?php } ?>
 				</tbody>
+				<?php // The totals under the lines, on the right: subtotal and discount where there is one, net, tax per rate,
+				// the host shop's shipping, the total ?>
 				<tfoot>
-					<?php // A discount on the whole order: the lines' sum, the discount, then the net it leaves (taxed per rate below)
-					if ((float) $this->order->total_discount != 0.0) { ?>
+					<?php if ((float) $this->order->total_discount != 0.0) { ?>
 						<tr class="commerce2-order-subtotal">
-							<td colspan="3"></td>
-							<td class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_SUBTOTAL', 'Subtotal');?></td>
-							<td class="col-num"><?php echo cbdocprice((float) $this->order->total_net + (float) $this->order->total_discount, $this->order);?></td>
+							<td colspan="3" class="commerce2-total-spacer"></td>
+							<th scope="row" class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_SUBTOTAL', 'Subtotal');?></th>
+							<td class="col-num commerce2-total-value"><?php echo cbdocprice((float) $this->order->total_net + (float) $this->order->total_discount, $this->order);?></td>
 						</tr>
 						<tr class="commerce2-order-discount">
-							<td colspan="3"></td>
-							<td class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_DISCOUNT', 'Discount');?></td>
-							<td class="col-num commerce2-total-discount">-<?php echo cbdocprice($this->order->total_discount, $this->order);?></td>
+							<td colspan="3" class="commerce2-total-spacer"></td>
+							<th scope="row" class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_DISCOUNT', 'Discount');?></th>
+							<td class="col-num commerce2-total-value commerce2-total-discount">-<?php echo cbdocprice($this->order->total_discount, $this->order);?></td>
 						</tr>
 					<?php } ?>
-					<tr>
-						<td colspan="3"></td>
-						<td class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_TOTAL_NET');?></td>
-						<td class="col-num"><?php echo cbdocprice($this->order->total_net, $this->order);?></td>
+					<tr class="commerce2-order-net">
+						<td colspan="3" class="commerce2-total-spacer"></td>
+						<th scope="row" class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_TOTAL_NET');?></th>
+						<td class="col-num commerce2-total-value"><?php echo cbdocprice($this->order->total_net, $this->order);?></td>
 					</tr>
 					<?php // The tax per frozen rate, the rate next to each amount; a tax-free order keeps its one total row
 					if (count($this->taxesByRate) > 0) { ?>
 						<?php foreach ($this->taxesByRate as $tax) { ?>
 							<tr class="commerce2-order-tax-rate">
-								<td colspan="3"></td>
-								<td class="commerce2-total-label"><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate']));?></td>
-								<td class="col-num commerce2-total-tax"><?php echo cbdocprice($tax['amount'], $this->order);?></td>
+								<td colspan="3" class="commerce2-total-spacer"></td>
+								<th scope="row" class="commerce2-total-label"><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate']));?></th>
+								<td class="col-num commerce2-total-value commerce2-total-tax"><?php echo cbdocprice($tax['amount'], $this->order);?></td>
 							</tr>
 						<?php } ?>
 					<?php } else { ?>
-						<tr>
-							<td colspan="3"></td>
-							<td class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_TOTAL_TAX');?></td>
-							<td class="col-num commerce2-total-tax"><?php echo cbdocprice($this->order->total_tax, $this->order);?></td>
+						<tr class="commerce2-order-tax">
+							<td colspan="3" class="commerce2-total-spacer"></td>
+							<th scope="row" class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_TOTAL_TAX');?></th>
+							<td class="col-num commerce2-total-value commerce2-total-tax"><?php echo cbdocprice($this->order->total_tax, $this->order);?></td>
 						</tr>
 					<?php } ?>
 					<?php // What the host shop adds: its shipping, and the tax on that
 					if ($this->hostCharges) { ?>
 						<tr class="commerce2-order-host-shipping">
-							<td colspan="3"></td>
-							<td class="commerce2-total-label"><?php echo hsc($this->hostCharges['shippingTitle'] ?: KText::_('COMMERCE2_STORE_HOST_SHIPPING', 'Shipping'));?></td>
-							<td class="col-num"><?php echo cbdocprice($this->hostCharges['shippingNet'], $this->order);?></td>
+							<td colspan="3" class="commerce2-total-spacer"></td>
+							<th scope="row" class="commerce2-total-label"><?php echo hsc($this->hostCharges['shippingTitle'] ?: KText::_('COMMERCE2_STORE_HOST_SHIPPING', 'Shipping'));?></th>
+							<td class="col-num commerce2-total-value"><?php echo cbdocprice($this->hostCharges['shippingNet'], $this->order);?></td>
 						</tr>
 						<?php if ($this->hostCharges['taxOnTop'] != 0.0) { ?>
 							<tr class="commerce2-order-host-shipping-tax">
-								<td colspan="3"></td>
-								<td class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_HOST_SHIPPING_TAX', 'Tax on shipping');?></td>
-								<td class="col-num commerce2-total-tax"><?php echo cbdocprice($this->hostCharges['taxOnTop'], $this->order);?></td>
+								<td colspan="3" class="commerce2-total-spacer"></td>
+								<th scope="row" class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_HOST_SHIPPING_TAX', 'Tax on shipping');?></th>
+								<td class="col-num commerce2-total-value commerce2-total-tax"><?php echo cbdocprice($this->hostCharges['taxOnTop'], $this->order);?></td>
 							</tr>
 						<?php } ?>
 					<?php } ?>
-					<tr class="commerce2-grand">
-						<td colspan="3"></td>
-						<td class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_TOTAL_GROSS');?></td>
-						<td class="col-num"><strong><?php echo cbdocprice($this->hostCharges ? $this->hostCharges['grandTotal'] : $this->order->total_gross, $this->order);?></strong></td>
+					<tr class="commerce2-grand cb-summary-total">
+						<td colspan="3" class="commerce2-total-spacer"></td>
+						<th scope="row" class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_TOTAL_GROSS');?></th>
+						<td class="col-num commerce2-total-value"><?php echo cbdocprice($this->hostCharges ? $this->hostCharges['grandTotal'] : $this->order->total_gross, $this->order);?></td>
 					</tr>
 				</tfoot>
 			</table>
+
 		</section>
 
 		<div class="commerce2-order-actions commerce2-doc-buttons">
 			<?php
 			// Back leads to where the person came from (their area's list, the overview) or to the
 			// list this order is in - the orders of the partner area or of the customer area. Straight after
-			// ordering, "Continue shopping" is the way on and comes first; an order looked up later has
-			// only Back and its PDF (shopping on is not what somebody reading an old order came for).
+			// ordering, "Continue shopping" is the way on and comes first; an order looked up later has its
+			// Back at the top and only the PDF here (shopping on is not what somebody reading an old order came for).
 			if ($this->justPlaced) { ?>
-				<a class="btn btn-primary button-commerce2-order-continue" href="<?php echo hsc($this->urlContinueShopping);?>"><?php echo KText::_('COMMERCE2_STORE_ORDER_CONTINUE_SHOPPING');?></a>
-			<?php } else { ?>
-				<a class="btn btn-primary commerce2-back-link button-commerce2-order-back" href="<?php echo hsc($this->urlBack);?>"><?php echo KText::_('COMMERCE2_STORE_BACK', 'Back');?></a>
+				<a class="cb-btn cb-btn-primary button-commerce2-order-continue" href="<?php echo hsc($this->urlContinueShopping);?>"><?php echo KText::_('COMMERCE2_STORE_ORDER_CONTINUE_SHOPPING');?></a>
 			<?php } ?>
-			<a class="btn btn-outline-secondary button-commerce2-order-pdf" href="<?php echo hsc($this->urlPdf);?>" target="_blank" rel="noopener"><?php echo KText::_('COMMERCE2_STORE_QUOTE_PDF', 'Download as PDF');?></a>
+			<a class="cb-btn <?php echo $this->justPlaced ? 'cb-btn-outline' : 'cb-btn-primary';?> button-commerce2-order-pdf" href="<?php echo hsc($this->urlPdf);?>" target="_blank" rel="noopener"><?php echo KText::_('COMMERCE2_STORE_QUOTE_PDF', 'Download as PDF');?></a>
 			<?php if ($this->justPlaced) { ?>
-				<a class="btn btn-outline-secondary commerce2-back-link button-commerce2-order-back" href="<?php echo hsc($this->urlBack);?>"><?php echo KText::_('COMMERCE2_PARTNER_BACK_TO_ORDERS', 'To your orders');?></a>
+				<a class="cb-btn cb-btn-outline commerce2-back-link button-commerce2-order-back" href="<?php echo hsc($this->urlBack);?>"><?php echo KText::_('COMMERCE2_PARTNER_BACK_TO_ORDERS', 'To your orders');?></a>
 			<?php } ?>
 		</div>
 

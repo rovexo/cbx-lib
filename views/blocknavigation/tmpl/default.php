@@ -1,26 +1,25 @@
 <?php
 defined('CB_VALID_ENTRY') or die('Restricted access');
-/** @var $this ConfigboxViewBlockNavigation */
+/**
+ * The product's pages as numbered steps, the current one marked (aria-current). A step is a link
+ * to its page; configurator.js (onPageNavClick) switches pages in place.
+ *
+ * @var $this ConfigboxViewBlocknavigation
+ */
 ?>
-
 <?php if (count($this->pages) > 1) { ?>
-
-	<div class="<?php echo hsc($this->wrapperClasses);?>">
-
-
-		<ul class="nav nav-tabs" role="tablist">
-			<?php foreach ($this->pages as $page) { ?>
-				<li role="presentation" class="<?php echo hsc($this->listItemCssClasses[$page->id]);?>">
-					<a role="tab"
-					   aria-selected="<?php echo ($page->id == $this->pageId) ? 'true' : 'false';?>"
+	<nav class="cb-content configbox-block block-navigation" aria-label="<?php echo hsc(KText::_('CONFIGURATOR_STEPS_LABEL', 'Steps of the configuration'));?>">
+		<ol class="cb-steps">
+			<?php foreach (array_values($this->pages) as $index => $page) { ?>
+				<li>
+					<a class="cb-step trigger-switch-page"<?php echo ($page->id == $this->pageId) ? ' aria-current="step"' : '';?>
 					   data-page-id="<?php echo intval($page->id);?>"
-					   class="<?php echo hsc($this->tabLinkClasses[$page->id]);?>"
 					   href="<?php echo $page->url;?>">
-						<span><?php echo hsc($page->title);?></span>
+						<span class="cb-step-number"><?php echo $index + 1;?></span>
+						<span class="cb-step-title"><?php echo hsc($page->title);?></span>
 					</a>
 				</li>
 			<?php } ?>
-		</ul>
-	</div>
-
+		</ol>
+	</nav>
 <?php } ?>

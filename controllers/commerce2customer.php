@@ -242,6 +242,14 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			}
 		}
 
+		// "Add an address" from the cart exit: after signing in, the form is open and leads back there
+		if (KRequest::getKeyword('act', '') === 'new') {
+			$params['act'] = 'new';
+		}
+		if (ConfigboxCommerce2CustomerArea::getReturnLink() !== '') {
+			$params['return_to'] = ConfigboxCommerce2CustomerArea::getReturnLink();
+		}
+
 		return ConfigboxCommerce2CustomerArea::getAreaLink($tab, $params);
 	}
 
@@ -411,7 +419,6 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 	 */
 	protected function saveAddress() {
 
-		$partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 		$addressId = KRequest::getInt('address_id');
 
 		$fields = array(
@@ -430,6 +437,9 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			KRequest::getInt('address_county_id'),
 			KRequest::getInt('address_city_id')
 		));
+
+		// The fields the store added to the address
+		$fields['store_fields'] = ConfigboxAddressStoreFields::getFromRequest(ConfigboxAddressStoreFields::FORM_CUSTOMER_AREA, 'address_');
 
 		// The store's customer fields ("Account") say which of the form's fields are there and which
 		// are needed. One the form does not show is left as it is - not emptied.
@@ -450,24 +460,25 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 				'postal_code'  => isset($fields['postal_code']) ? $fields['postal_code'] : '',
 				'state'        => KRequest::getInt('address_state_id'),
 				'county'       => KRequest::getInt('address_county_id'),
-			), array_intersect_key($modes, array_flip(array('organization', 'line2', 'postal_code', 'state', 'county'))), KRequest::getInt('address_country_id'), KRequest::getInt('address_state_id')));
+			), array_intersect_key($modes, array_flip(array('organization', 'line2', 'postal_code', 'state', 'county'))), KRequest::getInt('address_country_id'), KRequest::getInt('address_state_id')), ConfigboxAddressStoreFields::getIssues(ConfigboxAddressStoreFields::FORM_CUSTOMER_AREA, $fields['store_fields']));
 
 			if ($issues) {
 				throw new KenedoValidationException(KText::_('COMMERCE2_ADDRESS_INCOMPLETE', 'The address is incomplete.'), $issues);
 			}
 
-			ConfigboxStorefrontCommerceHelper::saveAddressForParty($partyId, $fields, $addressId);
+			$savedId = (int) ConfigboxStorefrontCommerceHelper::saveAddressForParty((int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty(), $fields, $addressId);
 		}
 		catch (KenedoValidationException $e) {
 
 			if (ConfigboxXhrFormHelper::isXhr()) {
-				$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer($e->getMessage(), ConfigboxXhrFormHelper::getIssues($e, self::ADDRESS_FIELD_MAP)));
+				$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer($e->getMessage(), ConfigboxXhrFormHelper::getIssues($e, self::ADDRESS_FIELD_MAP + ConfigboxAddressStoreFields::getFieldMap(ConfigboxAddressStoreFields::FORM_CUSTOMER_AREA, 'address_'))));
 				return;
 			}
 
 			KSession::set('commerce2_customer_address', array('fields' => $fields, 'address_id' => $addressId, 'country_id' => KRequest::getInt('address_country_id'), 'state_id' => KRequest::getInt('address_state_id'), 'county_id' => KRequest::getInt('address_county_id'), 'city_id' => KRequest::getInt('address_city_id')));
 			KenedoPlatform::p()->sendSystemMessage(implode(' ', $e->getMessages()));
-			$this->redirectToArea('addresses', $addressId ? array('address_id' => $addressId, 'act' => 'edit') : array('act' => 'new'));
+			$back = (ConfigboxCommerce2CustomerArea::getReturnLink() !== '') ? array('return_to' => ConfigboxCommerce2CustomerArea::getReturnLink()) : array();
+			$this->redirectToArea('addresses', ($addressId ? array('address_id' => $addressId, 'act' => 'edit') : array('act' => 'new')) + $back);
 			return;
 		}
 		catch (Exception $e) {
@@ -476,7 +487,34 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			return;
 		}
 
-		$this->done(KText::_('COMMERCE2_STORE_ADDRESS_SAVED'), 'addresses');
+		// Came from the cart exit: back there, with the new address chosen
+		$returnLink = ConfigboxCommerce2CustomerArea::getReturnLink();
+		if ($returnLink !== '') {
+			$this->doneAndReturn(KText::_('COMMERCE2_STORE_ADDRESS_SAVED'), $returnLink.'&address_id='.$savedId);
+			return;
+		}
+
+		// The list shows which one it was, and brings it into view (address_saved, address_added)
+		$this->done(KText::_('COMMERCE2_STORE_ADDRESS_SAVED'), 'addresses', array('address_saved' => $savedId) + ($addressId ? array() : array('address_added' => 1)));
+	}
+
+	/**
+	 * It worked, and the page it was opened from is next (the cart exit's "Add an address").
+	 *
+	 * @param string $message
+	 * @param string $link A link of this component before routing (ConfigboxCommerce2CustomerArea::getReturnLink())
+	 */
+	protected function doneAndReturn($message, $link) {
+
+		if (ConfigboxXhrFormHelper::isXhr()) {
+			// Another page: the browser goes there (reload), its view is not put in place of this one
+			$this->sendJsonResponse(ConfigboxXhrFormHelper::getDoneAnswer($message, $link, true));
+			return;
+		}
+
+		KenedoPlatform::p()->sendSystemMessage($message, 'notice');
+		$this->setRedirect(KLink::getRoute($link, false));
+		$this->redirect();
 	}
 
 	/**
@@ -507,7 +545,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 	 */
 	protected function getCompanyForChangeRequest() {
 
-		$partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 		$membership = $partyId ? ConfigboxCommerce2Mandate::getMembership($partyId) : null;
 		$company = $membership ? ConfigboxCommerce2Company::getCompanyForParty($partyId) : null;
 
@@ -546,7 +584,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 		}
 
 		try {
-			ConfigboxCommerce2CompanyChange::file((int) $company->id, (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty(), $values, KRequest::getString('change_message', ''));
+			ConfigboxCommerce2CompanyChange::file((int) $company->id, (int) ConfigboxCommerce2Party::getCurrentPartyId(), $values, KRequest::getString('change_message', ''));
 		}
 		catch (KenedoValidationException $e) {
 			$this->refuse($e->getMessage(), 'company', ConfigboxXhrFormHelper::getIssues($e));
@@ -600,7 +638,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 	 */
 	protected function deleteAddress() {
 
-		$partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 
 		try {
 			ConfigboxStorefrontCommerceHelper::deleteAddressForParty($partyId, KRequest::getInt('address_id'));
@@ -610,7 +648,8 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			return;
 		}
 
-		$this->done(KText::_('COMMERCE2_CUSTOMER_ADDRESS_DELETED', 'The address was removed.'), 'addresses');
+		// The list is brought into view (address_removed)
+		$this->done(KText::_('COMMERCE2_CUSTOMER_ADDRESS_DELETED', 'The address was removed.'), 'addresses', array('address_removed' => 1));
 	}
 
 	/**
@@ -619,7 +658,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 	 */
 	protected function makeAddressDefault() {
 
-		$partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 
 		try {
 			ConfigboxStorefrontCommerceHelper::setDefaultAddressForParty($partyId, KRequest::getInt('address_id'), KRequest::getKeyword('use', ''));

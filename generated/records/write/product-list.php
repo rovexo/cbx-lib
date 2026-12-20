@@ -21,14 +21,18 @@ defined('CB_VALID_ENTRY') or die();
  * Values arrive as strings from a form post and as real ints and floats from the entity
  * API; validateData() accepts both, which is what the type unions state.
  *
- * @property string|null $description_de_DE de-DE text of `description`; NULL when the request did not carry it
- * @property string|null $description_en_US en-US text of `description`; NULL when the request did not carry it
- * @property int|string  $id                Identifies the record on an update; empty or absent on a create.
- * @property string      $layoutname        Template — If you created special templates for product overviews you can choose it here.
- * @property string      $product_sorting   Product order — How products are ordered on the list page. `manual` uses the order set by the assignment records; the other values sort by the named field.
- * @property bool|string $published         Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
- * @property string|null $title_de_DE       de-DE text of `title`; NULL when the request did not carry it
- * @property string|null $title_en_US       en-US text of `title`; NULL when the request did not carry it
+ * @property string|null     $description_de_DE   de-DE text of `description`; NULL when the request did not carry it
+ * @property string|null     $description_en_US   en-US text of `description`; NULL when the request did not carry it
+ * @property int|string|null $featured_product_id Featured product — The product shown large above the cards of the unfiltered list. Null for none. Shown only while the product is published and assigned to this list.
+ * @property int|string      $id                  Identifies the record on an update; empty or absent on a create.
+ * @property string|null     $label_de_DE         de-DE text of `label`; NULL when the request did not carry it
+ * @property string|null     $label_en_US         en-US text of `label`; NULL when the request did not carry it
+ * @property string          $layoutname          Template — If you created special templates for product overviews you can choose it here.
+ * @property int|string      $ordering            Ordering — The list's place among the product lists. The category chips of a product list follow it where the store setting `product_list_chip_order` is `ordering`.
+ * @property string          $product_sorting     Product order — How products are ordered on the list page. `manual` uses the order set by the assignment records; the other values sort by the named field.
+ * @property bool|string     $published           Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
+ * @property string|null     $title_de_DE         de-DE text of `title`; NULL when the request did not carry it
+ * @property string|null     $title_en_US         en-US text of `title`; NULL when the request did not carry it
  *
  * Not part of this object - these property types assemble no value of their own:
  *   - product_assignments (childentries)

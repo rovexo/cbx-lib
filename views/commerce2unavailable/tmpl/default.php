@@ -10,9 +10,9 @@ defined('CB_VALID_ENTRY') or die();
 		</div>
 	</header>
 
-	<div class="c2p-card c2p-status commerce2-unavailable-notice">
+	<div class="cb-card c2p-card c2p-status commerce2-unavailable-notice">
 		<p class="commerce2-unavailable-message"><?php echo hsc($this->message);?></p>
-		<a class="btn btn-primary mt-2 commerce2-unavailable-continue" href="<?php echo hsc($this->urlContinue);?>"><?php echo hsc($this->labelContinue);?></a>
+		<a class="cb-btn cb-btn-primary mt-2 commerce2-unavailable-continue" href="<?php echo hsc($this->urlContinue);?>"><?php echo hsc($this->labelContinue);?></a>
 	</div>
 
 </div>

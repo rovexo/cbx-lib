@@ -464,6 +464,7 @@ class ConfigboxLinePrices {
 			if ($diff) {
 				ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::QUOTE_UPDATED, $quoteId, $diff);
 			}
+			Commerce2QuoteService::tellObservers('onConfigboxCommerceQuotePricesSaved', array((int) $quoteId, array_map('intval', $changed), (int) $byUserId));
 		}
 
 		return self::figures($quoteId);
@@ -815,8 +816,8 @@ class ConfigboxLinePrices {
 
 	/**
 	 * @param array[] $lines    getBelowListLines()
-	 * @param string  $currency
-	 * @return string[] One sentence per line: "Product: 900.00 instead of 1000.00 EUR - 100.00 less per piece, 200.00 on the line"
+	 * @param string  $currency The document's currency (ISO code)
+	 * @return string[] One sentence per line: "Product: € 900.00 instead of € 1,000.00 - € 100.00 less per piece, € 200.00 less on the line"
 	 */
 	public static function describeBelowList(array $lines, $currency) {
 
@@ -824,13 +825,12 @@ class ConfigboxLinePrices {
 
 		foreach ($lines as $line) {
 			$out[] = sprintf(
-				KText::_('LINE_PRICES_BELOW_LIST_LINE', '%s: %s instead of %s %s - %s less per piece, %s less on the line'),
+				KText::_('LINE_PRICES_BELOW_LIST_ITEM', '%s: %s instead of %s - %s less per piece, %s less on the line'),
 				$line['title'],
-				Commerce2QuoteService::decimal($line['unit']),
-				Commerce2QuoteService::decimal($line['listUnit']),
-				$currency,
-				Commerce2QuoteService::decimal($line['perUnit']),
-				Commerce2QuoteService::decimal($line['total'])
+				ConfigboxCurrencyHelper::getFormattedIn($line['unit'], $currency),
+				ConfigboxCurrencyHelper::getFormattedIn($line['listUnit'], $currency),
+				ConfigboxCurrencyHelper::getFormattedIn($line['perUnit'], $currency),
+				ConfigboxCurrencyHelper::getFormattedIn($line['total'], $currency)
 			);
 		}
 
@@ -956,7 +956,7 @@ class ConfigboxLinePrices {
 
 	/**
 	 * A document's rows as the customer of a sales partner sees them, for the storefront pages that print
-	 * rows (the quote page, the order page): copies of the lines with the customer's net and tax, a copy of
+	 * rows (the quote page, the order page): copies of the lines with the customer's unit price, net and tax, a copy of
 	 * the document with its totals and the store's discount passed through (customerCopy()), the tax per
 	 * rate, and the configurations without per-selection prices. The rows themselves are untouched.
 	 *
@@ -973,6 +973,9 @@ class ConfigboxLinePrices {
 		foreach ($lines as $key => $line) {
 			$figures = $copy['lines'][(int) $line->id];
 			$lineCopy = clone $line;
+			// The unit price too: what the store charges the partner must not reach its customer
+			$lineCopy->unit_price_net = $figures['unitNet'];
+			$lineCopy->price_override_net = null;
 			$lineCopy->line_total_net = $figures['net'];
 			$lineCopy->tax_amount = $figures['tax'];
 			$copies[$key] = $lineCopy;

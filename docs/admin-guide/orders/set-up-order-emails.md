@@ -6,6 +6,9 @@ description: The status-triggered notification templates — subjects, bodies, p
 
 # Set up the order emails
 
+> **Store with Commerce?** Its orders send their own e-mails - see [Order e-mails with Commerce](send-commerce-order-emails.md).
+> This page is about the Notifications of stores without Commerce.
+
 > **Audience:** store admins · **Scope:** the Notifications screen · **Last reviewed:** 2026-07-20
 
 **What this does** — Notifications are the emails your store sends by itself as orders change

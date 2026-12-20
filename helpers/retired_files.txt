@@ -128,3 +128,30 @@ configbox.xml
 # PHPExcel, unused since the calculation-matrix import moved to PhpSpreadsheet (external/libraries/vendor);
 # it does not parse on PHP 8 (string offsets in braces). Removed 2026-12-15.
 external/phpexcel/
+
+# ShapeDiver, given up in December 2026 and removed in 3.8.372 (engine 3.8.30): its view, scripts,
+# styles, property types and the encoded engine helper. The property types are discovered by name,
+# the view by request - left behind they would still answer.
+views/sdvisualization/
+assets/javascript/shapediverV2.js
+assets/javascript/shapediverV2.min.js
+assets/javascript/adminShapediverV2.js
+assets/javascript/adminShapediverV2.min.js
+assets/css/properties/shapedivergeometry.css
+assets/css/properties/shapedivergeometry.min.css
+assets/css/properties/shapedivermodel.css
+assets/css/properties/shapedivermodel.min.css
+assets/css/properties/shapediverparameter.css
+assets/css/properties/shapediverparameter.min.css
+external/kenedo/properties/shapedivergeometry.php
+external/kenedo/properties/shapedivermodel.php
+external/kenedo/properties/shapediverparameter.php
+external/kenedo/properties/shapediverparametervalue.php
+external/kenedo/properties/tmpl/shapedivergeometry.php
+external/kenedo/properties/tmpl/shapedivermodel.php
+external/kenedo/properties/tmpl/shapediverparameter.php
+external/kenedo/properties/tmpl/shapediverparametervalue.php
+helpers/encoded/13/shapediver.php
+helpers/encoded/14/shapediver.php
+helpers/encoded/15/shapediver.php
+docs/technical/property-types/shapediver.md

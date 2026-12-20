@@ -74,6 +74,7 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 		$propDefs['status'] = array(
 			'name' => 'status', 'dataType' => 'varchar(16)', 'label' => KText::_('Status'),
 			'type' => 'dropdown', 'choices' => ConfigboxCommerceEnums::orderStatus(), 'default' => 'pending',
+			'badges' => ConfigboxCommerceEnums::orderStatusBadges(),
 			'addDropdownFilter' => true, 'canSortBy' => true, 'positionList' => 50, 'positionForm' => 40000,
 			'apiTitle'=>'Status',
 			'apiDescription'=>'Where the document stands in its lifecycle.',
@@ -116,7 +117,7 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 			'name' => 'paid', 'label' => KText::_('COMMERCE2_ORDER_LABEL_PAID'),
 			'type' => 'boolean', 'default' => 0, 'addDropdownFilter' => true, 'positionList' => 60, 'positionForm' => 41000,
 			'apiTitle'=>'Paid',
-			'apiDescription'=>'Whether payment has been settled in full.',
+			'apiDescription'=>'Whether payment has been settled in full. Setting it to true marks the order paid by hand exactly as the order screen\'s "Mark paid" does: a settled payment record, a pending order moved on to confirmed, order.paid sent.',
 		);
 		$propDefs['paid_on'] = array(
 			'name' => 'paid_on', 'label' => KText::_('COMMERCE2_ORDER_LABEL_PAID_ON'),
@@ -297,7 +298,8 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 
 		$propDefs['created_at'] = array(
 			'name' => 'created_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true,
-			'canSortBy' => true, 'positionList' => 90, 'positionForm' => 900000,
+			'canSortBy' => true, 'positionList' => 90, 'listHideBelow' => 'md', 'positionForm' => 900000,
+			'listValue' => array('ConfigboxCommerceHelper', 'getCreatedListValue'),
 			'label' => KText::_('COMMERCE2_LABEL_CREATED_AT', 'Created'),
 			'tooltip' => KText::_('COMMERCE2_TOOLTIP_CREATED_AT', 'When this record was first written. Set once, on insert, and maintained automatically - never send it.'),
 		);
@@ -343,7 +345,12 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 	/**
 	 * Stores a change the back office or the API makes (orders are made by
 	 * Commerce2ConvertService, never here), and tells the webhooks what changed: order.status_changed
-	 * for a new status, order.paid for an order marked paid.
+	 * for a new status.
+	 *
+	 * Marking an order paid is not a column write: an unpaid order sent with `paid` set is stored
+	 * without it and then marked paid through Commerce2PaymentService::markPaidByHand(), the same
+	 * door as the screen's "Mark paid" and every provider - ledger row, pending to confirmed,
+	 * order.paid. That way the form, the API and the assistants cannot drift from the screen.
 	 *
 	 * @param object $data
 	 * @return bool
@@ -356,6 +363,13 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 		// An order's currency is fixed: a change is refused, the stored one kept.
 		ConfigboxDocumentCurrency::guardStore('order', $data);
 
+		$markPaid = false;
+		if ($before && !$before['paid'] && !empty($data->paid)) {
+			$markPaid = true;
+			$data->paid = 0;
+			$data->paid_on = null;
+		}
+
 		if (parent::store($data) == false) {
 			return false;
 		}
@@ -364,12 +378,15 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 			$after = ConfigboxApiRepresentation::get('order', $id);
 			if ($after['status'] !== $before['status']) {
 				ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_STATUS_CHANGED, $id, array('status' => array($before['status'], $after['status'])), array(), $after['status'].':'.time());
-			}
-			if ($after['paid'] && !$before['paid']) {
-				ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_PAID, $id, array('paid' => array(false, true)), array('markedByHand' => true), 'paid');
+				// Shipped and cancelled tell the customer (ConfigboxCommerce2OrderMail)
+				ConfigboxCommerce2OrderMail::statusChanged($id, (string) $before['status'], (string) $after['status']);
 			}
 			// An order from a purchasing system: confirmation, ship notice and invoice go back to it.
 			ConfigboxPunchoutDocuments::onOrderChanged($id, (string) $before['status'], (string) $after['status'], !empty($before['paid']), !empty($after['paid']));
+		}
+
+		if ($markPaid && !Commerce2PaymentService::markPaidByHand($id)) {
+			throw new KenedoValidationException(KText::_('COMMERCE2_PAYMENT_MARK_PAID_FAILED', 'The order could not be marked paid. The payment log says why.'));
 		}
 
 		return true;
@@ -396,6 +413,77 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 		$rows = $db->loadObjectList();
 
 		return $rows ? $rows : array();
+	}
+
+	/**
+	 * Every read of the model (back office list, form, exports, the entity API) leaves out the orders that wait for
+	 * their online payment: they are nobody's order yet (ConfigboxCommerce2Provisional).
+	 *
+	 * @return string[]
+	 */
+	protected function getAccessWheres() {
+		$wheres = parent::getAccessWheres();
+		if ($this->includeProvisional == false) {
+			$wheres[] = ConfigboxCommerce2Provisional::sqlVisible('`'.$this->getModelName().'`.');
+		}
+		return $wheres;
+	}
+
+	/**
+	 * @var bool Whether reads include the orders that wait for their online payment. Only the back office's order page
+	 *           turns it on, to show such an order read-only (ConfigboxViewSalesOrder) - never the list, exports or API.
+	 */
+	public $includeProvisional = false;
+
+	/**
+	 * The orders that wait for their online payment (ConfigboxCommerce2Provisional) the current user may see, newest
+	 * first, with their latest payment attempt: what the back office's list shows apart from the orders.
+	 *
+	 * @param int $limit
+	 * @return object[] cbx_order rows with payment_status and payment_at (null without an attempt)
+	 */
+	function getProvisionalOrders($limit = 200) {
+
+		$wheres = array("o.`awaiting_payment` = 1");
+		$wheres = array_merge($wheres, ConfigboxCommerce2ManagerScope::getWheresForTable($this->getTableName(), 'o'));
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT o.*,
+				(SELECT p.`status` FROM `#__cbx_payment` AS p WHERE p.`order_id` = o.`id` ORDER BY p.`id` DESC LIMIT 1) AS `payment_status`,
+				(SELECT p.`updated_at` FROM `#__cbx_payment` AS p WHERE p.`order_id` = o.`id` ORDER BY p.`id` DESC LIMIT 1) AS `payment_at`
+			FROM `#__cbx_order` AS o
+			WHERE ".implode(' AND ', $wheres)."
+			ORDER BY o.`created_at` DESC, o.`id` DESC
+			LIMIT ".(int) $limit);
+		$rows = $db->loadObjectList();
+
+		return $rows ? $rows : array();
+	}
+
+	/**
+	 * The order a person pays for: as getOrderForParty(), and their own order that waits for its online payment too
+	 * (ConfigboxCommerce2Provisional) - for the payment page, its return, confirm, status and cancel, nothing else.
+	 *
+	 * @param int $orderId
+	 * @param int $partyId
+	 * @return object|null
+	 */
+	function getPayableOrderForParty($orderId, $partyId) {
+
+		$orderId = (int) $orderId;
+		$partyId = (int) $partyId;
+		if ($orderId === 0 || $partyId === 0) {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `#__cbx_order`
+			WHERE `id` = ".$orderId."
+			AND ".Commerce2QuoteService::partyVisibilityCondition($partyId, '', 'order')."
+			LIMIT 1");
+		$row = $db->loadObject();
+
+		return $row ? $row : null;
 	}
 
 	/**

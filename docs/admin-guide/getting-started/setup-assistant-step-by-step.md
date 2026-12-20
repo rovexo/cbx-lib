@@ -43,7 +43,7 @@ and the new steps join the list.
 - **Company accounts** - several people of one customer company buy together, with roles, limits and
   approvals inside their company.
 - **AI assistant on your website** - a chat that helps visitors choose and configure. Needs an
-  Anthropic account.
+  account with an AI provider, such as Anthropic, OpenAI, Google or Mistral AI.
 - **Customers' AI agents** - your customers' own AI programs configure, ask for quotes and order for
   them.
 - **Purchasing systems** - buyers come from SAP Ariba, Coupa and similar systems (PunchOut).
@@ -247,20 +247,28 @@ people from *Who decides account requests*.
 ## AI assistant
 
 The **AI assistant** is a chat on your website. It knows your products, answers visitors' questions
-and helps them find and configure the right product. It runs on **Claude**, the AI of the company
-Anthropic, and needs an **API key** from an Anthropic account - a long code like a password; its use
-is billed to that account.
+and helps them find and configure the right product. It runs on the AI provider and model you choose:
+Anthropic (Claude, recommended), OpenAI, Google Gemini, Moonshot AI (Kimi), xAI, Mistral AI, DeepSeek or
+MiniMax. It needs an **API key** from an account with that provider - a long code like a password; its
+use is billed to that account.
 
 **Your options.**
 
-- **Anthropic API key** - create an account at console.anthropic.com, add a payment method, create a
-  key, paste it here. It never reaches the visitor's browser; keep it secret.
 - **Enable the configurator advisor** - the chat on product pages, helping with the product the
   visitor is configuring.
-- **Enable the product finder on product list pages** - the chat on product lists, helping to choose
+- **Enable the product finder on product list and product pages** - the chat on product lists and product pages, helping to choose
   *which* product.
-- Persona, greeting, house rules and the model are under **Settings › AI assistants** (**All assistant
-  settings**) - the defaults work.
+- **Model** - the list shows every model as *Provider · Model*. Not sure? Keep the recommended one.
+- **The provider's API key** - the step asks for the key of the model's provider only. Create an account
+  there (the address is under the field), add a payment method, create a key, paste it and click
+  **Check key**. It never reaches the visitor's browser; keep it secret.
+- **Where your data goes** - the provider receives what visitors write. The note under the key says where
+  it is processed; [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md) compares them all.
+- **The evaluation of the conversations**, which brings the recommendations of the next step, is done by
+  the same model. If you chose another one for it in the Settings, that one stays, and the line under the
+  model names it - its provider then receives the conversations too.
+- Persona, greeting and house rules are under **Settings › AI assistants** (**All assistant settings**) -
+  the defaults work.
 
 **Small shop or B2B manufacturer?** Both benefit. A small shop: the product finder first. A
 manufacturer with complex products: the configurator advisor first.
@@ -269,7 +277,7 @@ manufacturer with complex products: the configurator advisor first.
 assistant suggests one and opens its configurator.
 
 **What happens next.** The chat shows on your website at once. Costs depend on use - set a monthly
-limit in your Anthropic account.
+limit in your account with the provider.
 
 ## Who acts on what visitors ask for
 

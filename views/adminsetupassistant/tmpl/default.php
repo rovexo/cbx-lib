@@ -219,10 +219,15 @@ $stateIcon = function ($stateKey) {
 							if (in_array($property->getType(), array('approvalrecipients', 'quotepricers'), true)) {
 								$tooltip = '';
 							}
+							// Shown only while another field of the step has one of some values (setupAssistant.js follows it).
+							$shownFor = isset($this->shownFor[$property->propertyName]) ? $this->shownFor[$property->propertyName] : null;
+							$isHidden = $shownFor && !in_array((string) $this->record->{$shownFor[0]}, $shownFor[1], true);
+							$fieldHelp = isset($this->fieldHelps[$property->propertyName]) ? $this->fieldHelps[$property->propertyName] : '';
 							?>
-							<div class="<?php echo hsc($property->renderCssClasses());?> cb-sa-field" data-property="<?php echo hsc($property->propertyName);?>">
+							<div class="<?php echo hsc($property->renderCssClasses());?> cb-sa-field<?php echo ($fieldHelp !== '') ? ' cb-sa-field--own-help' : '';?>" data-property="<?php echo hsc($property->propertyName);?>"<?php if ($shownFor) { ?> data-shown-for="<?php echo hsc($shownFor[0]);?>" data-shown-for-values="<?php echo hsc(json_encode($shownFor[1]));?>"<?php } ?><?php echo $isHidden ? ' hidden' : '';?>>
 								<div class="property-label"><?php echo hsc($property->getPropertyDefinition('label'));?></div>
 								<div class="property-body"><?php echo $property->getBodyAdmin();?></div>
+								<?php if ($fieldHelp !== '') { ?><div class="form-text cb-sa-field-help"><?php echo hsc($fieldHelp);?></div><?php } ?>
 								<?php if ($tooltip !== '') { ?><div class="form-text cb-sa-field-help"><?php echo strip_tags($tooltip, '<br><strong><em>');?></div><?php } ?>
 								<div class="cb-sa-field-error text-danger" role="alert"></div>
 							</div>

@@ -450,7 +450,7 @@ Property coverage across the five exported models — 245 properties in total, e
 | pseudo join | 2 | `layoutname` on products and pages |
 
 > ⚠️ **Only the PRODUCT's `layoutname` is validated; the PAGES' is carried across untouched.** A
-> package built on a site with a custom layout (EFKA's `accordion`, say) produces a clear finding
+> package built on a site with a custom layout (an `accordion`, say) produces a clear finding
 > for the product — *"uses 'accordion' for layoutname, which this site does not have. The field
 > will fall back to its default"* — and nothing at all for its pages, which keep the value.
 >
@@ -458,7 +458,7 @@ Property coverage across the five exported models — 245 properties in total, e
 > (`ConfigboxViewConfiguratorpage::display()` reads `$this->page->layoutname`). A page asking for a
 > layout the target does not ship falls through to the platform's own template **silently**: the
 > configurator still renders, the questions still work, and everything the customization's template
-> emitted server-side is simply gone. On the EFKA port that was the on-page overview — and it was
+> emitted server-side is simply gone. On one such port that was the on-page overview — and it was
 > invisible as a failure, because the accordion still LOOKED right (its JS enhances whatever page
 > is there).
 >

@@ -130,7 +130,6 @@ class ConfigboxUrlRewritingHelper {
 		curl_exec($handle);
 		$code = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
 		$type = (string) curl_getinfo($handle, CURLINFO_CONTENT_TYPE);
-		curl_close($handle);
 
 		return ($code > 0) ? array('code' => $code, 'type' => $type) : null;
 	}

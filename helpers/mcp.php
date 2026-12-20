@@ -264,6 +264,7 @@ class ConfigboxMcpHelper {
 			'payment-method'   => array('model' => 'ConfigboxModelPaymentMethods',   'label' => 'Payment method',   'writable' => true),
 			'salutation'       => array('model' => 'ConfigboxModelSalutations',      'label' => 'Salutation',       'writable' => true),
 			'notification'     => array('model' => 'ConfigboxModelNotifications',    'label' => 'Notification',     'writable' => true),
+			'customer-group'   => array('model' => 'ConfigboxModelCustomerGroups',   'label' => 'Customer group',   'writable' => true),
 
 			// Geography, which shipping zones and tax rates are defined in terms of.
 			'country'          => array('model' => 'ConfigboxModelCountries',        'label' => 'Country',          'writable' => true),
@@ -319,7 +320,10 @@ class ConfigboxMcpHelper {
 		//       write one thing is exactly the drift this surface exists to avoid.
 		//   chat-conversation, chat-turn, chat-event, chat-outreach, chat-recommendation*
 		//       Advisor telemetry, written by the advisor as it runs. There is no authoring story for
-		//       a conversation that already happened.
+		//       a conversation that already happened. The RECOMMENDATIONS made from them are work for
+		//       people, and change through the workflow, not as rows: cbx_change_recommendation calls
+		//       ConfigboxRecommendationWorkflow, which checks who may, keeps the history and sends the
+		//       e-mails a row write would skip (ConfigboxMcpInsightsHelper).
 		//
 		// They all remain readable: diagnosing an order or an advisor session needs to see them.
 
@@ -357,7 +361,7 @@ class ConfigboxMcpHelper {
 	 *
 	 * 'translatable' is absent on purpose — it is not one field but one per active language, and is
 	 * expanded separately (see buildFieldSchema()). Types NOT listed here (join, rule, calculation,
-	 * shapediver*, taxclassrates, file, image, multiselect, ...) are reported as unsupported rather
+	 * taxclassrates, file, image, multiselect, ...) are reported as unsupported rather
 	 * than emitted with a schema that would lie about them.
 	 *
 	 * @return array<string, string>
@@ -370,6 +374,7 @@ class ConfigboxMcpHelper {
 			'boolean'   => 'boolean',
 			'published' => 'boolean',
 			'string'    => 'string',
+			'phone'     => 'string',
 			'secret'    => 'string', // write-only: always apiSensitive, so the read schema marks it writeOnly
 			'datetime'  => 'string',
 			'dropdown'  => 'string',
@@ -864,6 +869,12 @@ class ConfigboxMcpHelper {
 			$scopes[ConfigboxMcpAdminHelper::toolNameFor($operation)] = $definition['scope'];
 		}
 
+		// Finding the way round the back office, the documentation, and Commerce: one catalogue
+		// (ConfigboxMcpBackOfficeHelper::getTools()) declares each tool's scope with the tool.
+		foreach (ConfigboxMcpBackOfficeHelper::getTools() as $toolName => $definition) {
+			$scopes[$toolName] = $definition['scope'];
+		}
+
 		// The storefront tools - shopping AS a customer. Their storefront scopes never mix with the
 		// back-office scopes above (ConfigboxApiTokenHelper's isolation rule), so a storefront token
 		// sees only these and a back-office token never sees them.
@@ -940,6 +951,10 @@ class ConfigboxMcpHelper {
 				// asking about the right ones.
 				'openWorldHint'   => !empty($definition['openWorld']),
 			);
+		}
+
+		foreach (ConfigboxMcpBackOfficeHelper::getTools() as $toolName => $definition) {
+			$annotations[$toolName] = $definition['annotations'];
 		}
 
 		foreach (ConfigboxStorefrontMcpHelper::getToolAnnotations() as $name => $annotation) {
@@ -1730,6 +1745,20 @@ class ConfigboxMcpHelper {
 
 		}
 
+		foreach (ConfigboxMcpBackOfficeHelper::getTools() as $toolName => $definition) {
+
+			$tools[] = array(
+				'name'        => $toolName,
+				'description' => $definition['description'],
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => $definition['parameters'] ? $definition['parameters'] : new stdClass(),
+					'required'   => $definition['required'],
+				),
+			);
+
+		}
+
 		// The storefront tools. Declared unconditionally like everything else; the grant filter below
 		// keeps them out of a back-office token's listing (it lacks storefront scopes) and keeps the
 		// back-office tools out of a storefront token's.
@@ -1827,6 +1856,14 @@ class ConfigboxMcpHelper {
 		ConfigboxAgentPermission::assertToolAllowed($name);
 		self::assertToolScope($name);
 
+		// The licence's add-ons, here too: the transports answer with the structured refusal before they
+		// get this far (callTool()), but the back-office panel and the agent commerce protocols call
+		// this directly - and a tool of an add-on the licence lacks is refused on every path alike.
+		$unlicensed = self::getUnlicensedToolRefusal($name);
+		if ($unlicensed !== null) {
+			throw new Exception($unlicensed['error']);
+		}
+
 		// The audit line. A token records only when it was last used; this is the answer to "which
 		// token changed the tax rate". One line per call into configbox_authorization.log (KLog's
 		// existing category for who-was-allowed-what), never the arguments - those can carry a
@@ -1916,6 +1953,10 @@ class ConfigboxMcpHelper {
 
 				if ($operation !== null) {
 					return ConfigboxMcpAdminHelper::run($operation, $args);
+				}
+
+				if (ConfigboxMcpBackOfficeHelper::isTool($name)) {
+					return ConfigboxMcpBackOfficeHelper::run($name, $args);
 				}
 
 				// The storefront tools - shopping as a customer. assertToolScope() already checked
@@ -3077,6 +3118,8 @@ class ConfigboxMcpHelper {
 		$entity = isset($args['entity']) ? $args['entity'] : null;
 		$model  = self::getModelForEntity($entity);
 
+		ConfigboxMcpBackOfficeHelper::assertActingUserMayReadEntity($entity);
+
 		$filters  = (isset($args['filters']) && is_array($args['filters'])) ? $args['filters'] : array();
 		$limit    = isset($args['limit'])    ? (int) $args['limit']         : self::DEFAULT_LIST_LIMIT;
 		$offset   = isset($args['offset'])   ? (int) $args['offset']        : 0;
@@ -3096,6 +3139,8 @@ class ConfigboxMcpHelper {
 
 		$entity = isset($args['entity']) ? $args['entity'] : null;
 		$model  = self::getModelForEntity($entity);
+
+		ConfigboxMcpBackOfficeHelper::assertActingUserMayReadEntity($entity);
 
 		$id       = isset($args['id']) ? (int) $args['id'] : 0;
 		$language = isset($args['language']) ? (string) $args['language'] : '';
@@ -3497,6 +3542,13 @@ class ConfigboxMcpHelper {
 				.' cbx_shop_list_products is the whole catalogue with descriptions and the store\'s categories'
 				.' (cbx_shop_search_products when you have words to look for); cbx_shop_get_product is one'
 				.' product\'s questions, answers, prices and rules.';
+
+			// The dealer locator (ConfigboxDealerTools), where the store runs one.
+			if (ConfigboxDealerTools::isAvailable()) {
+				$text .= ' LOCAL SALES PARTNERS: when the person wants to buy locally, see a product in person or'
+					.' find a dealer or installer near them, cbx_shop_find_dealers ranks the store\'s partners by'
+					.' distance from a postal code or city; give them the partner\'s phone, website or `pageUrl`.';
+			}
 
 			if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
 				$text .= ' You CAN configure products and work this customer\'s cart, and those changes are'

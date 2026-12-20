@@ -1,6 +1,15 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewQuestion_Colorpicker */
+/**
+ * The colour as a swatch (it opens the colour picker under it), its hex code in a field to type
+ * into, and - where the browser has one - an eyedropper that picks a colour from the screen. The
+ * field's data-hex-error is what questions.js shows when it is left with no colour in it.
+ *
+ * @var $this ConfigboxViewQuestion_Colorpicker
+ */
+$questionId = intval($this->question->id);
+$inputId = 'input-'.$this->questionCssId;
+$this->labelFor = $inputId;
 ?>
 <div id="<?php echo hsc($this->questionCssId);?>" class="<?php echo hsc($this->questionCssClasses);?>" <?php echo $this->questionDataAttributes;?>>
 
@@ -8,36 +17,28 @@ defined('CB_VALID_ENTRY') or die();
 
 	<?php echo $this->getViewOutput('question_heading');?>
 
-	<div class="answers">
+	<?php echo $this->getViewOutput('question_decoration');?>
 
-		<?php echo $this->getViewOutput('question_decoration');?>
+	<div class="cb-panel-field">
 
-		<div class="form-group">
+	<div class="cb-field-row">
+		<button type="button" class="cb-swatch-preview color-picker-output trigger-show-colorpicker" style="background-color: <?php echo hsc($this->selection);?>"
+			aria-label="<?php echo hsc(KText::_('Change colour'));?>" aria-expanded="false" aria-controls="color-picker-<?php echo $questionId;?>"
+			<?php echo ($this->disableControl) ? 'disabled' : '';?>></button>
+		<input type="text" class="cb-field cb-field-mono color-picker-hex" id="<?php echo hsc($inputId);?>" value="<?php echo hsc($this->selection);?>" maxlength="7" spellcheck="false" autocomplete="off"
+			<?php echo $this->getFieldLabelAttributes();?>
+			aria-describedby="question-error-<?php echo $questionId;?>"
+			data-hex-error="<?php echo hsc(KText::_('COLORPICKER_HEX_ERROR', 'Enter a colour like #0E5A5E.'));?>"
+			<?php echo ($this->disableControl) ? 'disabled' : '';?> />
+		<button type="button" class="cb-field-btn trigger-pick-screen-color" aria-label="<?php echo hsc(KText::_('COLORPICKER_EYEDROPPER', 'Pick a colour from the screen'));?>" hidden <?php echo ($this->disableControl) ? 'disabled' : '';?>><?php echo ConfigboxStorefrontIconHelper::get('eyedropper');?></button>
+	</div>
 
-			<?php if ($this->showLabel) { ?>
-				<label for="input-<?php echo hsc($this->question->id);?>"><?php echo hsc($this->question->title);?></label>
-			<?php } ?>
-
-			<div class="input-group">
-
-				<div class="form-control pseudo-text-field color-picker-output" style="background-color: <?php echo hsc($this->selection);?>"></div>
-
-				<button type="button" class="btn btn-outline-secondary trigger-show-colorpicker" aria-expanded="false" aria-label="<?php echo hsc(KText::_('Change Color'));?>">
-					<span class="fa fa-eye-dropper" title="<?php echo KText::_('Change Color');?>" aria-hidden="true"></span>
-				</button>
-
-			</div>
-
-			<div class="wrapper-flat-spectrum">
-				<input class="spectrum-input" value="<?php echo hsc($this->selection);?>" />
-			</div>
-
-			<div class="help-block validation-message-target">
-				<?php echo ($this->hasValidationMessage) ? hsc($this->validationMessage) : '';?>
-			</div>
-
-		</div>
+	<div class="wrapper-flat-spectrum cb-panel" id="color-picker-<?php echo $questionId;?>" hidden>
+		<input class="spectrum-input" value="<?php echo hsc($this->selection);?>" aria-hidden="true" tabindex="-1" />
+	</div>
 
 	</div>
+
+	<?php echo $this->getViewOutput('validation_feedback');?>
 
 </div>

@@ -61,6 +61,13 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 	 */
 	public $showConfigurationCode = false;
 
+	/**
+	 * @var array[] line id => the line's selections by the product's pages, in the reader's language
+	 *              (ConfigboxSelectionList::groupByPage()); the quote and order layouts - an invoice lists its
+	 *              order's selections as the order record has them
+	 */
+	public $selectionGroups = array();
+
 	/** @var bool Whether the money may be printed */
 	public $showPrices = true;
 
@@ -130,6 +137,7 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 		$this->pdfDocument = KenedoView::getView('ConfigboxViewPdfdocument')->setStore($storeId);
 
 		$this->showPrices = isset($this->quote['totals']);
+		$this->selectionGroups = $this->getSelectionGroups();
 		$this->invoice = isset($this->quote['invoice']) ? $this->quote['invoice'] : array();
 
 		// Times on the document are the customer's (the partner's own copy: the partner reading it), with the zone named
@@ -234,6 +242,39 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 	 *
 	 * @return bool
 	 */
+	/**
+	 * The lines' selections as the quote and order pages list them: by the product's pages, in the reader's
+	 * language where the question and the answer still exist, else as frozen (ConfigboxSelectionList).
+	 *
+	 * @return array[] line id => groups
+	 */
+	protected function getSelectionGroups() {
+		if ($this->layout === 'invoice' || empty($this->quote['lines'])) {
+			return array();
+		}
+		$lineIds = array();
+		foreach ($this->quote['lines'] as $line) {
+			if (!empty($line['lineId'])) {
+				$lineIds[] = (int) $line['lineId'];
+			}
+		}
+		if (!$lineIds) {
+			return array();
+		}
+		$table = ($this->layout === 'order') ? '#__cbx_order_line_config' : '#__cbx_quote_line_config';
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT * FROM `".$table."` WHERE `line_id` IN (:ids) ORDER BY `line_id`, `ordering`, `id`", array('ids' => $lineIds));
+		$configsByLine = array();
+		foreach ((array) $db->loadObjectList() as $config) {
+			$configsByLine[(int) $config->line_id][] = $config;
+		}
+		$groups = array();
+		foreach (ConfigboxSelectionList::resolveLineConfigs($configsByLine) as $lineId => $items) {
+			$groups[$lineId] = ConfigboxSelectionList::groupByPage($items);
+		}
+		return $groups;
+	}
+
 	protected function isB2b() {
 
 		// The invoice brings the order's frozen group setting along
@@ -366,7 +407,8 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 			$lines[] = KText::_('COMMERCE2_PARTNER_FIELD_TAX_ID', 'VAT ID').': '.$address['tax_id'];
 		}
 
-		return $lines;
+		// The fields the store added to the address
+		return array_merge($lines, ConfigboxAddressStoreFields::getSnapshotLines($address));
 	}
 
 	/**

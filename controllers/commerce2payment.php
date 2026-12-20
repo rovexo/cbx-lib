@@ -31,6 +31,8 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 	protected function getTaskGuards() {
 		return array(
 			'confirm' => KenedoController::GUARD_API,
+			// The provider sends the customer's browser here; the order's nonce in the link proves it
+			'cancel'  => KenedoController::GUARD_NONE,
 		);
 	}
 
@@ -59,7 +61,17 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 	 * order. Session-gated + ownership-scoped (a buyer can only pay for their own order).
 	 */
 	function bridge() {
-		if ($this->guardBuyer() === false) { return; }
+		$partyId = $this->guardBuyer();
+		if ($partyId === false) { return; }
+
+		// Back on this page after paying (the browser's back button, an old tab): never a second charge
+		$order = $this->ownedOrder($partyId);
+		if ($order && (int) $order->paid === 1) {
+			$this->setRedirect($this->confirmationUrl($order->id));
+			$this->redirect();
+			return;
+		}
+
 		$this->getDefaultView()->display();
 	}
 
@@ -78,7 +90,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 
 		$orderId = KRequest::getInt('order_id');
 		$orderModel = KenedoModel::getModel('ConfigboxModelSalesOrder');
-		$order = $orderModel->getOrderForParty($orderId, $partyId);
+		$order = $orderModel->getPayableOrderForParty($orderId, $partyId);
 		if (!$order) {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'));
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2quotes', false));
@@ -99,8 +111,93 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			}
 		}
 
+		// An order that waited for its payment and is not paid yet: no order page for it. Still open: the payment
+		// page waits for the provider. Failed or cancelled: back to the checkout, nothing was taken.
+		$order = $orderModel->getPayableOrderForParty($orderId, $partyId);
+		if (ConfigboxCommerce2Provisional::isProvisional($order)) {
+			// The checkout's notice says which: "The payment failed" or "You cancelled the payment"
+			$latest = $this->latestLedgerStatus($orderId);
+			$back = ConfigboxCommerce2Provisional::checkoutLink($order, ($latest === 'cancelled') ? 'cancelled' : 'failed');
+			if (in_array($latest, array('failed', 'cancelled'), true) && $back !== '') {
+				$this->setRedirect(KLink::getRoute($back, false));
+			}
+			else {
+				$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getPaymentLink($orderId), false));
+			}
+			$this->redirect();
+			return;
+		}
+
 		$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId, '', array('placed' => 1)), false));
 		$this->redirect();
+	}
+
+	/**
+	 * The customer cancelled at the provider: its cancel link (ConfigboxCommerce2Provisional::cancelLink()). With
+	 * the order's nonce the open attempt is cancelled in the ledger (Commerce2PaymentService::cancelOpenAttempt())
+	 * and onConfigboxCommercePaymentCancelled fires. An order that waited for this payment never was one: the
+	 * customer is back in the checkout, the cart and the addresses as they were, with "You cancelled the payment.
+	 * No money was taken." An order that exists (an assistant's, Pay now) shows itself with the same words. A
+	 * later Pay starts a new payment. A cancel never undoes money: a paid order goes to its page.
+	 */
+	function cancel() {
+
+		$partyId = $this->guardBuyer();
+		if ($partyId === false) { return; }
+
+		$orderId = KRequest::getInt('order_id');
+		$order = KenedoModel::getModel('ConfigboxModelSalesOrder')->getPayableOrderForParty($orderId, $partyId);
+
+		if (!$order) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'));
+			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+			$this->redirect();
+			return;
+		}
+
+		if ((int) $order->paid === 1) {
+			$this->setRedirect($this->confirmationUrl($order->id));
+			$this->redirect();
+			return;
+		}
+
+		$provisional = ConfigboxCommerce2Provisional::isProvisional($order);
+
+		$confirmed = ConfigboxCommerce2Provisional::nonceMatches($order, KRequest::getString('nonce', ''));
+		if ($confirmed) {
+			$paymentId = Commerce2PaymentService::cancelOpenAttempt((int) $order->id, 'return');
+			if ($paymentId) {
+				KenedoObserver::triggerEvent('onConfigboxCommercePaymentCancelled', array((int) $order->id, $paymentId, $provisional));
+			}
+		}
+		else {
+			KLog::log('Commerce payment cancel for order '.(int) $order->id.' refused: nonce mismatch.', 'payment');
+		}
+
+		// Back to the checkout it came from - the cart's or the quote's. A link without the right nonce cancels
+		// nothing, so it says nothing either
+		$back = $provisional ? ConfigboxCommerce2Provisional::checkoutLink($order, $confirmed ? 'cancelled' : '') : '';
+		if ($back !== '') {
+			$this->setRedirect(KLink::getRoute($back, false));
+			$this->redirect();
+			return;
+		}
+
+		if ($confirmed) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_PAYMENT_CANCELLED_TITLE', 'You cancelled the payment.').' '.KText::_('PAYMENTS_RESULT_NO_MONEY', 'No money was taken.'), 'notice');
+		}
+		$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', (int) $order->id), false));
+		$this->redirect();
+	}
+
+	/**
+	 * @param int $orderId
+	 * @return string The status of the order's latest payment attempt, '' for none
+	 */
+	protected function latestLedgerStatus($orderId) {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `status` FROM `#__cbx_payment` WHERE `order_id` = :order ORDER BY `id` DESC LIMIT 1", array('order' => (int) $orderId));
+		return (string) $db->loadResult();
 	}
 
 	/**
@@ -159,6 +256,12 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 		$order = $this->ownedOrder($partyId);
 		if (!$order) {
 			$this->sendJson(array('status' => 'failed', 'error' => 'order_not_found'));
+			return;
+		}
+
+		// Paid in the meantime (another tab, the webhook): never a second charge
+		if ((int) $order->paid === 1) {
+			$this->sendJson(array('status' => 'paid', 'redirect' => $this->confirmationUrl($order->id)));
 			return;
 		}
 
@@ -243,11 +346,11 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 	// Helpers
 	// ================================================================================================
 
-	/** The current buyer's order (ownership-scoped), or null. */
+	/** The current buyer's order (ownership-scoped; one that waits for its online payment included), or null. */
 	protected function ownedOrder($partyId) {
 		$orderId = KRequest::getInt('order_id');
 		$orderModel = KenedoModel::getModel('ConfigboxModelSalesOrder');
-		return $orderModel->getOrderForParty($orderId, $partyId);
+		return $orderModel->getPayableOrderForParty($orderId, $partyId);
 	}
 
 	protected function confirmationUrl($orderId) {
@@ -271,7 +374,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			$this->redirect();
 			return false;
 		}
-		return (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		return (int) ConfigboxCommerce2Party::getCurrentPartyId();
 	}
 
 	/** The enabled provider row for a key (so the callback carries the provider's settings). Null if none. */
@@ -328,8 +431,15 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 		die;
 	}
 
+	/**
+	 * The payment page's address (ConfigboxStepAddresses): .../checkout/payment/12. Every task keeps its plain
+	 * address - the provider's return, cancel and webhook addresses above all, which are handed to the provider.
+	 *
+	 * @param string[] $queryParameters
+	 * @return string[]
+	 */
 	function getUrlSegments(&$queryParameters) {
-		return array();
+		return ConfigboxStepAddresses::getUrlSegments($queryParameters);
 	}
 
 }

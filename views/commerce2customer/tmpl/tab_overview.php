@@ -2,8 +2,12 @@
 defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewCommerce2customer */
 
-require(__DIR__.'/lists.php');
 ?>
+
+<?php // On a phone the head with its "Configure a product" folds away (portal_head.php): the Overview starts with it. ?>
+<?php if ($this->urlProducts !== '') { ?>
+	<p class="c2p-phone-action"><a class="cb-btn cb-btn-primary c2p-new-quote-phone commerce2-customer-configure-phone" href="<?php echo hsc($this->urlProducts);?>"><?php echo KText::_('COMMERCE2_PARTNER_NEW_QUOTE', 'Configure a product');?></a></p>
+<?php } ?>
 
 <section class="c2p-tiles c2p-tiles-even commerce2-customer-overview">
 	<a class="c2p-tile" href="<?php echo $this->tabUrls['quotes'];?>">
@@ -20,7 +24,7 @@ require(__DIR__.'/lists.php');
 			<span class="c2p-tile-label"><?php echo KText::_('COMMERCE2_CUSTOMER_STAT_APPROVALS', 'Waiting for your approval');?></span>
 		</a>
 	<?php } ?>
-	<?php require(__DIR__.'/currency_tile.php'); ?>
+	<?php $this->renderView('currency_tile'); ?>
 	<a class="c2p-tile" href="<?php echo $this->tabUrls['addresses'];?>">
 		<span class="c2p-tile-figure commerce2-customer-stat-addresses"><?php echo (int) $this->stats['addresses'];?></span>
 		<span class="c2p-tile-label"><?php echo KText::_('COMMERCE2_CUSTOMER_TAB_ADDRESSES', 'Addresses');?></span>
@@ -32,7 +36,7 @@ require(__DIR__.'/lists.php');
 		</a>
 	<?php } elseif (isset($this->tabUrls['company'])) { ?>
 		<a class="c2p-tile c2p-tile-hint commerce2-customer-company-teaser" href="<?php echo $this->tabUrls['company'];?>">
-			<span class="c2p-tile-title"><?php echo ($this->companyState === 'pending') ? KText::_('COMMERCE2_CUSTOMER_BADGE_PENDING', 'Company account requested') : KText::_('COMMERCE2_CUSTOMER_TEASER_TITLE', 'Ordering for a company?');?></span>
+			<span class="c2p-tile-title"><?php echo ($this->companyState === 'pending') ? KText::_('COMMERCE2_COMPANY_TITLE', 'Company account') : KText::_('COMMERCE2_CUSTOMER_TEASER_TITLE', 'Ordering for a company?');?></span>
 			<span class="c2p-tile-label"><?php echo ($this->companyState === 'pending')
 				? KText::_('COMMERCE2_CUSTOMER_TEASER_PENDING', 'We get back to you by e-mail. See your request.')
 				: ($this->onRequest
@@ -42,22 +46,22 @@ require(__DIR__.'/lists.php');
 	<?php } ?>
 </section>
 
-<section class="c2p-card commerce2-customer-latest-quotes">
+<section class="cb-card c2p-card commerce2-customer-latest-quotes">
 	<div class="c2p-card-head">
 		<h2><?php echo KText::_('COMMERCE2_PARTNER_LATEST_QUOTES', 'Latest quotes');?></h2>
-		<?php if ($this->quotes) { ?><a href="<?php echo $this->tabUrls['quotes'];?>"><?php echo KText::_('COMMERCE2_PARTNER_ALL_QUOTES', 'All quotes');?></a><?php } ?>
+		<?php if ($this->quotes) { ?><a class="cb-link" href="<?php echo $this->tabUrls['quotes'];?>"><?php echo KText::_('COMMERCE2_PARTNER_ALL_QUOTES', 'All quotes');?></a><?php } ?>
 	</div>
-	<?php if ($this->quotes) { $renderQuotes(); } else {
-		$renderEmpty('commerce2-customer-quotes-empty', KText::_('COMMERCE2_CUSTOMER_NO_QUOTES', 'No quotes yet. Configure a product, put it in the cart and ask for a quote there - it then shows here, with its PDF.'));
+	<?php if ($this->quotes) { $this->renderView('list_quotes'); } else {
+		$this->emptyClass = 'commerce2-customer-quotes-empty'; $this->emptyText = KText::_('COMMERCE2_CUSTOMER_NO_QUOTES', 'No quotes yet. Configure a product, put it in the cart and ask for a quote there - it then shows here, with its PDF.'); $this->renderView('list_empty');
 	} ?>
 </section>
 
-<section class="c2p-card commerce2-customer-latest-orders">
+<section class="cb-card c2p-card commerce2-customer-latest-orders">
 	<div class="c2p-card-head">
 		<h2><?php echo KText::_('COMMERCE2_CUSTOMER_LATEST_ORDERS', 'Latest orders');?></h2>
-		<?php if ($this->orders) { ?><a href="<?php echo $this->tabUrls['orders'];?>"><?php echo KText::_('COMMERCE2_CUSTOMER_ALL_ORDERS', 'All orders');?></a><?php } ?>
+		<?php if ($this->orders) { ?><a class="cb-link" href="<?php echo $this->tabUrls['orders'];?>"><?php echo KText::_('COMMERCE2_CUSTOMER_ALL_ORDERS', 'All orders');?></a><?php } ?>
 	</div>
-	<?php if ($this->orders) { $renderOrders(); } else { ?>
+	<?php if ($this->orders) { $this->renderView('list_orders'); } else { ?>
 		<p class="c2p-empty commerce2-customer-orders-empty"><?php echo KText::_('COMMERCE2_CUSTOMER_NO_ORDERS', 'No orders yet. Accept a quote, or order from the cart - your orders then show here.');?></p>
 	<?php } ?>
 </section>

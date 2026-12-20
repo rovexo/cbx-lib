@@ -31,53 +31,31 @@ $isArea = ($this->state === 'area');
 		</header>
 
 		<?php if ($this->state === 'signed_out') { ?>
-			<div class="c2p-card c2p-sign-in commerce2-customer-sign-in">
-				<p><?php echo KText::_('COMMERCE2_COMPANY_SIGN_IN_FIRST', 'Please sign in to set up or open your company account.');?></p>
+			<div class="cb-card c2p-card c2p-sign-in commerce2-customer-sign-in">
+				<p><?php echo KText::_('COMMERCE2_COMPANY_SIGN_IN_FIRST', 'Sign in to set up or open your company account.');?></p>
 				<?php if ($this->urlLogin) { ?>
-					<a class="btn btn-primary" href="<?php echo hsc($this->urlLogin);?>"><?php echo KText::_('Login');?></a>
+					<a class="cb-btn cb-btn-primary" href="<?php echo hsc($this->urlLogin);?>"><?php echo KText::_('Login');?></a>
 				<?php } ?>
 			</div>
 		<?php } else {
-			require(__DIR__.'/companyaccount.php');
+			$this->renderView('companyaccount');
 		} ?>
 
 	<?php } else { ?>
 
-		<header class="c2p-portal-head">
-			<div>
-				<h1 class="page-title"><?php echo hsc($this->getPageTitle());?></h1>
-				<div class="c2p-portal-company">
-					<?php if ($this->membership) { ?>
-						<strong class="commerce2-company-name"><?php echo hsc($this->membership->company_name);?></strong>
-						<span class="c2p-badge c2p-badge-ok commerce2-company-own-role"><?php echo hsc(isset($this->roles[$this->membership->role]) ? $this->roles[$this->membership->role] : $this->membership->role);?></span>
-					<?php } else { ?>
-						<strong class="commerce2-customer-person"><?php echo hsc($this->personName);?></strong>
-						<?php if ($this->companyState === 'pending') { ?>
-							<span class="c2p-badge c2p-badge-pending commerce2-customer-kind"><?php echo KText::_('COMMERCE2_CUSTOMER_BADGE_PENDING', 'Company account requested');?></span>
-						<?php } else { ?>
-							<span class="c2p-badge commerce2-customer-kind"><?php echo KText::_('COMMERCE2_CUSTOMER_BADGE_PRIVATE', 'Private customer');?></span>
-						<?php } ?>
-					<?php } ?>
-				</div>
-			</div>
-			<div class="c2p-portal-actions">
-				<?php echo ConfigboxUserHelper::getSignedInBarHtml();?>
-				<?php if ($this->urlProducts !== '') { ?>
-					<a class="btn btn-primary c2p-new-quote commerce2-customer-configure" href="<?php echo hsc($this->urlProducts);?>"><?php echo KText::_('COMMERCE2_PARTNER_NEW_QUOTE', 'Configure a product');?></a>
-				<?php } ?>
-			</div>
-		</header>
+		<?php $this->renderView('portal_head');?>
 
-		<?php // The tabs are a list - one added to ConfigboxCommerce2CustomerArea::getTabs() shows here and renders tab_<name>.php. ?>
+		<?php // The tabs are a list - one added to ConfigboxCommerce2CustomerArea::getTabs() shows here and renders the part tab_<name>.php. ?>
 		<?php echo ConfigboxStorefrontCommerceHelper::renderAreaTabs($this->tabs, $this->tabUrls, $this->tab, $this->tabCounts, $this->getPageTitle());?>
 
 		<?php
-		$tabTemplate = __DIR__.'/tab_'.preg_replace('/[^a-z]/', '', $this->tab).'.php';
-
-		if (is_file($tabTemplate)) {
-			require($tabTemplate);
-		}
+		// Each tab is a part of its own (tab_overview.php, tab_quotes.php ...): a store overrides one alone, and a
+		// copied default.php still finds the others.
+		$this->renderView('tab_'.preg_replace('/[^a-z_]/', '', $this->tab));
 		?>
+
+		<?php // Log out: at the end of the Account tab - of every tab where the platform has no Account tab. ?>
+		<?php if ($this->tab === 'security' || !isset($this->tabs['security'])) { $this->renderView('signed_in'); } ?>
 
 	<?php } ?>
 

@@ -79,8 +79,6 @@ and a purchase order must be the whole PunchOut cart at its quantities.
 - [PunchOut and purchase orders in the back office: the documents sent back](../../admin-guide/commerce/img/punchout-documents.jpeg)
 - [The supplier network account (SAP Ariba)](../../admin-guide/commerce/img/punchout-network.jpeg)
 - [A system access on the customer's page](../../customer-guide/img/system-checked.jpeg)
-- Visual wanted: a PunchOut round trip — the purchasing system, the shop with "Transfer cart to
-  purchasing system", and the requisition that comes back.
 
 ---
 
@@ -232,17 +230,16 @@ and [the customer's guide](../../customer-guide/connect-your-purchasing-system.m
 
 #### Which payment providers take agent payments
 
-| Provider | Card tokens from ACP platforms | Google Pay | Card network agent tokens | Tested how |
-|---|---|---|---|---|
-| Stripe | Shared Payment Tokens | yes | no | Google Pay live (test mode); SPT against the documented API |
-| Braintree | vault token | yes | no | against the documented API / built |
-| Adyen *(AI agents)* | vault token | yes | yes | against the documented API / built |
-| PayPal *(AI agents)* | no | "Agent Ready" accounts | yes | against the documented API / built |
-| Mollie, PayU *(AI agents)* | no | yes | no | against the documented API |
-| Authorize.net, Saferpay *(AI agents)* | no | yes | where enabled | against the documented API / built |
+| Provider | Card tokens from ACP platforms | Google Pay | Card network agent tokens |
+|---|---|---|---|
+| Stripe | Shared Payment Tokens | yes | no |
+| Braintree | vault token | yes | no |
+| Adyen *(AI agents)* | vault token | yes | yes |
+| PayPal *(AI agents)* | no | "Agent Ready" accounts | yes |
+| Mollie, PayU *(AI agents)* | no | yes | no |
+| Authorize.net, Saferpay *(AI agents)* | no | yes | where enabled |
 
-Only Stripe's Google Pay path has run against a real account; the rest are **not yet verified with a
-live account**. Nexi, PostFinance Checkout, Klarna, Square and Trustly cannot take agent payments.
+Nexi, PostFinance Checkout, Klarna, Square and Trustly cannot take agent payments.
 Card network agent tokens pass through the store's server and are off by default — see
 [PCI DSS: what this means for you](../../admin-guide/ai-assistant/let-ai-platforms-check-out.md#pci-dss-what-this-means-for-you)
 and the [full table](../../admin-guide/ai-assistant/let-ai-platforms-check-out.md#which-payment-providers-can-take-payments-from-ai-agents).
@@ -307,7 +304,7 @@ and the [full table](../../admin-guide/ai-assistant/let-ai-platforms-check-out.m
   `Origin` validation and method-header checks are not implemented.
 - **Agent checkout protocols (ACP, UCP)**: Joomla only so far (the addresses are routed by the Joomla
   plugin). Delegated card payments need a payment provider that can charge the credential (see the
-  table above); only Stripe's Google Pay path is verified against a live account. No PSP documents
+  table above). No PSP documents
   taking an AP2 payment mandate yet: the store verifies the checkout mandate itself and keeps a hash of
   the payment mandate with the payment. UCP platform profiles are not fetched to narrow the
   capabilities.

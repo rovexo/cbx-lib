@@ -42,6 +42,10 @@ defined('CB_VALID_ENTRY') or die();
  * @property ?string $product_id_display_value derived; display value of the referenced record, NULL when unset
  * @property string  $reference                Reference — Public identifier for the conversation, in the form `CADV-…`. Made for other logs to point at. [varchar(255) NOT NULL; form-required]
  * @property int     $refusal_count            Refusals — Times the advisor declined to do something it was asked. [int unsigned NOT NULL]
+ * @property int     $review_attempts          Failed review attempts — How often the review of this conversation failed since its last turn. After a few attempts the scheduled analysis no longer tries. Zero once a review is stored. [int unsigned NOT NULL]
+ * @property ?string $review_error             Reason of the failed review — cut-off (the answer reached its length limit without a review), empty (the answer held no review), provider (the AI provider refused this request or sent nothing usable) or outage (the provider was down or took no requests; not counted as an attempt). [varchar(20) NULL]
+ * @property ?string $review_error_detail      Detail of the failed review — The provider and its answer in short, for example "Anthropic, HTTP 400". [varchar(255) NULL]
+ * @property ?string $review_failed_at         Last failed review — When the review last failed (UTC). Empty when the last review succeeded or none was tried. A failure from before the last activity no longer counts. [datetime NULL]
  * @property ?string $satisfaction             Satisfaction — Rating the customer left, when they left one. [varchar(20) NULL]
  * @property ?string $satisfaction_note        Satisfaction note — Free-text comment left with the rating. [varchar(500) NULL]
  * @property int     $selection_count          Selections made — Configuration changes the advisor made on the customer's behalf. [int unsigned NOT NULL]

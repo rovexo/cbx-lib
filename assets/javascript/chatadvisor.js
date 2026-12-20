@@ -1,8 +1,9 @@
 /* global define, cbrequire: false */
 /**
- * The configurator chat advisor panel.
+ * The chat advisor panel: a floating button in the corner the store chose, and the chat window it opens.
  *
- * A floating chat on the configurator page, talking to ConfigboxControllerChatadvisor. The
+ * On the product list, the product page, the configurator, the cart and - while a conversation is open - the
+ * website's own pages (ConfigboxChatAdvisorHelper::getPageScript()), talking to ConfigboxControllerChatadvisor. The
  * assistant makes selections SERVER-SIDE in the visitor's own session (see
  * ConfigboxChatAdvisorHelper); whenever a reply reports stateChanged, this module re-renders the
  * page through the configurator's own switchPage() - the same full-refresh path a page switch
@@ -11,7 +12,8 @@
  *
  * The conversation PERSISTS across page loads in sessionStorage, keyed to the cart position and
  * product - a page refresh (including the one switchPage performs) keeps the transcript, while a
- * new configuration or another product starts clean.
+ * new configuration or another product starts clean. A link to a page of this site in a reply opens a new
+ * tab with the conversation in it (writeLinkRecord()); nothing about it goes into the address.
  *
  * The panel only exists when the server rendered it (the view checks
  * ConfigboxChatAdvisorHelper::isConfigured()), so this module can assume its markup.
@@ -33,8 +35,11 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	/** True while a request is running - the input is locked meanwhile. */
 	chatadvisor.busy = false;
 
-	/** The visualViewport listeners, kept so a re-init can take them off again. Null until bound. */
-	chatadvisor.viewportListeners = null;
+	/** True while a product the assistant was asked to buy is on its way to the cart (buyProduct()). */
+	chatadvisor.buying = false;
+
+	/** True once the handlers are bound: initPanel runs for every panel that comes onto the page. */
+	chatadvisor.handlersBound = false;
 
 	/**
 	 * ONE conversation, whatever page the panel is on.
@@ -74,6 +79,13 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	const HANDOVER_EVENT = 'cbChatAdvisorHandover';
 
 	/**
+	 * The DOM event for a window that was opened or closed, by the visitor or the script, or that arrived open with
+	 * the page. Dispatched on the panel, bubbling, with `detail.open` (boolean) and `detail.surface` ('configurator', 'cart' or
+	 * 'productlist').
+	 */
+	const TOGGLE_EVENT = 'cbChatAdvisorToggle';
+
+	/**
 	 * The panel's GEOMETRY - expanded, and which edge - kept deliberately apart from the conversation
 	 * above, on two counts.
 	 *
@@ -89,6 +101,16 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	 * rules; they are just the wrong rules for a preference.
 	 */
 	const LAYOUT_KEY = 'cbChatAdvisorLayout';
+
+	/**
+	 * Links to this site the visitor has just opened from a reply (writeLinkRecord), with the conversation
+	 * for the new tab. In localStorage, because a new tab starts without this tab's sessionStorage. The key,
+	 * the lifetime and the matching rule are also in ConfigboxChatAdvisorHelper::getPageScript().
+	 */
+	const LINKS_KEY = 'cbChatAdvisorLinks';
+
+	/** How long a new tab may take to arrive, in milliseconds. The record is removed after that. */
+	const LINK_LIFETIME = 60000;
 
 	/** Narrowest useful panel. Below this the bubbles stop being lines and start being columns. */
 	const MIN_WIDTH = 300;
@@ -109,6 +131,31 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	const PAGE_ROOM_GAP = 16;
 
 	/**
+	 * Between the floating button and what it keeps clear of: a button of the page, the page's last line.
+	 * The token --cbadv-clearance on the panel, measured (it may be a calc() of other tokens); 8px without it.
+	 *
+	 * @param {HTMLElement} panel
+	 * @returns {number} in pixels
+	 */
+	const getClearance = (panel) => {
+		if (!window.getComputedStyle(panel).getPropertyValue('--cbadv-clearance').trim()) {
+			return 8;
+		}
+		const ruler = document.createElement('div');
+		ruler.className = 'chatadvisor-clearance-ruler';
+		panel.appendChild(ruler);
+		const value = ruler.offsetWidth;
+		ruler.remove();
+		return value;
+	};
+
+	/**
+	 * What belongs to the site's header for a button in a top corner, besides <header>: the breadcrumbs, and what a
+	 * template marks with data-chatadvisor-header.
+	 */
+	const HEADER_PARTS = '[data-chatadvisor-header], nav[aria-label*="breadcrumb" i], .breadcrumb, .breadcrumbs';
+
+	/**
 	 * Where the panel stops being a window and becomes a bottom sheet. The same edge the stylesheet
 	 * uses - the two must agree, because the behaviour below is decided here and the shape is decided
 	 * there, and a panel that autofocuses like a window while looking like a sheet is the bug this
@@ -124,6 +171,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			return;
 		}
 
+		chatadvisor.takeLinkRecord();
 		chatadvisor.restoreConversation();
 
 		// Before the open/closed decision below, so a panel that comes back open comes back in the
@@ -148,12 +196,25 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 		if (stored && stored.wasOpen && chatadvisor.messages.length !== 0) {
 			panel.addClass('chatadvisor-open');
-			panel.find('.chatadvisor-toggle').attr('aria-expanded', 'true');
 			chatadvisor.scrollToBottom(false);
 		}
 
-		// The panel may have come back open (here, or in restoreConversation): the page makes room.
+		chatadvisor.bindHandlers();
+		chatadvisor.syncToggles();
+		chatadvisor.trackViewport();
+
+		// The panel may have come back open (here, or in restoreConversation): the page makes room. The
+		// button appears with this - placed, and with its handlers bound.
+		chatadvisor.fitButton();
 		chatadvisor.updatePageRoom();
+		panel.addClass('chatadvisor-ready');
+
+		if (panel.hasClass('chatadvisor-open')) {
+			chatadvisor.announceToggle(true);
+		}
+
+		// A page that arrives in the middle of a conversation: the visitor goes on typing
+		chatadvisor.focusInput();
 
 		// Arriving FROM the cart because the advisor reopened the line item: point at the question
 		// the visitor wanted changed (edit_configuration stashed it before navigating). Consumed
@@ -164,29 +225,38 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			chatadvisor.scrollToQuestion(pendingQuestionId);
 		}
 
+	};
+
+	/**
+	 * The handlers, delegated and bound once: they look the panel up when they run, so they serve a panel
+	 * the host renders anew as well.
+	 */
+	chatadvisor.bindHandlers = function() {
+
+		if (chatadvisor.handlersBound) {
+			return;
+		}
+
+		chatadvisor.handlersBound = true;
+
 		cbj(document).on('click', '.chatadvisor-toggle', function() {
-			chatadvisor.setOpen(!panel.hasClass('chatadvisor-open'));
+			chatadvisor.setOpen(!cbj('.chatadvisor-panel').hasClass('chatadvisor-open'));
 		});
 
 		cbj(document).on('click', '.chatadvisor-close', function() {
 			chatadvisor.setOpen(false);
 		});
 
-		// Namespaced, and cleared first. These are delegated on `document`, and initPanel runs again
-		// on every view the host re-renders - a second binding would make one click toggle twice and
-		// land back where it started, which reads as a dead button rather than as a double handler.
-		cbj(document).off('click.cbChatAdvisorLayout');
-
-		cbj(document).on('click.cbChatAdvisorLayout', '.chatadvisor-expand', function() {
+		cbj(document).on('click', '.chatadvisor-expand', function() {
 			const layout = chatadvisor.readLayout();
 			layout.tall = !layout.tall;
 			chatadvisor.storeLayout(layout);
 			chatadvisor.applyLayout(layout);
 		});
 
-		cbj(document).on('click.cbChatAdvisorLayout', '.chatadvisor-side', function() {
+		cbj(document).on('click', '.chatadvisor-side', function() {
 			const layout = chatadvisor.readLayout();
-			layout.side = (layout.side === 'left') ? 'right' : 'left';
+			layout.side = cbj('.chatadvisor-panel').hasClass('chatadvisor-side-left') ? 'right' : 'left';
 			chatadvisor.storeLayout(layout);
 			chatadvisor.applyLayout(layout);
 		});
@@ -198,7 +268,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		// on the first pixel of movement. Without it the handle would drop the drag the moment the
 		// cursor crossed onto the page, or onto an iframe, and the panel would stick at whatever
 		// width it happened to have reached.
-		cbj(document).on('pointerdown.cbChatAdvisorLayout', '.chatadvisor-resize', function(event) {
+		cbj(document).on('pointerdown', '.chatadvisor-resize', function(event) {
 
 			const handle = this;
 			const panel = cbj('.chatadvisor-panel');
@@ -249,7 +319,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		});
 
 		// Arrow keys, because a drag-only control does not exist for anyone working by keyboard.
-		cbj(document).on('keydown.cbChatAdvisorLayout', '.chatadvisor-resize', function(event) {
+		cbj(document).on('keydown', '.chatadvisor-resize', function(event) {
 
 			if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
 				return;
@@ -272,63 +342,59 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 		// Double-click the handle to go back to the shipped width - the usual way out of a resize
 		// nobody meant to keep, and cheaper than dragging back to a number you cannot see.
-		cbj(document).on('dblclick.cbChatAdvisorLayout', '.chatadvisor-resize', function() {
+		cbj(document).on('dblclick', '.chatadvisor-resize', function() {
 			const layout = chatadvisor.readLayout();
 			layout.width = 0;
 			chatadvisor.storeLayout(layout);
 			chatadvisor.applyLayout(layout);
 		});
 
-		// A window that got narrower changes what the handle may report, and nothing else here would
-		// notice. Re-applied, never re-stored: see the note in applyLayout.
-		cbj(window).off('resize.cbChatAdvisorLayout').on('resize.cbChatAdvisorLayout', function() {
+		// A window that got narrower changes what the handle may report and what the button fits beside.
+		// Re-applied, never re-stored: see the note in applyLayout.
+		cbj(window).on('resize', function() {
 			chatadvisor.applyLayout(chatadvisor.readLayout());
 			chatadvisor.trackViewport();
+			chatadvisor.fitButton();
 		});
 
 		// THE VISUAL VIEWPORT - the keyboard, in other words. See chatadvisor.trackViewport.
 		//
 		// Bound with raw listeners rather than through cbj: `window.visualViewport` is its own event
-		// target and jQuery has no business wrapping it. Kept on the module so a second initPanel -
-		// which happens on every view the host re-renders - replaces its listeners instead of
-		// stacking another pair on top.
+		// target and jQuery has no business wrapping it.
 		//
 		// BOTH events, and they do different jobs. `resize` is the keyboard opening or closing;
 		// `scroll` is Safari panning the visual viewport to reveal the focused input, which it does
 		// WITHOUT a resize, and which is the half that actually pushes the sheet's header off screen.
 		if (window.visualViewport) {
 
-			if (chatadvisor.viewportListeners) {
-				window.visualViewport.removeEventListener('resize', chatadvisor.viewportListeners.resize);
-				window.visualViewport.removeEventListener('scroll', chatadvisor.viewportListeners.scroll);
-			}
+			// The keyboard changed the room the sheet has, so the newest message has to be put
+			// back in view - it is the one the visitor is answering.
+			window.visualViewport.addEventListener('resize', function() {
+				chatadvisor.trackViewport();
+				chatadvisor.scrollToBottom(false);
+			});
 
-			chatadvisor.viewportListeners = {
-				// The keyboard changed the room the sheet has, so the newest message has to be put
-				// back in view - it is the one the visitor is answering.
-				resize: function() {
-					chatadvisor.trackViewport();
-					chatadvisor.scrollToBottom(false);
-				},
-				// Deliberately NO scrollToBottom here: a pan is not a resize, and yanking the log to
-				// the bottom every time the page moves would fight a visitor reading back through it.
-				scroll: function() {
-					chatadvisor.trackViewport();
-				},
-			};
-
-			window.visualViewport.addEventListener('resize', chatadvisor.viewportListeners.resize);
-			window.visualViewport.addEventListener('scroll', chatadvisor.viewportListeners.scroll);
-
-			chatadvisor.trackViewport();
+			// Deliberately NO scrollToBottom here: a pan is not a resize, and yanking the log to
+			// the bottom every time the page moves would fight a visitor reading back through it.
+			window.visualViewport.addEventListener('scroll', chatadvisor.trackViewport);
 
 		}
+
+		chatadvisor.watchPage();
+
+		// A link to this site in a reply: the tab it opens gets the conversation. `auxclick` is the middle
+		// button; `contextmenu` is the only sign of "open in a new tab" from the browser's menu.
+		cbj(document).on('click auxclick contextmenu', '.chatadvisor-message-assistant .chatadvisor-link', function() {
+			if (isOwnSiteUrl(this.href)) {
+				chatadvisor.writeLinkRecord(this.href);
+			}
+		});
 
 		// Escape closes, but only from inside the panel: the configurator has its own dismissible
 		// things (the dropdowns, the colour picker), and a document-wide Escape handler would close
 		// the advisor from underneath someone who meant to dismiss one of those.
 		cbj(document).on('keydown', '.chatadvisor-panel', function(event) {
-			if (event.key === 'Escape' && panel.hasClass('chatadvisor-open')) {
+			if (event.key === 'Escape' && cbj('.chatadvisor-panel').hasClass('chatadvisor-open')) {
 				event.stopPropagation();
 				chatadvisor.setOpen(false);
 			}
@@ -358,8 +424,10 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			}
 		});
 
-		// The toggle ships disabled so a click cannot land before these handlers exist.
-		panel.find('.chatadvisor-toggle').prop('disabled', false);
+		// The configurator brought another page in: it may carry a button of its own for the panel, and it
+		// puts the focus on its heading - the conversation goes on in the input.
+		cbj(document).on('cbPageSwitchEnd', chatadvisor.syncToggles);
+		cbj(document).on('cbPageShown', chatadvisor.focusInput);
 
 	};
 
@@ -367,8 +435,8 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	 * Opens or closes the panel, and puts focus where the visitor would expect to find it.
 	 *
 	 * OPENING moves focus to the input: opening is a deliberate act, the visitor's next intention is
-	 * to type, and the input is the reason the panel exists. (Nothing focuses on page LOAD - stealing
-	 * focus from a page nobody asked to chat with would be the opposite of helpful.)
+	 * to type, and the input is the reason the panel exists. (On page LOAD only a panel that comes back
+	 * open in the middle of a conversation takes it: see initPanel.)
 	 *
 	 * CLOSING returns focus to the toggle that owns the panel. Without that, dismissing it drops
 	 * focus onto <body> and the next Tab starts again from the top of the document, which for anyone
@@ -384,13 +452,17 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			return;
 		}
 
+		const wasOpen = panel.hasClass('chatadvisor-open');
+
 		panel.toggleClass('chatadvisor-open', open);
 
 		chatadvisor.updatePageRoom();
 
-		// The toggle is the control that owns the disclosure, so it carries the state for assistive
-		// technology - not the window it reveals.
-		panel.find('.chatadvisor-toggle').attr('aria-expanded', open ? 'true' : 'false');
+		chatadvisor.syncToggles();
+
+		if (wasOpen !== open) {
+			chatadvisor.announceToggle(open);
+		}
 
 		// Opening and closing is state the next page has to know about, and storeConversation was the
 		// only writer of it - which runs on send and on reply, never here. So a panel closed after the
@@ -404,26 +476,413 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 			chatadvisor.scrollToBottom(false);
 
-			// NOT ON A PHONE. Focusing the input summons the on-screen keyboard, and on iOS Safari
-			// that immediately pans the visual viewport to put the input above the address bar -
-			// so the sheet's own header and first message are scrolled off the top before the
-			// visitor has read a word. Opening the panel and being shown the middle of it is a bad
-			// first frame, and it is one nobody asked for: on a phone the tap that opens the panel
-			// means "let me see this", not "let me type".
-			//
-			// The reasoning in the desktop case is unchanged and still right - opening a window
-			// with a text field in it is a deliberate act whose next step is typing. It just
-			// inverts on a screen where the keyboard covers half the panel it belongs to. The
-			// visitor taps the input when they want it, which is what every other chat on a phone
-			// does too.
-			if (!chatadvisor.isSheet()) {
-				panel.find('.chatadvisor-input').trigger('focus');
-			}
+			chatadvisor.focusInput();
 
 			return;
 		}
 
-		panel.find('.chatadvisor-toggle').trigger('focus');
+		const toggle = cbj('.chatadvisor-toggle:visible').get(0);
+
+		if (toggle) {
+			toggle.focus({preventScroll: true});
+		}
+
+	};
+
+	/** @param {boolean} open Whether the window is open now (TOGGLE_EVENT) */
+	chatadvisor.announceToggle = function(open) {
+		document.querySelector('.chatadvisor-panel').dispatchEvent(new CustomEvent(TOGGLE_EVENT, {
+			bubbles: true,
+			detail: {open, surface: chatadvisor.getSurface()},
+		}));
+	};
+
+	/**
+	 * Puts the cursor into the input, so the visitor can go on typing: after a reply, after the page under the
+	 * conversation changed, and when the panel opens. Not when the panel is closed, not while a dialog is
+	 * open, and not while the visitor is typing in a field of the page.
+	 *
+	 * NOT ON A PHONE either. Focusing the input summons the on-screen keyboard, and on iOS Safari that
+	 * immediately pans the visual viewport to put the input above the address bar - so the sheet's own header
+	 * and first message are scrolled off the top before the visitor has read a word. On a phone the tap that
+	 * opens the panel means "let me see this"; the visitor taps the input when they want it, as in every other
+	 * chat on a phone.
+	 */
+	chatadvisor.focusInput = function() {
+
+		const panel = document.querySelector('.chatadvisor-panel');
+		const input = panel?.querySelector('.chatadvisor-input');
+
+		if (!input || !panel.classList.contains('chatadvisor-open') || chatadvisor.isSheet()) {
+			return;
+		}
+
+		const dialogs = document.querySelectorAll('.modal.show, dialog[open], [aria-modal="true"]');
+
+		if (Array.from(dialogs).some((dialog) => dialog.getClientRects().length !== 0)) {
+			return;
+		}
+
+		const active = document.activeElement;
+		const notTyped = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'];
+		const isTyping = active && !panel.contains(active)
+			&& (active.matches('textarea, select') || active.isContentEditable || (active.matches('input') && !notTyped.includes(active.type)));
+
+		if (!isTyping) {
+			input.focus({preventScroll: true});
+		}
+
+	};
+
+	/**
+	 * Enables the buttons that open the panel and gives them its state. They ship disabled, so a click cannot
+	 * land before its handler exists. The toggle is the control that owns the disclosure, so it carries the
+	 * state for assistive technology, not the window it reveals.
+	 *
+	 * A page with a button of its own (a template that places one, class chatadvisor-toggle) has no use for the
+	 * floating one, which then stands down.
+	 */
+	chatadvisor.syncToggles = function() {
+
+		const panel = cbj('.chatadvisor-panel');
+		const toggles = cbj('.chatadvisor-toggle');
+		const ownOfPage = toggles.filter(':visible').not(panel.find('.chatadvisor-toggle'));
+
+		toggles.prop('disabled', false).attr('aria-expanded', String(panel.hasClass('chatadvisor-open')));
+		panel.toggleClass('chatadvisor-page-has-button', ownOfPage.length !== 0);
+
+	};
+
+	/**
+	 * The corner the store chose (setting "Corner of the product advisor").
+	 *
+	 * @returns {{atTop: boolean, side: string}} `side` is 'left' or 'right'
+	 */
+	chatadvisor.getCorner = function() {
+		const corner = cbj('.chatadvisor-panel').closest('[data-chatadvisor-corner]').attr('data-chatadvisor-corner') || '';
+		return {atTop: corner.startsWith('top'), side: corner.endsWith('left') ? 'left' : 'right'};
+	};
+
+	/** Keeps the button in place while the page scrolls, grows and changes its bars. */
+	chatadvisor.watchPage = function() {
+
+		let frame = 0;
+
+		const placeSoon = function() {
+			if (frame === 0) {
+				frame = window.requestAnimationFrame(function() {
+					frame = 0;
+					chatadvisor.placePanel();
+				});
+			}
+		};
+
+		window.addEventListener('scroll', placeSoon, {passive: true});
+
+		// A bar that slides in (the cart's on a phone), once it has arrived: the room at the page's end grows
+		// with it (fitButton), and the button moves above it
+		document.addEventListener('transitionend', function(event) {
+			if (event.target instanceof Element && event.target.closest('[data-cb-obstruction]')) {
+				chatadvisor.fitButton();
+			}
+			else {
+				placeSoon();
+			}
+		});
+
+		// The height of the price bar and of the cart's bar is published on the root element
+		new MutationObserver(chatadvisor.fitButton).observe(document.documentElement, {attributes: true, attributeFilter: ['style']});
+
+		new ResizeObserver(function() {
+			chatadvisor.fitButton();
+		}).observe(document.body);
+
+		document.fonts.ready.then(chatadvisor.fitButton);
+
+	};
+
+	/**
+	 * Fits the button to the page: its label is shown where it has room beside the content, otherwise it is
+	 * round. Where the round button still reaches over the content, "Configure" and "Buy" keep clear of it
+	 * and the page gets as much room at its end as the button takes, so its last line scrolls free.
+	 *
+	 * Not while the page makes room for the open window: the button keeps its shape then.
+	 */
+	chatadvisor.fitButton = function() {
+
+		const root = document.documentElement;
+		const panel = document.querySelector('.chatadvisor-panel');
+
+		if (!panel || root.classList.contains('chatadvisor-makes-room')) {
+			chatadvisor.placePanel();
+			return;
+		}
+
+		const toggle = panel.querySelector('.chatadvisor-toggle');
+		const content = document.querySelector('.kenedo-view:is(.view-productlist, .view-product, .view-configuratorpage, .view-cart)') || document.querySelector('main');
+
+		if (toggle && content) {
+
+			const clearance = getClearance(panel);
+			const isLeft = panel.classList.contains('chatadvisor-side-left');
+			const rect = content.getBoundingClientRect();
+			const margin = isLeft ? rect.left : root.clientWidth - rect.right;
+			// From the button's inner edge to the edge of the window
+			const getReach = () => {
+				const button = toggle.getBoundingClientRect();
+				return isLeft ? button.right : root.clientWidth - button.left;
+			};
+
+			panel.classList.add('chatadvisor-labelled');
+			panel.classList.toggle('chatadvisor-labelled', !chatadvisor.isSheet() && margin >= getReach() + clearance);
+
+			const reach = getReach();
+			const isOverContent = toggle.offsetWidth !== 0 && margin < reach;
+
+			// "Configure" and "Buy" end the product cards' rows and the product page's column on the right. They keep
+			// clear of the corner's column - also on a phone, where they are as wide as the screen - and of the host's
+			// "back to top", which stands in the same corner above ours.
+			const actionsEnd = Math.max(0, ...Array.from(content.querySelectorAll('.cb-product-card-actions, .cb-product-actions'), (actions) => actions.getBoundingClientRect().right));
+			const hostTopLink = isLeft ? null : document.querySelector('.back-to-top-link');
+			const cornerReach = (hostTopLink && hostTopLink.offsetHeight) ? Math.max(reach, root.clientWidth - hostTopLink.getBoundingClientRect().left) : reach;
+			const overActions = actionsEnd - (root.clientWidth - cornerReach) + clearance;
+
+			setRootProperty('--cbadv-actions-room', (isOverContent && !isLeft && actionsEnd && overActions > 0) ? `${Math.ceil(overActions)}px` : '');
+
+			// Up to the button's top edge where it stands at the end of the page: over the bars that are still
+			// there (a fixed one; the price bar stays behind with the configurator)
+			const gap = parseFloat(window.getComputedStyle(panel)[isLeft ? 'left' : 'right']);
+			const barsAtEnd = chatadvisor.getBottomBarHeight(panel, 'fixed');
+
+			const {atTop} = chatadvisor.getCorner();
+
+			// The host's "back to top" button stands above ours in the bottom right corner (chatadvisor.css): the
+			// last line scrolls free of it too
+			const backToTop = document.querySelector('.back-to-top-link');
+			const above = (!isLeft && backToTop && backToTop.offsetHeight) ? backToTop.offsetHeight + parseFloat(window.getComputedStyle(root).fontSize) : 0;
+
+			chatadvisor.setEndRoom(isOverContent && !atTop ? barsAtEnd + gap + toggle.offsetHeight + above + clearance : 0);
+
+			// In a top corner the button stands under the breadcrumbs, in room they make below themselves
+			chatadvisor.setStartRoom(isOverContent && atTop ? gap + toggle.offsetHeight + clearance : 0);
+
+		}
+
+		chatadvisor.placePanel();
+
+	};
+
+	/**
+	 * Room under the page's last line, in the element that ends the page - normally the website's footer, so
+	 * the room has the footer's colour.
+	 *
+	 * @param {number} height in pixels, the element's own padding included; 0 for none
+	 */
+	chatadvisor.setEndRoom = function(height) {
+
+		const marked = document.querySelector('.chatadvisor-page-end');
+		const inFlow = (element) => element.offsetHeight !== 0 && !['fixed', 'absolute'].includes(window.getComputedStyle(element).position);
+		const footers = Array.from(document.querySelectorAll('footer')).filter((footer) => !footer.closest('main, article, .cb-content') && inFlow(footer));
+		const end = footers.pop() || Array.from(document.body.children).filter(inFlow).pop();
+
+		if (marked && marked !== end) {
+			marked.classList.remove('chatadvisor-page-end');
+		}
+
+		if (!end) {
+			return;
+		}
+
+		if (height === 0) {
+			end.classList.remove('chatadvisor-page-end');
+			return;
+		}
+
+		if (!end.classList.contains('chatadvisor-page-end')) {
+			end.dataset.chatadvisorPadding = window.getComputedStyle(end).paddingBottom;
+			end.classList.add('chatadvisor-page-end');
+		}
+
+		setRootProperty('--cbadv-end-room', `${Math.max(Math.ceil(height), parseFloat(end.dataset.chatadvisorPadding))}px`);
+
+	};
+
+	/**
+	 * For a button in a top corner: the part under the site's header that ends the top of the page (the
+	 * breadcrumbs, or what a template marks with data-chatadvisor-header, HEADER_PARTS), in the page's flow.
+	 *
+	 * @returns {HTMLElement|null}
+	 */
+	chatadvisor.getPageStart = function() {
+		return Array.from(document.querySelectorAll(HEADER_PARTS)).find((part) => {
+			return part.offsetHeight !== 0 && !part.closest('.chatadvisor-panel, .cb-content') && !['fixed', 'sticky', 'absolute'].includes(window.getComputedStyle(part).position);
+		}) || null;
+	};
+
+	/**
+	 * Room under the top of the page (chatadvisor.getPageStart), where a button in a top corner stands so it
+	 * covers neither the breadcrumbs nor the page's first line. The counterpart of setEndRoom.
+	 *
+	 * @param {number} height in pixels; 0 for none
+	 */
+	chatadvisor.setStartRoom = function(height) {
+
+		const marked = document.querySelector('.chatadvisor-page-start');
+		const start = height === 0 ? null : chatadvisor.getPageStart();
+
+		if (marked && marked !== start) {
+			marked.classList.remove('chatadvisor-page-start');
+		}
+
+		if (!start) {
+			return;
+		}
+
+		if (!start.classList.contains('chatadvisor-page-start')) {
+			start.dataset.chatadvisorPadding = window.getComputedStyle(start).paddingBottom;
+			start.classList.add('chatadvisor-page-start');
+		}
+
+		setRootProperty('--cbadv-start-room', `${Math.max(Math.ceil(height), parseFloat(start.dataset.chatadvisorPadding))}px`);
+
+	};
+
+	/**
+	 * Keeps the button and its window clear of what the page pins to the same edge of the window: above the
+	 * price bar, the bars of a phone and a host's own; under the site's header, pinned or not yet scrolled
+	 * away. Runs while the page scrolls, so it measures and writes as little as it can.
+	 */
+	chatadvisor.placePanel = function() {
+
+		const panel = document.querySelector('.chatadvisor-panel');
+
+		if (!panel) {
+			return;
+		}
+
+		const {atTop} = chatadvisor.getCorner();
+		const bars = chatadvisor.getBottomBarHeight(panel);
+		const edge = atTop ? chatadvisor.getHeaderBottom() : bars;
+
+		setProperty(panel, '--cbadv-edge', edge ? `${edge}px` : '');
+		setProperty(panel, '--cbadv-far-edge', atTop && bars ? `${bars}px` : '');
+
+		// A bar that keeps room for the button at its end (on a phone the configurator's price bar, chatadvisor.css):
+		// the button stands in it, at the height of its middle, instead of above it over the page
+		const dock = (!atTop && bars) ? chatadvisor.getDockingBar(panel) : null;
+		setProperty(panel, '--cbadv-dock', dock ? `${Math.round(window.innerHeight - (dock.top + dock.bottom) / 2)}px` : '');
+
+		// The host's "back to top" button stands above ours (chatadvisor.css)
+		const toggle = panel.querySelector('.chatadvisor-toggle');
+		const sharesCorner = toggle && toggle.offsetHeight !== 0 && !atTop && !panel.classList.contains('chatadvisor-side-left');
+
+		setRootProperty('--cbadv-button-top', sharesCorner ? `${Math.round(window.innerHeight - toggle.getBoundingClientRect().top)}px` : '');
+
+	};
+
+	/**
+	 * The bar at the window's bottom that keeps room for the button at its end: one whose row (.cb-pricebar-inner)
+	 * has at least the button's width as padding on the button's side, which the stylesheet gives it where the
+	 * button is to stand in it. A store's own bar takes part by the same padding.
+	 *
+	 * @param {HTMLElement} panel
+	 * @returns {DOMRect|null} the bar's box in the window, or null where there is none
+	 */
+	chatadvisor.getDockingBar = function(panel) {
+
+		const toggle = panel.querySelector('.chatadvisor-toggle');
+
+		if (!toggle || toggle.offsetWidth === 0) {
+			return null;
+		}
+
+		const side = panel.classList.contains('chatadvisor-side-left') ? 'paddingLeft' : 'paddingRight';
+
+		for (const row of document.querySelectorAll('[data-cb-obstruction="bottom"] .cb-pricebar-inner')) {
+			const rect = row.getBoundingClientRect();
+			if (rect.height !== 0 && rect.top < window.innerHeight && rect.bottom > 0 && parseFloat(window.getComputedStyle(row)[side]) >= toggle.offsetWidth) {
+				return row.closest('[data-cb-obstruction]').getBoundingClientRect();
+			}
+		}
+
+		return null;
+
+	};
+
+	/**
+	 * How much of the window's bottom the bars in the button's way take. A bar that has scrolled up so far
+	 * that the button fits under it is no longer in its way.
+	 *
+	 * @param {HTMLElement} panel
+	 * @param {string=} position 'fixed' for the fixed bars only
+	 * @returns {number} in pixels
+	 */
+	chatadvisor.getBottomBarHeight = function(panel, position) {
+
+		const button = panel.getBoundingClientRect();
+		const isLeft = panel.classList.contains('chatadvisor-side-left');
+		const gap = isLeft ? button.left : document.documentElement.clientWidth - button.right;
+		const buttonTop = window.innerHeight - button.height - 2 * gap;
+		// The page beside the open window is narrower, its bars too: measured as without it, so the button
+		// and the window stay where they are when the window opens.
+		const room = parseFloat(document.documentElement.style.getPropertyValue('--cbadv-page-room')) || 0;
+
+		const inTheWay = configurator.getPinnedBars().filter(function(bar) {
+			const isAtBottom = bar.declared ? bar.edge === 'bottom' : (bar.bottom >= window.innerHeight - 1 && bar.top > window.innerHeight / 2);
+			const reachesButton = isLeft ? bar.left - room < button.right : bar.right + room > button.left;
+			return isAtBottom && reachesButton && bar.bottom > buttonTop && (!position || bar.position === position);
+		});
+
+		return Math.max(0, ...inTheWay.map((bar) => Math.round(window.innerHeight - bar.top)));
+
+	};
+
+	/**
+	 * Where the site's header ends in the window: pinned ones (configurator.getPinnedBars), and one
+	 * that scrolls with the page for as long as it is in sight. Then the page's start (getPageStart, the
+	 * breadcrumbs) up to the room it makes for the button.
+	 *
+	 * @returns {number} in pixels
+	 */
+	chatadvisor.getHeaderBottom = function() {
+
+		// The pinned bars at the top, as configurator.getTopObstructionHeight() stacks them - but not a pinned
+		// column taller than half the window (a configurator's sticky picture or overview): that one takes the
+		// band down to 60 % of the window, which is right for scrolling a question clear and wrong for a
+		// button that belongs under the header.
+		// A template's own declaration counts as it does there
+		const declared = (typeof window.stickyHeaderHeight === 'number' && isFinite(window.stickyHeaderHeight)) ? window.stickyHeaderHeight : 0;
+		let bottom = declared;
+		const bars = configurator.getPinnedBars().sort((a, b) => a.top - b.top);
+
+		for (const bar of bars) {
+			if ((bar.declared && bar.edge !== 'top') || bar.bottom - Math.max(0, bar.top) > window.innerHeight / 2) {
+				continue;
+			}
+			if (bar.declared || ((bar.position === 'fixed' || bar.top <= 1) && bar.top <= bottom + 4)) {
+				bottom = Math.max(bottom, bar.bottom);
+			}
+		}
+
+		for (const header of document.querySelectorAll('header')) {
+			const rect = header.getBoundingClientRect();
+			if (!header.closest('main, article, .cb-content') && rect.top <= bottom + 1 && rect.height <= window.innerHeight / 2) {
+				bottom = Math.max(bottom, rect.bottom);
+			}
+		}
+
+		const start = document.querySelector('.chatadvisor-page-start');
+
+		if (start) {
+			const rect = start.getBoundingClientRect();
+			const above = rect.bottom - parseFloat(window.getComputedStyle(start).paddingBottom);
+			if (above > bottom && rect.top < window.innerHeight / 2) {
+				bottom = above;
+			}
+		}
+
+		return Math.round(bottom);
+
 	};
 
 	/**
@@ -529,8 +988,8 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	 * every caller toggles one field and hands the whole thing straight back to storeLayout, so a
 	 * missing field would quietly become a lost preference.
 	 *
-	 * @returns {{tall: boolean, side: string, width: number}} `side` is 'left' or 'right'; anything
-	 *          else is 'right'. `width` is 0 for "whatever the stylesheet says", which is not the
+	 * @returns {{tall: boolean, side: string, width: number}} `side` is 'left' or 'right' where the visitor
+	 *          moved the panel, '' where it follows the store's corner. `width` is 0 for "whatever the stylesheet says", which is not the
 	 *          same as DEFAULT_WIDTH: a panel that has never been dragged must follow the shipped
 	 *          value, including one a customization changed, rather than pin 360px over the top of it.
 	 */
@@ -541,28 +1000,15 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			const width = stored ? parseInt(stored.width, 10) : 0;
 			return {
 				tall: !!(stored && stored.tall),
-				side: (stored && (stored.side === 'left' || stored.side === 'right')) ? stored.side : chatadvisor.defaultSide(),
+				side: (stored && (stored.side === 'left' || stored.side === 'right')) ? stored.side : '',
 				// NaN from a hand-edited or older record reads as "never dragged", not as a crash.
 				width: (width > 0) ? width : 0,
 			};
 		}
 		catch (error) {
-			return {tall: false, side: chatadvisor.defaultSide(), width: 0};
+			return {tall: false, side: '', width: 0};
 		}
 
-	};
-
-	/**
-	 * Where a panel the visitor never moved stands. Normally on the right. On the configurator of a
-	 * screen too narrow for the page to make room beside the panel (a tablet: see updatePageRoom) the
-	 * window floats over the page - on the right it covered the questions and the Add to cart button,
-	 * so there it stands on the left, over the product picture. A phone gets the bottom sheet either way.
-	 *
-	 * @returns {string} 'left' or 'right'
-	 */
-	chatadvisor.defaultSide = function() {
-		const makesNoRoom = (window.innerWidth - DEFAULT_WIDTH - 2 * PAGE_ROOM_GAP) < MIN_PAGE_WIDTH;
-		return (makesNoRoom && !chatadvisor.isSheet() && chatadvisor.getSurface() === 'configurator') ? 'left' : 'right';
 	};
 
 	/**
@@ -690,8 +1136,10 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			return;
 		}
 
-		const isLeft = (layout.side === 'left');
+		const corner = chatadvisor.getCorner();
+		const isLeft = (layout.side || corner.side) === 'left';
 
+		panel.toggleClass('chatadvisor-top', corner.atTop);
 		panel.toggleClass('chatadvisor-tall', layout.tall);
 		panel.toggleClass('chatadvisor-side-left', isLeft);
 
@@ -724,17 +1172,11 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		const expandLabel = layout.tall ? expand.attr('data-label-restore') : expand.attr('data-label-expand');
 
 		expand.attr({'aria-pressed': layout.tall ? 'true' : 'false', 'aria-label': expandLabel, 'title': expandLabel});
-		expand.find('.chatadvisor-expand-icon')
-			.toggleClass('fa-expand', !layout.tall)
-			.toggleClass('fa-compress', layout.tall);
 
 		const side = panel.find('.chatadvisor-side');
 		const sideLabel = isLeft ? side.attr('data-label-right') : side.attr('data-label-left');
 
 		side.attr({'aria-label': sideLabel, 'title': sideLabel});
-		side.find('.chatadvisor-side-icon')
-			.toggleClass('fa-arrow-left', !isLeft)
-			.toggleClass('fa-arrow-right', isLeft);
 
 		// The log is pinned to its last message, and every one of these changes its height. Without
 		// this, expanding a full conversation leaves the newest reply somewhere in the middle.
@@ -791,6 +1233,8 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		else {
 			document.documentElement.style.removeProperty('--cbadv-page-room');
 		}
+
+		chatadvisor.placePanel();
 
 	};
 
@@ -880,6 +1324,94 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	};
 
 	/**
+	 * Hands the conversation to the tab a link in a reply is about to open. The address stays as it is: the
+	 * new tab finds this record by its own URL (takeLinkRecord).
+	 *
+	 * @param {string} url The link's absolute URL, on this site
+	 */
+	chatadvisor.writeLinkRecord = function(url) {
+
+		const context = chatadvisor.getContext();
+
+		chatadvisor.storeLinkRecords([...chatadvisor.readLinkRecords(), {
+			url: url.split('#')[0],
+			from: window.location.href.split('#')[0],
+			at: Date.now(),
+			conversation: {
+				cartPositionId: context.cartPositionId,
+				productId: context.productId,
+				conversationRef: chatadvisor.conversationRef,
+				messages: chatadvisor.messages,
+				surface: chatadvisor.getSurface(),
+			},
+		}]);
+
+		window.setTimeout(function() {
+			chatadvisor.storeLinkRecords(chatadvisor.readLinkRecords());
+		}, LINK_LIFETIME + 1000);
+
+	};
+
+	/** @returns {Array<{url: string, from: string, at: number, conversation: Object}>} The records still valid */
+	chatadvisor.readLinkRecords = function() {
+		try {
+			const records = JSON.parse(window.localStorage.getItem(LINKS_KEY));
+			return (Array.isArray(records) ? records : []).filter((record) => Date.now() - record.at < LINK_LIFETIME);
+		}
+		catch (error) {
+			return [];
+		}
+	};
+
+	/** @param {Array<Object>} records */
+	chatadvisor.storeLinkRecords = function(records) {
+		try {
+			if (records.length !== 0) {
+				window.localStorage.setItem(LINKS_KEY, JSON.stringify(records));
+			}
+			else {
+				window.localStorage.removeItem(LINKS_KEY);
+			}
+		}
+		catch (error) {
+			// Storage full or unavailable - the link opens its page, without the conversation
+		}
+	};
+
+	/**
+	 * Takes over the conversation of the tab whose link opened this one: a page the browser has just navigated
+	 * to, in a tab without a conversation, with the link's address - or, where the server sent the visitor on
+	 * to another address, coming from the link's page. Used once; the panel then opens with it.
+	 */
+	chatadvisor.takeLinkRecord = function() {
+
+		const records = chatadvisor.readLinkRecords();
+
+		if (records.length === 0) {
+			return;
+		}
+
+		const navigation = window.performance.getEntriesByType('navigation')[0];
+		const here = window.location.href.split('#')[0];
+
+		const record = records.find((candidate) => candidate.url === here || (navigation?.redirectCount > 0 && candidate.from === document.referrer));
+
+		if (!record || navigation?.type !== 'navigate' || chatadvisor.readStored()) {
+			return;
+		}
+
+		chatadvisor.storeLinkRecords(records.filter((candidate) => candidate !== record));
+
+		try {
+			window.sessionStorage.setItem(storageKey(), JSON.stringify({...record.conversation, wasOpen: true, cameByLink: true}));
+		}
+		catch (error) {
+			// Storage unavailable - the page opens without the conversation
+		}
+
+	};
+
+	/**
 	 * Re-points the stored conversation at another cart position, before navigating to it.
 	 *
 	 * Only copy_cart_line needs this: it is the one tool whose result is a DIFFERENT position, and
@@ -932,6 +1464,10 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		// configuration, and only that kind is measured against the page.
 		const fromFinder = (stored.surface === 'productlist');
 
+		// One that came along with a link in a reply is never stale either: the visitor follows the
+		// conversation to another page, whatever product it was about.
+		const comesAlong = fromFinder || stored.cameByLink === true;
+
 		// The mismatch check guards against showing a transcript about ANOTHER configuration.
 		//
 		// On the CONFIGURATOR that is a straight comparison against the page. On the CART it used to
@@ -942,12 +1478,12 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		// and getContext() has already bound the panel to a different line — showing the old
 		// transcript above it would be the worst of both.
 		const staleOnCart = chatadvisor.getSurface() === 'cart'
-			&& !fromFinder
+			&& !comesAlong
 			&& stored.cartPositionId
 			&& stored.cartPositionId !== context.cartPositionId;
 
 		const staleOnConfigurator = chatadvisor.getSurface() === 'configurator'
-			&& !fromFinder
+			&& !comesAlong
 			&& (stored.cartPositionId !== context.cartPositionId || stored.productId !== context.productId);
 
 		// The PRODUCT FINDER drops nothing: a configurator transcript is a perfectly good conversation
@@ -977,8 +1513,9 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		// position and product right away, so from here on it is a configurator conversation and the
 		// stale rules above apply to it like to any other: open a DIFFERENT product next and it goes,
 		// as it should. The re-store also writes the configurator surface, which is what stops the
-		// adoption repeating on every re-init of this page.
-		if (chatadvisor.getSurface() === 'configurator' && fromFinder) {
+		// adoption repeating on every re-init of this page. One that came by a link is bound to the page
+		// it arrives on the same way, on every surface.
+		if (stored.cameByLink || (chatadvisor.getSurface() === 'configurator' && fromFinder)) {
 
 			const handover = stored.handover;
 
@@ -996,7 +1533,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			// here on their own after a chat, which adopts the transcript just the same but is no
 			// reason to unfold anything they did not ask for. Announced after the store, so a handler
 			// that reads the conversation back finds it already bound to this page.
-			if (handover && typeof handover === 'object') {
+			if (chatadvisor.getSurface() === 'configurator' && handover && typeof handover === 'object') {
 				document.dispatchEvent(new CustomEvent(HANDOVER_EVENT, {
 					bubbles: true,
 					detail: {
@@ -1037,6 +1574,9 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 				// Which panel wrote this - what restoreConversation() measures staleness by.
 				surface: surface,
 				handover: handover,
+				// A page that loads the panel on its own account finds it again after a reload
+				// (ConfigboxChatAdvisorHelper::getPageScript()).
+				path: cbj('.chatadvisor-panel').is('[data-chatadvisor-added]') ? window.location.pathname : undefined,
 			}));
 		}
 		catch (error) {
@@ -1235,7 +1775,8 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 					chatadvisor.appendBubble('assistant', 'The advisor is unreachable right now. Please try again in a moment.');
 				})
 				.always(function() {
-					chatadvisor.setBusy(false);
+					// buyProduct() is still at it, and ends the busy state itself
+					chatadvisor.setBusy(chatadvisor.buying);
 				});
 
 		};
@@ -1277,6 +1818,11 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 				return;
 			}
 
+			if (uiCommand.command === 'buyProduct' && uiCommand.productId) {
+				chatadvisor.buyProduct(uiCommand.productId);
+				return;
+			}
+
 		}
 
 		const currentPageId = chatadvisor.getContext().pageId;
@@ -1312,6 +1858,46 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		}
 
 		chatadvisor.scrollToQuestion(scrollQuestionId);
+
+	};
+
+	/**
+	 * Puts a product into the cart for the visitor and takes them where the answer says (the cart, or the
+	 * configurator when a choice is missing) - the conversation goes along. Busy until then; what the shop
+	 * refuses is said in the chat.
+	 *
+	 * @param {number} productId
+	 * @returns {Promise<void>}
+	 */
+	chatadvisor.buyProduct = async function(productId) {
+
+		chatadvisor.buying = true;
+		chatadvisor.setBusy(true);
+
+		let problem = 'The advisor is unreachable right now. Please try again in a moment.';
+
+		try {
+			const response = await server.request('cart', 'addProductToCart', { prod_id: productId });
+
+			if (response.ok) {
+				chatadvisor.stashHandover(response.data.redirectUrl);
+				window.location.assign(response.data.redirectUrl);
+				problem = '';
+			}
+			else {
+				problem = response.errors.join(' ');
+			}
+		}
+		catch (error) {
+			// The request never reached the shop: the sentence above.
+		}
+
+		chatadvisor.buying = false;
+		chatadvisor.setBusy(false);
+
+		if (problem) {
+			chatadvisor.appendBubble('assistant', problem);
+		}
 
 	};
 
@@ -1514,7 +2100,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			// control. A clickable <div> would be none of those things.
 			const button = cbj('<button>')
 				.attr('type', 'button')
-				.addClass('chatadvisor-quick-reply btn btn-outline-primary btn-sm')
+				.addClass('chatadvisor-quick-reply')
 				.text(label)
 				.on('click', function() {
 
@@ -1536,36 +2122,15 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 	chatadvisor.setBusy = function(busy) {
 
-		const input = cbj('.chatadvisor-input');
-		const send = cbj('.chatadvisor-send');
-
-		// Disabling the element that HAS focus hands focus back to <body> - so every message the
-		// visitor sent cost them their cursor, and typing the next one meant clicking into the field
-		// again. Remember whether the visitor's focus was on the chat's own controls, and put it
-		// back in the input when the answer arrives. The send BUTTON counts: clicking it parks
-		// focus there, and it is disabled along with the input - without this, only Enter-senders
-		// kept their cursor and click-senders lost it every turn.
-		const hadFocus = (input.length !== 0 && input[0] === document.activeElement)
-			|| (send.length !== 0 && send[0] === document.activeElement);
-
 		chatadvisor.busy = busy;
 		cbj('.chatadvisor-panel').toggleClass('chatadvisor-busy', busy);
 		cbj('.chatadvisor-input, .chatadvisor-send').prop('disabled', busy);
 
-		if (busy) {
-			chatadvisor.refocusWhenIdle = hadFocus;
-			return;
+		// Disabling the input took the cursor out of it
+		if (!busy) {
+			chatadvisor.focusInput();
 		}
 
-		// Only if the visitor has not since put focus somewhere deliberate - taking it back off a
-		// question they had tabbed to would be its own bug.
-		const focusIsLoose = !document.activeElement || document.activeElement === document.body;
-
-		if (chatadvisor.refocusWhenIdle && focusIsLoose && cbj('.chatadvisor-panel').hasClass('chatadvisor-open')) {
-			input.trigger('focus');
-		}
-
-		chatadvisor.refocusWhenIdle = false;
 	};
 
 	/**
@@ -1592,6 +2157,41 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	};
 
 	/**
+	 * Whether a URL belongs to this site. The reply is the model's text and may hold anything, so the browser's
+	 * URL parser decides, not a pattern.
+	 *
+	 * @param {string} url
+	 * @returns {boolean}
+	 */
+	const isOwnSiteUrl = function(url) {
+		try {
+			const parsed = new URL(url, window.location.href);
+			return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.origin === window.location.origin;
+		}
+		catch (error) {
+			return false;
+		}
+	};
+
+	/**
+	 * Sets a custom property only where it changes: the panel is placed on every scroll frame, and the root
+	 * element's style is observed (watchPage).
+	 *
+	 * @param {HTMLElement} element
+	 * @param {string} name
+	 * @param {string} value '' removes it
+	 */
+	const setProperty = function(element, name, value) {
+		if (element.style.getPropertyValue(name) !== value) {
+			element.style.setProperty(name, value);
+		}
+	};
+
+	const setRootProperty = function(name, value) {
+		setProperty(document.documentElement, name, value);
+	};
+
+	/**
 	 * A link the visitor can see the point of, as a button.
 	 *
 	 * Returns NULL for anything that is not plainly an http(s) or site-relative URL, and the caller
@@ -1611,6 +2211,13 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	const linkButton = function(escapedUrl, escapedLabel) {
 
 		const probe = String(escapedUrl).replace(/&amp;/g, '&').trim();
+
+		// A phone number or an e-mail address the server let through (ConfigboxChatAdvisorHelper::sanitizeLinks):
+		// a tel: link holds digits and a leading + only, a mailto: link one address. They open in place.
+		if (/^tel:\+?\d{5,}$/i.test(probe) || /^mailto:[^\s@()<>"']+@[^\s@()<>"']+\.[a-z]{2,}$/i.test(probe)) {
+			const contactLabel = (escapedLabel === null || String(escapedLabel).trim() === '') ? escapeHtml(probe.replace(/^(?:tel|mailto):/i, '')) : String(escapedLabel).trim();
+			return `<a class="chatadvisor-link" href="${String(escapedUrl).replace(/"/g, '&quot;').replace(/'/g, '&#39;')}">${contactLabel}</a>`;
+		}
 
 		// A SINGLE leading slash, or an explicit http(s) scheme. `//host` and `/\host` are
 		// protocol-relative - they leave the site while looking local - so the second character has
@@ -1638,9 +2245,11 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 		// target=_blank because the visitor is mid-configuration: navigating away would lose the
 		// panel and the conversation with it. rel is the matching half - without noopener the opened
-		// page gets a handle on this one through window.opener.
-		return '<a class="chatadvisor-link" href="' + href + '" target="_blank" rel="noopener noreferrer">'
-			+ label + '</a>';
+		// page gets a handle on this one through window.opener. A page of this site may know where the
+		// visitor comes from (takeLinkRecord needs it behind a redirect), another site may not.
+		const rel = isOwnSiteUrl(probe) ? 'noopener' : 'noopener noreferrer';
+
+		return `<a class="chatadvisor-link" href="${href}" target="_blank" rel="${rel}">${label}</a>`;
 
 	};
 

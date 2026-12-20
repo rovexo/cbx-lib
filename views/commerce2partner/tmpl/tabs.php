@@ -13,7 +13,8 @@ defined('CB_VALID_ENTRY') or die();
  * - not wide enough: the tabs that do not fit go into a "More" menu at the end of the row (the
  *   current tab always stays in the row), and More carries the numbers of the tabs in it;
  * - narrow (phone), or room for fewer than three tabs: one full-width button that names the current
- *   tab and opens the list of every tab.
+ *   tab and opens the list of every tab, with Log out as its last entry (otherwise it stands at the end
+ *   of the Account tab - commerce2customer/signed_in.php).
  *
  * The menu is filled from the row's links (same addresses, same numbers); the button and the menu are
  * [hidden] until the script shows them, so the page without script never has an empty button.
@@ -27,8 +28,10 @@ defined('CB_VALID_ENTRY') or die();
  * @var string   $label  what the navigation is called for a screen reader (the area's title)
  * @var string   $id     unique prefix for the menu's id
  */
+$signOut = KenedoPlatform::p()->isLoggedIn() ? ConfigboxUserHelper::getSignOutTarget() : null;
 ?>
 <nav class="c2p-tabs c2p-area-tabs" aria-label="<?php echo hsc($label);?>"
+	<?php if ($signOut) { ?>data-sign-out-label="<?php echo hsc($signOut['label']);?>" data-sign-out-busy="<?php echo hsc($signOut['busy']);?>" data-sign-out-return="<?php echo hsc($signOut['return']);?>"<?php } ?>
 	data-text-more="<?php echo hsc(KText::_('COMMERCE2_AREA_TABS_MORE', 'More'));?>"
 	data-text-all="<?php echo hsc(KText::_('COMMERCE2_AREA_TABS_SHOW_ALL', 'show all pages'));?>"
 	data-text-waiting="<?php echo hsc(KText::_('COMMERCE2_AREA_TABS_WAITING', '%s waiting'));?>">

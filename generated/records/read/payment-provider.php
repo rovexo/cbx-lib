@@ -33,7 +33,9 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $published    Published — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront. [tinyint(1) NOT NULL; logical: boolean]
  * @property ?string $settings     Settings — The provider's credentials and options (API keys, webhook secret, test mode), as the provider's form sets them. [longtext NULL; sensitive - on this server-side record, but stripped from every API read]
  * @property string  $test_mode    Test mode — Whether the provider runs against its sandbox. Payments taken in test mode are not real. [varchar(1) NOT NULL; logical: boolean]
- * @property string  $title        Name — Identifies the provider in the admin. Not shown to customers. [varchar(255) NOT NULL]
+ * @property string  $title        Name — The name of the payment method as customers read it at checkout, one per language (`title_en_GB`, `title_de_DE`, …). A language without one shows the name of the store's main language; left empty there as well, the connector's own name is taken when the record is saved. Changing it changes the checkout from then on; an order keeps the payment method by its `provider_key`. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property string  $title_de_DE  derived; de-DE text of `title`
+ * @property string  $title_en_US  derived; en-US text of `title`
  * @property ?string $updated_at   Last changed — When this record was last written. Maintained automatically - never send it. [datetime NULL]
  */
 class ConfigboxRecordPaymentProvider extends stdClass {}

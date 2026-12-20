@@ -351,10 +351,11 @@ class ConfigboxSetupAssistant {
 				'type' => 'fields',
 				'features' => array(self::FEATURE_ASSISTANT),
 				'title' => KText::_('SETUP_ASSISTANT_STEP_ASSISTANT', 'AI assistant'),
-				'intro' => KText::_('SETUP_ASSISTANT_STEP_ASSISTANT_INTRO', 'The assistant talks to Claude, Anthropic\'s AI, with your store\'s key. Choose where it shows. Its persona, greeting and house rules are in the Settings under AI assistants.'),
+				'intro' => KText::_('SETUP_ASSISTANT_STEP_ASSISTANT_INTRO', 'The assistant runs on the AI provider and model you choose, with your store\'s key. Choose where it shows. Its persona, greeting and house rules are in the Settings under AI assistants.'),
 				'model' => 'ConfigboxModelConfig',
 				'recordId' => 1,
-				'fields' => array('ai_api_key', 'ai_advisor_enabled', 'ai_catalog_advisor_enabled'),
+				// The model decides the provider; of the keys only that provider's shows (getAiKeyChoices()).
+				'fields' => array_merge(array('ai_advisor_enabled', 'ai_catalog_advisor_enabled', 'ai_model'), array_keys(self::getAiKeyChoices())),
 				'links' => array(KText::_('SETUP_ASSISTANT_LINK_AI_SETTINGS', 'All assistant settings') => ConfigboxCommerce2SettingsFields::getSettingsLink('ai_start')),
 			),
 
@@ -506,7 +507,7 @@ class ConfigboxSetupAssistant {
 			),
 
 			'assistant' => array(
-				'about' => KText::_('SETUP_ASSISTANT_ABOUT_ASSISTANT', 'The AI assistant is a chat on your website. It knows your products, answers visitors\' questions and helps them find and configure the right product. It needs a key from an Anthropic account, which pays for its use.'),
+				'about' => KText::_('SETUP_ASSISTANT_ABOUT_ASSISTANT', 'The AI assistant is a chat on your website. It knows your products, answers visitors\' questions and helps them find and configure the right product. It needs a key from an account with an AI provider; its use is billed to that account.'),
 				'skip' => KText::_('SETUP_ASSISTANT_SKIP_ASSISTANT', 'Without a key the chat does not show on your website.'),
 				'terms' => array('ai_assistant', 'api_key'),
 				'help' => 'ai-assistant',
@@ -623,11 +624,11 @@ class ConfigboxSetupAssistant {
 			),
 			'ai_assistant' => array(
 				'term' => KText::_('SETUP_TERM_AI_ASSISTANT', 'AI assistant'),
-				'text' => KText::_('SETUP_TERM_AI_ASSISTANT_TEXT', 'The chat on your website that helps visitors choose and configure. It runs on Claude, the AI of the company Anthropic.'),
+				'text' => KText::_('SETUP_TERM_AI_ASSISTANT_TEXT', 'The chat on your website that helps visitors choose and configure. It runs on the AI provider and model you choose.'),
 			),
 			'api_key' => array(
 				'term' => KText::_('SETUP_TERM_API_KEY', 'API key'),
-				'text' => KText::_('SETUP_TERM_API_KEY_TEXT', 'A long code from your Anthropic account, like a password. It lets the assistant work, and its use is billed to that account.'),
+				'text' => KText::_('SETUP_TERM_API_KEY_TEXT', 'A long code from your account with the AI provider, like a password. It lets the assistant work, and its use is billed to that account.'),
 			),
 			'recommendation' => array(
 				'term' => KText::_('SETUP_TERM_RECOMMENDATION', 'Recommendation'),
@@ -1415,6 +1416,71 @@ class ConfigboxSetupAssistant {
 		return $result;
 	}
 
+	/**
+	 * The groups step's shortcut: puts accounts the step lists as in no group (groups-backfill) into a
+	 * website group, and optionally a customer group. Only accounts the step lists change - nobody
+	 * else's groups move through this shortcut, whatever ids are asked for. Shared by the step's screen
+	 * and the back-office assistant's tool, so the guard cannot be left out of either.
+	 *
+	 * @param string[] $ids             Platform user ids
+	 * @param string   $websiteGroupId  The website group to put them in
+	 * @param int      $customerGroupId 0 to leave customer groups as they are
+	 * @return array|null success, message, skipped, notes, placed, remaining - or null when none of
+	 *                    the ids is listed (they are in a group already)
+	 */
+	public static function assignUnplacedAccounts(array $ids, $websiteGroupId, $customerGroupId = 0) {
+
+		$listed = array();
+		foreach (ConfigboxGroupBackfill::getUnplacedAccounts() as $account) {
+			$listed[(string) $account['id']] = true;
+		}
+		$ids = array_values(array_filter($ids, function ($id) use ($listed) {
+			return isset($listed[(string) $id]);
+		}));
+
+		if (!$ids) {
+			return null;
+		}
+
+		$result = ConfigboxGroupAssignment::changeWebsiteGroup(ConfigboxGroupAssignment::KIND_PLATFORM_USERS, $ids, $websiteGroupId, true);
+
+		if (!$result['success']) {
+			return array('success' => false, 'message' => $result['message']);
+		}
+
+		$messages = array($result['message']);
+		$skipped = $result['skipped'];
+		$notes = $result['notes'];
+
+		if ($customerGroupId) {
+			$customer = ConfigboxGroupAssignment::setCustomerGroup(ConfigboxGroupAssignment::KIND_PLATFORM_USERS, $ids, (int) $customerGroupId);
+			$messages[] = $customer['message'];
+			// "Already in that group" is no news for a customer group nobody chose before.
+			foreach ($customer['skipped'] as $skip) {
+				$skipped[] = $skip;
+			}
+			$notes = array_merge($notes, $customer['notes']);
+		}
+
+		// Who is in the chosen group now is placed: off the stored list, whether added just now or before.
+		$placed = array();
+		foreach ($ids as $id) {
+			if (KenedoPlatform::p()->isUserInPlatformGroup($id, $websiteGroupId)) {
+				$placed[] = $id;
+			}
+		}
+		ConfigboxGroupBackfill::forgetUncertain($placed);
+
+		return array(
+			'success'   => true,
+			'message'   => implode(' ', array_filter($messages)),
+			'skipped'   => $skipped,
+			'notes'     => $notes,
+			'placed'    => $placed,
+			'remaining' => count(ConfigboxGroupBackfill::getUnplacedAccounts()),
+		);
+	}
+
 	// ================================================================================================
 	// Storing a step's fields - the Settings screen's pipeline
 	// ================================================================================================
@@ -1465,6 +1531,83 @@ class ConfigboxSetupAssistant {
 		// this request loaded before the save, so a step just completed still read "This is still missing".
 		CbSettings::reload();
 		ConfigboxChatAdvisorHelper::resetSettings();
+	}
+
+	// ================================================================================================
+	// The AI assistant's provider
+	// ================================================================================================
+
+	/**
+	 * The key fields of the AI assistant step, each with the model choices that need it: the step shows
+	 * the key of the chosen model's provider only. Providers without a model for the chat are left out.
+	 *
+	 * @param string $storedChoice The stored ai_model - a Claude model the list no longer names still
+	 *                             needs the Anthropic key (ConfigboxAiModels::resolve())
+	 * @return array[] key setting => model choices
+	 */
+	public static function getAiKeyChoices($storedChoice = '') {
+
+		$choices = array_map('strval', array_keys(ConfigboxAiModels::getChoices(ConfigboxAiModels::USE_CHAT)));
+
+		if ($storedChoice !== '' && !in_array($storedChoice, $choices, true)) {
+			$choices[] = $storedChoice;
+		}
+
+		$keys = array();
+
+		foreach (ConfigboxAiModels::getProvidersFor(ConfigboxAiModels::USE_CHAT) as $provider) {
+			$keys[$provider['keySetting']] = array();
+		}
+
+		foreach ($choices as $choice) {
+			$route = ConfigboxAiModels::resolve($choice);
+			if ($route !== null && isset($keys[$route['provider']['keySetting']])) {
+				$keys[$route['provider']['keySetting']][] = $choice;
+			}
+		}
+
+		return $keys;
+	}
+
+	/**
+	 * Which model evaluates the conversations (ai_analysis_model), as the AI assistant step treats it.
+	 *
+	 * IT IS A SETTING OF ITS OWN, and left alone it goes wrong without a word: with the key of another
+	 * provider only, the chat would answer while the evaluations - and the recommendations the next step
+	 * hands out - never came; and after a change of provider, whole conversations would still go to the
+	 * one the owner just left. So it moves with the chat's model while it has no key, or while the two
+	 * are the same. One chosen apart from the chat's, with its key, stays - and the step names it.
+	 *
+	 * @return string '' when it moves with the chat's model, otherwise its model choice
+	 */
+	public static function getSeparateAnalysisModel() {
+
+		// The stored choices, not getSettings(): a chatadvisor.json override must not end up in the database.
+		$row = ConfigboxChatAdvisorHelper::getConfigRow();
+		$chat = !empty($row->ai_model) ? (string) $row->ai_model : ConfigboxAiModels::DEFAULT_CHOICE;
+		$analysis = !empty($row->ai_analysis_model) ? (string) $row->ai_analysis_model : ConfigboxAiModels::DEFAULT_CHOICE;
+
+		return ($analysis === $chat || !ConfigboxAiGateway::isUsable($analysis)) ? '' : $analysis;
+	}
+
+	/**
+	 * Gives the evaluation of the conversations to the chat's stored model (getSeparateAnalysisModel()).
+	 * Not while that one has no key: the step then still asks for it.
+	 *
+	 * @throws KenedoValidationException|KenedoSystemException
+	 */
+	public static function moveAnalysisToChatModel() {
+
+		$row = ConfigboxChatAdvisorHelper::getConfigRow();
+		$choice = isset($row->ai_model) ? (string) $row->ai_model : '';
+		$offered = ConfigboxAiModels::getChoices(ConfigboxAiModels::USE_ANALYSIS);
+
+		if (!isset($offered[$choice]) || !ConfigboxAiGateway::isUsable($choice)) {
+			return;
+		}
+
+		KRequest::setVar('ai_analysis_model', $choice);
+		self::storeFields('ConfigboxModelConfig', 1, array('ai_analysis_model'));
 	}
 
 	// ================================================================================================

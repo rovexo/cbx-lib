@@ -688,7 +688,7 @@ class ConfigboxPostmanHelper {
 	 * full field set.
 	 *
 	 * The compromise that keeps it runnable: **required fields carry real values, optional fields carry
-	 * a typed placeholder** (`<string>`, `<integer>`, `<none|composite|shapediver>` for a closed set).
+	 * a typed placeholder** (`<string>`, `<integer>`, `<none|composite>` for a closed set).
 	 * Delete the placeholders you do not want and press Send - a placeholder left in an optional field
 	 * is refused by `validateData()`, so the request tells you rather than storing nonsense. Read-only
 	 * fields are left out entirely, since sending one is an error rather than a choice.

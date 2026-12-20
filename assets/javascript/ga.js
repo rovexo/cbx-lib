@@ -31,7 +31,8 @@ define(['cbj'], function(cbj) {
 			// Track product impressions on all products in the list
 			module.trackProductImpressions(productListData);
 
-			cbj('.trigger-ga-track-product-click').click(function(e) {
+			// Delegated: filtering, sorting and "Show more" put new cards into the list
+			cbj(document).on('click', '.view-productlist .trigger-ga-track-product-click', function(e) {
 
 				// In case the GA plugin isn't loaded on the site, don't do anything
 				if (!module.gaLoaded()) {
@@ -56,7 +57,7 @@ define(['cbj'], function(cbj) {
 
 			});
 
-			cbj('.trigger-ga-track-add-to-cart').click(function(e) {
+			cbj(document).on('click', '.view-productlist .trigger-ga-track-add-to-cart', function(e) {
 
 				// In case the GA plugin isn't loaded on the site, don't do anything
 				if (!module.gaLoaded()) {
@@ -68,14 +69,11 @@ define(['cbj'], function(cbj) {
 
 				// Extract product data needed for the tracking
 				var el = cbj(this);
-				var url = el.attr('href');
 				var productId = el.data('id');
 				var productData = productListData.find(function(item) {
 					return parseInt(item.product_id) === productId;
 				});
-				module.trackAddToCart(productData, function () {
-					document.location = url;
-				});
+				module.trackAddToCart(productData, module.continueAddToCart(this));
 
 			});
 		},
@@ -110,13 +108,31 @@ define(['cbj'], function(cbj) {
 				// Prevent the default click action
 				e.preventDefault();
 
-				var url = cbj(this).attr('href');
-				module.trackAddToCart(productData, function () {
-					document.location = url;
-				});
+				module.trackAddToCart(productData, module.continueAddToCart(this));
 
 			});
 
+		},
+
+		/**
+		 * What a tracked "Buy" does once the hit is sent: a Buy button sends its form (configbox/cart takes
+		 * the submit from there). A link to the buy task is configbox/cart's from the click on; any other
+		 * link is followed.
+		 *
+		 * @param {HTMLElement} control The link or button that was clicked
+		 * @returns {Function}
+		 */
+		continueAddToCart: function(control) {
+			const form = control.form;
+			const url = control.getAttribute('href');
+			return function() {
+				if (form) {
+					form.requestSubmit(control);
+				}
+				else if (!/task=add(Product)?ToCart/i.test(url)) {
+					document.location = url;
+				}
+			};
 		},
 
 		/**
@@ -170,9 +186,8 @@ define(['cbj'], function(cbj) {
 					return;
 				}
 
-				// Tracking only. The removal itself is configbox/cart's (initLinkTasks): it POSTs
-				// cart/removePosition with the form token and reloads. Following the link here would be a
-				// GET to removeCartPosition, which the request guards refuse (KenedoController).
+				// Tracking only. The removal itself is configbox/cart's (initLinkTasks): the Remove button's
+				// form is sent once the moment for Undo has passed.
 
 				// Get the script tag holding the cart data JSON (see template metadata in template folder)
 				var cartsDataTag = cbj('#cart-data');
@@ -191,7 +206,7 @@ define(['cbj'], function(cbj) {
 
 				// In case the cart templates are outdated
 				if (!positionId) {
-					throw('Cannot find position-id data attribute in the position remove link. Template positioncontrols.php and summary.php in cart view may need an update, compare with original template.');
+					throw('Cannot find position-id data attribute in the position remove link. Template positions.php in cart view may need an update, compare with original template.');
 				}
 
 				var cartPositionData = cartData.find( function (item) {

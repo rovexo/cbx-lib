@@ -1,0 +1,1059 @@
+/* The page of one Commerce quote (views/commerce2quote) - for the buyer, a company's approver and a sales
+ * partner alike. Tokens and the base components (cb-card, cb-btn, cb-field, cb-badge, cb-notice,
+ * cb-summary-table, the document lines and address cards shared with the order page) are storefront.css';
+ * light and dark come from there. Here: the page's layout - the quote in the main column, where it stands
+ * and what the reader decides beside it - and the parts only this page has (a partner's prices and
+ * earnings, its deal, the approvals, the earlier revisions, the customer dialog). */
+
+/* ---- Page ---------------------------------------------------------------------------------- */
+
+.cb-content.commerce2-quote-detail-view {
+	padding: var(--cb-gap-2xl);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-ground);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-base);
+	line-height: 1.5;
+}
+
+.cb-content .commerce2-quote-page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-quote-page p {
+	margin: 0;
+}
+
+/* Back, the title, the quote's buttons (one height for all of them). On a wide page the buttons stand on
+ * the right of Back, over the title. */
+.cb-content .commerce2-quote-topbar {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--cb-gap-lg);
+}
+
+@media (min-width: 768px) {
+	.cb-content .commerce2-quote-topbar {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: var(--cb-gap-lg);
+	}
+
+	.cb-content .commerce2-quote-head {
+		grid-row: 2;
+		grid-column: 1 / -1;
+	}
+
+	.cb-content .commerce2-quote-toolbar {
+		justify-content: flex-end;
+	}
+}
+
+.cb-content .commerce2-quote-topbar .cb-link .cb-icon {
+	width: 18px;
+	height: 18px;
+}
+
+.cb-content .commerce2-quote-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-sm);
+}
+
+/* Amend and Copy are forms of their own (a POST with the form token): laid out as their button alone */
+.cb-content .commerce2-quote-toolbar form {
+	display: contents;
+}
+
+.cb-content .commerce2-quote-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-sm) var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-quote-title {
+	margin: 0;
+	font-family: var(--cb-font-display);
+	font-size: calc(2.75 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	line-height: 1.05;
+	letter-spacing: -.01em;
+	color: var(--cb-text);
+}
+
+.cb-content .commerce2-quote-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-xs);
+}
+
+/* What just happened ("Your quote has been created.") */
+.cb-content .commerce2-quote-notice {
+	flex-direction: row;
+	align-items: center;
+	gap: var(--cb-gap-sm);
+	background: var(--cb-surface);
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-primary);
+	color: var(--cb-text);
+	font-weight: 500;
+}
+
+.cb-content .commerce2-quote-notice .cb-icon {
+	color: var(--cb-primary);
+	stroke-width: 2.4;
+}
+
+/* ---- The page's four parts, in the order they are read: where the quote stands, its items and total, what
+ * the reader decides, the rest (a partner's prices and deal, the parties, the addresses) ---------------- *
+ * A narrow screen shows them below each other. A wide one has two columns: items and the rest on the left,
+ * the status and the decision on the right, each column closing up on its own. */
+
+.cb-content .commerce2-quote-layout,
+.cb-content .commerce2-quote-offer,
+.cb-content .commerce2-quote-decision,
+.cb-content .commerce2-quote-details {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	min-width: 0;
+}
+
+@media (min-width: 1100px) {
+	/* The rows: the status is exactly as high as its content, the second takes what the items need beyond
+	 * it, the last one the rest - so no part is pushed down by the column beside it. */
+	.cb-content .commerce2-quote-layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(calc(20 * var(--cbx-rem, 1rem)), calc(24 * var(--cbx-rem, 1rem)));
+		grid-template-rows: minmax(min-content, 0px) auto 1fr;
+		align-items: start;
+		gap: var(--cb-gap-lg) var(--cb-gap-xl);
+	}
+
+	.cb-content .commerce2-quote-status-panel {
+		grid-area: 1 / 2;
+	}
+
+	.cb-content .commerce2-quote-offer {
+		grid-area: 1 / 1 / span 2;
+	}
+
+	.cb-content .commerce2-quote-decision {
+		grid-area: 2 / 2 / span 2;
+	}
+
+	.cb-content .commerce2-quote-details {
+		grid-area: 3 / 1;
+	}
+}
+
+/* ---- Where the quote stands ----------------------------------------------------------------- */
+
+.cb-content .commerce2-quote-status-panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+/* Status, validity and deal side by side while they fit - each as wide as its content, so a long status
+ * ("Returned for changes") never runs into the date beside it - and below each other when they do not */
+.cb-content .commerce2-quote-status-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-lg) var(--cb-gap-xl);
+	margin: 0;
+}
+
+.cb-content .commerce2-quote-status-facts > .cb-fact {
+	flex: 1 0 auto;
+}
+
+/* "Open", and that its order waits for an approval */
+.cb-content .commerce2-quote-status-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-quote-valid-left,
+.cb-content .commerce2-deal-cell-stage {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .commerce2-quote-valid-left {
+	display: block;
+}
+
+.cb-content .commerce2-quote-expired-badge {
+	color: var(--cb-danger);
+	font-weight: 500;
+}
+
+.cb-content .commerce2-quote-deal-cell dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-quote-order-link {
+	min-height: 0;
+}
+
+.cb-content .commerce2-quote-order-link .cb-icon {
+	width: 16px;
+	height: 16px;
+}
+
+.cb-content .commerce2-quote-meta-items {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	margin: 0;
+	padding: var(--cb-gap-md) 0 0;
+	border-top: 1px solid var(--cb-border);
+	list-style: none;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .commerce2-quote-meta-items .cb-link {
+	min-height: 0;
+}
+
+/* ---- Approvals: an order that waits for somebody ---------------------------------------------- */
+
+.cb-content .commerce2-approval {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-primary);
+}
+
+.cb-content .commerce2-approval-declined {
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-danger);
+}
+
+.cb-content .commerce2-approval-text {
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .commerce2-approval-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+/* ---- Accepting --------------------------------------------------------------------------------- */
+
+.cb-content .commerce2-quote-detail-actions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-quote-accept-total .cb-summary-total th,
+.cb-content .commerce2-quote-accept-total .cb-summary-total td {
+	padding-top: 0;
+	border-top: 0;
+}
+
+/* Below each other, the table with its total ends right above (both stand where prices are shown) */
+@media (max-width: 1099.98px) {
+	.cb-content .commerce2-quote-accept-total {
+		display: none;
+	}
+}
+
+.cb-content .commerce2-accept-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-quote-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+	min-width: 0;
+}
+
+.cb-content .commerce2-quote-buttons {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+}
+
+/* "Saving..." with a spinner, then "Saved" with a check, under a field the page saves on its own. Its line
+ * is always there, so the form never moves when it speaks. */
+.cb-content .commerce2-save-state {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+	min-height: 1.4em;
+	margin-top: var(--cb-gap-2xs);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+	line-height: 1.4;
+}
+
+.cb-content .commerce2-save-state.is-saving::before {
+	content: "";
+	flex: none;
+	width: var(--cb-spinner);
+	height: var(--cb-spinner);
+	border: var(--cb-line-width) solid currentColor;
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: cb-spin .8s linear infinite;
+}
+
+.cb-content .commerce2-save-state.is-saved {
+	color: var(--cb-primary);
+}
+
+.cb-content .commerce2-save-state.is-saved::before {
+	content: "\2713";
+	font-weight: 700;
+}
+
+/* A field that saves itself: "Saving"/"Saved" and a refusal share the line under it, so the accept button
+ * stays where it is whatever the field says */
+.cb-content .commerce2-accept-control {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.cb-content .commerce2-accept-control > .commerce2-save-state,
+.cb-content .commerce2-accept-control > .cb-form-issue {
+	grid-row: 2;
+	grid-column: 1;
+}
+
+/* A field the page or the server refused (configbox/formissues): the note under it, in the error colour */
+.cb-content .commerce2-quote-page .cb-field.is-invalid {
+	border-color: var(--cb-danger);
+}
+
+.cb-content.commerce2-quote-detail-view .cb-form-issue,
+.cb-content .commerce2-quote-customer-dialog .cb-form-issue {
+	display: block;
+	margin: var(--cb-gap-2xs) 0 0;
+	color: var(--cb-danger);
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+.cb-content .commerce2-form-summary[hidden] {
+	display: none;
+}
+
+/* ---- What the store says, and what is still to come -------------------------------------------- */
+
+.cb-content .commerce2-quote-store-message {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-text);
+}
+
+.cb-content .commerce2-quote-store-message-text {
+	font-size: var(--cb-text-base);
+}
+
+/* What the message asks for: the button right under it */
+.cb-content .commerce2-quote-message-actions {
+	display: flex;
+	margin-top: var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-quote-awaiting-prices {
+	background: var(--cb-surface);
+	color: var(--cb-text);
+}
+
+.cb-content .commerce2-quote-lines-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+/* ---- Who the quote is between, and its dates --------------------------------------------------- */
+
+/* The dates are as wide as they need to be - they go below the parties where there is no room beside them */
+.cb-content .commerce2-quote-facts-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-xl);
+}
+
+.cb-content .commerce2-quote-facts-grid > .commerce2-quote-party {
+	flex: 1 1 calc(13 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .commerce2-quote-party {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+	min-width: 0;
+}
+
+.cb-content .commerce2-quote-party-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-sm);
+	min-height: var(--cb-target);
+	margin-top: calc(var(--cb-target) / -4);
+}
+
+.cb-content .commerce2-quote-party-head .cb-eyebrow {
+	margin: 0;
+}
+
+.cb-content .commerce2-quote-party-lines {
+	overflow-wrap: anywhere;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .commerce2-quote-partner-code {
+	white-space: nowrap;
+	color: var(--cb-text-muted);
+	font-weight: 400;
+}
+
+.cb-content .commerce2-quote-dates {
+	display: grid;
+	flex: 1 0 auto;
+	grid-template-columns: max-content 1fr;
+	align-content: start;
+	gap: var(--cb-gap-2xs) var(--cb-gap-md);
+	margin: 0;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .commerce2-quote-dates dt {
+	color: var(--cb-text-muted);
+	font-weight: 400;
+}
+
+.cb-content .commerce2-quote-dates dd {
+	margin: 0;
+	white-space: nowrap;
+}
+
+/* ---- The buyer's note, the earlier revisions ---------------------------------------------------- */
+
+.cb-content .commerce2-quote-buyer-note {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-quote-revisions {
+	padding-top: var(--cb-gap-md);
+	padding-bottom: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-quote-revisions-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-md);
+	min-height: var(--cb-target);
+	cursor: pointer;
+	list-style: none;
+}
+
+.cb-content .commerce2-quote-revisions-toggle::-webkit-details-marker {
+	display: none;
+}
+
+.cb-content .commerce2-quote-revisions-toggle:hover .cb-title {
+	color: var(--cb-primary);
+}
+
+.cb-content .commerce2-quote-revisions-toggle:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 4px;
+	border-radius: var(--cb-radius-inner);
+}
+
+.cb-content .commerce2-quote-revisions-toggle .cb-icon {
+	transition: transform .15s ease-out;
+}
+
+.cb-content .commerce2-quote-revisions[open] .commerce2-quote-revisions-toggle .cb-icon {
+	transform: rotate(180deg);
+}
+
+.cb-content .commerce2-quote-revision-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	margin: var(--cb-gap-md) 0 var(--cb-gap-sm);
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .commerce2-quote-revision-entry {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	padding-top: var(--cb-gap-md);
+	border-top: 1px solid var(--cb-border);
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .commerce2-quote-revision-title {
+	margin: 0;
+	font-size: var(--cb-text-md);
+	font-weight: 600;
+}
+
+.cb-content .commerce2-quote-revision-lines {
+	margin: 0;
+	padding-left: var(--cb-gap-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .commerce2-quote-revisions-toggle .cb-icon {
+		transition: none;
+	}
+}
+
+/* ---- A sales partner's prices and earnings ------------------------------------------------------- */
+
+.cb-content .commerce2-partner-earnings {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+	overflow-x: auto;
+}
+
+.cb-content .commerce2-partner-earnings-table {
+	width: 100%;
+	min-width: calc(36 * var(--cbx-rem, 1rem));
+	margin: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .commerce2-partner-earnings-table th,
+.cb-content .commerce2-partner-earnings-table td {
+	padding: var(--cb-gap-md) var(--cb-gap-md) var(--cb-gap-md) 0;
+	border: 0;
+	background: none;
+	color: var(--cb-text);
+	font-weight: 400;
+	text-align: left;
+	vertical-align: top;
+}
+
+.cb-content .commerce2-partner-earnings-table thead th {
+	padding-top: 0;
+	border-bottom: 1px solid var(--cb-border);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
+}
+
+.cb-content .commerce2-partner-earnings-table tbody > tr > * {
+	border-bottom: 1px solid var(--cb-border);
+}
+
+.cb-content .commerce2-partner-earnings-table tr > :last-child {
+	padding-right: 0;
+}
+
+.cb-content .commerce2-partner-earnings-table .commerce2-partner-line-item {
+	font-weight: 600;
+}
+
+.cb-content .commerce2-partner-earnings-table .num {
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The amounts end on one line, whatever their percentage: it is under them */
+.cb-content .commerce2-partner-amount {
+	display: inline-block;
+	text-align: right;
+}
+
+.cb-content .commerce2-partner-amount .commerce2-partner-rate {
+	display: block;
+}
+
+/* The field stands level with the figures beside it: its text on their line */
+.cb-content .commerce2-partner-earnings-table tbody td.num:not(:has(.cb-field)) {
+	padding-top: calc(var(--cb-gap-md) + (var(--cb-target) - 1.5em) / 2);
+}
+
+.cb-content .commerce2-partner-earnings-table tbody .commerce2-partner-line-item {
+	padding-top: calc(var(--cb-gap-md) + (var(--cb-target) - 1.5em) / 2);
+}
+
+.cb-content .commerce2-partner-qty,
+.cb-content .commerce2-partner-rate {
+	color: var(--cb-text-muted);
+	font-weight: 400;
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .commerce2-partner-earnings-table tfoot th,
+.cb-content .commerce2-partner-earnings-table tfoot td {
+	padding-top: calc(0.4375 * var(--cbx-rem, 1rem));
+	padding-bottom: calc(0.4375 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .commerce2-partner-earnings-table tfoot tr:first-child > * {
+	padding-top: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-partner-earnings-table tfoot th {
+	color: var(--cb-text-muted);
+}
+
+.cb-content .commerce2-partner-earnings-total {
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-sm);
+	font-weight: 600;
+}
+
+.cb-content .commerce2-partner-price-input {
+	width: calc(8.5 * var(--cbx-rem, 1rem));
+	min-height: var(--cb-target);
+	margin-left: auto;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Changed and not applied yet */
+.cb-content .commerce2-partner-price-input.is-changed {
+	border-color: var(--cb-primary);
+	background: color-mix(in srgb, var(--cb-primary) 8%, var(--cb-surface));
+}
+
+/* The note under a price (a floor, an error, "Saved"): its line is always there, as wide as the field */
+.cb-content .commerce2-partner-price-note {
+	min-height: 1.4em;
+	margin-top: var(--cb-gap-2xs);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+	line-height: 1.4;
+	white-space: normal;
+}
+
+.cb-content .commerce2-partner-price-note:empty {
+	min-height: 0;
+	margin: 0;
+}
+
+/* "Not applied yet" wraps beside the buttons instead of pushing them onto a second line */
+.cb-content .commerce2-partner-earnings-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--cb-gap-sm);
+}
+
+/* Room for the spinner beside a short label ("Apply") */
+.cb-content .commerce2-partner-earnings-actions > .cb-btn {
+	padding-inline: var(--cb-gap-2xl);
+}
+
+.cb-content .commerce2-partner-earnings-actions > .cb-btn.is-busy::before {
+	left: calc(var(--cb-gap-2xl) / 2 - var(--cb-spinner) / 4);
+}
+
+.cb-content .commerce2-partner-earnings-actions > .cb-btn {
+	flex: none;
+}
+
+.cb-content .commerce2-partner-prices-dirty {
+	flex: 1 1 0;
+	min-width: 0;
+	color: var(--cb-text);
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+}
+
+/* ---- A sales partner's deal ---------------------------------------------------------------------- */
+
+.cb-content .commerce2-quote-deal {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-deal-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-xs) var(--cb-gap-md);
+}
+
+.cb-content .commerce2-deal-stages-label {
+	margin-top: var(--cb-gap-xs);
+}
+
+/* The stages in a row: the ones done tinted, the current one filled, the ones ahead plain */
+.cb-content .commerce2-deal-stages {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(calc(8 * var(--cbx-rem, 1rem)), 100%), 1fr));
+	gap: var(--cb-gap-xs);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .commerce2-deal-stage {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	min-height: var(--cb-target);
+	margin: 0;
+	padding: var(--cb-gap-2xs) var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	font: 600 var(--cb-text-sm)/1.25 var(--cb-font-text);
+	text-align: center;
+	cursor: pointer;
+}
+
+.cb-content .commerce2-deal-stage.is-done {
+	border-color: transparent;
+	background: color-mix(in srgb, var(--cb-primary) 14%, var(--cb-surface));
+}
+
+.cb-content .commerce2-deal-stage.is-current {
+	border-color: var(--cb-primary);
+	background: var(--cb-primary);
+	color: var(--cb-text-inverse);
+	cursor: default;
+}
+
+.cb-content .commerce2-deal-stage:not(:disabled):hover {
+	border-color: var(--cb-text);
+}
+
+.cb-content .commerce2-deal-stage:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
+/* A closed deal: the stages stand as they were, not to be pressed */
+.cb-content .commerce2-quote-deal:not(.deal-open) .commerce2-deal-stage {
+	opacity: .6;
+	cursor: not-allowed;
+}
+
+.cb-content .commerce2-deal-stage.is-busy {
+	pointer-events: none;
+}
+
+.cb-content .commerce2-deal-stage.is-busy::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: calc(var(--cb-gap-lg) / 2 - var(--cb-spinner) / 2);
+	width: var(--cb-spinner);
+	height: var(--cb-spinner);
+	margin-top: calc(var(--cb-spinner) / -2);
+	border: var(--cb-line-width) solid currentColor;
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: cb-spin .8s linear infinite;
+}
+
+.cb-content .commerce2-deal-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: var(--cb-gap-md) var(--cb-gap-xl);
+	margin-top: var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-deal-close-control {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-deal-close-control .cb-field {
+	width: auto;
+	min-width: calc(11 * var(--cbx-rem, 1rem));
+	min-height: var(--cb-button-height);
+}
+
+.cb-content .commerce2-deal-outcome {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-deal-closed-on {
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .commerce2-deal-lost-reason {
+	color: var(--cb-text-muted);
+}
+
+.cb-content .commerce2-deal-lost > summary {
+	list-style: none;
+}
+
+.cb-content .commerce2-deal-lost > summary::-webkit-details-marker {
+	display: none;
+}
+
+.cb-content .commerce2-deal-lost > summary .cb-icon {
+	width: 16px;
+	height: 16px;
+	transition: transform .15s ease-out;
+}
+
+.cb-content .commerce2-deal-lost[open] > summary .cb-icon {
+	transform: rotate(180deg);
+}
+
+/* The reason opens under the buttons, over what follows - Won and Lost stay where they are */
+.cb-content .commerce2-deal-lost-panel {
+	position: absolute;
+	top: calc(100% + var(--cb-gap-xs));
+	right: 0;
+	z-index: 5;
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+	width: min(calc(22 * var(--cbx-rem, 1rem)), 90vw);
+	padding: var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-popover);
+	background: var(--cb-surface);
+	box-shadow: 0 12px 32px color-mix(in srgb, var(--cb-text) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .commerce2-deal-lost > summary .cb-icon {
+		transition: none;
+	}
+}
+
+/* ---- The customer dialog (a sales partner's open quote) ----------------------------------------- */
+
+.cb-content .commerce2-quote-customer-dialog .modal-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-quote-customer-details {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.cb-content .commerce2-quote-customer-details[hidden] {
+	display: none;
+}
+
+.cb-content .commerce2-required {
+	color: var(--cb-danger);
+}
+
+/* ---- Touch screens --------------------------------------------------------------------------- */
+
+/* A finger needs about 44px for "show all selections"; a phone zooms into a field whose text is smaller
+ * than 16px when it gets the focus (and does not zoom out again) */
+@media (pointer: coarse) {
+	.cb-content.commerce2-quote-detail-view .cb-selections-toggle {
+		min-height: var(--cb-target);
+	}
+}
+
+/* A field's text on a touch screen: --cb-field-text (storefront.css), at least 16px */
+
+/* ---- Phones ----------------------------------------------------------------------------------- */
+
+@media (max-width: 575.98px) {
+	.cb-content.commerce2-quote-detail-view {
+		padding: var(--cb-gap-lg);
+	}
+
+	/* A card in the page's panel: one inset, not two */
+	.cb-content.commerce2-quote-detail-view .cb-card {
+		padding: var(--cb-gap-lg);
+	}
+
+	.cb-content .commerce2-quote-title {
+		font-size: calc(2 * var(--cbx-rem, 1rem));
+	}
+
+	/* The quote's buttons under the title, side by side as they fit */
+	.cb-content .commerce2-quote-toolbar {
+		width: 100%;
+	}
+
+	.cb-content .commerce2-quote-toolbar > .cb-btn,
+	.cb-content .commerce2-quote-toolbar form > .cb-btn {
+		flex: 1 1 auto;
+		padding: 0 var(--cb-gap-lg);
+		white-space: normal;
+	}
+
+	/* The earnings: one block per line - the product, then each figure as label and value */
+	.cb-content .commerce2-partner-earnings {
+		overflow: visible;
+	}
+
+	.cb-content .commerce2-partner-earnings-table {
+		min-width: 0;
+	}
+
+	.cb-content .commerce2-partner-earnings-table thead {
+		display: none;
+	}
+
+	.cb-content .commerce2-partner-earnings-table tbody tr {
+		display: block;
+		padding: var(--cb-gap-md) 0;
+		border-bottom: 1px solid var(--cb-border);
+	}
+
+	.cb-content .commerce2-partner-earnings-table tbody tr > * {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cb-gap-2xs) var(--cb-gap-lg);
+		padding: var(--cb-gap-2xs) 0;
+		border: 0;
+	}
+
+	.cb-content .commerce2-partner-earnings-table tbody td.num:not(:has(.cb-field)),
+	.cb-content .commerce2-partner-earnings-table tbody .commerce2-partner-line-item {
+		padding-top: var(--cb-gap-2xs);
+	}
+
+	.cb-content .commerce2-partner-earnings-table tbody td[data-label]::before {
+		content: attr(data-label);
+		color: var(--cb-text-muted);
+		font-weight: 400;
+	}
+
+	.cb-content .commerce2-partner-price-note {
+		flex-basis: 100%;
+		text-align: right;
+	}
+
+	.cb-content .commerce2-partner-earnings-table tfoot tr {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--cb-gap-lg);
+	}
+
+	.cb-content .commerce2-partner-earnings-table tfoot th.num {
+		text-align: left;
+		white-space: normal;
+	}
+
+	.cb-content .commerce2-lines-table.commerce2-quote-lines .commerce2-grand .commerce2-total-value {
+		font-size: min(var(--cb-title-lg), 6.4vw);
+	}
+
+	.cb-content .commerce2-partner-earnings-table tfoot tr > * {
+		padding-right: 0;
+	}
+
+	.cb-content .commerce2-partner-earnings-table tbody tr > .commerce2-partner-line-commission,
+	.cb-content .commerce2-partner-earnings-table tbody tr > .commerce2-partner-line-overage {
+		align-items: baseline;
+	}
+
+	/* One button per line, both as wide as the card. Above them one line for "not applied yet" and
+	 * "Saving"/"Saved", always there, so the buttons stay where they are. */
+	.cb-content .commerce2-partner-earnings-actions {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.cb-content .commerce2-partner-prices-dirty,
+	.cb-content .commerce2-partner-prices-state {
+		grid-area: 1 / 1;
+		align-self: end;
+	}
+
+	.cb-content .commerce2-partner-prices-state {
+		min-height: 2.8em;
+		align-items: flex-end;
+	}
+
+	.cb-content .commerce2-quote-message-actions .cb-btn {
+		flex: 1 1 auto;
+	}
+
+	/* A long label beside its date: it wraps, the date does not */
+	.cb-content .commerce2-quote-dates {
+		flex-basis: 100%;
+		flex-shrink: 1;
+		grid-template-columns: auto auto;
+		justify-content: start;
+	}
+
+	.cb-content .commerce2-deal-stages {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.cb-content .commerce2-deal-row,
+	.cb-content .commerce2-deal-close-control {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.cb-content .commerce2-deal-close-control .cb-field {
+		width: 100%;
+	}
+
+	.cb-content .commerce2-deal-outcome > .cb-btn,
+	.cb-content .commerce2-deal-lost {
+		flex: 1 1 0;
+	}
+
+	.cb-content .commerce2-deal-lost > summary {
+		width: 100%;
+	}
+
+	.cb-content .commerce2-deal-lost-panel {
+		left: 0;
+		width: auto;
+	}
+}
+
+/* The side column's full-width buttons carry long labels ("Customer accepted - place the order", longer
+ * still in German): they wrap inside the button on a narrow column instead of running out of it */
+.cb-content.commerce2-quote-detail-view .cb-btn-block {
+	white-space: normal;
+	padding-block: var(--cb-gap-sm);
+}

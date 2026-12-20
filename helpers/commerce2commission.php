@@ -361,6 +361,9 @@ class Commerce2CommissionService {
 
 			self::applyToDocument('quote', $quoteId);
 
+			// The customer's prices changed: an approval given for the old amount no longer counts
+			Commerce2QuoteService::withdrawApproval($quoteId);
+
 			$db->commitTransaction();
 
 		}
@@ -566,7 +569,7 @@ class Commerce2CommissionService {
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("SELECT COUNT(*) AS `orders`, COALESCE(SUM(`total_net`), 0) AS `net`, COALESCE(SUM(`commission_total`), 0) AS `commission`, COALESCE(SUM(`overage_total`), 0) AS `overage`
-			FROM `#__cbx_order` WHERE `sales_partner_id` = ".(int) $partnerId." AND `status` != 'cancelled'".$own);
+			FROM `#__cbx_order` WHERE `sales_partner_id` = ".(int) $partnerId." AND `status` != 'cancelled' AND ".ConfigboxCommerce2Provisional::sqlVisible().$own);
 		$row = $db->loadObject();
 
 		return array(

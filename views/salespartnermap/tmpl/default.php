@@ -3,11 +3,11 @@ defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewSalesPartnerMap */
 
 $currency = $this->mapData['currency'];
-$money = function($value) use ($currency) { return number_format((float) $value, 0, '.', ' ').' '.$currency; };
+$money = function($value) use ($currency) { return ConfigboxCurrencyHelper::getFormattedIn($value, $currency, 0); };
 ?>
 <div <?php echo $this->getViewAttributes();?>>
 
-	<?php if (!$this->inDialog) { ?>
+	<?php if (!$this->inDialog && !$this->embedded) { ?>
 		<div class="cb-toolbar">
 			<h1 class="cb-title"><?php echo hsc($this->getPageTitle());?></h1>
 		</div>
@@ -20,7 +20,7 @@ $money = function($value) use ($currency) { return number_format((float) $value,
 		</div>
 	<?php } ?>
 
-	<div class="cb-partner-map" data-mode="territories" data-level="country" data-doc="orders"
+	<div class="cb-partner-map" data-mode="<?php echo hsc($this->initialMode);?>" data-level="country" data-doc="orders"
 		data-url-world="<?php echo hsc($this->urlWorld);?>"
 		data-url-regions="<?php echo hsc($this->urlRegions);?>"
 		data-url-figures="<?php echo hsc($this->urlFigures);?>"
@@ -34,10 +34,10 @@ $money = function($value) use ($currency) { return number_format((float) $value,
 			<div class="cb-map-control">
 				<span class="cb-map-control-label" id="cb-map-mode-label"><?php echo KText::_('COMMERCE2_MAP_MODE_LABEL', 'Show');?></span>
 				<div class="btn-group btn-group-sm" role="group" aria-labelledby="cb-map-mode-label">
-					<button type="button" class="btn btn-outline-secondary cb-map-mode active" data-mode="territories" aria-pressed="true"><?php echo KText::_('COMMERCE2_MAP_MODE_TERRITORIES', 'Territories');?></button>
-					<button type="button" class="btn btn-outline-secondary cb-map-mode" data-mode="partner" aria-pressed="false"><?php echo KText::_('COMMERCE2_MAP_THROUGH_PARTNERS', 'Through partners');?></button>
-					<button type="button" class="btn btn-outline-secondary cb-map-mode" data-mode="direct" aria-pressed="false"><?php echo KText::_('COMMERCE2_MAP_OWN_SALES', 'Own sales');?></button>
-					<button type="button" class="btn btn-outline-secondary cb-map-mode" data-mode="trend" aria-pressed="false"><?php echo KText::_('COMMERCE2_MAP_MODE_TREND', 'Trend');?></button>
+					<button type="button" class="btn btn-outline-secondary cb-map-mode<?php echo ($this->initialMode === 'territories') ? ' active' : '';?>" data-mode="territories" aria-pressed="<?php echo ($this->initialMode === 'territories') ? 'true' : 'false';?>"><?php echo KText::_('COMMERCE2_MAP_MODE_TERRITORIES', 'Territories');?></button>
+					<button type="button" class="btn btn-outline-secondary cb-map-mode<?php echo ($this->initialMode === 'partner') ? ' active' : '';?>" data-mode="partner" aria-pressed="<?php echo ($this->initialMode === 'partner') ? 'true' : 'false';?>"><?php echo KText::_('COMMERCE2_MAP_THROUGH_PARTNERS', 'Through partners');?></button>
+					<button type="button" class="btn btn-outline-secondary cb-map-mode<?php echo ($this->initialMode === 'direct') ? ' active' : '';?>" data-mode="direct" aria-pressed="<?php echo ($this->initialMode === 'direct') ? 'true' : 'false';?>"><?php echo KText::_('COMMERCE2_MAP_OWN_SALES', 'Own sales');?></button>
+					<button type="button" class="btn btn-outline-secondary cb-map-mode<?php echo ($this->initialMode === 'trend') ? ' active' : '';?>" data-mode="trend" aria-pressed="<?php echo ($this->initialMode === 'trend') ? 'true' : 'false';?>"><?php echo KText::_('COMMERCE2_MAP_MODE_TREND', 'Trend');?></button>
 				</div>
 			</div>
 
@@ -126,6 +126,7 @@ $money = function($value) use ($currency) { return number_format((float) $value,
 	</div>
 
 	<?php // Its rows are written by the map's script (renderTable), so they follow what is assigned on this page. ?>
+	<?php if (!$this->embedded) { ?>
 	<section class="cb-map-table mt-4" hidden="hidden">
 		<?php // Not an <h2>: the admin's heading styles would outweigh the section title's. ?>
 		<div class="cb-map-section-title" role="heading" aria-level="2"><?php echo KText::_('COMMERCE2_MAP_TABLE_TITLE_ALL', 'All assigned territories');?></div>
@@ -144,5 +145,6 @@ $money = function($value) use ($currency) { return number_format((float) $value,
 		</div>
 		<p class="small text-body-secondary mb-0"><span class="cb-map-table-period"></span> <?php echo KText::_('COMMERCE2_MAP_FIGURES_NOTE_2', 'Net value and, in brackets, the number of documents, by the country and region of the billing address. Cancelled orders and declined or expired quotes are left out.');?></p>
 	</section>
+	<?php } ?>
 
 </div>

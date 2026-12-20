@@ -240,6 +240,15 @@ Deletes are caught **before** the rows go (`onBeforeDeleteRecord`), because afte
 can no longer say which product it was on; publish toggles through `onAfterPublishRecord`, because
 `KenedoModel::publish()` writes without going through `store()`.
 
+**The hand-over is pluggable.** `ConfigboxSearchIndexHelper::flushPendingUpdates()` knows no host: it calls
+`KenedoPlatform::p()->updateSearchIndex($productIds)`, which each platform implements for its own search (Joomla:
+the Smart Search plugin's event, WordPress: the plugin's `configbox_search_index_update()`, Magento: the module's
+`Model\Search\SiteSearchAdapter`), and then fires the ConfigBox event `onConfigboxSearchIndexUpdate($productIds)`.
+A store that feeds a search of its own (Algolia, a second index) registers an observer for that event and reads
+each product's document with `getDocument($productId, $languageTag)`; a product that is not indexable any more
+returns `NULL` there and should be removed. A platform without a search returns `NULL` from
+`updateSearchIndex()` and costs nothing.
+
 **Index updates take turns.** Smart Search stages each item in two MEMORY tables shared by every
 connection and emptied at the start of each item, so two requests indexing at once would store products
 with each other's words. The adapter holds a MySQL lock (`plg_finder_configbox_index`) while it indexes a
@@ -312,7 +321,36 @@ Where WordPress differs, because its search is simpler than Smart Search:
 - **No host provider for the assistants yet:** on WordPress `ConfigboxCatalogSearchHelper` answers with
   the built-in scorer.
 
-Magento has no adapter yet.
+### Magento
+
+The adapter is the module's `Model\Search\SiteSearchAdapter`, behind `KenedoPlatformMagento2::updateSearchIndex()`;
+the search is Magento's own **Catalog Search** (the header's "Search entire store here...", and the GraphQL and REST
+product search). Nothing to switch on.
+
+- **Where the document goes.** Into the hidden product attribute `cbx_search_text` (searchable, search weight 1,
+  scope store view), written on every Magento product that sells the ConfigBox product, one value per store view:
+  every field's values, a line each, in the ConfigBox language of that store's locale (`de_DE`: de-DE; `en_US`:
+  en-US, else another English). A product that is not indexable gets an empty text and is found by its Magento
+  data only. Never edit the attribute by hand: the next change overwrites it.
+- **What makes it current.** Writing the attribute is what tells Magento: with the indexers on **Update by
+  Schedule** the attribute table's changelog lists the products (`catalogsearch_fulltext_cl`; `bin/magento
+  indexer:status` shows them as the backlog), and the next indexer run - cron's `indexer_update_all_views`, every
+  minute - re-reads only those. With **Update on Save** Catalog Search re-reads them at once. A ConfigBox change
+  never rebuilds the whole index.
+- **The full run** is **`bin/magento configbox:search-index`**: it writes the text of every ConfigBox product,
+  for the same occasions as `finder:index` (installing, a change of a store's own fields or weights, raw SQL).
+  It leaves the re-reading to the indexer too.
+- **Which products show.** Magento's rules: a product appears in search results only with **Visibility**
+  "Search" or "Catalog, Search", enabled, in the store view's website.
+
+Where Magento differs:
+
+- **One weight.** The whole document has the attribute's search weight (1; change it in Stores > Attributes >
+  Product, `cbx_search_text`, if ConfigBox's words should count more). A field's `context` and `boost` count for
+  the assistants only (section 7).
+- **No filters.** A field's `taxonomy` is not used; Magento's layered navigation filters by its own attributes.
+- **No host provider for the assistants yet:** on Magento `ConfigboxCatalogSearchHelper` answers with the
+  built-in scorer.
 
 ---
 

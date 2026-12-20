@@ -48,6 +48,13 @@ class ConfigboxControllerQuotation extends KenedoController {
 			return false;
 		}
 		
+		// No new classic quotation where the cart asks for a Commerce quote instead (ConfigboxPermissionHelper::
+		// isPermittedAction()). One that was requested before stays available.
+		if ((KRequest::getInt('from_cart') || KRequest::getInt('from_configurator')) && ConfigboxCommerce2Settings::showsClassicCartButtons() == false) {
+			KLog::log('Customer ID "'.$userId.'" asked for a classic quotation, but the store takes quote requests in the new checkout.','permissions',KText::_('You cannot request quotations.'));
+			return false;
+		}
+
 		// When the quote is requested via cart
 		if (KRequest::getInt('from_cart')) {
 
@@ -65,11 +72,16 @@ class ConfigboxControllerQuotation extends KenedoController {
 				return false;
 			}
 
+			if (ConfigboxPermissionHelper::isPermittedAction('requestQuote', $cartModel->getCartData($cartId)) == false) {
+				KLog::log('Customer ID "'.$userId.'" asked for a classic quotation of cart ID "'.$cartId.'", which is not permitted.','permissions',KText::_('You cannot request quotations.'));
+				return false;
+			}
+
 			// Get the Cart details
 			$cartDetails = $cartModel->getCartDetails($cartId);
 
 			// Create the order record
-			$checkoutRecordId = $orderModel->createOrderRecord($cartDetails, 11);
+			$checkoutRecordId = $orderModel->createOrderRecord($cartDetails, ConfigboxBuyingOptions::needsStorePrice($cartDetails) ? 14 : 11);
 			
 		}
 		// When the quote is requested via configurator page
@@ -91,6 +103,11 @@ class ConfigboxControllerQuotation extends KenedoController {
 				KLog::log('Platform user ID "'.$platformUserId.'" tried to request another customer\'s (customer with ID "'.ConfigboxUserHelper::getUserId().'") quotation.','permissions',KText::_('Quotation not found.'));
 				return false;
 			}
+
+			if (ConfigboxPermissionHelper::isPermittedAction('requestQuote', $cartModel->getCartData($cartId)) == false) {
+				KLog::log('Customer ID "'.$userId.'" asked for a classic quotation of cart ID "'.$cartId.'", which is not permitted.','permissions',KText::_('You cannot request quotations.'));
+				return false;
+			}
 			
 			// Set the position to finished (so that it gets included in order record creation)
 			$db = KenedoPlatform::getDb();
@@ -106,7 +123,7 @@ class ConfigboxControllerQuotation extends KenedoController {
 			$cartDetails = $cartModel->getCartDetails($cartId);
 			
 			// Create the order record
-			$checkoutRecordId = $orderModel->createOrderRecord($cartDetails, 11);
+			$checkoutRecordId = $orderModel->createOrderRecord($cartDetails, ConfigboxBuyingOptions::needsStorePrice($cartDetails) ? 14 : 11);
 			
 			// Change the finished flag back, to keep things normal on the configurator page
 			$query = "UPDATE `#__configbox_cart_positions` SET `finished` = '0' WHERE `id` = ".intval($cartPositionId)." AND `cart_id` = ".intval($cartId);
@@ -152,6 +169,19 @@ class ConfigboxControllerQuotation extends KenedoController {
 			KSession::delete('quote_comment');
 		}
 		
+		// The store names the price first (ConfigboxBuyingOptions::needsStorePrice()): the request waits for it as
+		// "Quotation requested", and there is no quotation to hand out. The store's own staff can make it.
+		$orderRecord = KenedoModel::getModel('ConfigboxModelOrderrecord')->getOrderRecord($checkoutRecordId);
+
+		if ($orderRecord && ConfigboxPermissionHelper::canSeeOrders() !== true && ConfigboxBuyingOptions::needsStorePrice($orderRecord)) {
+			// Asked for by the address of a saved cart as well - from here on the store knows about it
+			if ($orderRecord->status != 14 || KRequest::getInt('from_cart') || KRequest::getInt('from_configurator')) {
+				KenedoObserver::triggerEvent('onConfigBoxSetStatus', array($checkoutRecordId, 14));
+			}
+			$this->confirmRequest();
+			return true;
+		}
+
 		// Alright, finally do what the controller is actually supposed to do (more or less at least)
 		
 		// Try to get the existing quote
@@ -244,22 +274,33 @@ class ConfigboxControllerQuotation extends KenedoController {
 			// Set the order record status, triggers an email with the quotation attached (goes to the shop manager only, if configured as instructed)
 			KenedoObserver::triggerEvent('onConfigBoxSetStatus', array($checkoutRecordId, 14));
 			
-			// Send feedback
-			KenedoPlatform::p()->sendSystemMessage( KText::_('Thank you for your quotation request. We will process your request and get back to you.'));
-			
-			// Redirect to the right place
-			if (KRequest::getInt('from_cart')) {
-				$link = KLink::getRoute('index.php?option=com_configbox&view=cart',false);
-			}
-			else {
-				$link = KLink::getRoute('index.php?option=com_configbox&view=cart&task=editCartPosition&cart_position_id='.KRequest::getInt('cart_position_id'),false);
-			}
-			$this->setRedirect( $link );
-			$this->redirect();
+			$this->confirmRequest();
 			
 		}
 
 		return true;
+
+	}
+
+	/**
+	 * Says that the store gets back with the quotation, and leads back to where it was asked for.
+	 */
+	protected function confirmRequest() {
+
+		KenedoPlatform::p()->sendSystemMessage( KText::_('Thank you for your quotation request. We will process your request and get back to you.'));
+
+		if (KRequest::getInt('from_configurator')) {
+			$link = KLink::getRoute('index.php?option=com_configbox&view=cart&task=editCartPosition&cart_position_id='.KRequest::getInt('cart_position_id'),false);
+		}
+		elseif (KRequest::getInt('from_cart')) {
+			$link = KLink::getRoute('index.php?option=com_configbox&view=cart',false);
+		}
+		else {
+			$link = KLink::getRoute('index.php?option=com_configbox&view=userorder&order_id='.KRequest::getInt('order_id'),false);
+		}
+
+		$this->setRedirect($link);
+		$this->redirect();
 
 	}
 	

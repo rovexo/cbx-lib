@@ -17,24 +17,6 @@ class ConfigboxViewAdminproduct extends KenedoView {
 		return KText::_('Product');
 	}
 
-    /**
-     * @inheritDoc
-     */
-    function getJsInitCallsOnce() {
-        $calls = parent::getJsInitCallsOnce();
-        $calls[] = 'configbox/adminShapediverV2::initBackendPropsOnce';
-        return $calls;
-    }
-
-	/**
-	 * @inheritDoc
-	 */
-	function getJsInitCallsEach() {
-		$calls = parent::getJsInitCallsEach();
-		$calls[] = 'configbox/adminShapediverV2::initBackendPropsEach';
-		return $calls;
-	}
-
 	/**
 	 * Under the title: a link to the product's page in the shop (every platform) and, on WordPress,
 	 * the product's shortcode.
@@ -57,51 +39,71 @@ class ConfigboxViewAdminproduct extends KenedoView {
 	}
 
 	/**
-	 * The addresses of the product's page in the shop, for the link under the form's title.
+	 * The address of the product's page in the shop, for the link under the form's title: in the language the
+	 * back office is shown in, otherwise in the store's main language.
 	 *
-	 * Routing in the back office gives back-office addresses, so each host is asked its own way:
-	 * Joomla routes for the site (one address per active language), a platform that knows better
-	 * answers through getStorefrontProductUrls() (Magento: the mapped Magento product, per store
-	 * view), everything else routes the product view as the storefront does.
+	 * Routing in the back office gives back-office addresses, so each host is asked its own way: a platform
+	 * that knows better answers through getStorefrontProductUrls() (Magento: the mapped Magento product, per
+	 * store view), the others route for the shop through getStorefrontRoute().
 	 *
 	 * @param int $productId
-	 * @return array[] each with label (may be empty) and url; empty when the shop has no page for it
+	 * @return string '' when the shop has no page for it
 	 */
-	protected function getShopLinks($productId) {
+	protected function getShopUrl($productId) {
 
-		$link = 'index.php?option=com_configbox&view=product&prod_id='.(int) $productId;
 		$platform = KenedoPlatform::p();
+		$languageTags = array_unique(array(KText::getLanguageTag(), KenedoLanguageHelper::getMainLanguageTag()));
 
 		if (method_exists($platform, 'getStorefrontProductUrls')) {
-			return (array) $platform->getStorefrontProductUrls((int) $productId);
+			return $this->pickShopUrl((array) $platform->getStorefrontProductUrls((int) $productId), $languageTags[0]);
 		}
 
-		if (KenedoPlatform::getName() == 'joomla' && is_callable(array('\\Joomla\\CMS\\Router\\Route', 'link'))) {
+		$link = 'index.php?option=com_configbox&view=product&prod_id='.(int) $productId;
 
-			$links = array();
-			$languages = KenedoLanguageHelper::getActiveLanguages();
+		if (!method_exists($platform, 'getStorefrontRoute')) {
+			return (string) KLink::getRoute($link, false);
+		}
 
-			foreach ($languages as $tag => $language) {
-				try {
-					$routed = (string) \Joomla\CMS\Router\Route::link('site', $link.'&lang='.$tag, false, \Joomla\CMS\Router\Route::TLS_IGNORE, true);
-				}
-				catch (\Throwable $e) {
-					KLog::log('Could not build the shop address of product '.(int) $productId.' for '.$tag.': '.$e->getMessage(), 'warning');
-					continue;
-				}
-				if ($routed === '' || strpos($routed, '/administrator/') !== false) {
-					continue;
-				}
-				$links[] = array(
-					'label' => (count($languages) > 1) ? KenedoLanguageHelper::getLabel($language) : '',
-					'url' => $routed,
-				);
+		foreach ($languageTags as $languageTag) {
+			try {
+				$url = (string) $platform->getStorefrontRoute($link, $languageTag);
 			}
-
-			return $links;
+			catch (Throwable $e) {
+				KLog::log('Could not build the shop address of product '.(int) $productId.' for '.$languageTag.': '.$e->getMessage(), 'warning');
+				continue;
+			}
+			if ($url !== '') {
+				return $url;
+			}
 		}
 
-		return array(array('label' => '', 'url' => KLink::getRoute($link, false)));
+		return '';
+
+	}
+
+	/**
+	 * @param array[] $entries What getStorefrontProductUrls() answers: url, language (de-DE) and default (the
+	 *                         host's default store view)
+	 * @param string $languageTag
+	 * @return string The entry in that language, else in the same language of another country (de-AT for de-DE), else
+	 *                the default one, else the first. The default one goes first where several match equally.
+	 */
+	protected function pickShopUrl(array $entries, $languageTag) {
+
+		$best = '';
+		$bestRank = -1;
+
+		foreach ($entries as $entry) {
+			$entryTag = (string) ($entry['language'] ?? '');
+			$sameLanguage = ($entryTag !== '' && strtok($entryTag, '-') === strtok((string) $languageTag, '-'));
+			$rank = ($entryTag === $languageTag ? 4 : ($sameLanguage ? 2 : 0)) + (!empty($entry['default']) ? 1 : 0);
+			if ($rank > $bestRank) {
+				$best = (string) $entry['url'];
+				$bestRank = $rank;
+			}
+		}
+
+		return $best;
 
 	}
 
@@ -111,9 +113,9 @@ class ConfigboxViewAdminproduct extends KenedoView {
 	 */
 	protected function getShopLinksHtml($productId) {
 
-		$links = $this->getShopLinks($productId);
+		$url = $this->getShopUrl($productId);
 
-		if (!$links) {
+		if ($url === '') {
 			return '<div class="cb-product-shop-links text-body-secondary">'.KText::_('PRODUCT_SHOP_LINK_NONE', 'This product has no page in the shop yet.').'</div>';
 		}
 
@@ -122,11 +124,7 @@ class ConfigboxViewAdminproduct extends KenedoView {
 		ob_start();
 		?>
 		<div class="cb-product-shop-links">
-			<?php foreach ($links as $link) { ?>
-				<a class="btn btn-sm btn-outline-secondary cb-product-shop-link" target="_blank" rel="noopener" href="<?php echo hsc($link['url']);?>">
-					<?php echo hsc($text);?><?php echo ($link['label'] !== '') ? ' &ndash; '.hsc($link['label']) : '';?>
-				</a>
-			<?php } ?>
+			<a class="btn btn-sm btn-outline-secondary cb-product-shop-link" target="_blank" rel="noopener" href="<?php echo hsc($url);?>"><?php echo hsc($text);?></a>
 			<?php if (isset($this->record->published) && !$this->record->published) { ?>
 				<span class="cb-product-shop-links-note text-body-secondary"><?php echo KText::_('PRODUCT_SHOP_LINK_UNPUBLISHED', 'The product is not published, so visitors cannot open this page.');?></span>
 			<?php } ?>

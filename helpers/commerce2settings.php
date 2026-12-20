@@ -61,6 +61,26 @@ class ConfigboxCommerce2Settings {
 	}
 
 	/**
+	 * Whether the cart offers the classic flow's buttons (Save cart, Request quote, Checkout) besides the
+	 * Commerce 2 one. Off: there is no Commerce 2, so yes. Live: no - the store has switched over. Eval: the
+	 * store's choice (key `classic_cart_buttons`, default yes, set on the Commerce 2 switch screen), so a
+	 * store can try the new checkout on its own - and a demo shows one way to check out, not two.
+	 *
+	 * @return bool
+	 */
+	public static function showsClassicCartButtons() {
+
+		switch (self::getMode()) {
+			case 'live':
+				return false;
+			case 'eval':
+				return self::get('classic_cart_buttons', '1') !== '0';
+			default:
+				return true;
+		}
+	}
+
+	/**
 	 * Whether the host platform runs checkout (Magento): an accepted quote then goes into the host's
 	 * cart instead of becoming a ConfigBox order here, and ConfigBox's checkout, payment and exit
 	 * pages, its payment/checkout/invoice settings and the storefront order tools are not offered.

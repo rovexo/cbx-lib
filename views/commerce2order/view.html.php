@@ -12,6 +12,14 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewCommerce2Order extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
+	/** "Order O-000123" */
+	function getDocumentTitleText() {
+		return trim($this->getPageTitle().' '.($this->order->order_number ?? ''));
+	}
+
 	public $component = 'com_configbox';
 	public $controllerName = 'commerce2order';
 
@@ -25,6 +33,18 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 	public $taxesByRate = array();
 	/** @var array[] line_id => frozen config rows */
 	public $configsByLine = array();
+
+	/**
+	 * @var array[] line id => the line's selections as the reader reads them (ConfigboxSelectionList::resolveLineConfigs())
+	 */
+	public $selectionsByLine = array();
+
+	/**
+	 * @var bool Whether the selections may name their prices at all on this page (each line then asks
+	 *           ConfigboxSelectionList::linePricesShown() too)
+	 */
+	public $selectionPricesShown = false;
+
 	/** @var array|null decoded billing snapshot */
 	public $billingSnapshot;
 	/** @var array|null decoded shipping snapshot */
@@ -37,6 +57,15 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 	public $isPaid = false;
 	/** @var string|null offline payment instructions to show (bank transfer), from the latest payment attempt */
 	public $paymentInstructionsHtml = null;
+	/**
+	 * @var string How the unpaid order is paid where the method showed no details of its own: one sentence of the
+	 *             method's (Commerce2PaymentProvider getPaymentNote(), "You will receive an invoice..."), '' for none.
+	 *             Read when the page is shown, so a changed text holds for orders that exist.
+	 */
+	public $paymentNote = '';
+
+	/** @var string Who approved the order (a company approver released it), '' where nobody had to */
+	public $approvedBy = '';
 
 	/** @var string The host shop's number of the order, '' where the order is ConfigBox's own */
 	public $hostOrderRef = '';
@@ -66,9 +95,10 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 		return KText::_('COMMERCE2_STORE_ORDER_TITLE');
 	}
 
-	/** Reuse the checkout stylesheet — the order/confirmation styling shares its token palette + components. */
+	/** The storefront's tokens and components, and the checkout's sheet - the order page is styled there too. */
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-checkout.css';
 		return $urls;
 	}
@@ -89,7 +119,7 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 			throw new Exception(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'));
 		}
 
-		$this->partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$this->partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 
 		$orderId = KRequest::getInt('order_id');
 		$orderModel = KenedoModel::getModel('ConfigboxModelSalesOrder');
@@ -118,6 +148,11 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 			$this->configsByLine = $priced['configsByLine'];
 		}
 
+		// A line's selections in the reader's language; their prices not to the customer of a sales partner
+		// (whose prices are the partner's) and not to a group that sees no prices.
+		$this->selectionsByLine = ConfigboxSelectionList::resolveLineConfigs($this->configsByLine);
+		$this->selectionPricesShown = (ConfigboxLinePrices::viewerOf($this->order, $this->partyId) !== ConfigboxLinePrices::VIEWER_PARTNER_CUSTOMER && ConfigboxPermissionHelper::canSeePricing());
+
 		// An order the host shop placed (Magento) has the shop's number and its shipping charge on top.
 		$this->hostOrderRef = ConfigboxStorefrontCommerceHelper::hostOrderRef((int) $orderId);
 		$charges = ConfigboxStorefrontCommerceHelper::hostOrderCharges(array($this->order), array($this->order->id => $this->hostOrderRef), $this->partyId);
@@ -127,7 +162,16 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 		$this->billingSnapshot = $this->decodeSnapshot(isset($this->order->billing_address_snapshot) ? $this->order->billing_address_snapshot : null);
 		$this->shippingSnapshot = $this->decodeSnapshot(isset($this->order->shipping_address_snapshot) ? $this->order->shipping_address_snapshot : null);
 
+		// The approver who released it, as the order's PDF names them (ConfigboxStorefrontCommerce)
+		if (!empty($this->order->approved_by_party_id)) {
+			$approver = Commerce2QuoteService::projectParty((int) $this->order->approved_by_party_id);
+			$this->approvedBy = !empty($approver['name']) ? (string) $approver['name'] : '';
+		}
+
 		$this->statusLabels = ConfigboxCommerceEnums::orderStatus();
+
+		// The thank-you head only straight after the checkout (and its payment), which is where ?placed=1 comes
+		// from. An order made by accepting a quote is reached from the quote or the orders list, without it.
 		$this->justPlaced = (KRequest::getInt('placed') === 1);
 		$this->isPaid = ((int) $this->order->paid === 1);
 
@@ -139,6 +183,9 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 			$decoded = $raw ? json_decode((string) $raw, true) : null;
 			if (is_array($decoded) && !empty($decoded['instructionsHtml'])) {
 				$this->paymentInstructionsHtml = $decoded['instructionsHtml'];
+			}
+			else {
+				$this->paymentNote = $this->getPaymentNote();
 			}
 		}
 
@@ -159,6 +206,37 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 		}
 
 		$this->urlPdf = KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId, 'pdf'), false);
+	}
+
+	/**
+	 * The sentence of the order's payment method on how it is paid (Commerce2PaymentProvider getPaymentNote()).
+	 *
+	 * @return string '' where the method has none or is gone
+	 */
+	protected function getPaymentNote() {
+		return Commerce2PaymentService::getPaymentNote($this->order);
+	}
+
+	/**
+	 * A line's selections: the one-line summary and "Your Selections" (ConfigboxSelectionList::renderLineDetails(),
+	 * view selectionlist, template line).
+	 *
+	 * @param object $line
+	 * @return string HTML
+	 */
+	function getLineSelectionsHtml($line) {
+		$items = isset($this->selectionsByLine[$line->id]) ? $this->selectionsByLine[$line->id] : array();
+		$code = (!empty($line->configuration_code) && CbSettings::getInstance()->get('show_configuration_code') == '1') ? (string) $line->configuration_code : '';
+		// A line without selections still names its code
+		if (count($items) === 0) {
+			return ($code === '') ? '' : '<div class="cb-hint commerce2-line-code">'.KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code').': '.hsc($code).'</div>';
+		}
+		return ConfigboxSelectionList::renderLineDetails($items, array(
+			'configurationCode' => $code,
+			'showPrices' => ConfigboxSelectionList::linePricesShown($line, $this->selectionPricesShown),
+			'doc' => $this->order,
+			'listClass' => 'commerce2-line-config',
+		));
 	}
 
 	/**

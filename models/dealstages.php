@@ -117,6 +117,44 @@ class ConfigboxModelDealstages extends KenedoModel {
 	}
 
 	/**
+	 * A stage's title is never empty for reading: see Commerce2DealService::pickTitle().
+	 *
+	 * @inheritDoc
+	 */
+	function getRecord($id, $languageTag = '') {
+		$record = parent::getRecord($id, $languageTag);
+		if ($record) {
+			$this->fillTitle($record, $languageTag);
+		}
+		return $record;
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	function getRecords($filters = array(), $pagination = array(), $sortSpecs = array(), $languageTag = '', $countOnly = false) {
+		$records = parent::getRecords($filters, $pagination, $sortSpecs, $languageTag, $countOnly);
+		if (is_array($records)) {
+			foreach ($records as $record) {
+				$this->fillTitle($record, $languageTag);
+			}
+		}
+		return $records;
+	}
+
+	/**
+	 * Fills the plain `title` alone - the ones per language (title_de_DE) stay as stored, forms write them back.
+	 *
+	 * @param object $record
+	 * @param string $languageTag '' for the reader's language
+	 */
+	protected function fillTitle($record, $languageTag) {
+		if (!empty($record->id) && trim((string) ($record->title ?? '')) === '') {
+			$record->title = Commerce2DealService::getTitle((int) $record->id, $languageTag);
+		}
+	}
+
+	/**
 	 * A key a program can rely on: lowercase letters, digits and underscores.
 	 *
 	 * @param object $data

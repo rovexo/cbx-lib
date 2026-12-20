@@ -84,7 +84,7 @@ class Commerce2ProviderAdyen extends Commerce2DelegatedProviderBase {
 			$payload['shopperInteraction'] = 'Ecommerce';
 		}
 
-		$response = self::json('POST', self::base($ctx->settings).'/payments', self::headers($ctx->settings, 'cbx-pay-'.$ctx->paymentId), $payload);
+		$response = self::json('POST', self::base($ctx->settings).'/payments', self::headers($ctx->settings, Commerce2PaymentService::getRequestKey($ctx->paymentId)), $payload);
 
 		if ($response['status'] === 0) {
 			return self::unreachable($response, 'Adyen');
@@ -120,7 +120,7 @@ class Commerce2ProviderAdyen extends Commerce2DelegatedProviderBase {
 	}
 
 	public function refundDelegatedPayment($payment, $settings) {
-		$response = self::json('POST', self::base($settings).'/payments/'.rawurlencode((string) $payment->transaction_id).'/refunds', self::headers($settings, 'cbx-refund-'.$payment->id), array(
+		$response = self::json('POST', self::base($settings).'/payments/'.rawurlencode((string) $payment->transaction_id).'/refunds', self::headers($settings, Commerce2PaymentService::getRequestKey($payment->id, 'refund')), array(
 			'merchantAccount' => trim((string) $settings->get('merchant_account', '')),
 			'amount'          => array('value' => self::minor($payment->amount, $payment->currency), 'currency' => strtoupper((string) $payment->currency)),
 			'reference'       => 'refund-'.(int) $payment->id,
@@ -132,7 +132,7 @@ class Commerce2ProviderAdyen extends Commerce2DelegatedProviderBase {
 	}
 
 	public function cancelDelegatedPayment($payment, $settings) {
-		$response = self::json('POST', self::base($settings).'/payments/'.rawurlencode((string) $payment->transaction_id).'/cancels', self::headers($settings, 'cbx-cancel-'.$payment->id), array(
+		$response = self::json('POST', self::base($settings).'/payments/'.rawurlencode((string) $payment->transaction_id).'/cancels', self::headers($settings, Commerce2PaymentService::getRequestKey($payment->id, 'cancel')), array(
 			'merchantAccount' => trim((string) $settings->get('merchant_account', '')),
 			'reference'       => 'cancel-'.(int) $payment->id,
 		));
@@ -148,7 +148,7 @@ class Commerce2ProviderAdyen extends Commerce2DelegatedProviderBase {
 		if ($redirectResult === '') {
 			return Commerce2PaymentOutcome::pending((string) $payment->transaction_id, 'no redirectResult');
 		}
-		$response = self::json('POST', self::base($settings).'/payments/details', self::headers($settings, 'cbx-details-'.$payment->id), array('details' => array('redirectResult' => $redirectResult)));
+		$response = self::json('POST', self::base($settings).'/payments/details', self::headers($settings, Commerce2PaymentService::getRequestKey($payment->id, 'details')), array('details' => array('redirectResult' => $redirectResult)));
 		$body = is_array($response['body']) ? $response['body'] : array();
 		if (($body['resultCode'] ?? '') === 'Authorised') {
 			return Commerce2PaymentOutcome::paid((string) ($body['pspReference'] ?? $payment->transaction_id), (float) $payment->amount, (string) $payment->currency, array('resultCode' => 'Authorised'));

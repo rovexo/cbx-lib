@@ -112,6 +112,7 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 				base_url: server.config.urlTinyMceBase,
 				suffix: (server.config.useMinifiedJs === true) ? '.min' : '',
 				target: element,
+				setup: htmleditor.keepUntouchedText,
 
 				// The chrome follows the scheme, the editing area stays white (see the top of this file).
 				// A skin brings in-content CSS of its own as well - selection outlines, anchor markers -
@@ -180,6 +181,30 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 				]
 
 			};
+
+		},
+
+		/**
+		 * A text nobody touched goes back into its field the way it came. TinyMCE rewrites what it is given - a plain
+		 * description comes back as "<p>...</p>" - so saving a record used to change its texts in every language.
+		 *
+		 * @param {Object} editor
+		 */
+		keepUntouchedText: function(editor) {
+
+			const given = editor.getElement().value;
+			let untouched = null;
+
+			editor.on('init', function() {
+				untouched = editor.getContent({save: true});
+			});
+
+			// What SaveContent is given is a copy, so the text has to be put back where it is read for saving.
+			editor.on('GetContent', function(event) {
+				if (event.save && untouched !== null && event.content === untouched) {
+					event.content = given;
+				}
+			});
 
 		},
 

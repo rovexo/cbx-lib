@@ -1,79 +1,66 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewQuestion_Ralcolorpicker */
+/**
+ * The chosen RAL colour in a field that opens a dialog: colour groups as chips, the colours as
+ * swatches. questions.js (questionRalColorpicker) filters, picks and writes the choice back.
+ *
+ * @var $this ConfigboxViewQuestion_Ralcolorpicker
+ */
+$questionId = intval($this->question->id);
+$selected = $this->ralColors[$this->selectedColorId] ?? null;
+$dialogId = 'ralcolor-modal-'.$questionId;
 ?>
-<div id="<?php echo hsc($this->questionCssId);?>" class="<?php echo hsc($this->questionCssClasses);?>" data-selection-group-id="<?php echo $this->selectedColorGroupId;?>" <?php echo $this->questionDataAttributes;?>>
+<div id="<?php echo hsc($this->questionCssId);?>" class="<?php echo hsc($this->questionCssClasses);?>" data-selection-group-id="<?php echo intval($this->selectedColorGroupId);?>" <?php echo $this->questionDataAttributes;?>>
 
 	<?php echo $this->getViewOutput('question_edit_buttons');?>
 
 	<?php echo $this->getViewOutput('question_heading');?>
 
-	<div class="answers">
+	<?php echo $this->getViewOutput('question_decoration');?>
 
-		<?php echo $this->getViewOutput('question_decoration');?>
-		<div class="form-group">
+	<button type="button" class="cb-tile ral-color-picker-output trigger-show-ralcolorpicker" aria-haspopup="dialog" aria-controls="<?php echo $dialogId;?>"
+		<?php echo $this->getGroupLabelAttributes('ral-color-picker-text-'.$questionId);?>
+		aria-describedby="question-error-<?php echo $questionId;?>"
+		<?php echo ($this->disableControl) ? 'disabled' : '';?>>
+		<span class="ral-color-picker-value">
+			<span class="cb-swatch-preview" style="background-color: <?php echo hsc($selected ? $selected['hex'] : 'transparent');?>"></span>
+			<span class="ral-color-picker-text" id="ral-color-picker-text-<?php echo $questionId;?>" data-placeholder="<?php echo hsc(KText::_('Please choose'));?>"><?php echo hsc($selected ? $this->getColorName($this->selectedColorId) : KText::_('Please choose'));?></span>
+		</span>
+		<span class="cb-tile-aside"><?php echo hsc(KText::_('RAL_CHANGE', 'Change'));?></span>
+	</button>
 
-			<?php if ($this->showLabel) { ?>
-				<label for="input-<?php echo hsc($this->question->id);?>"><?php echo hsc($this->question->title);?></label>
-			<?php } ?>
+	<input class="ral-color-input" type="hidden" value="<?php echo hsc($this->selection);?>" />
 
-			<div class="input-group">
+	<?php echo $this->getViewOutput('validation_feedback');?>
 
-				<div
-					class="form-control pseudo-text-field ral-color-picker-output <?php if(in_array($this->selectedColorId, $this->ralColorsDark)) echo 'is-dark '; ?>"
-					style="background-color: <?php echo isset($this->ralColors[$this->selectedColorId]) ? $this->ralColors[$this->selectedColorId]['hex'] : '#ffffff';?>"><?php
-						if(isset($this->ralColors[$this->selectedColorId])){
-							echo KText::_('RAL').' '.$this->selectedColorId . ' ' . KText::_('RAL_'.$this->selectedColorId) ;
-						}
-					?></div>
-
-				<span class="input-group-append trigger-show-ralcolorpicker">
-					<span class="input-group-text fas fa-eye-dropper" title="<?php echo KText::_('Change RAL color');?>"></span>
-				</span>
-
-			</div>
-
-			<input class="ral-color-input" value="<?php echo hsc($this->selection);?>" />
-
-			<div class="help-block validation-message-target">
-				<?php echo ($this->hasValidationMessage) ? hsc($this->validationMessage) : '';?>
-			</div>
-
-		</div>
-
-	</div>
-
-	<div id="ralcolor-modal-<?php echo hsc($this->question->id);?>" data-id="<?php echo hsc($this->question->id);?>" class="modal" aria-hidden="true">
+	<div id="<?php echo $dialogId;?>" data-id="<?php echo $questionId;?>" class="modal fade" tabindex="-1" aria-labelledby="<?php echo $dialogId;?>-title" aria-hidden="true">
 		<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
 			<div class="modal-content">
-				<a class="close-modal"><?php echo KText::_('CLOSE'); ?></a>
 				<div class="modal-header">
-					<h3><?php echo KText::_('Change RAL color');?></h3>
-					<div class="ral-color-groups">
-						<?php echo KenedoHtml::getSelectField(
-							'ral-color-group',
-							$this->ralColorGroups,
-							0,
-							0,
-							false,
-							'ral-color-group');?>
-						<label for="ral-color-group" class="sr-only"><?php echo KText::_('Color Group');?></label>
-					</div>
+					<h2 class="modal-title" id="<?php echo $dialogId;?>-title"><?php echo hsc(KText::_('Change RAL color'));?></h2>
+					<button type="button" class="cb-icon-btn" data-bs-dismiss="modal" aria-label="<?php echo hsc(KText::_('Close'));?>"><?php echo ConfigboxStorefrontIconHelper::get('close');?></button>
 				</div>
 				<div class="modal-body">
-					<div class="ral-color-group-colors">
-						<?php foreach($this->ralColors as $key => $color) { ?>
-							<a class="trigger-pick-ral-color ral-color <?php echo (in_array($color['code'], $this->ralColorsDark)) ? 'is-dark':'is-light'; ?>"
-							   data-group-id="<?php echo hsc(substr($color['code'], 0,1));?>"
-							   data-color-id="<?php echo hsc($color['code']);?>"
-							   data-hex="<?php echo hsc($color['hex']);?>"
-							   style="background-color: <?php echo hsc($color['hex']);?>;">
-								<?php echo hsc(KText::_('RAL').' '.$color['code'].' '.KText::_('RAL_' . $color['code']));?>
-							</a>
+					<div class="cb-chips ral-color-groups" role="group" aria-label="<?php echo hsc(KText::_('Color Group'));?>">
+						<?php foreach ($this->ralColorGroups as $groupId => $groupName) { ?>
+							<button type="button" class="cb-chip trigger-filter-ral-colors" data-group-id="<?php echo intval($groupId);?>" aria-pressed="<?php echo ($groupId == $this->selectedColorGroupId) ? 'true' : 'false';?>"><?php echo hsc($groupName);?></button>
 						<?php } ?>
 					</div>
+					<div class="ral-color-group-colors">
+						<?php foreach ($this->ralColors as $color) { ?>
+							<button type="button" class="cb-swatch ral-color trigger-pick-ral-color"
+								data-group-id="<?php echo hsc(substr($color['code'], 0, 1));?>"
+								data-color-id="<?php echo hsc($color['code']);?>"
+								data-hex="<?php echo hsc($color['hex']);?>"
+								style="background-color: <?php echo hsc($color['hex']);?>"
+								aria-pressed="<?php echo ($color['code'] == $this->selectedColorId) ? 'true' : 'false';?>"
+								aria-label="<?php echo hsc($this->getColorName($color['code']));?>"
+								title="<?php echo hsc($this->getColorName($color['code']));?>"
+								<?php echo ($this->selectedColorGroupId && substr($color['code'], 0, 1) != $this->selectedColorGroupId) ? 'hidden' : '';?>></button>
+						<?php } ?>
+					</div>
+					<p class="cb-hint ral-color-name" aria-live="polite" data-placeholder="<?php echo hsc(KText::_('Please choose'));?>"><?php echo hsc($selected ? $this->getColorName($this->selectedColorId) : KText::_('Please choose'));?></p>
 				</div>
-
 			</div>
 		</div>
 	</div>

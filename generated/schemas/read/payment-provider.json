@@ -1,9 +1,15 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/payment-provider.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/payment-provider.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one payment-provider record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
-    "patternProperties": [],
+    "patternProperties": {
+        "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title"
+        }
+    },
     "properties": {
         "created_at": {
             "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
@@ -81,11 +87,13 @@
             "x-configbox-property-type": "boolean"
         },
         "title": {
-            "description": "Name — Identifies the provider in the admin. Not shown to customers.",
+            "description": "Name — The name of the payment method as customers read it at checkout, one per language (`title_en_GB`, `title_de_DE`, …). A language without one shows the name of the store's main language; left empty there as well, the connector's own name is taken when the record is saved. Changing it changes the checkout from then on; an order keeps the payment method by its `provider_key`.",
             "type": "string",
-            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-langtype": 142,
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
         },
         "updated_at": {
             "description": "Last changed — When this record was last written. Maintained automatically - never send it.",

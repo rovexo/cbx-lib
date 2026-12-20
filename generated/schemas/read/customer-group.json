@@ -1,0 +1,768 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one customer-group record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": {
+        "^title_discount_1_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_1`. Present for every ACTIVE language; the plain `title_discount_1` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_1"
+        },
+        "^title_discount_2_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_2`. Present for every ACTIVE language; the plain `title_discount_2` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_2"
+        },
+        "^title_discount_3_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_3`. Present for every ACTIVE language; the plain `title_discount_3` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_3"
+        },
+        "^title_discount_4_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_4`. Present for every ACTIVE language; the plain `title_discount_4` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_4"
+        },
+        "^title_discount_5_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_5`. Present for every ACTIVE language; the plain `title_discount_5` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_5"
+        },
+        "^title_discount_recurring_1_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_recurring_1`. Present for every ACTIVE language; the plain `title_discount_recurring_1` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_recurring_1"
+        },
+        "^title_discount_recurring_2_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_recurring_2`. Present for every ACTIVE language; the plain `title_discount_recurring_2` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_recurring_2"
+        },
+        "^title_discount_recurring_3_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_recurring_3`. Present for every ACTIVE language; the plain `title_discount_recurring_3` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_recurring_3"
+        },
+        "^title_discount_recurring_4_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_recurring_4`. Present for every ACTIVE language; the plain `title_discount_recurring_4` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_recurring_4"
+        },
+        "^title_discount_recurring_5_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `title_discount_recurring_5`. Present for every ACTIVE language; the plain `title_discount_recurring_5` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "title_discount_recurring_5"
+        }
+    },
+    "properties": {
+        "agent_access": {
+            "default": "inherit",
+            "description": "AI agent use — The customer group's level in the decision whether an AI agent may act for a customer: `inherit` - as the store setting for the customer's kind says; `everyone` - allowed; `on_request` - not until a request is approved; `none` - not allowed. The customer's company or sales partner (`agent_access`) and the customer (`agent_use`) can say otherwise; the most specific level that is not `inherit` decides. For members of a company the company's customer group is the one read.",
+            "enum": [
+                "everyone",
+                "inherit",
+                "none",
+                "on_request",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "b2b_mode": {
+            "default": "0",
+            "description": "Tax display mode — In B2B mode, prices in the configuration are displayed net and price overviews are displayed in the form net plus tax is gross. In B2C, no net prices are shown and the included tax is displayed along with the gross price.",
+            "enum": [
+                0,
+                1
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "custom_1": {
+            "description": "Custom Field 1",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_2": {
+            "description": "Custom Field 2",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_3": {
+            "description": "Custom Field 3",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "custom_4": {
+            "description": "Custom Field 4",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "discount_amount_1": {
+            "description": "Discount amount, one-off level 1 — The one-off discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "discount_type_1": {
+                    "in": [
+                        "amount"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_amount_2": {
+            "description": "Discount amount, one-off level 2 — The one-off discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "discount_type_2": {
+                    "in": [
+                        "amount"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_amount_3": {
+            "description": "Discount amount, one-off level 3 — The one-off discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_amount_4": {
+            "description": "Discount amount, one-off level 4 — The one-off discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_amount_5": {
+            "description": "Discount amount, one-off level 5 — The one-off discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_factor_1": {
+            "description": "Discount percentage, one-off level 1 — The one-off discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "discount_type_1": {
+                    "in": [
+                        "percentage"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_factor_2": {
+            "description": "Discount percentage, one-off level 2 — The one-off discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "discount_type_2": {
+                    "in": [
+                        "percentage"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_factor_3": {
+            "description": "Discount percentage, one-off level 3 — The one-off discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_factor_4": {
+            "description": "Discount percentage, one-off level 4 — The one-off discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_factor_5": {
+            "description": "Discount percentage, one-off level 5 — The one-off discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_amount_1": {
+            "description": "Discount amount, recurring level 1 — The recurring discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_amount_2": {
+            "description": "Discount amount, recurring level 2 — The recurring discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_amount_3": {
+            "description": "Discount amount, recurring level 3 — The recurring discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_amount_4": {
+            "description": "Discount amount, recurring level 4 — The recurring discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_amount_5": {
+            "description": "Discount amount, recurring level 5 — The recurring discount of this level as an amount in the base currency, taken off the net total. 0 or more - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_factor_1": {
+            "description": "Discount percentage, recurring level 1 — The recurring discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_factor_2": {
+            "description": "Discount percentage, recurring level 2 — The recurring discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_factor_3": {
+            "description": "Discount percentage, recurring level 3 — The recurring discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_factor_4": {
+            "description": "Discount percentage, recurring level 4 — The recurring discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_factor_5": {
+            "description": "Discount percentage, recurring level 5 — The recurring discount of this level in percent: 10 means 10 % off. 0 to 100 - a negative value is refused.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_start_1": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_start_2": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_start_3": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_start_4": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_start_5": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_recurring_type_1": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_recurring_type_2": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_recurring_type_3": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_recurring_type_4": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_recurring_type_5": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_start_1": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_start_2": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_start_3": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_start_4": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_start_5": {
+            "description": "For net order totals starting at:",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "discount_type_1": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_type_2": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_type_3": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_type_4": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "discount_type_5": {
+            "default": "percentage",
+            "description": "Discount Type",
+            "enum": [
+                "amount",
+                "percentage"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "enable_checkout_order": {
+            "default": "1",
+            "description": "Enable checkout",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "enable_request_quotation": {
+            "default": "1",
+            "description": "Enable Quotation Request",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "enable_save_order": {
+            "default": "1",
+            "description": "Enable Save Order",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "enable_see_pricing": {
+            "default": "1",
+            "description": "Enable price display in configurator and cart",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "joomla_user_group_id": {
+            "description": "Platform Group — The user group of your platform CMS. Choose one to assign new customers to that group. Platform-dependent: this field only applies on joomla, magento2. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2"
+            ],
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": null,
+                "property": "id",
+                "schema": null
+            }
+        },
+        "order_on_account": {
+            "default": "0",
+            "description": "Company accounts may order without paying first — 1: people ordering for a company account (a direct-customer company) of this customer group place the Commerce order at once, on account - no payment step; the order is unpaid with an invoice to follow. 0: they pay online first where an online payment method is offered (the order exists once the payment went through). Approved sales partners always order on account; private customers of the group never do. An observer of `onConfigboxCommerceOrderOnAccount` can change the answer per order.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_line_prices": {
+            "default": "inherit",
+            "description": "Sales partners may change prices — The customer group's level in whether a sales partner (whose company is in this group) may set what it charges its customers: `inherit` - the store setting `partner_line_prices`; `allow`; `deny`. A partner company's own `partner_line_prices` can say otherwise; the most specific level that is not `inherit` decides.",
+            "enum": [
+                "allow",
+                "deny",
+                "inherit",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "quotation_download": {
+            "default": "1",
+            "description": "Automated quotation download",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "quotation_email": {
+            "default": "1",
+            "description": "Quote PDF attachment in notification — You need to have a notification for the status Quotation Sent. You can manage notifications at Order Management -> Notifications.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "quote_pricing_mode": {
+            "default": "inherit",
+            "description": "Prices in quotes — How the quotes of this customer group get their prices: `inherit` - the store setting `quote_pricing_mode`; `auto` - calculated and shown at once; `on_request` - the customer sees no prices in the shop and in the quote until staff set and release them, and cannot order straight from the cart. Decided in this order: a group that may not see prices (`enable_see_pricing` off) is always on request; then a sales partner company's own `pricing_mode`; then this; then the store setting.",
+            "enum": [
+                "auto",
+                "inherit",
+                "on_request",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "title": {
+            "description": "Name",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "title_discount_1": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 80,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_2": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 81,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_3": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 82,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_4": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 83,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_5": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 84,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_recurring_1": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 85,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_recurring_2": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 86,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_recurring_3": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 87,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_recurring_4": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 88,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "title_discount_recurring_5": {
+            "description": "Title",
+            "type": "string",
+            "x-configbox-langtype": 89,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "agent_access",
+        "b2b_mode",
+        "custom_1",
+        "custom_2",
+        "custom_3",
+        "custom_4",
+        "discount_amount_1",
+        "discount_amount_2",
+        "discount_amount_3",
+        "discount_amount_4",
+        "discount_amount_5",
+        "discount_factor_1",
+        "discount_factor_2",
+        "discount_factor_3",
+        "discount_factor_4",
+        "discount_factor_5",
+        "discount_recurring_amount_1",
+        "discount_recurring_amount_2",
+        "discount_recurring_amount_3",
+        "discount_recurring_amount_4",
+        "discount_recurring_amount_5",
+        "discount_recurring_factor_1",
+        "discount_recurring_factor_2",
+        "discount_recurring_factor_3",
+        "discount_recurring_factor_4",
+        "discount_recurring_factor_5",
+        "discount_recurring_start_1",
+        "discount_recurring_start_2",
+        "discount_recurring_start_3",
+        "discount_recurring_start_4",
+        "discount_recurring_start_5",
+        "discount_recurring_type_1",
+        "discount_recurring_type_2",
+        "discount_recurring_type_3",
+        "discount_recurring_type_4",
+        "discount_recurring_type_5",
+        "discount_start_1",
+        "discount_start_2",
+        "discount_start_3",
+        "discount_start_4",
+        "discount_start_5",
+        "discount_type_1",
+        "discount_type_2",
+        "discount_type_3",
+        "discount_type_4",
+        "discount_type_5",
+        "enable_checkout_order",
+        "enable_request_quotation",
+        "enable_save_order",
+        "enable_see_pricing",
+        "id",
+        "joomla_user_group_id",
+        "order_on_account",
+        "partner_line_prices",
+        "quotation_download",
+        "quotation_email",
+        "quote_pricing_mode",
+        "title",
+        "title_discount_1",
+        "title_discount_2",
+        "title_discount_3",
+        "title_discount_4",
+        "title_discount_5",
+        "title_discount_recurring_1",
+        "title_discount_recurring_2",
+        "title_discount_recurring_3",
+        "title_discount_recurring_4",
+        "title_discount_recurring_5"
+    ],
+    "title": "customer-group",
+    "type": "object",
+    "x-configbox": {
+        "entity": "customer-group",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

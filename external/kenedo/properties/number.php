@@ -91,6 +91,41 @@ class KenedoPropertyNumber extends KenedoProperty {
 	}
 
 	/**
+	 * What was wrong with the last value read in (getDataFromRequest(), prepareForStorage()) before it was turned
+	 * into a number: 'not_number' (no figure in it at all - "abc" would otherwise be stored as 0) or 'not_whole'
+	 * (a fraction for a field without decimals - 12.5 would otherwise be stored as 13). check() says so.
+	 *
+	 * @var string|null
+	 */
+	protected $inputProblem = null;
+
+	/**
+	 * Notes what is wrong with a value as it came in, before normalize() makes a number of it.
+	 * @param mixed $raw
+	 */
+	protected function noteInputProblem($raw) {
+
+		$this->inputProblem = null;
+
+		if ($raw === null || $raw === '' || is_int($raw) || is_float($raw)) {
+			if (is_float($raw) && (int) $this->getNumberConfig()['decimals'] === 0 && floor($raw) != $raw) {
+				$this->inputProblem = 'not_whole';
+			}
+			return;
+		}
+
+		if (!preg_match('/\d/', (string) $raw)) {
+			$this->inputProblem = 'not_number';
+			return;
+		}
+
+		$number = $this->rawNumeric($raw);
+		if ((int) $this->getNumberConfig()['decimals'] === 0 && floor($number) != $number) {
+			$this->inputProblem = 'not_whole';
+		}
+	}
+
+	/**
 	 * True while values come from a machine (the entity API, MCP, the stored record a partial update
 	 * is seeded with): those are plain numbers with a decimal point, and a text that reads both ways
 	 * ("1.500") must not be read in the admin's language as fifteen hundred. Set by
@@ -214,6 +249,8 @@ class KenedoPropertyNumber extends KenedoProperty {
 		// `multiplicator` as 0 where the definition says 1, and `ai_rate_limit_per_hour` as 0
 		// where it says 60. Nothing is lost by leaving it - a value that is still NULL at storage
 		// time gets exactly this treatment from prepareForStorage() below.
+		$this->noteInputProblem($raw);
+
 		if ($raw === null) {
 			$data->{$this->propertyName} = null;
 			return true;
@@ -247,6 +284,12 @@ class KenedoPropertyNumber extends KenedoProperty {
 
 		$value = $data->{$this->propertyName};
 
+		// A value that came through getDataFromRequest() is a number already (an int where there are no decimals,
+		// so what was noted there stays); one that did not (the CLI, the entity API, an import) is noted here.
+		if (!is_int($value) && !(is_float($value) && $cfg['decimals'] > 0)) {
+			$this->noteInputProblem($value);
+		}
+
 		if (($value === null || $value === '')) {
 			if ($cfg['nullable']) {
 				$data->{$this->propertyName} = null;
@@ -274,6 +317,18 @@ class KenedoPropertyNumber extends KenedoProperty {
 
 		$cfg = $this->getNumberConfig();
 		$raw = isset($data->{$this->propertyName}) ? $data->{$this->propertyName} : null;
+
+		// What the value was before it became a number: text without a figure, or a fraction where only whole
+		// numbers go. Said as it is - not as "must be at least 4" for the 0 that "abc" would have become.
+		// Read once: the same property object checks the next record too.
+		$problem = $this->inputProblem;
+		$this->inputProblem = null;
+		if ($problem === 'not_number') {
+			throw KenedoValidationException::forProperty($this, KText::sprintf('The value for %s is not a number.', $this->getPropertyDefinition('label')));
+		}
+		if ($problem === 'not_whole') {
+			throw KenedoValidationException::forProperty($this, KText::sprintf('The value for %s must be a whole number.', $this->getPropertyDefinition('label')));
+		}
 
 		// Empty + non-required is fine (base check already passed).
 		if (($raw === null || $raw === '') && !$this->isRequired()) {
@@ -305,6 +360,13 @@ class KenedoPropertyNumber extends KenedoProperty {
 
 	function getOutputValueFromRecordData($record) {
 
+		// `listValue` (a callable) draws the list cell itself, as for a string or a join - a rating as stars.
+		$callback = $this->getPropertyDefinition('listValue');
+
+		if ($callback && is_callable($callback)) {
+			return call_user_func($callback, $record);
+		}
+
 		$cfg = $this->getNumberConfig();
 		$value = $record->{$this->propertyName};
 
@@ -314,6 +376,14 @@ class KenedoPropertyNumber extends KenedoProperty {
 
 		// Money: use CB's price formatting (currency symbol, localized) and return early.
 		if ($cfg['numberType'] === 'money') {
+
+			// `currencyProperty` names the record's own currency column (an ISO code): an amount of a
+			// document in another currency than the store's prints in that one.
+			$currencyProperty = (string) $this->getPropertyDefinition('currencyProperty', '');
+			if ($currencyProperty !== '' && !empty($record->{$currencyProperty})) {
+				return hsc(ConfigboxCurrencyHelper::getFormattedIn($value, $record->{$currencyProperty}, (int) $cfg['decimals']));
+			}
+
 			$symbol = ($cfg['symbol'] === true);
 			return cbprice($value, $symbol, false, (int) $cfg['decimals']);
 		}

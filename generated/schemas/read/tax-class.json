@@ -1,12 +1,12 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/tax-class.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/tax-class.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one tax-class record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
     "patternProperties": [],
     "properties": {
         "default_tax_rate": {
-            "description": "Default rate — Rate applied where no zone-specific rate matches, as a percentage.",
+            "description": "Default rate — The class's rate in percent, for addresses whose country, state, county and city have no rate of their own for it. The most specific place with a rate wins; rates are never added.",
             "type": "number",
             "x-configbox-datatype": "decimal(4,2) unsigned NOT NULL",
             "x-configbox-logical-type": "number",

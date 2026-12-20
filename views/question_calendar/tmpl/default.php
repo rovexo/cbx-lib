@@ -1,6 +1,13 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewQuestion_Calendar */
+/**
+ * The chosen date in a read-only field, a button that opens the calendar under it (jQuery UI's
+ * datepicker in #input-<id>, questions.js), and the earliest date a rule of days allows.
+ *
+ * @var $this ConfigboxViewQuestion_Calendar
+ */
+$questionId = intval($this->question->id);
+$this->labelFor = 'input-display-'.$questionId;
 ?>
 <div id="<?php echo hsc($this->questionCssId);?>" class="<?php echo hsc($this->questionCssClasses);?>" <?php echo $this->questionDataAttributes;?>>
 
@@ -8,46 +15,28 @@ defined('CB_VALID_ENTRY') or die();
 
 	<?php echo $this->getViewOutput('question_heading');?>
 
-	<div class="answers">
+	<?php echo $this->getViewOutput('question_decoration');?>
 
-		<?php echo $this->getViewOutput('question_decoration');?>
+	<div class="cb-panel-field">
 
-		<div class="form-group">
+	<div class="cb-field-row">
+		<input type="text" readonly class="cb-field trigger-show-calendar" id="input-display-<?php echo $questionId;?>"
+			value="<?php echo ($this->selection) ? hsc($this->outputValue) : '';?>"
+			placeholder="<?php echo hsc(KText::_('No date selected'));?>"
+			<?php echo $this->getFieldLabelAttributes();?>
+			aria-describedby="question-error-<?php echo $questionId;?>"
+			<?php echo ($this->disableControl) ? 'disabled' : '';?> />
+		<button type="button" class="cb-field-btn trigger-show-calendar" aria-label="<?php echo hsc(KText::_('Change date'));?>" aria-expanded="false" aria-controls="input-<?php echo $questionId;?>" <?php echo ($this->disableControl) ? 'disabled' : '';?>><?php echo ConfigboxStorefrontIconHelper::get('calendar');?></button>
+	</div>
 
-			<?php if ($this->showLabel) { ?>
-				<label for="input-display-<?php echo hsc($this->question->id);?>"><?php echo hsc($this->question->title);?></label>
-			<?php } ?>
-
-			<div class="input-group">
-
-				<input type="text"
-                       readonly
-                       class="form-control trigger-show-calendar pseudo-text-field"
-                       id="input-display-<?php echo hsc($this->question->id);?>"
-                       value="<?php echo hsc($this->outputValue);?>" />
-
-                <button class="btn btn-outline-secondary trigger-show-calendar"
-                        type="button"
-                        title="<?php echo KText::_('Change Date');?>">
-                    <span class="fa fa-calendar"></span>
-                </button>
-
-			</div>
-
-			<input style="display:block;width:0;height:0;border:none;margin:0;padding:0;"
-                   value="<?php echo hsc($this->outputValue);?>"
-                   type="text"
-                   id="output-helper-<?php echo hsc($this->question->id);?>" />
-            <label for="output-helper-<?php echo hsc($this->question->id);?>" class="sr-only"></label>
-
-			<div id="input-<?php echo hsc($this->question->id);?>" data-selection="<?php echo hsc($this->selection);?>"></div>
-
-			<div class="invalid-feedback validation-message-target">
-				<?php echo ($this->hasValidationMessage) ? hsc($this->validationMessage) : '';?>
-			</div>
-
-		</div>
+	<div class="cb-calendar cb-panel" id="input-<?php echo $questionId;?>" data-selection="<?php echo hsc($this->selection);?>"></div>
 
 	</div>
+
+	<?php if ($this->earliestDate) { ?>
+		<p class="cb-hint"><?php echo hsc(sprintf(KText::_('CALENDAR_EARLIEST_DATE', 'Earliest date: %s'), $this->earliestDate));?></p>
+	<?php } ?>
+
+	<?php echo $this->getViewOutput('validation_feedback');?>
 
 </div>

@@ -878,6 +878,7 @@ class ConfigboxApprovals {
 	 *                        sales_partner   mode (existing | new), existing_partner_id, company_name, regional_sales_manager_id
 	 *                        direct_customer mode (existing | new), existing_partner_id (the company), company_name, customer_group_id
 	 *                        price_release   unit_prices (line id => unit net), valid_until, reason
+	 *                        company_order   party_id (who decides, default the signed-in buyer), via_connection (a customer's own agent decides)
 	 * @return array approved (bool), orderId, companyId, record (what the kind's service answered)
 	 * @throws ConfigboxApprovalDecidedException when somebody decided first
 	 * @throws KenedoValidationException when the person may not, or what was asked is not possible
@@ -1069,8 +1070,10 @@ class ConfigboxApprovals {
 				break;
 
 			case self::TYPE_COMPANY_ORDER:
-				$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
-				$result['orderId'] = (int) ConfigboxCommerce2Mandate::decide((int) $row->id, $partyId, $approve, $note);
+				// The signed-in buyer, or - from a customer's own agent - the party its connection acts as,
+				// whose mandate then also has to cover the connection (Mandate::decide() checks both).
+				$partyId = isset($options['party_id']) ? (int) $options['party_id'] : (int) ConfigboxCommerce2Party::getCurrentPartyId();
+				$result['orderId'] = (int) ConfigboxCommerce2Mandate::decide((int) $row->id, $partyId, $approve, $note, !empty($options['via_connection']));
 				break;
 		}
 

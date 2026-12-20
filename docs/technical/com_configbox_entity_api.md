@@ -135,7 +135,7 @@ declaration, so it never advertises an operation that would only ever refuse.
 
 ### Sensitive fields never come back
 
-A property declared `'apiSensitive' => true` (the licence key, the Anthropic API key, a payment
+A property declared `'apiSensitive' => true` (the licence key, the AI providers' API keys, a payment
 provider's credentials) is **writable but never returned**: the shared projection strips it from
 every read and the read schema marks it `writeOnly: true`. Send it, and the response — like every
 later read — simply does not carry the field. See
@@ -324,6 +324,10 @@ both.
 A field that is genuinely **not writable** through the API is a different thing and is reported
 separately — see `unsupportedFields` in `cbx_describe_entity` (an image needs a multipart upload;
 child entries are stored through their own entity). Platform-dependence never puts a field there.
+A value sent for such a field is refused with a 422 that names the field and the reason, and so is a value outside a
+field's fixed choices; until 4.0.1 both were answered with success and dropped on a create. Sending back the value that
+is stored is accepted. A property type of your own that fills its column itself returns the reason from
+`getUnwritableReason()`; the description and the refusal both use it.
 
 ---
 
@@ -332,7 +336,7 @@ child entries are stored through their own entity). Platform-dependence never pu
 Bearer tokens, RFC 6750. **Every endpoint needs one**, including discovery and the schemas — they
 describe the store's field structure, languages and entity list, which is business configuration, and
 every legitimate client already holds a token. What a token may do is its **scopes**, each
-`<area>:<level>` — the reference for the seven areas, the rules, the presets and where tokens are
+`<area>:<level>` — the reference for the areas, the rules, the presets and where tokens are
 minted is `com_configbox_api_tokens_and_scopes.md`; this section covers what the REST surface does
 with them.
 
@@ -355,8 +359,9 @@ guess, so there is no dictionary and no offline attack a salt would frustrate �
 would run on *every API request*. Comparison is `hash_equals()`, so the check does not leak how much
 of a guess was right.
 
-**A scope is `<area>:<level>`.** Seven areas — `catalog`, `store`, `customers`, `orders`,
-`conversations`, `code`, `system` — each entity belongs to exactly one
+**A scope is `<area>:<level>`.** The back-office areas — `catalog`, `store`, `customers`, `orders`,
+`conversations`, `code`, `system`, `access`, `materials` (`ConfigboxApiTokenHelper::getAreas()`, which
+also lists the party areas `storefront`, `account`, `partner`) — each entity belongs to exactly one
 (`ConfigboxApiTokenHelper::getEntityAreas()`, or a customization model's own `getApiArea()`
 override), and each request needs the entity's area at the request's level: `GET` needs `<area>:read`,
 `POST`/`PATCH`/`DELETE` need `<area>:write`. Within an area `write` implies `read` — a token minted

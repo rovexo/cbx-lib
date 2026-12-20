@@ -12,15 +12,7 @@ $treatment = $this->taxTreatment;
 ?>
 <div class="commerce2-summary-figures" data-shipping-address-id="<?php echo (int) $this->summaryShippingAddressId;?>" data-tax-treatment="<?php echo hsc($treatment ? $treatment->kind : '');?>">
 
-	<ul class="commerce2-summary-items">
-		<?php foreach ($this->cart->positions as $key => $p) { $f = $this->figures->lines[$key]; ?>
-			<li class="commerce2-summary-item">
-				<span class="commerce2-summary-item-qty"><?php echo (int) $p->quantity;?></span>
-				<span class="commerce2-summary-item-title"><?php echo hsc($p->productTitle);?></span>
-				<span class="commerce2-summary-item-price"><?php echo cbprice($this->showNetPrices ? $f->net : $f->gross);?></span>
-			</li>
-		<?php } ?>
-	</ul>
+	<?php $this->renderView('summarylines'); ?>
 
 	<dl class="commerce2-summary-totals">
 		<?php
@@ -34,33 +26,33 @@ $treatment = $this->taxTreatment;
 			?>
 			<div class="commerce2-summary-line commerce2-summary-subtotal">
 				<dt><?php echo KText::_('COMMERCE2_STORE_SUBTOTAL', 'Subtotal');?></dt>
-				<dd><?php echo cbprice($this->showNetPrices ? $this->figures->subtotal : $linesGross);?></dd>
+				<dd><?php echo $this->formatPrice($this->showNetPrices ? $this->figures->subtotal : $linesGross);?></dd>
 			</div>
 			<div class="commerce2-summary-line commerce2-summary-discount">
 				<dt><?php echo KText::_('COMMERCE2_STORE_DISCOUNT', 'Discount');?></dt>
-				<dd>-<?php echo cbprice($this->showNetPrices ? $this->figures->discount : $this->figures->discountGross);?></dd>
+				<dd>-<?php echo $this->formatPrice($this->showNetPrices ? $this->figures->discount : $this->figures->discountGross);?></dd>
 			</div>
 		<?php } ?>
 		<div class="commerce2-summary-line">
 			<dt><?php echo KText::_('COMMERCE2_STORE_TOTAL_NET');?></dt>
-			<dd><?php echo cbprice($this->figures->net);?></dd>
+			<dd><?php echo $this->formatPrice($this->figures->net);?></dd>
 		</div>
 		<?php if (count($this->taxesByRate) > 0) { ?>
 			<?php foreach ($this->taxesByRate as $tax) { ?>
 				<div class="commerce2-summary-line commerce2-summary-tax">
 					<dt><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate']));?></dt>
-					<dd><?php echo cbprice($tax['amount']);?></dd>
+					<dd><?php echo $this->formatPrice($tax['amount']);?></dd>
 				</div>
 			<?php } ?>
 		<?php } else { ?>
 			<div class="commerce2-summary-line commerce2-summary-tax">
 				<dt><?php echo KText::_('COMMERCE2_STORE_TOTAL_TAX');?></dt>
-				<dd><?php echo cbprice($this->figures->tax);?></dd>
+				<dd><?php echo $this->formatPrice($this->figures->tax);?></dd>
 			</div>
 		<?php } ?>
 		<div class="commerce2-summary-line commerce2-summary-grand">
 			<dt><?php echo KText::_('COMMERCE2_STORE_TOTAL_GROSS');?></dt>
-			<dd><?php echo cbprice($this->figures->gross);?></dd>
+			<dd><?php echo $this->formatPrice($this->figures->gross);?></dd>
 		</div>
 	</dl>
 

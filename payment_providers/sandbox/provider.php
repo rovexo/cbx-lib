@@ -36,6 +36,10 @@ class Commerce2ProviderSandbox extends Commerce2PaymentProviderBase implements C
 		return true; // the mock needs no keys
 	}
 
+	public function isTestMode($settings) {
+		return true;
+	}
+
 	public function getInputMode() {
 		return 'embedded'; // always an on-page step (the exact shape is per-order from settings)
 	}

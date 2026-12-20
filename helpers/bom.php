@@ -1574,7 +1574,7 @@ class ConfigboxBomHelper {
 			SELECT DISTINCT o.`id` FROM `#__cbx_order` AS o
 			JOIN `#__cbx_order_line` AS l ON l.`order_id` = o.`id`
 			JOIN `#__configbox_products` AS p ON p.`id` = l.`product_id` AND p.`bom_status` = 'active'
-			WHERE o.`created_at` >= :since
+			WHERE o.`created_at` >= :since AND ".ConfigboxCommerce2Provisional::sqlVisible('o.')."
 			AND NOT EXISTS (SELECT 1 FROM `#__cbx_order_line_bom` AS b WHERE b.`order_id` = o.`id`)
 			ORDER BY o.`id`", array('since' => gmdate('Y-m-d H:i:s', (int) $since)));
 
@@ -2868,6 +2868,16 @@ class ConfigboxBomHelper {
 	 * @return int
 	 */
 	public static function countProductsInTrouble() {
+		return count(self::getProductsInTrouble());
+	}
+
+	/**
+	 * The products countProductsInTrouble() counts: a reference configuration that no longer passes,
+	 * or a published row pointing at an obsolete part.
+	 *
+	 * @return int[] Product ids
+	 */
+	public static function getProductsInTrouble() {
 
 		$db = KenedoPlatform::getDb();
 
@@ -2877,7 +2887,7 @@ class ConfigboxBomHelper {
 		$db->setQuery("SELECT DISTINCT `row`.`product_id` FROM `#__configbox_bom_items` AS `row` INNER JOIN `#__configbox_parts` AS `part` ON `part`.`id` = `row`.`part_id` WHERE `row`.`published` = 1 AND `part`.`status` = '".ConfigboxModelParts::STATUS_OBSOLETE."'");
 		$products = array_merge($products, array_map('intval', $db->loadResultList() ?: array()));
 
-		return count(array_unique($products));
+		return array_values(array_unique($products));
 
 	}
 
@@ -3287,7 +3297,19 @@ class ConfigboxBomHelper {
 	// ---------------------------------------------------------------------------------------------
 
 	/**
-	 * A number as an admin reads it: no trailing zeros, at most four decimals.
+	 * A number as a person reads it on a screen or in a PDF: the language's decimal mark and digit grouping, no
+	 * trailing zeros, at most four decimals - "197,46" in a German back office. Files and data a machine reads
+	 * (CSV, the ERP hand-over, stored attributes) keep formatNumber().
+	 *
+	 * @param float $value
+	 * @return string
+	 */
+	public static function formatNumberForReader($value) {
+		return ConfigboxCurrencyHelper::getFormattedDecimal((float) $value, 4);
+	}
+
+	/**
+	 * A number as a machine reads it: a dot, no grouping, no trailing zeros, at most four decimals.
 	 *
 	 * @param float $value
 	 * @return string

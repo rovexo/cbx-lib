@@ -76,6 +76,19 @@ class ConfigboxApiActivityHelper {
 	}
 
 	/**
+	 * How many of the customer's agents are connected - the ones turned off (by the customer, their company or
+	 * the store) are in getConnectionsForCustomer(), which lists them as off, and don't count here.
+	 *
+	 * @param int $cbUserId
+	 * @return int
+	 */
+	public static function countActiveConnections($cbUserId) {
+		return count(array_filter(self::getConnectionsForCustomer($cbUserId), function($connection) {
+			return (int) $connection->revoked === 0;
+		}));
+	}
+
+	/**
 	 * Turns off one of THIS customer's agents.
 	 *
 	 * The ownership check is the whole point, and it is done here rather than by the caller: a cart

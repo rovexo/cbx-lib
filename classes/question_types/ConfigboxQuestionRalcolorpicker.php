@@ -32,6 +32,43 @@ class ConfigboxQuestionRalcolorpicker extends ConfigboxQuestion {
 
 	}
 
+	/**
+	 * A RAL colour as people read it: code and name, in the reader's language.
+	 *
+	 * @param string $code The bare code ("5010"); a legacy 'RAL ' prefix is tolerated
+	 * @return string "RAL 5010 Gentian blue"; "RAL 9999" for a code that is no RAL colour
+	 */
+	public static function getColorName($code) {
+
+		$code = self::normalizeColorCode($code);
+		$colors = KenedoModel::getModel('ConfigboxModelRalColors')->getColors();
+
+		if (!isset($colors[$code])) {
+			return KText::_('RAL').' '.$code;
+		}
+
+		return KText::_('RAL').' '.$code.' '.KText::_('RAL_'.$code);
+
+	}
+
+	/**
+	 * The colour's code and name, as the field shows it - overviews, the cart, quotes and orders print
+	 * the same text.
+	 */
+	function getOutputValue($selection = null) {
+
+		if ($selection === null) {
+			$selection = ConfigboxConfiguration::getInstance()->getSelection($this->id);
+		}
+
+		if ($selection === null || self::normalizeColorCode($selection) === '') {
+			return '';
+		}
+
+		return self::getColorName($selection);
+
+	}
+
 	function getStorableValue($selection) {
 		return ($selection === null) ? null : self::normalizeColorCode($selection);
 	}

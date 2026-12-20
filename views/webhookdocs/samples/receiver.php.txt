@@ -1,0 +1,23 @@
+<?php
+// A receiver for the shop's webhooks: it checks that a delivery comes from the shop, then answers at once.
+// The signing secret (whsec_...) was shown once when the webhook was set up. Keep it out of your code.
+$secret = (string) getenv('CBX_WEBHOOK_SECRET');
+
+$body = file_get_contents('php://input');           // the raw body, byte for byte: check it before decoding
+$header = $_SERVER['HTTP_X_CBX_SIGNATURE'] ?? '';   // t=<unix time>,v1=<hex>
+parse_str(str_replace(',', '&', $header), $signature);
+$time = (int) ($signature['t'] ?? 0);
+$given = is_string($signature['v1'] ?? null) ? $signature['v1'] : '';
+$expected = hash_hmac('sha256', $time . '.' . $body, $secret);
+
+if (!hash_equals($expected, $given) || abs(time() - $time) > 300) {
+    http_response_code(401);   // not from the shop, or older than 5 minutes: refuse it
+    exit;
+}
+
+$event = json_decode($body, true);
+
+// The same delivery can come again (a retry): handle each $event['id'] only once.
+// Answer within 5 seconds: store the event, answer, then do the slow work.
+http_response_code(204);
+error_log($event['event'] . ' ' . $event['id']);

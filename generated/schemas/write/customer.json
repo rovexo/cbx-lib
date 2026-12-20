@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/customer.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/customer.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one customer record. `required` applies to creation; an update may send any subset.",
@@ -45,7 +45,7 @@
             "x-configbox-references": {
                 "entity": "city",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/city.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/city.json"
             }
         },
         "billing_company_name": {
@@ -62,7 +62,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "billing_county_id": {
@@ -72,7 +72,7 @@
             "x-configbox-references": {
                 "entity": "county",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/county.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/county.json"
             }
         },
         "billing_email": {
@@ -98,10 +98,10 @@
         },
         "billing_phone": {
             "default": "",
-            "description": "Billing phone — Contact phone for invoicing.",
+            "description": "Billing phone — Contact phone for invoicing. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": "string",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "billing_postal_code": {
             "default": "",
@@ -117,7 +117,7 @@
             "x-configbox-references": {
                 "entity": "salutation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/salutation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/salutation.json"
             }
         },
         "billing_state_id": {
@@ -127,7 +127,7 @@
             "x-configbox-references": {
                 "entity": "state",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/state.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/state.json"
             }
         },
         "created": {
@@ -169,9 +169,9 @@
             "type": "integer",
             "x-configbox-property-type": "join",
             "x-configbox-references": {
-                "entity": null,
+                "entity": "customer-group",
                 "property": "id",
-                "schema": null
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
             }
         },
         "id": {
@@ -242,7 +242,7 @@
             "x-configbox-references": {
                 "entity": "city",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/city.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/city.json"
             }
         },
         "shipping_company_name": {
@@ -259,7 +259,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "shipping_county_id": {
@@ -269,7 +269,7 @@
             "x-configbox-references": {
                 "entity": "county",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/county.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/county.json"
             }
         },
         "shipping_email": {
@@ -295,10 +295,10 @@
         },
         "shipping_phone": {
             "default": "",
-            "description": "Delivery phone — Contact phone for the delivery.",
+            "description": "Delivery phone — Contact phone for the delivery. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": "string",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "shipping_postal_code": {
             "default": "",
@@ -314,7 +314,7 @@
             "x-configbox-references": {
                 "entity": "salutation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/salutation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/salutation.json"
             }
         },
         "shipping_same_as_billing": {
@@ -331,7 +331,7 @@
             "x-configbox-references": {
                 "entity": "state",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/state.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/state.json"
             }
         },
         "timezone": {
@@ -787,7 +787,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/customer.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/customer.json",
         "readOnly": [
             "id"
         ]

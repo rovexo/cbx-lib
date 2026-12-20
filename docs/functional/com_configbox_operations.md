@@ -60,7 +60,7 @@ Orders move through these statuses (extendable by payment connectors):
 | 8 | Saved | a saved cart (save-for-later) |
 | 9 | Incorrect amount paid | payment mismatch |
 | 11 | Quotation sent | a quote was issued |
-| 14 | Quotation requested | a quote was requested (RFQ) |
+| 14 | Quotation requested | a quote was requested (RFQ) and waits for the store - always so where the cart's prices are hidden |
 
 The typical progression (the admin's status dropdown can also set any status directly):
 

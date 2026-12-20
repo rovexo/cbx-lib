@@ -35,6 +35,11 @@ or hand them on as they are; they name no store and assume nothing about its pro
   for sales partners: what employees and supervisors see, invite a colleague, change a role, suspend
   or remove an account.
 
+## Orders
+
+- **[Your order e-mails](your-order-emails.md)** — the e-mails you get about an order, what is in them, and choosing
+  your password when the shop made your account.
+
 ## Quotes and prices
 
 - **[Read and accept your quote](read-and-accept-your-quote.md)** — the quote page and its status

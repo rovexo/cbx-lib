@@ -60,6 +60,9 @@
 			'configbox/productlist': 		'javascript/productlist',
 			'configbox/user': 				'javascript/user',
 			'configbox/questions': 			'javascript/questions',
+			'configbox/dialog': 			'javascript/dialog',
+			'configbox/pageloader': 		'javascript/pageloader',
+			'configbox/tilelayout': 		'javascript/tilelayout',
 			'configbox/admin': 				'javascript/admin',
 			'configbox/ruleEditor': 		'javascript/rule-editor',
 			'configbox/calcEditor': 		'javascript/calc-editor',
@@ -142,13 +145,13 @@
 	// Init require, get our own cbrequire to stay within context
 	window.cbrequire = require.config(configuration);
 
-	let dependencies = ['cbj'];
+	let dependencies = ['cbj', 'configbox/server'];
 	if (appConfig.requireCustomJs === true) {
 		dependencies.push('configbox/custom/custom');
 	}
 
 	// 'Start' the app (load the customization JS file as well)
-	window.cbrequire(dependencies, function(cbj) {
+	window.cbrequire(dependencies, function(cbj, server) {
 
 		let doneModuleCalls = [];
 
@@ -163,6 +166,15 @@
 				}
 			});
 		});
+
+		// The phone fields (ConfigboxPhoneHelper::renderField()) of the page and of views that arrive later
+		const initPhoneFields = function(root) {
+			if (root.querySelector('[data-cb-phone]')) {
+				window.cbrequire(['configbox/phonefield'], (phonefield) => phonefield.init(root));
+			}
+		};
+		initPhoneFields(document);
+		document.addEventListener('cbx:view-ready', (event) => initPhoneFields(event.detail.wrapper));
 
 		// The form token (configbox/server armForms()): loading the module makes every request of cbj carry
 		// it; the POST forms of the page get it now, those of views that arrive later when they are ready,
@@ -235,7 +247,8 @@
 		 */
 		let onViewsInjected = function() {
 
-			cbj('.cb-content:not(.view-init-started)').each(function() {
+			// .kenedo-embedded-view: a view's content inside another view (KenedoView::getEmbeddedViewAttributes())
+			cbj('.cb-content:not(.view-init-started), .kenedo-embedded-view:not(.view-init-started)').each(function() {
 
 				let view = cbj(this);
 
@@ -269,7 +282,8 @@
 
 						existingStylesheets.push(url);
 
-						cbj('head').find('link[rel="stylesheet"]').last().after('<link rel="stylesheet" type="text/css" href="' + url + '">');
+						// Before the store's custom.css, which keeps the last word
+						server.insertStylesheet(url);
 
 					});
 

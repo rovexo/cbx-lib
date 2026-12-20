@@ -6,7 +6,7 @@ description: The review queue — approving, editing and removing customer produ
 
 # Moderate reviews
 
-> **Audience:** store admins · **Scope:** the Reviews screen · **Last reviewed:** 2026-07-20
+> **Audience:** store admins · **Scope:** the Reviews screen · **Last reviewed:** 2026-12-17
 
 **What this does** — Customer reviews go through you before the world sees them: new submissions
 arrive **unpublished**, and nothing shows on the storefront until you activate it.
@@ -34,15 +34,17 @@ arrive **unpublished**, and nothing shows on the storefront until you activate i
 
 ## What happens next
 
-Active reviews show on the product's detail page (per language) with their stars; the aggregate
-rating appears on listing tiles. Deactivating a review later removes it from the storefront but
-keeps it in the list.
+Active reviews show at the end of the product's page, newest first, with the average and the number of reviews under the
+product's name; the product list shows the same stars. A product without a page of its own has its reviews on a page by
+themselves. Deactivating a review later removes it from the storefront but keeps it in the list.
 
 ## Good to know
 
-- Reviews are **per language** — a review shows to storefront visitors browsing its language.
-- Currently any visitor can submit a review — purchase-verified reviewing is a known product
-  gap, so moderation here is your quality gate; check the reviewer name against
-  [customers](manage-customers.md)/orders when authenticity matters.
+- A review shows in **every language** of the shop, its text marked with the language it was written in.
+- A review you enter yourself with **No rating** shows without stars and does not count into the average.
+- Any visitor can submit a review; nobody checks whether they bought the product, and the page says so ("We do not check
+  whether the person bought the product."). If you do check - compare the reviewer's name with
+  [customers](manage-customers.md) and orders - change that sentence: text `REVIEWS_CHECK_NOTE` in the language overrides.
+- One address can send five reviews an hour (system variable `rate_limit_review`, `"5/3600"`; `"0"` switches the limit off).
 - No reviews showing at all despite active ones? Check the two enable switches (global and
   per-product) before suspecting the reviews themselves.

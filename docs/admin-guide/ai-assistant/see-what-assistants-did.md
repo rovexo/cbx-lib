@@ -149,8 +149,9 @@ list narrowed to what led to it.
 
 - Visitors' assistants that browse your catalog without signing in are not recorded — there is
   nobody to show it to.
-- The assistant panel you use yourself in the back office keeps its own conversations and does not
-  write to this list.
+- What the AI Backend Assistant does for you in the back office is listed too, as the connection
+  **AI Backend Assistant** with your name beside it - one per administrator, so you can pick just your
+  own in **Agents**. Its conversations themselves stay in the panel.
 - Regional sales managers do not have this screen: it shows every customer.
 
 ## See also

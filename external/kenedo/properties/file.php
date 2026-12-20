@@ -179,6 +179,11 @@ class KenedoPropertyFile extends KenedoProperty {
 
 	}
 
+	/** The column holds the name of the uploaded file: prepareForStorage() replaces whatever arrives. */
+	public function getUnwritableReason() {
+		return 'needs a file upload; a file name sent as the value cannot be stored';
+	}
+
 	/**
 	 * This override just makes sure we have any current file name in the data object before base data storing.
 	 * @param object $data

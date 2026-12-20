@@ -8,7 +8,7 @@ defined('CB_VALID_ENTRY') or die();
 		<div>
 			<h1 class="page-title"><?php echo hsc($this->getPageTitle());?></h1>
 		</div>
-		<a class="c2p-agent-back" href="<?php echo $this->urlAccount;?>"><?php echo KText::_('AGENT_PAGE_BACK_TO_ACCOUNT', 'Back to my account');?></a>
+		<a class="cb-link c2p-agent-back" href="<?php echo $this->urlAccount;?>"><?php echo ConfigboxStorefrontIconHelper::get('chevron-left');?><?php echo KText::_('AGENT_PAGE_BACK_TO_ACCOUNT', 'Back to my account');?></a>
 	</header>
 
 	<?php $this->renderView('content');?>

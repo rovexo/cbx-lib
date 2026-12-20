@@ -6,15 +6,14 @@ class ConfigboxViewAdminorder extends KenedoView {
 	public $component = 'com_configbox';
 	public $controllerName = 'adminorders';
 
-	/**
-	 * The order screen's three mutations (status, release invoice, upload invoice) are driven from
-	 * JS now - they call the endpoint, read the answer and then decide what to show, rather than
-	 * posting a form that mutates and redirects.
-	 *
-	 * @return string[]
-	 */
 	/** @var array The frozen materials of the order, see ConfigboxBomHelper::getFrozenMaterialsOfOrder() */
 	public $materials;
+
+	/** @var int The order the materials belong to: an order record's id, or a Commerce order's when read-only */
+	public $materialsOrderId = 0;
+
+	/** @var bool Show the materials without corrections, downloads and hand-over (Commerce orders) */
+	public $materialsReadOnly = false;
 
 	/** @var string The remote picker's search URL for the add-a-part select when the catalogue is large, else '' */
 	public $materialsPartsSearchUrl;
@@ -37,18 +36,16 @@ class ConfigboxViewAdminorder extends KenedoView {
 		return $urls;
 	}
 
+	/**
+	 * The order screen's three mutations (status, release invoice, upload invoice) are driven from
+	 * JS now - they call the endpoint, read the answer and then decide what to show, rather than
+	 * posting a form that mutates and redirects.
+	 *
+	 * @return string[]
+	 */
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/adminOrders::initOrderOnce';
-		return $calls;
-	}
-
-	/**
-	 * @return string[]
-	 */
-	function getJsInitCallsEach() {
-		$calls = parent::getJsInitCallsEach();
-		$calls[] = 'configbox/adminOrders::initOrderEach';
 		return $calls;
 	}
 
@@ -63,6 +60,18 @@ class ConfigboxViewAdminorder extends KenedoView {
 	 * @see ConfigboxViewRecord
 	 */
 	public $orderRecordHtml;
+
+	/** @var array[] Who and where it is billed to, see ConfigboxCommerceHelper::getFactListHtml() */
+	public $billingFacts = array();
+
+	/** @var array[] Where it is delivered to; empty when that is the billing address */
+	public $shippingFacts = array();
+
+	/** @var array[] The order's other facts: language, VAT, the buyer's comment */
+	public $otherFacts = array();
+
+	/** @var array[] The values a customization stored with the order (custom_1 to custom_4) */
+	public $customFacts = array();
 
 	/**
 	 * @var string HTML for the order status dropdown
@@ -163,6 +172,7 @@ class ConfigboxViewAdminorder extends KenedoView {
 
 		// The frozen materials list, with what a production planner needs to correct it.
 		$this->materials = ConfigboxBomHelper::isAvailable() ? ConfigboxBomHelper::getFrozenMaterialsOfOrder($orderRecordId) : array('hasLines' => false);
+		$this->materialsOrderId = (int) $this->orderRecord->id;
 		$this->materialsShowCosts = ConfigboxBomHelper::currentUserMaySeeCosts();
 		$this->materialsParts = array();
 		$this->materialsPartsSearchUrl = '';
@@ -235,6 +245,81 @@ class ConfigboxViewAdminorder extends KenedoView {
 		$statusSelect = $orderModel->getStatusDropDown($this->orderRecord->status);
 		$this->statusSelect = $statusSelect;
 
+		$this->billingFacts = $this->getAddressFacts('billing');
+		$this->shippingFacts = ($this->orderRecord->orderAddress->shipping_same_as_billing == 0) ? $this->getAddressFacts('shipping') : array();
+		$this->otherFacts = $this->getOtherFacts();
+
+		for ($i = 1; $i <= 4; $i++) {
+			if (!empty($this->orderRecord->{'custom_'.$i})) {
+				$this->customFacts[] = array('label' => KText::sprintf('Custom Field %s', $i), 'text' => $this->orderRecord->{'custom_'.$i});
+			}
+		}
+
 	}
-	
+
+	/**
+	 * The filled-in fields of one of the order's addresses.
+	 *
+	 * @param string $type 'billing' or 'shipping'
+	 * @return array[] See ConfigboxCommerceHelper::getFactListHtml()
+	 */
+	protected function getAddressFacts($type) {
+
+		$address = $this->orderRecord->orderAddress;
+		// The gender comes with the salutation; a person without one has the default, which says nothing.
+		$gender = ($address->{$type.'_salutation'}) ? (string) $address->{$type.'_gender'} : '';
+		$email = (string) $address->{$type.'_email'};
+
+		$facts = array(
+			array('label' => KText::_('Company'), 'text' => $address->{$type.'_company_name'}),
+			array('label' => KText::_('Gender'), 'text' => ($gender === '') ? '' : (($gender === '1') ? KText::_('Male') : KText::_('Female'))),
+			array('label' => KText::_('Salutation'), 'text' => $address->{$type.'_salutation'}),
+			array('label' => KText::_('First Name'), 'text' => $address->{$type.'_first_name'}),
+			array('label' => KText::_('Last Name'), 'text' => $address->{$type.'_last_name'}),
+			array('label' => KText::_('Address 1'), 'text' => $address->{$type.'_address_line_1'}),
+			array('label' => KText::_('Address 2'), 'text' => $address->{$type.'_address_line_2'}),
+			array('label' => KText::_('ZIP Code'), 'text' => $address->{$type.'_postal_code'}),
+			array('label' => KText::_('City'), 'text' => $address->{$type.'_city'}),
+			array('label' => KText::_('County'), 'text' => $address->{$type.'_county'}),
+			array('label' => KText::_('Country'), 'text' => $address->{$type.'_country_name'}),
+			array('label' => KText::_('State'), 'text' => $address->{$type.'_state_name'}),
+			array('label' => KText::_('Email'), 'text' => $email, 'url' => 'mailto:'.$email),
+			array('label' => KText::_('Phone'), 'text' => $address->{$type.'_phone'}),
+		);
+
+		return array_values(array_filter($facts, function($fact) {
+			return trim((string) $fact['text']) !== '';
+		}));
+
+	}
+
+	/**
+	 * @return array[] See ConfigboxCommerceHelper::getFactListHtml()
+	 */
+	protected function getOtherFacts() {
+
+		$address = $this->orderRecord->orderAddress;
+		$orNone = function($text) {
+			return (trim((string) $text) !== '') ? $text : '—';
+		};
+
+		$facts = array(
+			array('label' => KText::_('Billing address same as delivery'), 'text' => ($address->shipping_same_as_billing == 1) ? KText::_('CBYES') : KText::_('CBNO')),
+			array('label' => KText::_('Newsletter'), 'text' => ($address->newsletter == 1) ? KText::_('CBYES') : KText::_('CBNO')),
+			array('label' => KText::_('Preferred Language'), 'text' => $orNone($address->language_name)),
+			array('label' => KText::_('VAT IN'), 'text' => $orNone($address->vat_number)),
+			array('label' => KText::_('TAX_TREATMENT_LABEL', 'VAT'), 'text' => $orNone($this->orderRecord->taxTreatment->label), 'class' => 'order-tax-treatment'),
+			array('label' => KText::_('Platform User ID'), 'text' => $orNone($address->platform_user_id)),
+		);
+
+		if ($this->orderRecord->transaction_id) {
+			$facts[] = array('label' => KText::_('Transaction ID'), 'text' => $this->orderRecord->transaction_id);
+		}
+
+		$facts[] = array('label' => KText::_('Comment'), 'text' => $orNone($this->orderRecord->comment));
+
+		return $facts;
+
+	}
+
 }

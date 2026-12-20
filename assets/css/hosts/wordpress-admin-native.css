@@ -177,6 +177,39 @@
 	font-size:13px;
 }
 
+/* Phones (wp-admin's own limit): the menu is folded behind one row above the page, and menu and page take the full
+ * width. views/admin/tmpl/default.php closes it, configbox/disclosure opens it. */
+.cb-content .cb-admin-menu-toggle {
+	display:none;
+}
+
+@media (max-width:782px) {
+	.view-admin .cb-admin-menu-toggle {
+		display:flex;
+		min-height:44px;
+		border:1px solid #c3c4c7;
+		background:#fff;
+		color:#1d2327;
+		font-size:14px;
+		font-weight:600;
+	}
+
+	.view-admin .cb-admin-menu-toggle[aria-expanded="true"]+.configbox-mainmenu {
+		border-top:0;
+	}
+
+	.view-admin>.row>.cb-admin-menu-col,
+	.view-admin>.row>.cb-admin-content-col {
+		flex:0 0 100%;
+		width:100%;
+		max-width:100%;
+	}
+
+	.view-admin>.row>.cb-admin-menu-col {
+		margin-bottom:10px;
+	}
+}
+
 /* ---------------------------------------------------------------------------------------------------
  * HEADING AND BUTTONS — the page heading is wp-admin's h1 (23px, weight 400). Buttons are
  * WordPress buttons: 40px tall, 2px radius, 13px/500, outlined in the theme colour; the primary

@@ -10,7 +10,7 @@
  * Markup: views/agentactivity/tmpl/default.php (back office), views/accountagentactivity/tmpl/default.php
  * (storefront), and tmpl/entries.php for the entries both share. Look: assets/css/agent-activity.css.
  */
-define(['configbox/periodPicker', 'bootstrap'], function(periodPicker, bootstrap) {
+define(['require', 'configbox/periodPicker', 'bootstrap'], function(require, periodPicker, bootstrap) {
 
 	"use strict";
 
@@ -369,6 +369,15 @@ define(['configbox/periodPicker', 'bootstrap'], function(periodPicker, bootstrap
 
 		if (form) {
 
+			// The Company filter can be long: searchable (data-cb-searchable). Loaded only where a list has one -
+			// the customer's own list has none. Its changes reach the form as the select's own change event.
+			const searchable = Array.from(form.querySelectorAll('select[data-cb-searchable]'));
+			if (searchable.length) {
+				require(['configbox/tomselect'], (tomselect) => {
+					searchable.forEach((select) => tomselect.enhance(select, { allowEmptyOption: true }));
+				});
+			}
+
 			form.addEventListener('submit', (event) => {
 				event.preventDefault();
 				load(false);
@@ -424,6 +433,8 @@ define(['configbox/periodPicker', 'bootstrap'], function(periodPicker, bootstrap
 					filterNames.forEach((name) => {
 						if (form.elements[name]) {
 							form.elements[name].value = '';
+							// A searchable picker shows what its select holds only when told (silently: no load per field)
+							form.elements[name].tomselect?.clear(true);
 						}
 					});
 

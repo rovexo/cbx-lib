@@ -682,6 +682,16 @@
 	max-width:760px;
 }
 
+/* A field shown only for some values of another one (setupAssistant.js: showDependentFields). */
+.cb-content.view-adminsetupassistant .cb-sa-field[hidden] {
+	display:none;
+}
+
+/* The step says it in its own words (ConfigboxViewAdminsetupassistant::$fieldHelps). */
+.view-adminsetupassistant .cb-sa-field--own-help .property-body .cb-field-help {
+	display:none;
+}
+
 .view-adminsetupassistant .cb-sa-field .property-label {
 	font-weight:600;
 	margin-bottom:4px;

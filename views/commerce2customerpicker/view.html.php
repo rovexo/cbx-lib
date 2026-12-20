@@ -27,6 +27,15 @@ class ConfigboxViewCommerce2Customerpicker extends KenedoView {
 	/** @var string add-customer action URL */
 	public $urlAddCustomer = '';
 
+	/** @var string The name of the customer the cart is bound to ('' for none) */
+	public $boundCustomerName = '';
+
+	/**
+	 * @var string The searchable select of the agent's customers (ConfigboxCustomerSelectHelper, the quote dialog's), empty
+	 *             with "Choose a customer" while nobody is chosen; a long list asks the server as somebody types
+	 */
+	public $customerSelectHtml = '';
+
 	/**
 	 * @return NULL
 	 */
@@ -45,6 +54,13 @@ class ConfigboxViewCommerce2Customerpicker extends KenedoView {
 		if (empty($this->urlAddCustomer)) {
 			$this->urlAddCustomer = KLink::getRoute('index.php?option=com_configbox&controller=commerce2exit&task=addCustomer&cart_id='.(int) $this->cartId, false);
 		}
+
+		$this->customerSelectHtml = ConfigboxCustomerSelectHelper::getSelectHtml((int) $this->agentPartyId, array(
+			'name'        => 'customer_party_id',
+			'id'          => 'commerce2-pick-customer',
+			'placeholder' => KText::_('COMMERCE2_STORE_PICK_CUSTOMER', 'Choose a customer'),
+			'selected'    => $this->boundCustomerPartyId ? (string) (int) $this->boundCustomerPartyId : '',
+		));
 	}
 
 }

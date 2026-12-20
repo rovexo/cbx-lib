@@ -14,7 +14,7 @@ $showCreateForm = (!$this->onRequest && !$isVisitor && in_array($this->companySt
 ?>
 
 <?php if ($this->companyState === 'pending' && $this->request) { ?>
-	<div class="c2p-card c2p-status c2p-status-pending commerce2-customer-request-status commerce2-customer-request-pending">
+	<div class="cb-card c2p-card c2p-status c2p-status-pending commerce2-customer-request-status commerce2-customer-request-pending">
 		<h2><?php echo KText::_('COMMERCE2_CUSTOMER_REQUEST_PENDING_TITLE', 'Your request is with us');?></h2>
 		<p><?php echo KText::_('COMMERCE2_CUSTOMER_REQUEST_PENDING', 'We have your request for a company account and get back to you by e-mail. Until then you can order as a private customer.');?></p>
 		<dl class="c2p-facts commerce2-customer-request-facts">
@@ -27,7 +27,7 @@ $showCreateForm = (!$this->onRequest && !$isVisitor && in_array($this->companySt
 <?php } ?>
 
 <?php if ($this->companyState === 'rejected' && $this->request) { ?>
-	<div class="c2p-card c2p-status c2p-status-rejected commerce2-customer-request-status commerce2-customer-request-rejected">
+	<div class="cb-card c2p-card c2p-status c2p-status-rejected commerce2-customer-request-status commerce2-customer-request-rejected">
 		<h2><?php echo KText::_('COMMERCE2_CUSTOMER_REQUEST_REJECTED_TITLE', 'We could not set up your company account');?></h2>
 		<p><?php echo sprintf(KText::_('COMMERCE2_CUSTOMER_REQUEST_REJECTED', 'Your request for %s was declined. You can keep ordering as a private customer.'), '<strong>'.hsc($this->request->company_name).'</strong>');?></p>
 		<?php if (trim((string) $this->request->decision_note) !== '') { ?>
@@ -38,7 +38,7 @@ $showCreateForm = (!$this->onRequest && !$isVisitor && in_array($this->companySt
 
 <?php if ($showCreateForm) { ?>
 
-	<form method="post" action="<?php echo $this->urlCreateCompany;?>" class="c2p-card c2p-form commerce2-company-create-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('company-create');?>>
+	<form method="post" action="<?php echo $this->urlCreateCompany;?>" class="cb-card c2p-card c2p-form commerce2-company-create-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('company-create');?>>
 		<h2><?php echo KText::_('COMMERCE2_COMPANY_CREATE', 'Set up a company account');?></h2>
 		<p class="c2p-muted"><?php echo KText::_('COMMERCE2_CUSTOMER_CREATE_HINT', 'It is ready at once and you administer it: add your colleagues, give each a role and an order limit, and see each other\'s quotes and orders.');?></p>
 		<?php echo ConfigboxXhrFormHelper::getSummaryHtml();?>
@@ -61,7 +61,7 @@ $showCreateForm = (!$this->onRequest && !$isVisitor && in_array($this->companySt
 			<?php } ?>
 		</div>
 		<div class="c2p-form-actions">
-			<button type="submit" class="btn btn-primary button-commerce2-company-create"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_COMPANY_CREATE_BUTTON', 'Set up the account');?></button>
+			<button type="submit" class="cb-btn cb-btn-primary button-commerce2-company-create"><?php echo KText::_('COMMERCE2_COMPANY_CREATE_BUTTON', 'Set up the account');?></button>
 		</div>
 	</form>
 
@@ -69,7 +69,7 @@ $showCreateForm = (!$this->onRequest && !$isVisitor && in_array($this->companySt
 
 <?php if ($showRequestForm) { ?>
 
-	<form method="post" action="<?php echo $this->urlApply;?>" class="c2p-card c2p-form commerce2-customer-request-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('company-request');?>>
+	<form method="post" action="<?php echo $this->urlApply;?>" class="cb-card c2p-card c2p-form commerce2-customer-request-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('company-request');?>>
 
 		<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 
@@ -108,7 +108,8 @@ $showCreateForm = (!$this->onRequest && !$isVisitor && in_array($this->companySt
 						$id = 'commerce2-customer-'.str_replace('_', '-', $name); ?>
 						<div class="c2p-field c2p-col-<?php echo (int) $accountField[2];?> c2p-field-<?php echo hsc($name);?> is-required<?php echo isset($this->fieldErrors[$name]) ? ' is-invalid' : '';?>">
 							<label for="<?php echo hsc($id);?>"><?php echo hsc($accountField[0]);?> <span class="c2p-required" aria-hidden="true">*</span></label>
-							<input type="<?php echo hsc($accountField[1]);?>" id="<?php echo hsc($id);?>" name="<?php echo hsc($name);?>" value="<?php echo hsc(isset($this->accountValues[$name]) ? $this->accountValues[$name] : '');?>" required="required"<?php echo isset($this->fieldErrors[$name]) ? ' aria-invalid="true"' : '';?><?php echo ($name === 'account_password2') ? ' data-repeats="account_password"' : '';?> autocomplete="<?php echo hsc($accountField[3]);?>" />
+							<input type="<?php echo hsc($accountField[1]);?>" id="<?php echo hsc($id);?>" name="<?php echo hsc($name);?>" value="<?php echo hsc(isset($this->accountValues[$name]) ? $this->accountValues[$name] : '');?>" required="required"<?php echo isset($this->fieldErrors[$name]) ? ' aria-invalid="true"' : '';?><?php echo ($name === 'account_password2') ? ' data-repeats="account_password"' : '';?> autocomplete="<?php echo hsc($accountField[3]);?>"<?php echo ($name === 'account_password') ? ' aria-describedby="'.hsc($id).'-hint"' : '';?> />
+							<?php if ($name === 'account_password') { ?><p class="cb-hint" id="<?php echo hsc($id);?>-hint"><?php echo hsc(ConfigboxPasswordRules::getHint());?></p><?php } ?>
 							<?php if (isset($this->fieldErrors[$name])) { ?><div class="c2p-field-error"><?php echo hsc($this->fieldErrors[$name]);?></div><?php } ?>
 						</div>
 					<?php } ?>
@@ -149,17 +150,19 @@ $showCreateForm = (!$this->onRequest && !$isVisitor && in_array($this->companySt
 							</label>
 
 							<?php if ($field['input'] === 'currency') {
-								echo ConfigboxDocumentCurrency::renderPreferenceSelect($name, $id, ($value !== '') ? (int) $value : null, 'c2p-select');
+								echo '<span class="cb-select">'.ConfigboxDocumentCurrency::renderPreferenceSelect($name, $id, ($value !== '') ? (int) $value : null, 'cb-field').ConfigboxStorefrontIconHelper::get('chevron-down').'</span>';
 							} elseif ($field['input'] === 'textarea') { ?>
 								<textarea id="<?php echo hsc($id);?>" name="<?php echo hsc($name);?>" rows="4"<?php echo $required ? ' required="required"' : '';?>><?php echo hsc($value);?></textarea>
-							<?php } elseif ($field['input'] === 'country') {
+							<?php } elseif ($field['input'] === 'tel') {
+								echo ConfigboxPhoneHelper::renderField($name, $value, array('id' => $id, 'countryField' => 'country_id', 'required' => $required));
+							} elseif ($field['input'] === 'country') {
 								echo ConfigboxCountryHelper::createCountrySelect('country_id', (int) $value, KText::_('Select a country'), 'state_id', 'c2p-select', array('data-always-search' => '1'));
 							} elseif ($field['input'] === 'state') {
 								echo ConfigboxCountryHelper::createStateSelect('state_id', (int) $value, isset($this->values['country_id']) ? (int) $this->values['country_id'] : 0, NULL, NULL, 'c2p-select');
 							} else {
-								// The browser may fill in the company's address, and a phone shows the keyboard that fits.
-								$autocomplete = array('company_name' => 'organization', 'company_phone' => 'tel', 'address_line1' => 'address-line1', 'address_line2' => 'address-line2', 'postal_code' => 'postal-code', 'city' => 'address-level2'); ?>
-								<input type="<?php echo ($field['input'] === 'tel') ? 'tel' : 'text';?>" id="<?php echo hsc($id);?>" name="<?php echo hsc($name);?>" value="<?php echo hsc($value);?>"<?php echo isset($autocomplete[$name]) ? ' autocomplete="'.hsc($autocomplete[$name]).'"' : '';?><?php echo $required ? ' required="required"' : '';?> />
+								// The browser may fill in the company's address.
+								$autocomplete = array('company_name' => 'organization', 'address_line1' => 'address-line1', 'address_line2' => 'address-line2', 'postal_code' => 'postal-code', 'city' => 'address-level2'); ?>
+								<input type="text" id="<?php echo hsc($id);?>" name="<?php echo hsc($name);?>" value="<?php echo hsc($value);?>"<?php echo isset($autocomplete[$name]) ? ' autocomplete="'.hsc($autocomplete[$name]).'"' : '';?><?php echo $required ? ' required="required"' : '';?> />
 							<?php } ?>
 							<?php if (isset($this->fieldErrors[$name])) { ?><div class="c2p-field-error"><?php echo hsc($this->fieldErrors[$name]);?></div><?php } ?>
 						</div>
@@ -171,8 +174,7 @@ $showCreateForm = (!$this->onRequest && !$isVisitor && in_array($this->companySt
 		<?php } ?>
 
 		<div class="c2p-form-actions">
-			<button type="submit" class="btn btn-primary button-commerce2-customer-request">
-				<span class="c2p-spinner" aria-hidden="true"></span>
+			<button type="submit" class="cb-btn cb-btn-primary button-commerce2-customer-request">
 				<?php echo KText::_('COMMERCE2_CUSTOMER_REQUEST_BUTTON', 'Send request');?>
 			</button>
 			<span class="c2p-form-note"><span class="c2p-required" aria-hidden="true">*</span> <?php echo KText::_('COMMERCE2_CUSTOMER_REQUIRED_NOTE', 'needed for your request');?></span>

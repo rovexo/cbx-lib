@@ -3,6 +3,9 @@ defined('CB_VALID_ENTRY') or die();
 
 class ConfigboxViewQuestion extends KenedoView {
 
+	/** One transparent pixel in place of a picture that loads later: hosts turn an empty src into the home page's address */
+	const BLANK_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkqAcAAIUAgUW0RjgAAAAASUVORK5CYII=';
+
 	public $component = 'com_configbox';
 	public $controllerName = '';
 
@@ -100,10 +103,20 @@ class ConfigboxViewQuestion extends KenedoView {
 	public $priceLabelRecurring = '';
 
 	/**
-	 * @var boolean $showPricing Indicates if pricing shall be visible to the customer: the customer group may see prices
-	 *      and they are not given in a quote (ConfigboxConfiguratorApiHelper::canSeePricing()).
+	 * @var boolean $showPricing Whether the answers show a price at all, regular or recurring: the customer may see
+	 *      prices and the product shows its question prices (ConfigboxConfiguratorApiHelper::getShownPrices()).
 	 */
 	public $showPricing;
+
+	/**
+	 * @var boolean $showRegularPrices Whether the answers show their regular price; hidden ones are 0 on the answers
+	 */
+	public $showRegularPrices = false;
+
+	/**
+	 * @var boolean $showRecurringPrices Whether the answers show their recurring price; hidden ones are 0 on the answers
+	 */
+	public $showRecurringPrices = false;
 
 	/**
 	 * @var boolean $showPricesOnRequest Whether "Prices on request" stands where the price would be
@@ -122,14 +135,52 @@ class ConfigboxViewQuestion extends KenedoView {
 	public $outputValue;
 
 	/**
-	 * @var string $price Current price of the question
+	 * @var ConfigboxAnswerPresentation|null The answer a type template is rendering, for the partials
+	 *      it calls for it (answer_pricing.php, answer_extras.php).
 	 */
-	public $price;
+	public $currentAnswer = null;
 
 	/**
-	 * @var string $priceRecurring Current recurring price of the question
+	 * @var array|null What description_button.php and description_dialog.php show: id, title, html,
+	 *      method (popover|dialog) and class. Prepared by describe().
 	 */
-	public $priceRecurring;
+	public $describedItem = null;
+
+	/**
+	 * @var string Id of the field the question's title labels when title_display is 'label' (set by
+	 *      the type template before question_heading.php). '' for questions without one field.
+	 */
+	public $labelFor = '';
+
+	/**
+	 * @var bool Whether an answer of the question has an answer image: its tiles then show pictures.
+	 */
+	public $hasAnswerPictures = false;
+
+	/**
+	 * @var bool Whether the answers' prices show as surcharges (Settings > Configurator > Answer prices):
+	 * answer_pricing.php then shows each $currentAnswer->surcharge instead of the full price.
+	 */
+	public $showSurcharges = false;
+
+	/**
+	 * @var string The question's longest surcharge text over every answer that could be chosen, '' for none:
+	 * a compact answer keeps that much room for its price (answer_pricing.php, .answer-surcharge-sizer).
+	 */
+	public $surchargeLongest = '';
+
+	/**
+	 * @var string How the answers are laid out: grid, row, compact or pictures (getAnswerLayout()). The
+	 * question's wrapper carries it as the class cb-answer-layout-<layout>; configurator.css does the rest.
+	 */
+	public $answerLayout = 'grid';
+
+	/**
+	 * @var bool Whether a rule can make an answer of the question unavailable while it stays in view
+	 *           (greyed out, not hidden): the tiles then keep a line for "Not available with your
+	 *           selection" under them in templates that still render answers_note.php.
+	 */
+	public $hasRuleBoundAnswers = false;
 
 	/**
 	 * @var bool $canQuickEdit Indicates if the current user can quick-edit configurator data
@@ -191,7 +242,6 @@ class ConfigboxViewQuestion extends KenedoView {
 			return;
 		}
 
-		$this->showPricing = ConfigboxConfiguratorApiHelper::canSeePricing();
 		$this->showPricesOnRequest = ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote();
 		$this->canQuickEdit = ConfigboxPermissionHelper::canQuickEdit();
 
@@ -204,6 +254,11 @@ class ConfigboxViewQuestion extends KenedoView {
 		// Read the current 'question_*' key, not the legacy 'element_*' alias.
 		$productId = (ConfigboxAssignmentsHelper::getProductIdForQuestion($question->id) ?: 0);
 		$productModel = KenedoModel::getModel('ConfigboxModelProduct');
+
+		$shownPrices = ConfigboxConfiguratorApiHelper::getShownPrices($productId);
+		$this->showRegularPrices = $shownPrices['questions'];
+		$this->showRecurringPrices = $shownPrices['questionsRecurring'];
+		$this->showPricing = ($this->showRegularPrices || $this->showRecurringPrices);
 
 		// LEGACY: Add product data to the template
 		$this->product = $productModel->getProduct($productId);
@@ -264,7 +319,7 @@ class ConfigboxViewQuestion extends KenedoView {
 				$this->imageCssClasses = 'question-decoration preload-image';
 				$this->imagePreloadAttributes = ' data-src="'.$question->el_image_href.'"';
 				// Deferred: the src is carried by data-src until the question becomes visible.
-				$this->imageSrc = '';
+				$this->imageSrc = self::BLANK_IMAGE;
 			}
 			else {
 				$this->imageCssClasses = 'question-decoration';
@@ -280,9 +335,6 @@ class ConfigboxViewQuestion extends KenedoView {
 		$this->selection = $selection;
 		$this->outputValue = $question->getOutputValue();
 
-		$this->price = ConfigboxPrices::getQuestionPrice($question->id, $configuration->getSelections());
-		$this->priceRecurring = ConfigboxPrices::getQuestionPriceRecurring($question->id, $configuration->getSelections());
-
 		$this->addCssClass('title-display-'.$question->title_display);
 
 		foreach ($question->answers as $answerId => $answer) {
@@ -294,13 +346,21 @@ class ConfigboxViewQuestion extends KenedoView {
 
 			$a->applies = $this->applies && $answer->applies();
 
-			$a->price = $answer->getPrice();
-			$a->priceRecurring = $answer->getPriceRecurring();
-			$a->wasPrice = $answer->getWasPrice();
-			$a->wasPriceRecurring = $answer->getWasPriceRecurring();
+			// A price the store hides stays 0 - for every template, overrides included
+			if ($this->showRegularPrices) {
+				$a->price = $answer->getPrice();
+				$a->wasPrice = $answer->getWasPrice();
+			}
+			if ($this->showRecurringPrices) {
+				$a->priceRecurring = $answer->getPriceRecurring();
+				$a->wasPriceRecurring = $answer->getWasPriceRecurring();
+			}
 
 			$a->showAvailabilityInfo = ($answer->available == 0);
-			$a->availabilityText = (!empty($answer->availibility_date) && $answer->availibility_date != '0000 00:00:00') ? KText::sprintf('Available on %s', $answer->availibility_date) : KText::_('Not available');
+			// The date in the store's date format, as the storefront's other dates; its spaces do not
+			// break ("Feb 15, 2027"), so a narrow tile wraps before the date, never inside it
+			$availableFrom = (string) $answer->availibility_date;
+			$a->availabilityText = ($availableFrom !== '' && substr($availableFrom, 0, 4) !== '0000') ? KText::sprintf('Available on %s', str_replace(' ', "\u{00A0}", KenedoTimeHelper::getFormattedOnly($availableFrom, 'date'))) : KText::_('Not available');
 
 			// Disable answer if question or answer does not apply
 			if (!$this->applies || !$a->applies) {
@@ -368,13 +428,17 @@ class ConfigboxViewQuestion extends KenedoView {
 				$a->pickerImageSrc = $answer->option_picker_image_href;
 			}
 			else {
-				$a->pickerImageSrc = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkqAcAAIUAgUW0RjgAAAAASUVORK5CYII=';
+				$a->pickerImageSrc = self::BLANK_IMAGE;
 			}
 
-			// Set preloading/delayed loading CSS classes and attributes
-			if ($a->pickerImageSrc && (!$a->applies || !$this->applies) && ($question->display_while_disabled == 'hide' || $answer->display_while_disabled == 'hide')) {
+			$hiddenWhileDisabled = ($answer->display_while_disabled == 'hide' || ($answer->display_while_disabled == 'like_question' && $question->display_while_disabled == 'hide'));
+
+			// A picture nobody sees yet loads later (configurator.initImagePreloading). One that shows greyed
+			// out loads with the page like the others.
+			$isHiddenNow = (!$a->applies && $hiddenWhileDisabled) || (!$this->applies && $question->display_while_disabled == 'hide');
+			if ($a->pickerImageSrc && $isHiddenNow) {
 				$a->pickerPreloadAttributes = ' data-src="'.$a->pickerImageSrc.'"';
-				$a->pickerImageSrc = '';
+				$a->pickerImageSrc = self::BLANK_IMAGE;
 				$a->pickerPreloadCssClasses = 'configbox-image-button-image preload-image';
 			}
 			else {
@@ -388,15 +452,26 @@ class ConfigboxViewQuestion extends KenedoView {
 				$a->optionImagePopupContent = '<img src="'.$a->optionImageSrc.'" alt="'.hsc($answer->title).'" />';
 				$dim = KenedoFileHelper::getImageDimensions(KenedoPlatform::p()->getDirDataStore().'/public/answer_images/'.$answer->option_image);
 				$a->optionImagePopupWidth = $dim['width'] + 20;
+				$this->hasAnswerPictures = true;
 			}
 			else {
 				$a->optionImageSrc = '';
 				$a->optionImagePopupContent = '';
 			}
 
+			if (trim((string) $answer->rules) !== '' && !$hiddenWhileDisabled) {
+				$this->hasRuleBoundAnswers = true;
+				$a->canBecomeUnavailable = !($answer->available == 0 && $answer->disable_non_available);
+			}
+
 			$this->answers[$answerId] = $a;
 
 		}
+
+		$this->prepareSurcharges($question, $selection);
+
+		$this->answerLayout = $this->getAnswerLayout($question);
+		$this->addCssClass('cb-answer-layout-'.$this->answerLayout);
 
 		$this->questionCssId = 'question-'.intval($question->id);
 		$this->questionCssClasses = $this->getCssClasses();
@@ -417,6 +492,73 @@ class ConfigboxViewQuestion extends KenedoView {
 
 		$this->question = $question;
 
+	}
+
+	/**
+	 * With answer prices as surcharges, gives each answer its texts ($surcharge on the presentation) from
+	 * the prices it shows - the same texts each selection's pricing update brings
+	 * (ConfigboxAnswerSurchargeHelper, ConfigboxModelCartposition::getPricing()). Only where the customer
+	 * sees the question prices: else there is no text at all.
+	 *
+	 * @param ConfigboxQuestion $question
+	 * @param mixed $selection The question's current selection
+	 */
+	protected function prepareSurcharges($question, $selection) {
+
+		$this->showSurcharges = false;
+		$this->surchargeLongest = '';
+
+		if ($this->showPricing == false || ConfigboxAnswerSurchargeHelper::isOn() == false || count($this->answers) == 0) {
+			return;
+		}
+
+		$prices = array();
+		foreach ($this->answers as $answerId => $answerPresentation) {
+			$prices[$answerId] = array('price' => (float) $answerPresentation->price, 'priceRecurring' => (float) $answerPresentation->priceRecurring);
+		}
+
+		$selectedId = ($selection !== null && isset($prices[(int) $selection])) ? (int) $selection : null;
+		$label = $this->showRecurringPrices ? (string) $this->priceLabelRecurring : '';
+		$texts = ConfigboxAnswerSurchargeHelper::getTexts($question->question_type, $prices, $selectedId, $label);
+
+		foreach ($this->answers as $answerId => $answerPresentation) {
+			$answerPresentation->surcharge = $texts[$answerId];
+		}
+
+		$this->showSurcharges = true;
+		$this->surchargeLongest = ConfigboxAnswerSurchargeHelper::getLongestText($question->question_type, $prices, $label);
+	}
+
+	/**
+	 * The layout of the answers, from the question's "How the answers are laid out" (answer_layout). Only
+	 * radio buttons and pictures have one; every other type, a picture question with one answer (an
+	 * on/off tile) and "Large pictures" without a single picture are laid out as the grid. A store can
+	 * add a layout of its own: a value the method does not know is passed on as it is (letters, digits
+	 * and dashes), for custom.css to style - override the question model's answer_layout choices
+	 * (model_property_customization/questions.php) to offer it.
+	 *
+	 * Called after the answers are prepared ($this->answers, $this->hasAnswerPictures).
+	 *
+	 * @param ConfigboxQuestion $question
+	 * @return string
+	 */
+	function getAnswerLayout($question) {
+
+		$layout = (string) ($question->answer_layout ?? 'grid');
+
+		if (!in_array($question->question_type, array('radiobuttons', 'images'), true) || !preg_match('/^[a-z0-9-]+$/', $layout)) {
+			return 'grid';
+		}
+
+		if ($question->question_type == 'images' && count($this->answers) == 1) {
+			return 'grid';
+		}
+
+		if ($layout == 'pictures' && $question->question_type == 'radiobuttons' && $this->hasAnswerPictures == false) {
+			return 'grid';
+		}
+
+		return $layout;
 	}
 
 	/**
@@ -485,6 +627,105 @@ class ConfigboxViewQuestion extends KenedoView {
 
 		return $data;
 
+	}
+
+	/**
+	 * Prepares $describedItem for the description partials, for the question or for $currentAnswer.
+	 *
+	 * @param string $what 'question' or 'answer'
+	 * @return bool Whether it has a description shown in a popover or a dialog
+	 */
+	function describe($what) {
+
+		if ($what == 'question') {
+			$methods = [2 => 'popover', 3 => 'dialog'];
+			$method = $methods[$this->question->desc_display_method] ?? '';
+			$this->describedItem = [
+				'id' => 'question-description-'.intval($this->question->id),
+				'title' => $this->question->title,
+				'html' => $this->description,
+				'method' => $method,
+				'class' => 'question-info-icon',
+			];
+		}
+		else {
+			$answer = $this->currentAnswer->answer;
+			$methods = ['tooltip' => 'popover', 'modal' => 'dialog'];
+			$method = $methods[$answer->desc_display_method] ?? '';
+			$this->describedItem = [
+				'id' => 'answer-description-'.intval($answer->id),
+				'title' => $answer->title,
+				'html' => $this->currentAnswer->description,
+				'method' => $method,
+				'class' => 'cb-answer-info answer-info-icon',
+				// The whole sentence; shown while the answer cannot be chosen and its tile has the short form
+				'note' => ($this->currentAnswer->canBecomeUnavailable) ? KText::_('ANSWERS_NOT_AVAILABLE_WITH_SELECTION', 'Not available with your selection') : '',
+			];
+		}
+
+		return ($this->describedItem['html'] !== '' && $method !== '');
+
+	}
+
+	/**
+	 * @return bool Whether the tiles have no room for a sentence: pictures side by side. Their note is the short one.
+	 */
+	protected function hasNarrowTiles() {
+		return false;
+	}
+
+	/**
+	 * @return string Id of the current answer's sentence on why it cannot be chosen (answer_note.php)
+	 */
+	protected function getAnswerNoteId() {
+		return 'answer-note-'.intval($this->currentAnswer->answer->id);
+	}
+
+	/**
+	 * The aria-describedby of the current answer's input: the sentence on why it cannot be chosen, while that is so
+	 * and the question itself applies (else none of its answers can be chosen and no tile says anything).
+	 * configurator.js keeps it up to date when a rule changes the answer.
+	 *
+	 * @param string $otherIds Ids of what describes the input in any case
+	 * @return string The attribute, '' without any id
+	 */
+	protected function getAnswerInputDescription($otherIds = '') {
+
+		$ids = $otherIds;
+
+		if ($this->applies && $this->currentAnswer->canBecomeUnavailable && !$this->currentAnswer->applies) {
+			$ids = trim($ids.' '.$this->getAnswerNoteId());
+		}
+
+		return ($ids !== '') ? 'aria-describedby="'.hsc($ids).'"' : '';
+	}
+
+	/**
+	 * The attributes that name a group of answers (or a control that stands for them) after the
+	 * question: its title element when one is shown, the title itself when none is.
+	 *
+	 * @param string $alsoId Id of an element whose text belongs in the name too (a dropdown's value)
+	 * @return string
+	 */
+	function getGroupLabelAttributes($alsoId = '') {
+		if ($this->showHeading || $this->showLabel) {
+			return 'aria-labelledby="'.hsc(trim('question-title-'.intval($this->question->id).' '.$alsoId)).'"';
+		}
+		return 'aria-label="'.hsc($this->question->title).'"';
+	}
+
+	/**
+	 * The attributes that name a question's field. Nothing when the title is the field's own
+	 * <label> (title_display 'label' and $labelFor is this field).
+	 *
+	 * @param bool $isLabelTarget Whether this field is the one $labelFor names
+	 * @return string
+	 */
+	function getFieldLabelAttributes($isLabelTarget = true) {
+		if ($this->showLabel && $isLabelTarget) {
+			return '';
+		}
+		return $this->getGroupLabelAttributes();
 	}
 
 	/**

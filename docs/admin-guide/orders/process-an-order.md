@@ -6,7 +6,7 @@ description: Find an order, read it, change its status, and produce the invoice 
 
 # Process an order
 
-> **Audience:** back-office staff · **Scope:** one order, from arrival to shipped · **Last reviewed:** 2026-12-12
+> **Audience:** back-office staff · **Scope:** one order, from arrival to shipped · **Last reviewed:** 2026-12-17
 
 **What this does** — Walks the everyday order routine: open the order, check what was bought,
 move it through its statuses (which sends the emails), and generate the paperwork.
@@ -19,9 +19,10 @@ move it through its statuses (which sends the emails), and generate the paperwor
 
 ## Steps
 
-1. Go to **Orders**. To narrow the list, click **Filters**: it brings up **Search for
-   Customer**, **Date from** / **Date until** and the status dropdown. Then click the order's
-   **Display** link.
+1. Go to **Orders** (with Commerce switched on: **Legacy checkout › Orders**). Press **Orders** above
+   the list to leave out quotations, saved carts and carts still in checkout. To narrow it further, click
+   **Filters**, enter a **Customer**, **Date from** / **Date until** or a **Status** and press
+   **Filter**. Then click the order's **Display** link.
 2. Read the order:
 
    ![An order's detail screen](./img/order-detail.jpeg)
@@ -39,7 +40,8 @@ move it through its statuses (which sends the emails), and generate the paperwor
    - The customer's billing and delivery addresses are shown as placed — an order is a frozen
      snapshot, so later catalog or account changes never alter it. (Correct account data on the
      customer record instead; the order keeps its own copy.)
-3. Drive it forward in the **Status** panel: pick the new status and click **Update**. Typical
+3. Drive it forward in the **Status** panel: pick the new status and click **Update**; the answer appears below
+   the button. Typical
    path: **Ordered → Paid → Confirmed → Shipped** — payment providers with instant confirmation
    set *Paid* automatically; for bank transfer you set it yourself when the money arrives. Each
    change can fire the matching **notification** email to customer and shop manager.

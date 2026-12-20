@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/regional-sales-manager.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/regional-sales-manager.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one regional-sales-manager record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -69,14 +69,14 @@
             "x-configbox-property-type": "string"
         },
         "phone": {
-            "description": "Phone — The manager's phone number.",
+            "description": "Phone — The manager's phone number. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": [
                 "string",
                 "null"
             ],
             "x-configbox-datatype": "varchar(255) NULL",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "platform_user_id": {
             "description": "Back-office user — ID of the host's back-office user who is this manager (Joomla user, WordPress user, Magento admin user - not a storefront customer). While set, that user sees only this manager's sales partners in the back office, unless they hold the host's highest privilege. Empty for a contact who does not sign in. A user can be linked to one manager.",

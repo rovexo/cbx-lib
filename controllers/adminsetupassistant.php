@@ -156,8 +156,14 @@ class ConfigboxControllerAdminsetupassistant extends KenedoController {
 		$roles = array('later' => false);
 
 		try {
+			// Asked before the save: whether the evaluation of the conversations moves with the chat's model.
+			$analysisMoves = ($stepKey === 'assistant' && ConfigboxSetupAssistant::getSeparateAnalysisModel() === '');
+
 			if ($step['fields']) {
 				ConfigboxSetupAssistant::storeFields($step['model'], $step['recordId'], $step['fields']);
+			}
+			if ($analysisMoves) {
+				ConfigboxSetupAssistant::moveAnalysisToChatModel();
 			}
 			// The people for the step's roles (roles[<role>__<row>]): an account, keep, same or later.
 			if ($step['roles']) {
@@ -305,58 +311,19 @@ class ConfigboxControllerAdminsetupassistant extends KenedoController {
 			return;
 		}
 
-		// Only accounts the step lists: nobody else's groups change through this shortcut.
-		$listed = array();
-		foreach (ConfigboxGroupBackfill::getUnplacedAccounts() as $account) {
-			$listed[(string) $account['id']] = true;
-		}
-		$ids = array_values(array_filter($ids, function ($id) use ($listed) {
-			return isset($listed[(string) $id]);
-		}));
+		$result = ConfigboxSetupAssistant::assignUnplacedAccounts($ids, $websiteGroupId, $customerGroupId);
 
-		if (!$ids) {
+		if ($result === null) {
 			ConfigboxApiResponse::conflict('NOTHING_TO_ASSIGN', KText::_('SETUP_ASSIGN_NOT_LISTED', 'These accounts are in a group already - reload the page to see the list as it is now.'))->send();
 			return;
 		}
-
-		$result = ConfigboxGroupAssignment::changeWebsiteGroup(ConfigboxGroupAssignment::KIND_PLATFORM_USERS, $ids, $websiteGroupId, true);
 
 		if (!$result['success']) {
 			ConfigboxApiResponse::badRequest('ASSIGN_REFUSED', $result['message'])->send();
 			return;
 		}
 
-		$messages = array($result['message']);
-		$skipped = $result['skipped'];
-		$notes = $result['notes'];
-
-		if ($customerGroupId) {
-			$customer = ConfigboxGroupAssignment::setCustomerGroup(ConfigboxGroupAssignment::KIND_PLATFORM_USERS, $ids, $customerGroupId);
-			$messages[] = $customer['message'];
-			// "Already in that group" is no news for a customer group nobody chose before.
-			foreach ($customer['skipped'] as $skip) {
-				$skipped[] = $skip;
-			}
-			$notes = array_merge($notes, $customer['notes']);
-		}
-
-		// Who is in the chosen group now is placed: off the stored list, whether added just now or before.
-		$placed = array();
-		foreach ($ids as $id) {
-			if (KenedoPlatform::p()->isUserInPlatformGroup($id, $websiteGroupId)) {
-				$placed[] = $id;
-			}
-		}
-		ConfigboxGroupBackfill::forgetUncertain($placed);
-
-		ConfigboxApiResponse::ok(array(
-			'step' => 'groups',
-			'message' => implode(' ', array_filter($messages)),
-			'skipped' => $skipped,
-			'notes' => $notes,
-			'placed' => $placed,
-			'remaining' => count(ConfigboxGroupBackfill::getUnplacedAccounts()),
-		) + $this->getStateForClient('groups'))->send();
+		ConfigboxApiResponse::ok(array('step' => 'groups') + $result + $this->getStateForClient('groups'))->send();
 	}
 
 	/**

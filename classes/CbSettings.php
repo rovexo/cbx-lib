@@ -131,37 +131,37 @@ class CbSettings {
 
 		try {
 
-			$model = KenedoModel::getModel('ConfigboxModelConfig');
+			$plan = $this->getExternalReadPlan();
 
-			$external = array();
-			$externalTables = array();
-
-			foreach ($model->getPropertyDefinitions() as $name => $definition) {
-				if (!empty($definition['storeExternally'])) {
-					$external[$name] = true;
-					if (!empty($definition['foreignTableName'])) {
-						$externalTables[$definition['foreignTableName']] = true;
-					}
-				}
-			}
-
-			if (!count($external)) {
+			if (!count($plan['names'])) {
 				return;
 			}
 
-			if ($this->externalTablesMissing(array_keys($externalTables))) {
+			if ($this->externalTablesMissing($plan['tables'])) {
 				return;
 			}
 
-			$record = $model->getRecord(1);
+			if ($plan['query'] === null) {
+				// A property the plan cannot read with a plain column select: the model reads it.
+				$record = KenedoModel::getModel('ConfigboxModelConfig')->getRecord(1);
+			}
+			else {
+				$db = KenedoPlatform::getDb();
+				$db->setQuery($plan['query']);
+				$record = $db->loadObject();
+			}
 
 			if (!$record) {
 				return;
 			}
 
-			foreach ($external as $name => $unused) {
+			foreach ($plan['names'] as $name => $cast) {
 				if (isset($record->$name)) {
-					$this->data[$name] = $record->$name;
+					$value = $record->$name;
+					if ($plan['query'] !== null && $cast !== '') {
+						$value = ($cast === 'int') ? (int) $value : (float) $value;
+					}
+					$this->data[$name] = $value;
 				}
 			}
 
@@ -172,6 +172,135 @@ class CbSettings {
 			// got before this method existed.
 			KLog::log('Could not load externally stored settings: '.$e->getMessage(), 'warning');
 		}
+
+	}
+
+	/**
+	 * What loadExternalSettings() reads, worked out from the settings model once and then kept in the
+	 * ConfigBox cache: the external keys, the side tables, and the query - the same column selects and
+	 * LEFT JOINs KenedoModel::getRecord() builds for those properties, nothing else.
+	 *
+	 * WHY. Asking the model on every request meant building all ~350 property definitions of the settings
+	 * form (a few hundred KText lookups and the callbacks that fill its admin-only fields) and then reading
+	 * the whole record with them - some 50 ms of CPU on an idle server, several times that on a busy one,
+	 * on EVERY request that boots ConfigBox (each configurator page switch, each selection), for 44 plain
+	 * values in three side tables. The model stays the source of truth: the plan is derived from it, and
+	 * the values are read fresh each request - only the shape is cached.
+	 *
+	 * The plan is the model's word only for properties that are a plain column (no value callbacks, no
+	 * getRecord augmentation of their own). Should a property ever be stored externally that is not, the
+	 * plan says so (query NULL) and the model reads the record as before.
+	 *
+	 * Kept per cache generation (a cache purge and an admin save forget it) and per fingerprint of the
+	 * files that define the properties and of the update scripts' directory (migrations do not purge the
+	 * cache; a release that adds a setting brings its script), so a changed definition is never read with
+	 * a stale plan.
+	 *
+	 * @return array names (key => 'int'|'float'|'' cast), tables (side tables, #__ prefixed), query (SQL or NULL)
+	 * @throws Exception
+	 */
+	protected function getExternalReadPlan() {
+
+		$cacheKey = 'settings_external_plan_'.md5($this->getExternalPlanFingerprint());
+
+		$plan = ConfigboxCacheHelper::getFromCache($cacheKey);
+
+		if (is_array($plan) && isset($plan['names'], $plan['tables']) && array_key_exists('query', $plan)) {
+			return $plan;
+		}
+
+		$model = KenedoModel::getModel('ConfigboxModelConfig');
+		$properties = $model->getProperties();
+
+		$plan = array('names' => array(), 'tables' => array(), 'query' => null);
+		$selects = array();
+		$joins = array();
+		$plainColumns = true;
+
+		// The definitions that say storeExternally - a store's own settings fields included.
+		foreach ($model->getEffectivePropertyDefinitions() as $name => $definition) {
+
+			if (empty($definition['storeExternally'])) {
+				continue;
+			}
+
+			if (!empty($definition['foreignTableName'])) {
+				$plan['tables'][$definition['foreignTableName']] = $definition['foreignTableName'];
+			}
+
+			$cast = '';
+			$property = isset($properties[$name]) ? $properties[$name] : null;
+
+			if (!$property || $property->usesValueCallbacks() || $property->getStorageKind() !== 'column' || self::augmentsRecord($property)) {
+				$plainColumns = false;
+			}
+			else {
+				// As KenedoModel::getCastMap() casts it
+				$dataType = (string) $property->getDataType();
+				if (preg_match('/^(tinyint|smallint|mediumint|int|bigint)/i', $dataType)) {
+					$cast = 'int';
+				}
+				elseif (preg_match('/^(decimal|float|double)/i', $dataType)) {
+					$cast = 'float';
+				}
+				$selects = array_merge($selects, $property->getSelectsForGetRecord());
+				$joins = array_merge($joins, $property->getJoinsForGetRecord());
+			}
+
+			$plan['names'][$name] = $cast;
+		}
+
+		$plan['tables'] = array_values($plan['tables']);
+
+		if ($plainColumns && count($selects)) {
+			$db = KenedoPlatform::getDb();
+			$alias = $model->getModelName();
+			$plan['query'] = "SELECT ".implode(", ", $selects)
+				." FROM ".$db->getQuoted($model->getTableName())." AS ".$alias
+				." ".implode(" ", $joins)
+				." WHERE ".$db->getQuoted($alias).".".$db->getQuoted($model->getTableKey())." = 1";
+		}
+
+		ConfigboxCacheHelper::writeToCache($cacheKey, $plan);
+
+		return $plan;
+
+	}
+
+	/**
+	 * Whether a property type adds to the record in getRecord() beyond its column (its own
+	 * appendDataForGetRecord()). Such a property cannot be read with a plain select.
+	 *
+	 * @param KenedoProperty $property
+	 * @return bool
+	 */
+	protected static function augmentsRecord($property) {
+		$method = new ReflectionMethod($property, 'appendDataForGetRecord');
+		return $method->getDeclaringClass()->getName() !== 'KenedoProperty';
+	}
+
+	/**
+	 * The files the settings model's property definitions come from, as modification times: the model,
+	 * its customization files and the update scripts' directory. Part of the plan's cache key.
+	 *
+	 * @return string
+	 */
+	protected function getExternalPlanFingerprint() {
+
+		$files = array(
+			KenedoPlatform::p()->getComponentDir('com_configbox').'/models/config.php',
+			KenedoPlatform::p()->getComponentDir('com_configbox').'/helpers/updates',
+			KenedoPlatform::p()->getDirCustomization().'/model_property_customization',
+			KenedoPlatform::p()->getDirCustomization().'/model_property_customization/config.php',
+			KenedoPlatform::p()->getDirCustomization().'/model_property_customization/adminconfig.php',
+		);
+
+		$parts = array();
+		foreach ($files as $file) {
+			$parts[] = $file.'='.(file_exists($file) ? filemtime($file) : '-');
+		}
+
+		return implode('|', $parts);
 
 	}
 

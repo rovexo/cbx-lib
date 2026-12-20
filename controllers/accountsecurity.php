@@ -284,7 +284,12 @@ class ConfigboxControllerAccountsecurity extends KenedoController {
 			return;
 		}
 
+		// Unnamed: our own name, "Passkey added on <date>" in the customer's language - never the platform's
+		// (Joomla's passkey plugin would store a language key the site cannot translate)
 		$title = trim(KRequest::getString('title', ''));
+		if ($title === '' || ConfigboxAccountSecurity::isUntranslatedKey($title)) {
+			$title = ConfigboxAccountSecurity::getDefaultPasskeyName();
+		}
 		$result = KenedoPlatform::p()->savePasskey($who['platformUserId'], (string) KRequest::getVar('response', '', 'METHOD', 'raw'), $title);
 
 		if (empty($result['ok'])) {
@@ -311,6 +316,11 @@ class ConfigboxControllerAccountsecurity extends KenedoController {
 		}
 
 		$title = trim(KRequest::getString('title', ''));
+
+		// A name that is still the platform's untranslated key is replaced by ours
+		if (ConfigboxAccountSecurity::isUntranslatedKey($title)) {
+			$title = ConfigboxAccountSecurity::getDefaultPasskeyName();
+		}
 
 		if ($title === '') {
 			$message = KText::_('ACCOUNT_SECURITY_NAME_REQUIRED', 'Please enter a name.');
@@ -356,39 +366,44 @@ class ConfigboxControllerAccountsecurity extends KenedoController {
 	 */
 	function changePassword() {
 
+		// Sent before the page's script was ready: the answer is the section again, with the sentence.
+		$page = KLink::getRoute('index.php?option=com_configbox&view=accountsecurity', false);
+
 		$cbUserId = $this->getCustomerId();
 		$isPost = (isset($_SERVER['REQUEST_METHOD']) && strtoupper((string) $_SERVER['REQUEST_METHOD']) === 'POST');
 
 		if ($cbUserId === 0) {
-			ConfigboxLoginHelper::getLoginRequiredResponse()->send();
+			ConfigboxLoginHelper::getLoginRequiredResponse()->sendOrRedirect('', ConfigboxLoginHelper::getLoginUrl($page));
 			return;
 		}
 
 		if ($isPost == false || ConfigboxFormTokenHelper::requestHasValidToken() == false) {
-			ConfigboxApiResponse::forbidden('FORM_TOKEN_INVALID', ConfigboxFormTokenHelper::getRefusalMessage())->send();
+			ConfigboxApiResponse::forbidden('FORM_TOKEN_INVALID', ConfigboxFormTokenHelper::getRefusalMessage())->sendOrRedirect($page, $page);
 			return;
 		}
 
 		$current = KRequest::getVar('current_password', '', 'METHOD', 'raw');
 		$new = KRequest::getVar('new_password', '', 'METHOD', 'raw');
-		$platform = KenedoPlatform::p();
 
 		$limit = ConfigboxRateLimitHelper::hit('signin');
 
 		if (!$limit['allowed'] || (string) $current === '' || ConfigboxUserHelper::authenticateUser($cbUserId, (string) $current) == false) {
 			$message = KText::_('ACCOUNT_SECURITY_PASSWORD_CURRENT_WRONG', 'Your current password is not right.');
-			ConfigboxApiResponse::validationFailed('VALIDATION_FAILED', $message)->addIssue('current_password', 'WRONG', $message)->send();
+			ConfigboxApiResponse::validationFailed('VALIDATION_FAILED', $message)->addIssue('current_password', 'WRONG', $message)->sendOrRedirect($page, $page);
 			return;
 		}
 
-		if ((string) $new === '' || $platform->passwordMeetsStandards((string) $new) == false) {
-			$message = ((string) $new === '') ? KText::_('Please enter a new password.') : $platform->getPasswordStandardsText();
-			ConfigboxApiResponse::validationFailed('VALIDATION_FAILED', $message)->addIssue('new_password', 'WEAK', $message)->send();
+		$customer = ConfigboxUserHelper::getUser($cbUserId, false, false);
+		$problem = ConfigboxPasswordRules::getProblem((string) $new, $customer ? (string) $customer->billing_email : '');
+
+		if ((string) $new === '' || $problem !== '') {
+			$message = ((string) $new === '') ? KText::_('Please enter a new password.') : $problem;
+			ConfigboxApiResponse::validationFailed('VALIDATION_FAILED', $message)->addIssue('new_password', 'WEAK', $message)->sendOrRedirect($page, $page);
 			return;
 		}
 
 		if (ConfigboxUserHelper::changeUserPassword($cbUserId, (string) $new) == false) {
-			ConfigboxApiResponse::serverError('NOT_CHANGED', (string) ConfigboxUserHelper::$error)->send();
+			ConfigboxApiResponse::serverError('NOT_CHANGED', (string) ConfigboxUserHelper::$error)->sendOrRedirect($page, $page);
 			return;
 		}
 
@@ -396,7 +411,7 @@ class ConfigboxControllerAccountsecurity extends KenedoController {
 
 		ConfigboxApiResponse::ok(array('changed' => true))
 			->addMeta('feedback', KText::_('ACCOUNT_SECURITY_PASSWORD_CHANGED', 'Your password is changed.'))
-			->send();
+			->sendOrRedirect($page, $page);
 	}
 
 	/**

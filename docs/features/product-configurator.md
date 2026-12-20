@@ -22,7 +22,7 @@ wrong because a combination cannot actually be built.
 - Only buildable combinations can be ordered: the rules run on every click and again on the server.
 - Pricing from simple surcharges to area pricing, price tables and formulas — set up in the admin, no
   developer needed.
-- A picture that follows the choices: layered 2D images, or interactive 3D through ShapeDiver.
+- A picture that follows the choices: layered 2D images.
 - Every order keeps the configuration exactly as it was chosen, ready for production.
 
 **Proof points:**
@@ -68,9 +68,6 @@ CBX is the configurator, Magento's own cart and checkout take the configured ite
 - [A width × height price matrix](../admin-guide/pricing/img/calculation-matrix.jpeg) — dark version too
 - [A drag-and-drop area-price formula](../admin-guide/pricing/img/calculation-formula.jpeg) — dark version too
 - [Editing a product straight from the storefront](../admin-guide/products/img/storefront-editing.jpeg)
-- Visual wanted: the 2D composite-image preview changing with a selection, and a ShapeDiver 3D
-  preview on the storefront (no screenshot of either exists in the docs).
-- Visual wanted: a greyed-out answer next to an available one, with the "why" explanation.
 
 ---
 
@@ -123,7 +120,7 @@ opened and changed again — or into a quote.
 - The pricing, rules and calculation engine ships ionCube-encoded (five files); everything else is
   plain PHP. The free ionCube Loader is needed on the server.
   → [Evaluating CBX](../functional/com_configbox_evaluation.md#system-requirements)
-- 3D previews need a ShapeDiver model and account; the 2D preview needs one picture layer per answer.
+- The 2D preview needs one picture layer per answer.
   → [Set up the visual preview](../admin-guide/products/set-up-the-visual-preview.md)
 
 ## Where to read more

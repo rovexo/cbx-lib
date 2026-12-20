@@ -36,13 +36,20 @@ class ConfigboxControllerProduct extends KenedoController {
 	 */
 	function display() {
 
+		ConfigboxStorefrontCatalogHelper::requireOwnProductPages();
+
 		// Fix labels (in case of language change with JoomFish or when labels have changed)
 		if (KRequest::getInt('prod_id', 0) == 0 && !empty($GLOBALS['productLabel'])) {
 			KLog::log('No prod id, but label found. Trying to fix label (prodlabel: "'.$GLOBALS['productLabel'].'", prod_id:"'.KRequest::getInt('prod_id',0).'"', 'debug');
 			KenedoModel::getModel('ConfigboxModelProduct')->fixLabels();
 		}
 
-		$this->getDefaultView()->setProductId(KRequest::getInt('prod_id', 0))->display();
+		$view = $this->getDefaultView();
+		$view->setProductId(KRequest::getInt('prod_id', 0))->display();
+
+		// The product finder, told which product the visitor is looking at (by the product finder's switch:
+		// there is no configuration here, so the configuring assistant would have nothing to work on).
+		echo ConfigboxChatAdvisorHelper::getPanelHtml('product', $view);
 	}
 
 	function getUrlSegments(&$queryParameters) {

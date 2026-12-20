@@ -32,22 +32,22 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 	<?php } ?>
 
 	<?php if ($this->state === 'signed_out') { ?>
-		<div class="c2p-card c2p-sign-in commerce2-company-sign-in">
-			<p><?php echo KText::_('COMMERCE2_COMPANY_SIGN_IN_FIRST', 'Please sign in to set up or open your company account.');?></p>
+		<div class="cb-card c2p-card c2p-sign-in commerce2-company-sign-in">
+			<p><?php echo KText::_('COMMERCE2_COMPANY_SIGN_IN_FIRST', 'Sign in to set up or open your company account.');?></p>
 			<?php if ($this->urlLogin) { ?>
-				<a class="btn btn-primary" href="<?php echo hsc($this->urlLogin);?>"><?php echo KText::_('Login');?></a>
+				<a class="cb-btn cb-btn-primary" href="<?php echo hsc($this->urlLogin);?>"><?php echo KText::_('Login');?></a>
 			<?php } ?>
 		</div>
 	<?php } ?>
 
 	<?php if ($this->state === 'partner') { ?>
-		<div class="c2p-card c2p-status c2p-status-suspended commerce2-company-is-partner">
+		<div class="cb-card c2p-card c2p-status c2p-status-suspended commerce2-company-is-partner">
 			<p><?php echo KText::_('COMMERCE2_COMPANY_IS_PARTNER', 'Your account belongs to a sales partner. A company account is for companies that buy for themselves.');?></p>
 		</div>
 	<?php } ?>
 
 	<?php if ($this->state === 'none') { ?>
-		<form method="post" action="<?php echo $this->urlCreate;?>" class="c2p-card c2p-form commerce2-company-create-form">
+		<form method="post" action="<?php echo $this->urlCreate;?>" class="cb-card c2p-card c2p-form commerce2-company-create-form">
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 			<h2><?php echo KText::_('COMMERCE2_COMPANY_CREATE', 'Set up a company account');?></h2>
 			<div class="c2p-grid">
@@ -61,7 +61,7 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 				</div>
 			</div>
 			<div class="c2p-form-actions">
-				<button type="submit" class="btn btn-primary button-commerce2-company-create"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_COMPANY_CREATE_BUTTON', 'Set up the account');?></button>
+				<button type="submit" class="cb-btn cb-btn-primary button-commerce2-company-create"><?php echo KText::_('COMMERCE2_COMPANY_CREATE_BUTTON', 'Set up the account');?></button>
 			</div>
 		</form>
 	<?php } ?>
@@ -69,12 +69,10 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 	<?php if ($this->state === 'member') { ?>
 
 		<header class="c2p-portal-head">
-			<div>
+			<div class="c2p-portal-title">
 				<h1 class="page-title"><?php echo hsc($this->getPageTitle());?></h1>
-				<div class="c2p-portal-company">
-					<strong class="commerce2-company-name"><?php echo hsc($this->membership->company_name);?></strong>
-					<span class="c2p-badge c2p-badge-ok commerce2-company-own-role"><?php echo hsc($this->roles[$this->membership->role]);?></span>
-				</div>
+				<span class="cb-badge cb-badge-quiet c2p-badge commerce2-company-own-role"><?php echo hsc($this->roles[$this->membership->role]);?></span>
+				<p class="c2p-portal-company commerce2-company-name"><?php echo hsc($this->membership->company_name);?></p>
 			</div>
 			<div class="c2p-muted commerce2-company-own-mandate">
 				<?php echo KText::_('COMMERCE2_COMPANY_YOU_MAY_ORDER', 'You may order');?>:
@@ -85,16 +83,16 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 			</div>
 		</header>
 
-		<section class="c2p-card commerce2-company-approvals">
+		<section class="cb-card c2p-card commerce2-company-approvals">
 			<div class="c2p-card-head">
 				<h2><?php echo KText::_('COMMERCE2_COMPANY_APPROVALS', 'Waiting for an approval');?></h2>
-				<span class="c2p-badge <?php echo $this->pending ? 'c2p-badge-pending' : '';?> commerce2-company-approvals-count"><?php echo count($this->pending);?></span>
+				<span class="cb-badge c2p-badge <?php echo $this->pending ? '' : 'cb-badge-quiet';?> commerce2-company-approvals-count"><?php echo count($this->pending);?></span>
 			</div>
 			<?php if (!$this->pending) { ?>
 				<p class="c2p-empty commerce2-company-approvals-empty"><?php echo KText::_('COMMERCE2_COMPANY_NO_APPROVALS', 'Nothing is waiting.');?></p>
 			<?php } else { ?>
-				<div class="c2p-table-wrap">
-					<table class="c2p-table commerce2-company-approvals-table">
+				<div class="c2p-table-wrap cb-line-cards-wrap">
+					<table class="c2p-table cb-line-cards commerce2-company-approvals-table">
 						<thead>
 							<tr>
 								<th><?php echo KText::_('COMMERCE2_STORE_QUOTE_NUMBER');?></th>
@@ -112,10 +110,10 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 										<a class="c2p-doc-number" href="<?php echo $this->quoteUrls[$quote->id];?>"><?php echo hsc($quote->quote_number);?></a>
 										<?php if (!empty($quote->approval_note)) { ?><div class="c2p-muted"><?php echo hsc($quote->approval_note);?></div><?php } ?>
 									</td>
-									<td><?php echo hsc((string) $quote->requested_by_name);?></td>
-									<td class="commerce2-company-approval-requested-at"><?php echo hsc($quote->approval_requested_at ? KenedoTimeHelper::getFormatted($quote->approval_requested_at) : '');?></td>
-									<td class="num"><?php echo cbdocprice($quote->total_net, $quote);?></td>
-									<td class="num"><?php echo cbdocprice($quote->approval_limit_net);?></td>
+									<td data-label="<?php echo hsc(KText::_('COMMERCE2_APPROVAL_MAIL_REQUESTED_BY', 'Requested by'));?>"><?php echo hsc((string) $quote->requested_by_name);?></td>
+									<td class="commerce2-company-approval-requested-at" data-label="<?php echo hsc(KText::_('COMMERCE2_CUSTOMER_APPROVAL_SINCE', 'Waiting since'));?>"><?php echo hsc($quote->approval_requested_at ? KenedoTimeHelper::getFormatted($quote->approval_requested_at) : '');?></td>
+									<td class="num" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_TOTAL_NET'));?>"><?php echo cbdocprice($quote->total_net, $quote);?></td>
+									<td class="num" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LIMIT', 'Limit'));?>"><?php echo cbdocprice($quote->approval_limit_net);?></td>
 									<td class="c2p-actions">
 										<a class="button-commerce2-open-approval" href="<?php echo $this->quoteUrls[$quote->id];?>"><?php echo $quote->may_decide ? KText::_('COMMERCE2_COMPANY_DECIDE', 'Look at it and decide') : KText::_('COMMERCE2_STORE_QUOTE_VIEW');?></a>
 									</td>
@@ -127,10 +125,10 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 			<?php } ?>
 		</section>
 
-		<section class="c2p-card commerce2-company-members">
+		<section class="cb-card c2p-card commerce2-company-members">
 			<h2><?php echo KText::_('COMMERCE2_COMPANY_MEMBERS', 'Who belongs to the account');?></h2>
-			<div class="c2p-table-wrap">
-				<table class="c2p-table commerce2-company-members-table">
+			<div class="c2p-table-wrap cb-line-cards-wrap">
+				<table class="c2p-table cb-line-cards commerce2-company-members-table">
 					<thead>
 						<tr>
 							<th><?php echo KText::_('Name');?></th>
@@ -147,16 +145,16 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 									<strong class="commerce2-company-member-name"><?php echo hsc($member->display_name);?></strong>
 									<div class="c2p-muted commerce2-company-member-email"><?php echo hsc((string) $member->email);?></div>
 								</td>
-								<td><span class="c2p-badge commerce2-company-member-role"><?php echo hsc(isset($this->roles[$member->role]) ? $this->roles[$member->role] : $member->role);?></span></td>
-								<td class="num commerce2-company-member-limit"><?php echo ($member->order_limit_net !== null) ? cbdocprice($member->order_limit_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
-								<td class="num commerce2-company-member-month-limit"><?php echo ($member->order_limit_month_net !== null) ? cbdocprice($member->order_limit_month_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
+								<td data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_ROLE', 'Role'));?>"><span class="cb-badge cb-badge-quiet c2p-badge commerce2-company-member-role"><?php echo hsc(isset($this->roles[$member->role]) ? $this->roles[$member->role] : $member->role);?></span></td>
+								<td class="num commerce2-company-member-limit" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LIMIT_ORDER', 'Per order, net'));?>"><?php echo ($member->order_limit_net !== null) ? cbdocprice($member->order_limit_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
+								<td class="num commerce2-company-member-month-limit" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LIMIT_MONTH', 'Per month, net'));?>"><?php echo ($member->order_limit_month_net !== null) ? cbdocprice($member->order_limit_month_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
 								<?php if ($this->isAdmin) { ?>
 									<td class="c2p-actions">
 										<?php if ((int) $member->from_party_id !== $this->partyId) { ?>
 											<form method="post" action="<?php echo $this->urlRemoveMember;?>" class="c2p-inline-form">
 												<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 												<input type="hidden" name="member_party_id" value="<?php echo (int) $member->from_party_id;?>" />
-												<button type="submit" class="btn btn-link button-commerce2-company-remove"><?php echo KText::_('Remove');?></button>
+												<button type="submit" class="cb-link button-commerce2-company-remove"><?php echo KText::_('COMMERCE2_COMPANY_REMOVE_PERSON', 'Remove');?></button>
 											</form>
 										<?php } ?>
 									</td>
@@ -169,7 +167,7 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 		</section>
 
 		<?php if ($this->isAdmin) { ?>
-			<form method="post" action="<?php echo $this->urlSaveMember;?>" class="c2p-card c2p-form commerce2-company-member-form">
+			<form method="post" action="<?php echo $this->urlSaveMember;?>" class="cb-card c2p-card c2p-form commerce2-company-member-form">
 				<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 				<h2><?php echo KText::_('COMMERCE2_COMPANY_MEMBER_FORM', 'Add a colleague, or change what one may do');?></h2>
 				<p class="c2p-muted"><?php echo KText::_('COMMERCE2_COMPANY_MEMBER_FORM_HINT', 'Your colleague needs an account in this shop - enter the e-mail address of that account. Entering somebody who already belongs changes their role and limits.');?></p>
@@ -201,7 +199,7 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 					<li><strong><?php echo hsc($this->roles['admin']);?></strong> - <?php echo KText::_('COMMERCE2_COMPANY_ROLE_ADMIN_HELP', 'an approver who also decides who belongs to the account.');?></li>
 				</ul>
 				<div class="c2p-form-actions">
-					<button type="submit" class="btn btn-primary button-commerce2-company-save-member"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('Save');?></button>
+					<button type="submit" class="cb-btn cb-btn-primary button-commerce2-company-save-member"><?php echo KText::_('Save');?></button>
 				</div>
 			</form>
 		<?php } ?>

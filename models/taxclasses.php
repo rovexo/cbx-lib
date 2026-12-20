@@ -67,6 +67,7 @@ class ConfigboxModelTaxClasses extends KenedoModel {
 		$propDefs['default_tax_rate'] = array (
 			'name'=>'default_tax_rate', 'dataType' => 'decimal(4,2) unsigned',
 			'label'=>KText::_('Default Tax'),
+			'tooltip'=>KText::_('TAX_CLASS_DEFAULT_RATE_TOOLTIP', 'Used where the address\'s country, state, county or city has no rate of its own for this class. The most specific place with a rate wins; rates are not added.'),
 			'type'=>'number',
 			'required'=>1,
 			'unit'=>'%',
@@ -75,7 +76,7 @@ class ConfigboxModelTaxClasses extends KenedoModel {
 			'listCellWidth'=>'120px',
 			'positionForm'=>300,
 			'apiTitle'=>'Default rate',
-			'apiDescription'=>'Rate applied where no zone-specific rate matches, as a percentage.',
+			'apiDescription'=>'The class\'s rate in percent, for addresses whose country, state, county and city have no rate of their own for it. The most specific place with a rate wins; rates are never added.',
 		);
 
 		$propDefs['id_external'] = array (

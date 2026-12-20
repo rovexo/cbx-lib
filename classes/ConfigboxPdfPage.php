@@ -41,10 +41,10 @@ class ConfigboxPdfPage {
 	// ============================================================================================
 
 	/** @var float[] Text colour of values */
-	public $ink = array(0.11, 0.14, 0.18);
+	public $ink = array(0.07, 0.09, 0.11);
 
 	/** @var float[] Text colour of labels and the page number */
-	public $muted = array(0.40, 0.45, 0.49);
+	public $muted = array(0.27, 0.30, 0.34);
 
 	/**
 	 * Draws the store's decoration on this page: fold marks, the letterhead (logo, else the store's
@@ -62,7 +62,7 @@ class ConfigboxPdfPage {
 		$h = $pdf->get_height();
 		$w = $pdf->get_width();
 		$margin = 43;
-		$line = array(0.86, 0.88, 0.90);
+		$line = array(0.84, 0.85, 0.81);
 
 		// The documents' own type family, so the footer reads as part of the page.
 		$regular = $this->fontMetrics->getFont('DejaVu Sans', 'normal') ?: $this->fontMetrics->getFont('Helvetica', 'normal');

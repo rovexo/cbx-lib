@@ -21,7 +21,7 @@
  * configbox/server opens it on its own for a LOGIN_REQUIRED answer and sends the request again
  * (server.request, requestUrl, submitForm).
  */
-define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo'], function(cbj, bootstrap, server, loginForm, kenedo) {
+define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo', 'configbox/dialogHost'], function(cbj, bootstrap, server, loginForm, kenedo, dialogHost) {
 
 	"use strict";
 
@@ -81,6 +81,18 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo']
 	const module = {
 
 		/**
+		 * Brings what depends on the session up to date after a sign-in that happened elsewhere - the sign-in card in
+		 * another dialog ("Save your cart"), or an account set up by a form: the host's account control, the form
+		 * tokens, and `cbLogin` for its listeners.
+		 * @param {Object} data An answer with csrfToken and refreshUrl (loginUser's, saveOrder's)
+		 * @returns {Promise<void>}
+		 */
+		refreshSession: refreshSession,
+
+		/** Loads the sign-in card's stylesheet where the page has none. */
+		ensureStylesheet: ensureStylesheet,
+
+		/**
 		 * @param {Object=} options returnUrl: where the card's own links and a password reset lead back to
 		 * @returns {Promise<boolean>} true when somebody is signed in afterwards
 		 */
@@ -122,9 +134,8 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo']
 
 			ensureStylesheet();
 
-			const dialog = cbj(module.getShellHtml(response.data.html));
-			cbj('body').append(dialog);
-			const element = dialog.get(0);
+			const element = module.getShellHtml(response.data.html);
+			const host = dialogHost.add(element);
 
 			loginForm.initLoginForms();
 
@@ -146,7 +157,7 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo']
 
 				element.addEventListener('hidden.bs.modal', () => {
 					modal.dispose();
-					dialog.remove();
+					host.remove();
 					resolve(signedIn);
 				});
 

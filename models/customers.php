@@ -233,9 +233,11 @@ class ConfigboxModelCustomers extends KenedoModel {
 		$propDefs['billing_phone'] = array(
 			'name'=>'billing_phone',
 			'label'=>KText::_('Billing Phone'),
-			'type'=>'string',
+			'type'=>'phone', 'countryField' => 'billing_country_id', 'countryFinder' => array('ConfigboxModelCustomers', 'findPhoneCountry'),
+			'addSearchBox'=>true,
 			'default'=>'',
 			'required'=>0,
+			'positionList'=>45,
 			'positionForm'=>1600,
 			'apiTitle'=>'Billing phone',
 			'apiDescription'=>'Contact phone for invoicing.',
@@ -415,7 +417,7 @@ class ConfigboxModelCustomers extends KenedoModel {
 		$propDefs['shipping_phone'] = array(
 			'name'=>'shipping_phone',
 			'label'=>KText::_('Phone'),
-			'type'=>'string',
+			'type'=>'phone', 'countryField' => 'shipping_country_id', 'countryFinder' => array('ConfigboxModelCustomers', 'findPhoneCountry'),
 			'default'=>'',
 			'required'=>0,
 			'positionForm'=>3400,
@@ -626,9 +628,13 @@ class ConfigboxModelCustomers extends KenedoModel {
 
 	/**
 	 * This is overridden because the user field definitions say what fields are there (instead of model properties)
+	 *
+	 * @param string|null $formType The customer form the request comes from (checkout, quotation, saveorder, profile):
+	 *                              the store's own fields which that form does not have are dropped from the request,
+	 *                              see isStorePropertyClosed(). Null for a caller that is no customer form (the API).
 	 * @return object
 	 */
-	function getDataFromRequest() {
+	function getDataFromRequest($formType = null) {
 
 		$fieldDefinitions = ConfigboxUserHelper::getUserFields();
 		$properties = $this->getProperties();
@@ -638,9 +644,20 @@ class ConfigboxModelCustomers extends KenedoModel {
 			$properties[$fieldName]->getDataFromRequest($data);
 		}
 
-		$customPropDefs = $this->getCustomPropertyDefinitions();
-		foreach ($customPropDefs as $fieldName=>$customPropDef) {
-			$properties[$fieldName]->getDataFromRequest($data);
+		// The store's own fields. One the posted form does not have stays out of the data, so that it is not taken
+		// for emptied (prepareForStorage() keeps its stored value).
+		$inForm = $this->getStorePropertiesForForm(($formType === null) ? KRequest::getString('form_type', '') : $formType);
+		foreach ($this->getStoreProperties() as $fieldName => $property) {
+
+			if ($formType !== null && $this->isStorePropertyClosed($property, $formType)) {
+				$this->dropStorePropertyFromRequest($property);
+				continue;
+			}
+
+			$property->getDataFromRequest($data);
+			if (!isset($inForm[$fieldName]) && !isset($data->$fieldName) && KRequest::getVar($fieldName, null) === null) {
+				unset($data->$fieldName);
+			}
 		}
 
 		$properties['custom_1']->getDataFromRequest($data);
@@ -677,9 +694,148 @@ class ConfigboxModelCustomers extends KenedoModel {
 	}
 
 	/**
-	 * @param ConfigboxDbUserData $data
+	 * The fields a store has added to the customer (model_property_customization/customers.php), without the stock
+	 * ones it only changed.
+	 *
+	 * @return KenedoProperty[] Keys are the fields' names
+	 */
+	public function getStoreProperties() {
+
+		$names = array_diff_key($this->getCustomPropertyDefinitions(), $this->getPropertyDefinitions());
+
+		return array_filter($names ? array_intersect_key($this->getProperties(), $names) : array(), function($property) {
+			return $property->getStorageKind() !== 'layout';
+		});
+
+	}
+
+	/**
+	 * Those of the store's own fields that a customer form has. The definition says so with the key customerForms:
+	 * a list of form types (checkout, quotation, saveorder, profile), true for all four, or false for a field of the
+	 * staff's. The customer record in the back office has every field with the key, also with false.
+	 *
+	 * @param string $formType
+	 * @return KenedoProperty[] Keys are the fields' names
+	 */
+	public function getStorePropertiesForForm($formType) {
+
+		$isBackOffice = KenedoPlatform::p()->isAdminArea();
+
+		return array_filter($this->getStoreProperties(), function($property) use ($formType, $isBackOffice) {
+			return $isBackOffice ? $property->getPropertyDefinition('customerForms') !== null : $this->isStorePropertyInForm($property, $formType);
+		});
+
+	}
+
+	/**
+	 * @param KenedoProperty $property
+	 * @param string $formType
 	 * @return bool
 	 */
+	public function isStorePropertyInForm($property, $formType) {
+		$forms = $property->getPropertyDefinition('customerForms');
+		return ($formType !== '' && ($forms === true || in_array($formType, (array) $forms, true)));
+	}
+
+	/**
+	 * Whether a customer may not send the field with this form: its definition says which forms have it, and this is
+	 * none of them. Without the key customerForms it stays open, for stores whose template has the field.
+	 *
+	 * @param KenedoProperty $property
+	 * @param string $formType
+	 * @return bool Never in the back office
+	 */
+	public function isStorePropertyClosed($property, $formType) {
+		return KenedoPlatform::p()->isAdminArea() === false
+			&& $property->getPropertyDefinition('customerForms') !== null
+			&& $this->isStorePropertyInForm($property, $formType) === false;
+	}
+
+	/**
+	 * Takes all a request can say about a field out of it. Not reading the field is not enough: files, images and
+	 * secrets look for an upload or a delete mark while they are stored.
+	 *
+	 * @param KenedoProperty $property
+	 */
+	protected function dropStorePropertyFromRequest($property) {
+
+		$name = $property->propertyName;
+
+		foreach (array_merge($this->getStorePropertyKeys($property), array($name.'-delete', $name.KenedoPropertySecret::CLEAR_SUFFIX)) as $key) {
+			KRequest::setVar($key, null);
+		}
+
+		unset($_FILES[$name]);
+
+	}
+
+	/**
+	 * @param KenedoProperty $property
+	 * @return string[] The field's names in the data: its own, a translatable one has one per language too
+	 */
+	protected function getStorePropertyKeys($property) {
+
+		$keys = array($property->propertyName);
+
+		if ($property->getType() === 'translatable') {
+			foreach (KenedoLanguageHelper::getActiveLanguageTags() as $tag) {
+				$keys[] = KenedoLanguageHelper::getTranslationKey($property->propertyName, $tag);
+			}
+		}
+
+		return $keys;
+
+	}
+
+	/**
+	 * What a form says under one of the store's own fields that is empty though it is required: the definition's
+	 * messageMissing, else "Please fill in this field."
+	 *
+	 * @param KenedoProperty $property
+	 * @return string
+	 */
+	public function getStorePropertyMissingMessage($property) {
+		$message = (string) $property->getPropertyDefinition('messageMissing', '');
+		return ($message !== '') ? $message : ConfigboxUserHelper::getUserFieldMessage($property->propertyName, 'empty_field');
+	}
+
+	/**
+	 * Adds the stored values of the store's own fields that the data does not have. An order's address never has
+	 * them, the user record only those with a column in the customers' table.
+	 *
+	 * @param object $data Customer data or order address; the id is the customer's
+	 */
+	public function addStorePropertyValues($data) {
+
+		$names = array();
+
+		foreach ($this->getStoreProperties() as $property) {
+			foreach ($this->getStorePropertyKeys($property) as $name) {
+				if (property_exists($data, $name)) {
+					continue;
+				}
+				// Null keeps a stored secret; its stored text would be taken for a new one
+				if ($property->getType() === 'secret') {
+					$data->$name = null;
+				}
+				else {
+					$names[] = $name;
+				}
+			}
+		}
+
+		if (!$names) {
+			return;
+		}
+
+		$record = empty($data->id) ? null : $this->getRecord((int) $data->id);
+
+		foreach ($names as $name) {
+			$data->$name = isset($record->$name) ? $record->$name : null;
+		}
+
+	}
+
 	/**
 	 * Storing a customer can change whether an AI agent may act for them (the field "Use of AI
 	 * agents"): the agent activity log says so, like it does for a request that was approved.
@@ -757,6 +913,8 @@ class ConfigboxModelCustomers extends KenedoModel {
 		// Remove the flag to make the customer non-temporary
 		$data->is_temporary = 0;
 
+		$this->addStorePropertyValues($data);
+
 		parent::prepareForStorage($data);
 
 		return true;
@@ -810,8 +968,6 @@ class ConfigboxModelCustomers extends KenedoModel {
 
 		$keyRequired = 'require_'.$context;
 		$fieldDefinitions = ConfigboxUserHelper::getUserFields();
-		$fieldTranslations = ConfigboxUserHelper::getUserFieldTranslations();
-		$invalid = array();
 		$validationIssues = array();
 
 		$ignoredFields = array('shipping_same_as_billing', 'newsletter');
@@ -843,75 +999,17 @@ class ConfigboxModelCustomers extends KenedoModel {
 			// Check for missing data
 			if ($fieldDefinition->$keyRequired && empty($value)) {
 
-				// First we skip empty fields that are empty for a reason
-
-				// For shipping_state_id: If selected shipping_country_id got no states, ignore
-				if ($fieldName == 'billing_state_id' && !empty($data->billing_country_id)) {
-					if (ConfigboxCountryHelper::hasStates($data->billing_country_id) == false) {
-						continue;
-					}
-				}
-				// For shipping_state_id: If selected shipping_country_id got no states, ignore
-				if ($fieldName == 'shipping_state_id' && !empty($data->shipping_country_id)) {
-					if (ConfigboxCountryHelper::hasStates($data->shipping_country_id) == false) {
-						continue;
-					}
-				}
-
-				// For shipping_county: If selected shipping_state_id got no counties, ignore
-				if ($fieldName == 'billing_county_id' && !empty($data->billing_state_id)) {
-					if (ConfigboxCountryHelper::hasCounties($data->billing_state_id) == false) {
-						continue;
-					}
-				}
-				// For shipping_county: If selected shipping_state_id got no counties, ignore
-				if ($fieldName == 'shipping_county_id' && !empty($data->shipping_state_id)) {
-					if (ConfigboxCountryHelper::hasCounties($data->shipping_state_id) == false) {
-						continue;
-					}
-				}
-
-				// For shipping_city ID:
-				if ($fieldName == 'billing_city_id') {
-
-					if (ConfigboxCountryHelper::systemUsesCities() == false) {
-						continue;
-					}
-
-					// If selected shipping_county got no cities, ignore
-					if (!empty($data->billing_county_id) && ConfigboxCountryHelper::hasCities($data->billing_county_id) == false) {
-						continue;
-					}
-					// Or if the selected shipping_state_id got no counties (then shipping_city IDs won't be involved anyways)
-					if (!empty($data->billing_state_id) && ConfigboxCountryHelper::hasCounties($data->billing_state_id) == false) {
-						continue;
-					}
-				}
-				// For shipping_city: If selected shipping_county got no cities, ignore
-				if ($fieldName == 'shipping_city_id') {
-
-					if (ConfigboxCountryHelper::systemUsesCities() == false) {
-						continue;
-					}
-
-					// If selected shipping_county got no cities, ignore
-					if (!empty($data->shipping_county_id) && ConfigboxCountryHelper::hasCities($data->shipping_county_id) == false) {
-						continue;
-					}
-					// Or if the selected shipping_state_id got no counties (then shipping_city IDs won't be involved anyways)
-					if (!empty($data->shipping_state_id) && ConfigboxCountryHelper::hasCounties($data->shipping_state_id) == false) {
-						continue;
-					}
+				// Empty for a reason: there was nothing to choose from
+				if ($this->hasNothingToChoose($fieldName, $data, $fieldDefinitions, $keyRequired)) {
+					continue;
 				}
 
 				// Add a validation issue
 				$validationIssues[] = array(
 					'fieldName' => $fieldName,
 					'errorCode' => 'empty_field',
-					'message' => KText::sprintf('%s is required.', $fieldTranslations[$fieldName]),
+					'message' => ConfigboxUserHelper::getUserFieldMessage($fieldName, 'empty_field'),
 				);
-
-				$invalid[$fieldName] = KText::sprintf('%s is required.', $fieldTranslations[$fieldName]);
 
 			}
 		}
@@ -938,7 +1036,7 @@ class ConfigboxModelCustomers extends KenedoModel {
 						$validationIssues[] = array(
 							'fieldName' => $fieldName,
 							'errorCode' => 'invalid_value',
-							'message' => KText::sprintf('%s is invalid.', $fieldTranslations[$fieldName]),
+							'message' => ConfigboxUserHelper::getUserFieldMessage($fieldName, 'invalid_value'),
 						);
 					}
 					break;
@@ -948,7 +1046,7 @@ class ConfigboxModelCustomers extends KenedoModel {
 						$validationIssues[] = array(
 							'fieldName' => $fieldName,
 							'errorCode' => 'invalid_value',
-							'message' => KText::sprintf('%s is invalid.', $fieldTranslations[$fieldName]),
+							'message' => ConfigboxUserHelper::getUserFieldMessage($fieldName, 'invalid_value'),
 						);
 					}
 					break;
@@ -962,7 +1060,7 @@ class ConfigboxModelCustomers extends KenedoModel {
 						$validationIssues[] = array(
 							'fieldName' => $fieldName,
 							'errorCode' => 'invalid_value',
-							'message' => KText::sprintf('%s is invalid.', $fieldTranslations[$fieldName]),
+							'message' => ConfigboxUserHelper::getUserFieldMessage($fieldName, 'invalid_value'),
 						);
 					}
 					break;
@@ -972,7 +1070,7 @@ class ConfigboxModelCustomers extends KenedoModel {
 						$validationIssues[] = array(
 							'fieldName' => $fieldName,
 							'errorCode' => 'invalid_value',
-							'message' => KText::sprintf('%s is invalid.', $fieldTranslations[$fieldName]),
+							'message' => ConfigboxUserHelper::getUserFieldMessage($fieldName, 'invalid_value'),
 						);
 					}
 					break;
@@ -982,7 +1080,7 @@ class ConfigboxModelCustomers extends KenedoModel {
 						$validationIssues[] = array(
 							'fieldName' => $fieldName,
 							'errorCode' => 'invalid_value',
-							'message' => KText::sprintf('%s is invalid.', $fieldTranslations[$fieldName]),
+							'message' => ConfigboxUserHelper::getUserFieldMessage($fieldName, 'invalid_value'),
 						);
 					}
 					break;
@@ -1029,6 +1127,27 @@ class ConfigboxModelCustomers extends KenedoModel {
 			);
 		}
 
+		// The store's own fields of this form, each checked by its type. Data that does not have one is not asked for it.
+		foreach ($this->getStoreProperties() as $fieldName => $property) {
+
+			if (property_exists($data, $fieldName) === false || $this->isStorePropertyInForm($property, $context) === false) {
+				continue;
+			}
+
+			try {
+				$property->check($data);
+			}
+			catch (KenedoValidationException $e) {
+				$isEmpty = in_array($data->$fieldName, array(null, '', array()), true);
+				$validationIssues[] = array(
+					'fieldName' => $fieldName,
+					'errorCode' => $isEmpty ? 'empty_field' : 'invalid_value',
+					'message' => $isEmpty ? $this->getStorePropertyMissingMessage($property) : $e->getMessage(),
+				);
+			}
+
+		}
+
 		// Kept because it is a public model API that customization code may read.
 		$this->setValidationIssues($validationIssues);
 
@@ -1058,6 +1177,49 @@ class ConfigboxModelCustomers extends KenedoModel {
 
 		return true;
 
+	}
+
+	/**
+	 * State, county and city list hang on the level above them. One that had no entries to offer is not missing, and
+	 * one below a level that is missing itself is not reported on top of it: "Choose the country." is all there is to
+	 * do at that point.
+	 *
+	 * @param string $fieldName
+	 * @param object $data
+	 * @param object[] $fieldDefinitions ConfigboxUserHelper::getUserFields()
+	 * @param string $keyRequired E.g. require_checkout
+	 * @return bool
+	 */
+	protected function hasNothingToChoose($fieldName, $data, $fieldDefinitions, $keyRequired) {
+
+		if (!preg_match('/^(billing|shipping)_(state_id|county_id|city_id)$/', $fieldName, $matches)) {
+			return false;
+		}
+
+		$countryField = $matches[1].'_country_id';
+		$countryId = intval($data->$countryField);
+		$stateId = intval($data->{$matches[1].'_state_id'});
+		$countyId = intval($data->{$matches[1].'_county_id'});
+
+		// The city list belongs to a county. Without one the city is the text field's (billing_city), checked by itself.
+		if ($matches[2] == 'city_id') {
+			return ($countyId == 0 || ConfigboxCountryHelper::hasCities($countyId) == false);
+		}
+
+		if ($countryId == 0) {
+			return (bool)$fieldDefinitions[$countryField]->$keyRequired;
+		}
+
+		if ($matches[2] == 'state_id') {
+			return (ConfigboxCountryHelper::hasStates($countryId) == false);
+		}
+
+		// The county: without a state there are none to choose from
+		if ($stateId == 0) {
+			return (ConfigboxCountryHelper::hasStates($countryId) == false || $fieldDefinitions[$matches[1].'_state_id']->$keyRequired);
+		}
+
+		return (ConfigboxCountryHelper::hasCounties($stateId) == false);
 	}
 
 	/**
@@ -1134,5 +1296,20 @@ class ConfigboxModelCustomers extends KenedoModel {
 
 	}
 
+	/**
+	 * The country of a phone number where its own address says none (property type `phone`, `countryFinder`).
+	 *
+	 * @param object $record
+	 * @return string ISO code, '' when none is known
+	 */
+	public static function findPhoneCountry($record) {
+		// The other address as it is being saved, before what is stored
+		foreach (array('billing_country_id', 'shipping_country_id') as $field) {
+			if (!empty($record->{$field})) {
+				return (string) ConfigboxCountryHelper::getCountry2Code((int) $record->{$field});
+			}
+		}
+		return empty($record->id) ? '' : ConfigboxPhoneHelper::getUserCountryCode($record->id);
+	}
 
 }

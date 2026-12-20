@@ -178,7 +178,7 @@ class ConfigboxControllerUser extends KenedoController {
 		$model = KenedoModel::getModel('ConfigboxModelCustomers');
 
 		// Make a normalized data object from HTTP request data
-		$data = $model->getDataFromRequest();
+		$data = $model->getDataFromRequest(KRequest::getKeyword('form_type', 'profile'));
 
 		// The visitor's own record only - not the one a posted id names (see the helper). The back office
 		// edits customers through admincustomers; should its form ever post here, staff keep their say.
@@ -639,17 +639,32 @@ class ConfigboxControllerUser extends KenedoController {
 		// One answer, whoever asked - same design as loginUser: the response is data, and the
 		// register form carries the return URLs the CLIENT navigates to.
 		if (trim($userData->billing_email) == '' || !filter_var($userData->billing_email, FILTER_VALIDATE_EMAIL)) {
-			ConfigboxApiResponse::validationFailed('REGISTRATION_INVALID', KText::_('Please provide a valid email address.'))->sendOrRedirect($this->getReturnUrl('return_success'), $this->getReturnUrl('return_failure'));
+			ConfigboxApiResponse::validationFailed('REGISTRATION_INVALID', KText::_('Please provide a valid email address.'))
+				->addIssue('email', 'INVALID_VALUE', KText::_('Please provide a valid email address.'))
+				->sendOrRedirect($this->getReturnUrl('return_success'), $this->getReturnUrl('return_failure'));
 			return;
 		}
 
 		if ($password == '') {
-			ConfigboxApiResponse::validationFailed('REGISTRATION_INVALID', KText::_('Please pick a password.'))->sendOrRedirect($this->getReturnUrl('return_success'), $this->getReturnUrl('return_failure'));
+			ConfigboxApiResponse::validationFailed('REGISTRATION_INVALID', KText::_('Please pick a password.'))
+				->addIssue('password', 'REQUIRED', KText::_('Please pick a password.'))
+				->sendOrRedirect($this->getReturnUrl('return_success'), $this->getReturnUrl('return_failure'));
+			return;
+		}
+
+		$passwordProblem = ConfigboxPasswordRules::getProblem($password, $userData->billing_email);
+
+		if ($passwordProblem !== '') {
+			ConfigboxApiResponse::validationFailed('REGISTRATION_INVALID', $passwordProblem)
+				->addIssue('password', 'WEAK', $passwordProblem)
+				->sendOrRedirect($this->getReturnUrl('return_success'), $this->getReturnUrl('return_failure'));
 			return;
 		}
 
 		if ($password != $password2) {
-			ConfigboxApiResponse::validationFailed('REGISTRATION_INVALID', KText::_('The password confirmation does not match the password.'))->sendOrRedirect($this->getReturnUrl('return_success'), $this->getReturnUrl('return_failure'));
+			ConfigboxApiResponse::validationFailed('REGISTRATION_INVALID', KText::_('The password confirmation does not match the password.'))
+				->addIssue('passwordconf', 'INVALID_VALUE', KText::_('The password confirmation does not match the password.'))
+				->sendOrRedirect($this->getReturnUrl('return_success'), $this->getReturnUrl('return_failure'));
 			return;
 		}
 
@@ -789,6 +804,10 @@ class ConfigboxControllerUser extends KenedoController {
 		$verificationCode = trim(KRequest::getString('code'));
 		$password = trim(KRequest::getVar('password'));
 
+		// The person the code was sent to: the new password must not be their address
+		$customer = ConfigboxUserHelper::getUser((int) KSession::get('passwordChangeUserId', 0), false, false);
+		$passwordProblem = ConfigboxPasswordRules::getProblem($password, $customer ? (string) $customer->billing_email : '');
+
 		// Check if the verification code was supplied
 		if ($verificationCode == '') {
 			$jsonResponse->success = false;
@@ -820,12 +839,12 @@ class ConfigboxControllerUser extends KenedoController {
 			);
 		}
 		// Check if the new password is ok
-		elseif( KenedoPlatform::p()->passwordMeetsStandards($password) == false ) {
+		elseif ($passwordProblem !== '') {
 			$jsonResponse->success = false;
 			$jsonResponse->errors[] = array(
 					'fieldName'=>'new_password',
 					'code'=>'bad_password',
-					'message'=>KenedoPlatform::p()->getPasswordStandardsText(),
+					'message'=>$passwordProblem,
 			);
 		}
 

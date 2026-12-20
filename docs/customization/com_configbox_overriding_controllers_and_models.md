@@ -11,8 +11,8 @@ Read `com_configbox_customization_overview.md` first. For changing a screen's *m
 `com_configbox_overriding_views_and_templates.md`; for adding *fields/data* to a model see
 `com_configbox_extending_stock_models.md`. This guide is for **behavior**.
 
-All paths are relative to the component root `docroot/components/com_configbox/`. Source references are
-point-in-time (component **3.4.1**) — verify against the code.
+All paths are relative to the component root `docroot/components/com_configbox/`. File and line references can move between versions:
+check them against the code of your installation.
 
 ---
 
@@ -108,33 +108,16 @@ The file name is the lowercased part after `Controller` (§2): `ConfigboxControl
 
 ### 3.2 Changing an existing core controller's behavior
 
-You cannot do this from the `controllers/` folder. Use `system_overrides/`, which loads your class
-**before** core would (so core never defines its version) — this both avoids the redeclaration conflict
-*and* lets you subclass core cleanly. The pattern: load the core file, alias it, then declare the
-dispatcher's class name extending the alias:
+You cannot do this from the `controllers/` folder. Copy the core file to
+`system_overrides/ConfigboxController<Name>.php`, keep the class name and change the methods you need. The
+file is loaded at boot; when the dispatcher asks for the class it is there, and the core file is not loaded.
 
-```php
-// data/customization/system_overrides/ConfigboxControllerCart.php
-<?php
-defined('CB_VALID_ENTRY') or die();
+> ⚠️ **Needs Joomla package 4.0.1, WordPress 4.0.2, Magento 4.0.3 or later.** In older versions the loaders of controllers, models and views
+> require the core file without looking whether the class exists, so an override of one of them stops
+> the whole site with *Cannot redeclare class*. Helpers and framework classes are not affected.
 
-// Loaded eagerly at boot, BEFORE the lazy loader would pull core. Require the core file, keep a
-// handle on its class under a different name, then declare the dispatcher's name extending it.
-require_once KenedoPlatform::p()->getComponentDir('com_configbox').'/controllers/cart.php';
-class_alias('ConfigboxControllerCart', 'ConfigboxControllerCartCore');
-
-class ConfigboxControllerCart extends ConfigboxControllerCartCore {
-    function add() {
-        // pre-step …
-        parent::add();          // keep core behavior
-        // post-step (e.g. fire your own logic) …
-    }
-}
-```
-
-Because your `ConfigboxControllerCart` is already defined when the dispatcher asks for it, the core
-`controllers/cart.php` is never loaded as the dispatcher's class — you get a clean subclass with the name
-the dispatcher expects. See §5 and the system-overrides guide for the boot mechanics and load order.
+Steps, an example and what to watch for:
+[system overrides, section 3](com_configbox_system_overrides_and_boot_hooks.md#3-overriding-a-class-via-system_overrides).
 
 ---
 
@@ -197,19 +180,13 @@ name is already defined, the core file's `class …` is never reached. That make
 **way to change an existing core class' behavior** (controller, model, *or* view) while keeping its
 name — the one thing the per-type `controllers/`/`models/`/`views/` folders cannot do.
 
-You have two patterns:
+The override is a **copy of the whole class** with your changes in it (§3.2). It cannot extend the core
+class of the same name, and `class_alias()` does not change that: an alias is a second name, the first one
+stays taken, and PHP stops with *Cannot redeclare class*.
 
-- **Subclass core** (recommended — minimal override): require the core file, alias its class, then declare
-  the same name extending the alias, overriding only the methods you need. This keeps all core behavior.
-  See the worked controller example in §3.2 — the same pattern works for a model (require
-  `models/<name>.php`) or a view.
-- **Wholesale rewrite**: declare the class from scratch. Only when you genuinely replace everything; you
-  then copy and maintain every core method you didn't change.
-
-Either way, override the minimum and revisit after each component upgrade — a subclass tracks core method
-signatures, a rewrite tracks whole methods. Full details, load order, and the boot/settings hooks live in
-`com_configbox_system_overrides_and_boot_hooks.md`; this section points you there as the correct
-destination for behavior overrides of any core controller, model, or view.
+Change the minimum and compare the copy with core after each component update. Full details, the versions
+that support it, load order and the boot/settings hooks are in
+`com_configbox_system_overrides_and_boot_hooks.md`.
 
 ---
 
@@ -240,8 +217,8 @@ data/customization/
 - **Controllers, models, and view classes all load core-first (new-only).** The customization
   `controllers/`/`models/`/`views/` folders add *new* classes; none shadows an existing core class. The
   single most important fact in this guide (§1).
-- **To change an existing core class, use `system_overrides/`.** It loads your class *before* core would,
-  so you can subclass core cleanly and keep the dispatcher's class name (§3.2, §5). The per-type folders
+- **To change an existing core class, use `system_overrides/`.** It loads your copy of the class *before*
+  core would, under the name the dispatcher asks for (§3.2, §5). The per-type folders
   can't do this — a same-named file there is never reached.
 - **A customization `controllers/<corename>.php` is silently ignored.** Because core wins, a same-named
   file never loads. Name new controllers distinctly; reach for `system_overrides/` to override an existing one.

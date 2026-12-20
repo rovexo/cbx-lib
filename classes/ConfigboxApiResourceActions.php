@@ -42,7 +42,7 @@ class ConfigboxApiResourceActions {
 		}
 
 		if ($action === 'create' || $action === 'update' || $action === 'delete') {
-			return self::runWrite($type, $resource, $action, (int) $id, $args);
+			return self::runWrite($type, $resource, $action, (int) $id, $args, (int) $byUserId);
 		}
 
 		if (!isset($resource['actions'][$action])) {
@@ -87,9 +87,10 @@ class ConfigboxApiResourceActions {
 	 * @param string $operation
 	 * @param int    $id
 	 * @param array  $args
+	 * @param int    $byUserId The back-office user (0 for a token or the CLI), handed to a resource's own create
 	 * @return array
 	 */
-	protected static function runWrite($type, array $resource, $operation, $id, array $args) {
+	protected static function runWrite($type, array $resource, $operation, $id, array $args, $byUserId = 0) {
 
 		if (!in_array($operation, self::getWriteOperations($resource), true)) {
 			throw new KenedoValidationException(ucfirst($resource['path']).' cannot be '.array('create' => 'created', 'update' => 'changed', 'delete' => 'deleted')[$operation].' through the API.'
@@ -100,7 +101,7 @@ class ConfigboxApiResourceActions {
 		// territory service) never takes the generic one.
 		if ($operation === 'create' && !empty($resource['create'])) {
 			self::assertArguments($resource['create']['arguments'], $args);
-			return call_user_func(array(__CLASS__, $resource['create']['run']), 0, $args, 0);
+			return call_user_func(array(__CLASS__, $resource['create']['run']), 0, $args, (int) $byUserId);
 		}
 
 		if ($operation === 'delete' && !empty($resource['delete'])) {
@@ -212,7 +213,7 @@ class ConfigboxApiResourceActions {
 			'unit_prices' => $unitPrices,
 			'valid_until' => isset($args['validUntil']) ? (string) $args['validUntil'] : '',
 			'reason'      => isset($args['reason']) ? (string) $args['reason'] : 'api',
-		));
+		), $byUserId);
 
 		return array('quote', $id);
 
@@ -221,7 +222,7 @@ class ConfigboxApiResourceActions {
 	protected static function quoteDecline($id, array $args, $byUserId) {
 
 		$outcome = (isset($args['outcome']) && $args['outcome'] === Commerce2QuoteService::DECLINE_RETURN) ? Commerce2QuoteService::DECLINE_RETURN : Commerce2QuoteService::DECLINE_FINAL;
-		self::decideQuote($id, false, isset($args['message']) ? (string) $args['message'] : '', array('outcome' => $outcome, 'reason' => 'api'));
+		self::decideQuote($id, false, isset($args['message']) ? (string) $args['message'] : '', array('outcome' => $outcome, 'reason' => 'api'), $byUserId);
 
 		return array('quote', $id);
 	}
@@ -236,17 +237,46 @@ class ConfigboxApiResourceActions {
 	 * @param array  $options
 	 * @throws KenedoValidationException
 	 */
-	protected static function decideQuote($id, $approve, $note, array $options) {
+	protected static function decideQuote($id, $approve, $note, array $options, $byUserId) {
 
 		if (!ConfigboxQuotePricing::getQuoteRow($id)) {
 			throw new KenedoNotFoundException('There is no quote with ID '.(int) $id.'.');
 		}
 
+		self::decideApproval(ConfigboxApprovals::TYPE_PRICE_RELEASE, $id, $approve, $note, $options, $byUserId);
+
+	}
+
+	/**
+	 * Every approval-type action goes through ConfigboxApprovals - the screens' own way to decide: its
+	 * lock (of two answers at once exactly one wins), its "still pending" check, and the kind's own
+	 * consequences (runDecision()). Nothing here calls a decision service directly, so an action
+	 * cannot decide something twice or behind the approvals model's back.
+	 *
+	 * A person acting (the back-office assistant, $byUserId > 0) is asked the same as on the screen -
+	 * decide(), with the person's permission for the kind (getBlocker(): approvals, or pricing quotes,
+	 * a regional manager's own partners). A token or the console has no person: its scope was checked
+	 * before the action ran, so decideAsAuthorisedCaller().
+	 *
+	 * @param string $type    ConfigboxApprovals::TYPE_*
+	 * @param int    $id
+	 * @param bool   $approve
+	 * @param string $note
+	 * @param array  $options What the kind takes (ConfigboxApprovals::decide())
+	 * @param int    $byUserId
+	 * @return array As ConfigboxApprovals::decide()
+	 * @throws KenedoValidationException
+	 */
+	protected static function decideApproval($type, $id, $approve, $note, array $options, $byUserId) {
+
 		try {
-			ConfigboxApprovals::decideAsAuthorisedCaller(ConfigboxApprovals::TYPE_PRICE_RELEASE, $id, $approve, $note, $options);
+			return ((int) $byUserId > 0)
+				? ConfigboxApprovals::decide($type, $id, $approve, $note, $options)
+				: ConfigboxApprovals::decideAsAuthorisedCaller($type, $id, $approve, $note, $options);
 		}
 		catch (ConfigboxApprovalDecidedException $e) {
-			throw new KenedoValidationException('This quote request was already answered: '.$e->getMessage());
+			// Its message already says it all: who decided, and when.
+			throw new KenedoValidationException($e->getMessage());
 		}
 
 	}
@@ -292,7 +322,7 @@ class ConfigboxApiResourceActions {
 
 	protected static function quoteStoreApproval($id, array $args, $byUserId) {
 
-		ConfigboxAgentAccess::decideStoreApproval($id, ($args['decision'] === 'approve'), isset($args['note']) ? (string) $args['note'] : '', $byUserId);
+		self::decideApproval(ConfigboxApprovals::TYPE_AGENT_ORDER, $id, ($args['decision'] === 'approve'), isset($args['note']) ? (string) $args['note'] : '', array(), $byUserId);
 
 		return array('quote', $id);
 
@@ -313,27 +343,13 @@ class ConfigboxApiResourceActions {
 	protected static function accountRequestDecision($id, array $args, $byUserId) {
 
 		$request = ConfigboxApiRepresentation::get('account-request', $id);
-		$approve = ($args['decision'] === 'approve');
-		$status = $approve ? ConfigboxCommerce2Partner::STATUS_APPROVED : ConfigboxCommerce2Partner::STATUS_REJECTED;
-		$note = isset($args['note']) ? (string) $args['note'] : '';
+		$type = ($request['requestType'] === ConfigboxCommerce2Company::TYPE_DIRECT_CUSTOMER) ? ConfigboxApprovals::TYPE_DIRECT_CUSTOMER : ConfigboxApprovals::TYPE_SALES_PARTNER;
 		$companyId = isset($args['companyId']) ? (int) $args['companyId'] : 0;
 
-		if ($request['requestType'] === ConfigboxCommerce2Company::TYPE_DIRECT_CUSTOMER) {
+		// With companyId the person joins it; without, a company is made from what they told.
+		$options = $companyId ? array('mode' => 'existing', 'existing_partner_id' => $companyId) : array('mode' => 'new');
 
-			if ($approve && !$companyId) {
-				$companyId = (int) ConfigboxCommerce2CustomerArea::createCompanyForRequest($id)->id;
-			}
-
-			ConfigboxCommerce2CustomerArea::decide($id, $status, $note, $byUserId, $companyId);
-		}
-		else {
-
-			if ($approve && !$companyId) {
-				$companyId = (int) ConfigboxCommerce2Partner::createPartnerForEmployee($id)->id;
-			}
-
-			ConfigboxCommerce2Partner::decideEmployee($id, $status, $note, $byUserId, $companyId);
-		}
+		self::decideApproval($type, $id, ($args['decision'] === 'approve'), isset($args['note']) ? (string) $args['note'] : '', $options, $byUserId);
 
 		return array('account-request', $id);
 
@@ -341,7 +357,7 @@ class ConfigboxApiResourceActions {
 
 	protected static function agentRequestDecision($id, array $args, $byUserId) {
 
-		ConfigboxAgentAccess::decideRequest($id, ($args['decision'] === 'approve'), isset($args['note']) ? (string) $args['note'] : '', $byUserId);
+		self::decideApproval(ConfigboxApprovals::TYPE_AGENT_USE, $id, ($args['decision'] === 'approve'), isset($args['note']) ? (string) $args['note'] : '', array(), $byUserId);
 
 		return array('agent-request', $id);
 
@@ -361,7 +377,7 @@ class ConfigboxApiResourceActions {
 			}
 		}
 
-		$result = ConfigboxInvitationHelper::invite($input, $byUserId);
+		$result = ConfigboxInvitationHelper::invite($input, $byUserId, $byUserId ? trim((string) KenedoPlatform::p()->getUserFullName($byUserId)) : '');
 
 		return array('invitation', (int) $result['invitation']->id);
 

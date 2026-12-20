@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/regional-sales-manager.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/regional-sales-manager.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one regional-sales-manager record. `required` applies to creation; an update may send any subset.",
@@ -51,10 +51,10 @@
             "x-configbox-property-type": "string"
         },
         "phone": {
-            "description": "Phone — The manager's phone number.",
+            "description": "Phone — The manager's phone number. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": "string",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "published": {
             "default": 1,
@@ -82,10 +82,10 @@
         "kind": "write",
         "notWritable": {
             "platform_user_id": "backofficeuser",
-            "sales_partners": "childentries — assembles no value at all - child rows are stored through their own entity"
+            "sales_partners": "childentries — is a list of records of their own; store them through their own entity"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/regional-sales-manager.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/regional-sales-manager.json",
         "readOnly": [
             "id"
         ]

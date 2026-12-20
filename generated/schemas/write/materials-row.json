@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/materials-row.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/materials-row.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one materials-row record. `required` applies to creation; an update may send any subset.",
@@ -56,7 +56,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "cut_length": {
@@ -86,7 +86,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "cut_pieces": {
@@ -116,7 +116,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "cut_unit": {
@@ -166,7 +166,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "group_id": {
@@ -176,7 +176,7 @@
             "x-configbox-references": {
                 "entity": "materials-group",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/materials-group.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-group.json"
             }
         },
         "id": {
@@ -228,7 +228,7 @@
             "x-configbox-references": {
                 "entity": "materials-kit",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/materials-kit.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-kit.json"
             }
         },
         "measure": {
@@ -268,7 +268,7 @@
             "x-configbox-references": {
                 "entity": "part",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/part.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/part.json"
             }
         },
         "part_number_pattern": {
@@ -291,7 +291,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         },
         "published": {
@@ -329,7 +329,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "rounding": {
@@ -358,7 +358,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "rules": {
@@ -400,11 +400,11 @@
         "entity": "materials-row",
         "kind": "write",
         "notWritable": {
-            "attributes": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "attributes": "childentries — is a list of records of their own; store them through their own entity",
             "kind_settings": "bomkindsettings"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-row.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-row.json",
         "readOnly": [
             "id"
         ]

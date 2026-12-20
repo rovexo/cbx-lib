@@ -59,10 +59,7 @@ cart and checkout.
 - [The configurator on the storefront](../../admin-guide/products/img/storefront-configurator.jpeg)
 - [A product page with its media gallery](../../admin-guide/products/img/storefront-product-gallery.jpeg)
 - [A YouTube video in the gallery, loaded on click](../../admin-guide/products/img/storefront-gallery-youtube.jpeg)
-- Visual wanted: the chat advisor panel open beside the configurator, mid-conversation.
 - [Search results that found a product by an option](img/site-search-results.jpeg)
-- Visual wanted: a product card with "from € …" and one with "Price on request".
-- Visual wanted: the sign-in note shown in place of the configurator for a guest.
 
 ---
 

@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/company.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/company.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one company record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -126,14 +126,14 @@
             "x-configbox-property-type": "string"
         },
         "company_phone": {
-            "description": "Company phone — The company's phone number.",
+            "description": "Company phone — The company's phone number. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": [
                 "string",
                 "null"
             ],
             "x-configbox-datatype": "varchar(255) NULL",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "company_type": {
             "default": "direct_customer",
@@ -199,7 +199,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "county_id": {
@@ -214,7 +214,7 @@
             "x-configbox-references": {
                 "entity": "county",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/county.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/county.json"
             }
         },
         "created_at": {
@@ -257,9 +257,9 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "join",
             "x-configbox-references": {
-                "entity": null,
+                "entity": "customer-group",
                 "property": "id",
-                "schema": null
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
             }
         },
         "decided_at": {
@@ -324,6 +324,26 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
+        "geo_hash": {
+            "description": "Address fingerprint — A hash of the address the coordinates were looked up for; a changed address is looked up again. Read-only.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "char(40) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "geo_source": {
+            "description": "Coordinates from — How `latitude` and `longitude` came about: `manual` (entered - kept when the address changes), `osm` or `google` (looked up from the address), empty while there are none. Read-only.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "id": {
             "default": "0",
             "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
@@ -332,6 +352,108 @@
             "x-configbox-datatype": "int unsigned NOT NULL",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
+        },
+        "latitude": {
+            "description": "Latitude — Latitude of the partner's pin on the dealer locator, in decimal degrees (WGS 84). Looked up from the address on saving unless set together with `longitude`; a pair that was set is kept (`geo_source` `manual`). Send both empty to have them looked up again.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(9,6) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "locator_listed": {
+            "default": "1",
+            "description": "Shown on the dealer locator — Whether the sales partner is listed on the storefront dealer locator (`1`, default) or left off it (`0`). Only approved (not suspended) sales partners are listed either way, and only while the store has the dealer locator switched on.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "tinyint(1) unsigned NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "logo": {
+            "description": "Logo — The sales partner's logo, shown on its details in the storefront dealer locator. The file name of the original upload; the resized copy the locator shows (at most 480 x 240 pixels, WebP) is `logo_locator_href`.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image"
+        },
+        "logo_href": {
+            "description": "Derived; URL of `logo`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "logo",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "logo_locator_href": {
+            "description": "Derived; URL of the locator mutation of `logo`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "logo",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "logo_locator_path": {
+            "description": "Derived; filesystem path of the locator mutation of `logo`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "logo",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "logo_path": {
+            "description": "Derived; filesystem path of `logo`, '' when unset",
+            "readOnly": true,
+            "type": "string",
+            "x-configbox-derived-from": "logo",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "image",
+            "x-configbox-storage": "derived"
+        },
+        "longitude": {
+            "description": "Longitude — Longitude of the partner's pin on the dealer locator, in decimal degrees (WGS 84). See `latitude`.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(9,6) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
         },
         "may_place_orders": {
             "default": "1",
@@ -473,7 +595,7 @@
         },
         "pricing_mode": {
             "default": "inherit",
-            "description": "Quote pricing — How this partner's quotes get their prices: `auto` (calculated at once), `on_request` (released by the store), `inherit` (the store's setting).",
+            "description": "Quote pricing — How this partner's quotes get their prices: `auto` (calculated at once), `on_request` (released by the store), `inherit` (the customer group's `quote_pricing_mode`, else the store's setting).",
             "enum": [
                 "auto",
                 "inherit",
@@ -510,7 +632,7 @@
             "x-configbox-references": {
                 "entity": "regional-sales-manager",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/regional-sales-manager.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/regional-sales-manager.json"
             }
         },
         "regional_sales_manager_id_display_value": {
@@ -564,7 +686,7 @@
             "x-configbox-references": {
                 "entity": "state",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/state.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/state.json"
             }
         },
         "status": {
@@ -664,7 +786,17 @@
         "decided_by_user_id",
         "decision_note",
         "employee_visibility",
+        "geo_hash",
+        "geo_source",
         "id",
+        "latitude",
+        "locator_listed",
+        "logo",
+        "logo_href",
+        "logo_locator_href",
+        "logo_locator_path",
+        "logo_path",
+        "longitude",
         "may_place_orders",
         "overage_percent",
         "override_commission",

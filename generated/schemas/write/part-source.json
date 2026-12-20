@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/part-source.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/part-source.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one part-source record. `required` applies to creation; an update may send any subset.",
@@ -71,11 +71,11 @@
         "entity": "part-source",
         "kind": "write",
         "notWritable": {
-            "runs": "childentries — assembles no value at all - child rows are stored through their own entity",
+            "runs": "childentries — is a list of records of their own; store them through their own entity",
             "settings": "partsourcesettings"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/part-source.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/part-source.json",
         "readOnly": [
             "id"
         ]

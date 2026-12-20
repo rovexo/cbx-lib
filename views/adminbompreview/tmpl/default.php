@@ -3,7 +3,7 @@ defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewAdminbompreview */
 
 $route = KLink::getRoute('index.php?option=com_configbox&controller=adminbompreview');
-$fmt = 'ConfigboxBomHelper::formatNumber';
+$fmt = 'ConfigboxBomHelper::formatNumberForReader';
 ?>
 
 <div <?php echo $this->getViewAttributes();?>>

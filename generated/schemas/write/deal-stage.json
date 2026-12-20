@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/deal-stage.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/deal-stage.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one deal-stage record. `required` applies to creation; an update may send any subset.",
@@ -64,7 +64,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/deal-stage.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/deal-stage.json",
         "readOnly": [
             "id"
         ]

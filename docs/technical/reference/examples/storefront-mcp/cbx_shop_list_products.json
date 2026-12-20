@@ -66,7 +66,7 @@
                 },
                 "priceStatus": "shown",
                 "url": "https://shop.example.com/en/products/e2e-fixture.html",
-                "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/default_images/default_prod_image.jpg",
+                "imageUrl": "https://shop.example.com/components/com_configbox/data/store/public/default_images/default_prod_image.png",
                 "imageAlt": "E2E fixture product"
             }
         ],

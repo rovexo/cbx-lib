@@ -10,8 +10,8 @@ This is a **customization-first shadow** mechanism: a connector folder in `data/
 is used instead of a built-in one of the same name, and new names simply add new methods.
 
 Read `com_configbox_customization_overview.md` first. All paths are relative to the component root
-`docroot/components/com_configbox/`. Source references are point-in-time (component **3.4.1**) — verify
-against the code.
+`docroot/components/com_configbox/`. File and line references can move between versions:
+check them against the code of your installation.
 
 ---
 
@@ -139,24 +139,27 @@ id, return URLs, and credentials from `$this->settings`. Copy a redirecting buil
 Rendered as `ConfigboxViewPaymentresult` (the `view=paymentresult` URL the bridge points at). `$this`
 exposes the order and shop context — `$this->orderRecord` (incl. `payableAmount`, `id`), `$this->shopdata`,
 and link vars (`$this->linkToOrder`, `$this->linkToCustomerProfile`, `$this->linkToDefaultProductListing`).
-From `banktransfer/result.php` (abridged):
+A sketch of such a template (the bank transfer's own `banktransfer/result.php` is longer: it shows the details in a `.cbx-transfer-table` and the contact and link parts through `renderView('contact')` and `renderView('links')`):
 
 ```php
 <?php
 defined('CB_VALID_ENTRY') or die();
 /** @var ConfigboxViewPaymentresult $this */
 ?>
-<div id="com_configbox" class="cb-content">
-  <div id="view-paymentresult">
-    <h2><?php echo KText::_('Payment via bank transaction'); ?></h2>
+<div <?php echo $this->getViewAttributes();?>>
+  <section class="cb-card cb-payment-state">
+    <h1 class="cb-payment-state-title"><?php echo KText::_('Payment via bank transaction'); ?></h1>
     <p><?php echo KText::sprintf('Please transfer %s to the following account:', cbprice($this->orderRecord->payableAmount)); ?></p>
     <!-- … account details from $this->shopdata, escaped with hsc() … -->
-    <ul class="continue-links">
-      <li><a href="<?php echo $this->linkToOrder; ?>"><?php echo KText::_('See order details'); ?></a></li>
-    </ul>
-  </div>
+    <p class="cb-payment-actions">
+      <a class="cb-btn cb-btn-primary" href="<?php echo hsc($this->linkToOrder); ?>"><?php echo KText::_('See your order status'); ?></a>
+    </p>
+  </section>
 </div>
 ```
+
+`getViewAttributes()` puts the view's classes and the store's colour scheme on the wrapper; without it the
+card has no styles.
 
 Use `cbprice()` for money and `hsc()` for everything dynamic.
 

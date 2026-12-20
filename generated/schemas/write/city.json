@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/city.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/city.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one city record. `required` applies to creation; an update may send any subset.",
@@ -17,7 +17,7 @@
             "x-configbox-references": {
                 "entity": "county",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/county.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/county.json"
             }
         },
         "custom_1": {
@@ -79,7 +79,7 @@
         "writtenBySiblingKeys": {
             "tax_class_rates": "taxclassrates — harvests `tax_rate_tcr_<taxClassId>` and `tax_code_tcr_<taxClassId>` from the request"
         },
-        "readSchema": "https://rovexo.com/configbox/schemas/read/city.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/city.json",
         "readOnly": [
             "id"
         ]

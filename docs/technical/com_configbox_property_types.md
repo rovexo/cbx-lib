@@ -242,7 +242,7 @@ NULL is preserved as SQL `NULL` rather than becoming `''`.
 
 | Support | Types |
 |---|---|
-| **Yes, via the base class** — the type does not override `store()` | `string`, `number`, `datetime`, `json`, `dropdown`, `radio`, `boolean`, `published`, `join`, `pseudojoin`, `calculation`, `countryselect`, `stateselect`, `countyselect`, `rule`, `groupPrice`, `calculationOverride`, `id`, `ordering`, `shapediver*`, `paymentmethodparams`, `commerce2providersettings` |
+| **Yes, via the base class** — the type does not override `store()` | `string`, `number`, `datetime`, `json`, `dropdown`, `radio`, `boolean`, `published`, `join`, `pseudojoin`, `calculation`, `countryselect`, `stateselect`, `countyselect`, `rule`, `groupPrice`, `calculationOverride`, `id`, `ordering`, `paymentmethodparams`, `commerce2providersettings` |
 | **Yes, implemented by the type** — it overrides `store()` and branches on the flag itself | `image`, `file` (the *filename* column moves; the files themselves always live under `dirBase`) |
 | **Not applicable** — `derived`, no base-table column to move | `translatable`, `multiselect`, `taxclassrates`, `childentries` |
 | **Not applicable** — `layout`, no record key at all | `groupstart`, `groupend`, `note` |
@@ -282,6 +282,7 @@ Work down the questions; the first match is usually right.
 | If the value is… | Use |
 |---|---|
 | free text on one line | [`string`](property-types/string.md) |
+| a phone or fax number | [`phone`](property-types/phone.md) |
 | free text needing a textarea or WYSIWYG | [`string`](property-types/string.md) with `USE_TEXTAREA` / `USE_HTMLEDITOR` |
 | text the shop shows to customers in their language | [`translatable`](property-types/translatable.md) |
 | a number of any kind — count, price, percentage | [`number`](property-types/number.md) |
@@ -319,6 +320,7 @@ Each links to its own article.
 | [`string`](property-types/string.md) | single-line text | `varchar(255)` |
 | [`number`](property-types/number.md) | integer, decimal, money or percent | `int` / `decimal(20,4)` |
 | [`datetime`](property-types/datetime.md) | date and time | `datetime`, nullable |
+| [`phone`](property-types/phone.md) | a phone number, country code first | `varchar(255)` |
 | [`json`](property-types/json.md) | a JSON document | `text` |
 | [`secret`](property-types/secret.md) | a write-only credential (API key, signing secret), optionally encrypted | `varchar(255)` |
 
@@ -374,7 +376,6 @@ Each links to its own article.
 ### Integrations
 | Type | Purpose |
 |---|---|
-| [`shapedivermodel` and siblings](property-types/shapediver.md) | ShapeDiver model, parameter and geometry references |
 | [`paymentmethodparams`](property-types/paymentmethodparams.md) | per-connector payment settings |
 | `commerce2providersettings` | per-provider Commerce 2 settings |
 

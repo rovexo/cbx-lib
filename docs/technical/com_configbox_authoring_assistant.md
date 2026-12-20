@@ -1,9 +1,11 @@
-# The back-office authoring assistant
+# The back-office assistant
 
-> **Scope:** the chat panel in the ConfigBox administration that builds and edits a catalog — how it
+> **Scope:** the chat panel in the ConfigBox administration that does the administrator's work — builds
+> and edits the catalog, runs the store as far as its reach allows, explains CBX from the installed
+> documentation and points the admin to any screen, record, group or field — how it
 > reuses the MCP tool layer instead of adding one, how it keeps the admin's own screen in step with
 > what it is doing, the safety guarantees it enforces in code rather than in a prompt, its settings,
-> and the journal it shares with the storefront advisor · **Last reviewed:** 2026-09-07
+> and the journal it shares with the storefront advisor · **Last reviewed:** 2026-12-16
 
 An administrator describes what they want; the assistant builds it — products, pages, questions,
 answers, rules and calculations — shows every step as it happens, moves the admin's screen to
@@ -37,6 +39,12 @@ the shape the Messages API wants (`name`, `description`, `input_schema`), and ev
 through `executeTool()`. A tool added for Claude Cowork arrives in the panel the same day, and the
 reverse holds. The one tool this surface adds is `show_screen`, which writes nothing — it navigates.
 
+**Since December 2026 that holds for knowledge as well.** The back-office map, links, the installed
+documentation and Commerce (`cbx_describe_backoffice`, `cbx_backoffice_link`, `cbx_search_docs`,
+`cbx_read_doc`, `cbx_list_docs`, `cbx_describe_commerce`, `cbx_*_commerce_record*`) are registry tools
+(MCP server reference, §3h), not lines of this panel's briefing: what an assistant here knows, an
+assistant in Cowork knows too. The briefing only says when to reach for them.
+
 The two clients are therefore interchangeable in capability. A store that would rather work from
 Cowork mints a `catalog:write` token and gets the same reach; a store that would rather not open an
 HTTP surface at all uses the panel and never mints one.
@@ -46,7 +54,7 @@ HTTP surface at all uses the panel and never mints one.
 | Tools | The registry, minus `cbx_shop_*`, plus `show_screen` | The registry, filtered by the token's scopes |
 | Authorization | Host permission `com_configbox.core.manage` | Bearer token scopes |
 | Reach | The `ai_admin_reach` setting (catalog / store / everything) | Whatever the token was minted with |
-| Sees the admin's screen | Yes — it drives it | No |
+| Sees the admin's screen | Yes — it drives it (`show_screen`) and links to it | No — it gives the admin links (`cbx_backoffice_link`) |
 | Model and key | The store's own settings | The client's |
 
 ---
@@ -70,9 +78,9 @@ HTTP surface at all uses the panel and never mints one.
 
 ## 3. Authorization — the constraint the tool layer deliberately does not carry
 
-`ConfigboxMcpHelper` carries no authorization of its own, and that is on purpose: stdio's trust
-boundary is shell access, and the HTTP transport authenticates its bearer token long before the
-registry is reached. **A new in-process caller inherits neither.** Without a check of its own, any
+`ConfigboxMcpHelper` checks each tool's scope against the granted set, but it does not decide the
+grant: stdio's comes from the command line (shell access is the boundary), the HTTP transport's from
+the bearer token it authenticated. **A new in-process caller inherits neither.** Without a check of its own, any
 logged-in back-end user — a shop assistant with access to one order screen — would hold
 `catalog:write` through a chat box.
 
@@ -101,6 +109,24 @@ Two things provide it:
    formula or a matrix where one would do.
 
 ---
+
+3. **Never more than the administrator at the panel may do by hand** (`narrowToAdministrator()`,
+   December 2026). The reach is the store's decision about the assistant, not a promotion for whoever
+   is using it. Without the *Edit ConfigBox settings* permission (`ConfigboxBackOfficePermissions`) the
+   store area is read-only for the turn — they cannot open Settings, so their assistant cannot change
+   it. The conversations area stays for whoever may see the journal (`currentUserMayViewJournal()`) **or**
+   has recommendations on their list (`ConfigboxRecommendationWorkflow::maySeeList()` - a group's
+   recipients, the supervisor, assignees), as the Recommendations screen does; someone with only the
+   latter is refused the transcripts per call - the journal tools and every `chat-*` entity read ask
+   the journal gate again (`ConfigboxMcpBackOfficeHelper::assertActingUserMayReadEntity()`), and the
+   recommendation tools act as that person in the workflow, with its own checks. Without either the
+   area leaves the grant, as those screens leave their menu. A Commerce change is asked once more per call
+   (`ConfigboxMcpBackOfficeHelper::assertActingUserMayChange()`): deciding an approval needs the
+   person's `approvals` capability, and any change needs the type's screen to be one they may open -
+   the REST actions underneath trust their caller. A regional sales manager never reaches the
+   panel at all: `adminassistant` is not on their screen allow-list. The briefing states the resulting
+   reach in words (`describeReach()`) and tells the model to say so, with a link to the setting, when a
+   request falls outside it.
 
 ## 4. The safety guarantees, and why they are code
 
@@ -278,14 +304,16 @@ it is never re-rendered by a screen change — the conversation, the in-flight r
 survive the assistant navigating the admin around. With a full page load per navigation, every step
 would kill the request that produced it.
 
-`show_screen` takes a screen name from `getScreenMap()` and an optional id:
+`show_screen` takes any screen of the back-office map (`ConfigboxBackOfficeMap`, MCP reference §3h) —
+a screen id such as `quotes` or `adminconfig`, an entity name such as `product` or `settings`, or the
+older names (`page`, `materials-check` …) — an optional `id`, `open` (groups of the form to unfold) and
+`focus` (a field to point at). It resolves through the same `resolveLink()` an MCP client's links come
+from, for the screens this administrator may open, so a refused screen comes back as a tool error that
+names what there is. `product-tree` is the panel's own: not a page but the menu beside it (below).
 
-| Screen | Controller |
-|---|---|
-| `product-tree` | `adminproducttree` (the whole structure at once — preferred after a build) |
-| `product`, `page`, `question`, `answer`, `calculation` | the matching admin controller, `task=edit` |
-| `product-list`, `product-detail-pane`, `example` | as above |
-| `settings`, `dashboard` | `adminconfig`, `admindashboard` |
+Until December 2026 the screens were a hand-kept list of nineteen — catalog, materials, settings and the
+dashboard. The assistant could not show an order, a quote, a customer or a webhook, and could not open
+the one group of Settings it was talking about.
 
 URLs are built with `KLink::getRoute($url, false)` — **unencoded**. The default encodes for markup,
 which turns `&controller=…` into `&amp;controller=…`; this URL is JSON on its way to
@@ -293,7 +321,18 @@ which turns `&controller=…` into `&amp;controller=…`; this URL is JSON on it
 the address bar.
 
 Every write also gets a "Show me" link built the same way, so an admin who turned follow-along off
-can still jump to any step. The panel's **Follow along** toggle flips this mid-conversation and the
+can still jump to any step — for any entity with a screen, and for a Commerce change (a quote released,
+a company suspended) as well.
+
+**Links in replies.** The model writes `[label](url)` with URLs from `cbx_backoffice_link`;
+`ConfigboxChatAdvisorHelper::renderModelText()` renders them on the already-escaped text and only for
+`http(s)`, `index.php?` and site paths, so a `javascript:` address stays text. In the panel a link into
+this back office (same origin, same entry point, `option=com_configbox`) opens as a subview through
+`navigate()` — a full page load would end the turn's request and its poll — and anything else opens in
+a new tab. **Pointing at a field** is `focus=<field>` on the URL: `kenedo.showRequestedField()` runs
+after a page load and after every subview, unfolds the groups around the field, scrolls it to the middle
+and marks it (`.cb-field--pointed-at`, tokens only) for four seconds. Pinned by
+`tests/specs/backend/assistant-backoffice-navigation.spec.ts`. The panel's **Follow along** toggle flips this mid-conversation and the
 `ai_admin_follow_along` setting supplies its default.
 
 When the panel is open on a viewport of 1200px or more, `body.cb-assistant-open` gets
@@ -462,7 +501,7 @@ BMP and TIFF can go on a field that takes them but are not sent to the model, wh
 png, gif and webp; it works from the upload line instead.
 
 Pinned by `tests/specs/backend/assistant-image-upload.spec.ts` (token-free, the upload endpoint real)
-and the WebP refusal in `tests/specs/api/mcp-attach-image.spec.ts`.
+and the WebP refusal in `tests/e2e-shared/specs/api/mcp-attach-image.spec.ts`.
 
 ### A turn outlives its page, so its ENDING has to be pollable too
 
@@ -534,8 +573,9 @@ install-size signal, not a behavioural one, and no content leaves with it.
 ## 10. Settings
 
 Their own side table, `#__configbox_config_admin_assistant` (migration `3.8.34`), and their own
-group in the settings form. The only thing shared with the storefront advisor is the **API key** — a
-store has one Anthropic account — resolved through `ConfigboxChatAdvisorHelper::getSettings()`.
+group in the settings form. All they share with the storefront advisor is the **API keys**
+— one per provider, see [AI providers](com_configbox_ai_providers.md) — resolved through
+`ConfigboxChatAdvisorHelper::getSettings()`. The model may come from a different provider than the advisor's.
 
 | Field | Default | What it does |
 |---|---|---|

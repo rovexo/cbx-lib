@@ -28,8 +28,8 @@ is the running record of those breaks and the concrete before → after fixes fo
 > work of this upgrade — checking, applying and un-sticking migrations, clearing caches, and
 > smoke-testing without a browser. On **Joomla** run `php cli/joomla.php configbox:<cmd>`; on
 > **WordPress** the same commands are `wp configbox <cmd>` (hyphenated; `migrate --status` and
-> `migrate:unblock` are not ported there yet); on **Magento 2** there is no CLI suite yet — migrations
-> run via `bin/magento setup:upgrade`, and you check state with the SQL in the CHEATSHEET's sign-off.
+> `migrate:unblock` are not ported there yet); on **Magento 2** they are
+> `bin/magento configbox:<cmd>`, and migrations also run with `bin/magento setup:upgrade`.
 >
 > | During the upgrade you will want | Command (Joomla form) |
 > |---|---|

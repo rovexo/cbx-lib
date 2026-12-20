@@ -26,7 +26,7 @@ group to the next section's first group. The heading carries `data-section="<key
 | Section key | Title | Groups (group key = the `open=` anchor) | Positions |
 |---|---|---|---|
 | `basics` | Store basics | `wp_urls_start` (WordPress only), `lang_start`, `timezone_start`, `reference_lists_start`, `countries_start` (*Countries and regions*, was *Geography*) | 10-100 |
-| `catalog` | Configurator and catalog | `configuration_start` (contains `price_module_start`), `custom_fields_start`, `reviews_start`, `materials_start` | 105-450 |
+| `catalog` | Configurator and catalog | `configuration_start` (contains `price_module_start`), `storefront_start`, `custom_fields_start`, `reviews_start`, `materials_start` | 105-450 |
 | `selling` | Quotes and prices | `quotes_start` (Commerce), `selections_start` | 455-567 |
 | `checkout` | Checkout and payments | `checkout_group`, `payment_methods_start`, `shipping_start`, `invoicestart`, `classic_checkout_start` (note while Commerce is on, see §3) | 570-715 |
 | `customers` | Customers and sales partners | `company_accounts_start` (Direct customers), `sales_partners_start` (Commerce), `customer_groups_start` (832-838, shows without Commerce - only where the host owns checkout (Magento) is it Commerce-only, like `countries_start`; moved from *Quotes and prices* 2026-12-13, key unchanged), `invitations_start`, `approvals_start` (Commerce), `login_page_start`, `signin_security_start` | 720-865 |
@@ -40,14 +40,16 @@ The exact `[start, end]` range of every group is the table at the top of
 **Free for additions:** Quotes **495-540** (quote pricing and price changes; outside the nested
 *When a quote waits for prices* block at 477-494); Sales partners **796-804** (between its two nested
 blocks) and 781-784. For a new group of its own: 546-564 (Customer Groups' old range, between
-Quotes and Quote and order pages) and 866-899 (after Sign-in security).
+Quotes and Quote and order pages) and 866-899 (after Sign-in security). *Storefront pages* takes more
+fields as decimals between 293 and 294 (`positionForm` is compared as a number; the partner
+fields at 826.1-826.5 do the same).
 
 **Group ranges** (Joomla, Commerce on - each starts after the previous one ends, none overlaps;
 `configbox:custom` walk over the sorted definitions, 2026-12-13):
 
 ```
 lang_start 30-45 · timezone_start 46-48 · reference_lists_start 50-70 · countries_start 75-100
-configuration_start 105-290 · custom_fields_start 295-410 · reviews_start 415-430 · materials_start 435-450
+configuration_start 105-290 · storefront_start 291-294 · custom_fields_start 295-410 · reviews_start 415-430 · materials_start 435-450
 quotes_start 455-545 · selections_start 565-567
 checkout_group 570-595 · payment_methods_start 600-615 · shipping_start 620-640 · invoicestart 645-675 · classic_checkout_start 680-715
 company_accounts_start 720-724 · sales_partners_start 735-830 · customer_groups_start 832-838 · invitations_start 840-842
@@ -57,7 +59,7 @@ connectors_start 1340-1350 · structureddata_start 1355-1395 · geolocation_star
 sep3 1440-1455 · maintenance_start 1460-1485 · debugging_start 1490-1590
 ```
 
-**Names:** Martin writes British English - *Licence key*, *MaxMind licence key* (keys
+**Names:** British English - *Licence key*, *MaxMind licence key* (keys
 `SETTINGS_GROUP_LICENCE_KEY`, `SETTINGS_MAXMIND_LICENCE_KEY`; the properties `product_key` and
 `maxmind_license_key` and their storage are unchanged), *Countries and regions*
 (`SETTINGS_GROUP_COUNTRIES`).
@@ -80,7 +82,7 @@ Membership in a group is purely positional: a field whose `positionForm` falls i
 `[start, end]` renders in it, whatever feature it belongs to. A number outside every range renders
 the field loose at the bottom of the form (four fields did until 2026-12-13: the catalog contact
 pair at 3330/3331 and the agent feedback/journal switches at 3576/3577). **Every field sits in a
-group** (Martin, 2026-12-13): SET-ORG-01 (Commerce in evaluation), SET-ORG-06 (off) and SET-ORG-08
+group**: SET-ORG-01 (Commerce in evaluation), SET-ORG-06 (off) and SET-ORG-08
 (live) fail when any shown field row has no `.cb-field-group` around it - at the top level, after
 the last group or anywhere else (proved by moving `customer_groups` to 1600: SET-ORG-01 failed
 naming it). SET-ORG-01 also pins the group order and the group of ~40 fields; when adding a field,
@@ -111,7 +113,7 @@ heading) with the appliesWhen, and adds a `note` row (`noteText`) gated on the s
 | `ai_admin_enabled` | `ai_admin_on` | generic |
 | `enable_geolocation` | `geolocation_on` | generic |
 | Commerce mode `off` | the Commerce groups (`invisible`, as before) | section note on *Quotes and prices* and *Customers and sales partners*, with a link to `commerce2switch` |
-| Commerce mode `eval` or `live` | nothing - the classic checkout's settings stay (a store may go back) | note `classic_checkout_live_note` (681) as the first row of *Classic checkout*: "Not used: the new Commerce checkout is switched on...", link *Commerce switch* (`isEnabled()`, Martin: "shown while Commerce mode is on"). The mode is no field of the form, so the note is `invisible` from PHP, not appliesWhen. NB the storefront cart still offers the classic Checkout in both modes (`cartbuttons.php` reads `canCheckout`, not the mode) |
+| Commerce mode `eval` or `live` | nothing - the classic checkout's settings stay (a store may go back) | note `classic_checkout_live_note` (681) as the first row of *Classic checkout*: "Not used: the new Commerce checkout is switched on...", link *Commerce switch* (`isEnabled()`, shown while Commerce mode is on). The mode is no field of the form, so the note is `invisible` from PHP, not appliesWhen. NB the storefront cart still offers the classic Checkout in both modes (`cartbuttons.php` reads `canCheckout`, not the mode) |
 
 The pre-existing partner and customer fields keep their per-field appliesWhen; they are
 callback-stored and `isDormantPartnerSetting()` / `isDormantCustomerSetting()` skip storing them

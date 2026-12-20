@@ -35,7 +35,11 @@ Two parallel tracks exist:
 
 Running on every request is cheap in the steady state: the first thing `applyUpdates()` does after
 the lock/flag checks is compare the stored version against the available scripts and return
-immediately when there's nothing new.
+immediately when there's nothing new. The list of available scripts is remembered in the ConfigBox cache
+with the folder's times, its inode and the ConfigBox version (`getUpdateScriptVersions()`) and read from disk again as soon as they
+differ, so a script that is uploaded runs on the next request; whether something is pending is never
+remembered. A folder that changed in the last ten seconds is always read. (The check went from about 2.7 to
+0.3 ms per request with 250 scripts.)
 
 **Opting out of the boot-time run.** Define `CB_SUPPRESS_AUTO_UPDATES` *before* booting Kenedo and
 `ObserverSystem::onConfigboxInitialized()` skips `applyUpdates()`. This exists for callers that need

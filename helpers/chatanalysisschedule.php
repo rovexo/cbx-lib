@@ -283,6 +283,8 @@ class ConfigboxChatAnalysisScheduleHelper {
 
 		$status = self::getStatus();
 
+		$givenUp = $withRunButton ? ConfigboxChatReviewAttemptsHelper::countGivenUp() : 0;
+
 		$helpText = $status['warning']
 			? KText::_('CHAT_ANALYSIS_HELP_LINK_SETUP', 'How to set up the scheduled job')
 			: KText::_('CHAT_ANALYSIS_HELP_LINK', 'About the scheduled job');
@@ -292,6 +294,12 @@ class ConfigboxChatAnalysisScheduleHelper {
 		<div class="cadv-schedule<?php echo $status['warning'] ? ' alert alert-warning' : '';?>" data-cadv-schedule data-state="<?php echo hsc($status['state']);?>">
 			<span class="cadv-schedule-text"><?php echo hsc($status['text']);?></span>
 			<span class="cadv-schedule-help"><?php echo ConfigboxScheduledJobsHelper::getHelpLinkHtml(ConfigboxScheduledJobsHelper::JOB_CHAT_ANALYSIS, $helpText);?></span>
+			<?php if ($givenUp > 0) { ?>
+				<span class="cadv-schedule-givenup" data-cadv-given-up="<?php echo $givenUp;?>">
+					<?php echo hsc(sprintf(KText::_('CHAT_REVIEW_GIVEN_UP_COUNT', 'Reviews given up after several failed attempts: %s.'), $givenUp));?>
+					<a href="<?php echo hsc(KLink::getRoute('index.php?option=com_configbox&controller=adminchatconversations&filter_review_given_up=1', false));?>"><?php echo KText::_('CHAT_REVIEW_GIVEN_UP_SHOW', 'Show them');?></a>
+				</span>
+			<?php } ?>
 			<?php if ($withRunButton) { ?>
 				<button type="button" class="btn btn-sm btn-outline-secondary cadv-schedule-run" data-cadv-run-analysis
 					title="<?php echo hsc(sprintf(KText::_('CHAT_ANALYSIS_RUN_NOW_TITLE', 'Does what the scheduled job does, for up to %s conversations at a time'), self::MANUAL_BATCH));?>">
@@ -308,7 +316,7 @@ class ConfigboxChatAnalysisScheduleHelper {
 
 	/**
 	 * Does once what the scheduled job does, for the journal's button - the same call, with a
-	 * smaller batch - and says in a sentence how it went.
+	 * smaller batch, and also for reviews that were given up, since a person asked - and says in a sentence how it went.
 	 *
 	 * @return array ok (bool), message, analyzed (int), failed (int), remaining (int), reload (bool)
 	 */
@@ -322,7 +330,7 @@ class ConfigboxChatAnalysisScheduleHelper {
 			return $answer;
 		}
 
-		$result = ConfigboxChatAdvisorHelper::analyzeIdleConversations(self::IDLE_MINUTES, self::MANUAL_BATCH, self::TRIGGER_MANUAL);
+		$result = ConfigboxChatAdvisorHelper::analyzeIdleConversations(self::IDLE_MINUTES, self::MANUAL_BATCH, self::TRIGGER_MANUAL, 'both', true);
 
 		$skipped = isset($result['skipped']) ? $result['skipped'] : '';
 

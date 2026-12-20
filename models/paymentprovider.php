@@ -19,6 +19,9 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxModelPaymentProvider extends KenedoModel {
 
+	/** The names' type in #__configbox_strings */
+	const TITLE_LANG_TYPE = 142;
+
 	/**
 	 * @return string
 	 */
@@ -57,14 +60,17 @@ class ConfigboxModelPaymentProvider extends KenedoModel {
 			'apiDescription'=>'Identifier of the connector implementation this record configures. Must match a connector the store ships.',
 		);
 
+		// What buyers read at checkout, per language. The table's column `title` stays as a copy of the main
+		// language's name (store()), for code that reads the row as it is.
 		$propDefs['title'] = array(
 			'name' => 'title',
 			'label' => KText::_('COMMERCE2_PAYMENT_LABEL_TITLE'),
 			'tooltip' => KText::_('COMMERCE2_PAYMENT_TOOLTIP_TITLE'),
-			'type' => 'string', 'required' => 0, 'addSearchBox' => true,
+			'type' => 'translatable', 'stringTable' => '#__configbox_strings', 'langType' => self::TITLE_LANG_TYPE,
+			'required' => 0, 'addSearchBox' => true,
 			'positionList' => 30, 'positionForm' => 30000,
 			'apiTitle'=>'Name',
-			'apiDescription'=>'Identifies the provider in the admin. Not shown to customers.',
+			'apiDescription'=>'The name of the payment method as customers read it at checkout, one per language (`title_en_GB`, `title_de_DE`, …). A language without one shows the name of the store\'s main language; left empty there as well, the connector\'s own name is taken when the record is saved. Changing it changes the checkout from then on; an order keeps the payment method by its `provider_key`.',
 		);
 
 		$propDefs['published'] = array(
@@ -122,17 +128,164 @@ class ConfigboxModelPaymentProvider extends KenedoModel {
 	 * @return bool
 	 */
 	function prepareForStorage($data) {
-		// A friendly title defaults to the provider's own title if the operator leaves it blank.
-		if (empty($data->title) && !empty($data->provider_key)) {
-			$provider = Commerce2PaymentProviderRegistry::getProvider($data->provider_key);
-			$data->title = $provider ? $provider->getTitle() : $data->provider_key;
-		}
+		$this->completeTitles($data);
 		// Secrets: a blank one keeps the stored value, every one is stored encrypted (Commerce2ProviderSecrets).
 		if (isset($data->settings) && $data->settings !== null && !empty($data->provider_key)) {
 			$data->settings = Commerce2ProviderSecrets::merge($data->provider_key, $data->settings, !empty($data->id) ? (int) $data->id : 0);
 		}
 		ConfigboxCommerceHelper::stampTimestamps($data);
 		return parent::prepareForStorage($data);
+	}
+
+	/**
+	 * Gives every active language's name a value the translatable property can store:
+	 *  - what was sent for the language, also an empty one (the name of the main language is shown then);
+	 *  - a plain `title` from code that knows no languages counts for all of them;
+	 *  - a language nothing was said about keeps the name it has;
+	 *  - without a name in the main language, the provider's own name is taken, in each language's words.
+	 *
+	 * @param object $data
+	 */
+	protected function completeTitles($data) {
+
+		$tags = KenedoLanguageHelper::getActiveLanguageTags();
+		$stored = !empty($data->id) ? (self::getStoredTitles(array((int) $data->id))[(int) $data->id] ?? array()) : array();
+		$sent = array();
+
+		foreach ($tags as $tag) {
+			$key = KenedoLanguageHelper::getTranslationKey('title', $tag);
+			if (isset($data->{$key})) {
+				$sent[$tag] = trim((string) $data->{$key});
+			}
+		}
+
+		$plain = (isset($data->title) && !$sent) ? trim((string) $data->title) : '';
+		$titles = array();
+
+		foreach ($tags as $tag) {
+			$titles[$tag] = isset($sent[$tag]) ? $sent[$tag] : (($plain !== '') ? $plain : (string) ($stored[$tag] ?? ''));
+		}
+
+		$mainTag = KenedoLanguageHelper::getMainLanguageTag();
+
+		if (!empty($data->provider_key) && (string) ($titles[$mainTag] ?? '') === '') {
+			$provider = Commerce2PaymentProviderRegistry::getProvider($data->provider_key);
+			$currentTag = KText::getLanguageTag();
+			foreach ($titles as $tag => $title) {
+				if ($title === '') {
+					KText::setLanguage($tag);
+					$titles[$tag] = $provider ? (string) $provider->getTitle() : (string) $data->provider_key;
+				}
+			}
+			KText::setLanguage($currentTag);
+		}
+
+		foreach ($titles as $tag => $title) {
+			$data->{KenedoLanguageHelper::getTranslationKey('title', $tag)} = $title;
+		}
+	}
+
+	/**
+	 * @param object $data
+	 * @return bool
+	 */
+	function store($data) {
+
+		// The form of a provider without settings of its own (Pay on invoice) sends none: what is stored stays
+		if (property_exists($data, 'settings') == false) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT `settings` FROM `#__cbx_payment_provider` WHERE `id` = :id AND `provider_key` = :key", array('id' => (int) ($data->id ?? 0), 'key' => (string) ($data->provider_key ?? '')));
+			$data->settings = $db->loadResult() ?: null;
+		}
+
+		$result = parent::store($data);
+
+		// The row's own copy of the name, in the main language
+		$key = KenedoLanguageHelper::getTranslationKey('title', KenedoLanguageHelper::getMainLanguageTag());
+
+		if (!empty($data->id) && isset($data->{$key})) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("UPDATE `#__cbx_payment_provider` SET `title` = :title WHERE `id` = :id", array('title' => mb_substr((string) $data->{$key}, 0, 255), 'id' => (int) $data->id));
+			$db->query();
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param int[] $ids
+	 * @return array[] provider id => language tag => name, without empty ones
+	 */
+	protected static function getStoredTitles(array $ids) {
+
+		if (!$ids) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `key`, `language_tag`, `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` IN (:ids) AND `text` != ''",
+			array('type' => self::TITLE_LANG_TYPE, 'ids' => array_map('intval', $ids)));
+
+		$titles = array();
+		foreach ((array) $db->loadObjectList() as $row) {
+			$titles[(int) $row->key][$row->language_tag] = (string) $row->text;
+		}
+
+		return $titles;
+	}
+
+	/**
+	 * A method's name in the reader's language (KText's current one): for texts written for one person, such as an
+	 * order e-mail in the recipient's language.
+	 *
+	 * @param object $row cbx_payment_provider row
+	 * @return string
+	 */
+	public static function getTitleForReader($row) {
+		$rows = self::withTitles(array(clone $row));
+		return (string) $rows[0]->title;
+	}
+
+	/**
+	 * Puts the name in the reader's language into each row's `title`: the language's, else the main language's
+	 * (as every translatable text falls back), else the row's own copy.
+	 *
+	 * @param object[] $rows cbx_payment_provider rows
+	 * @return object[]
+	 */
+	protected static function withTitles(array $rows) {
+
+		$titles = self::getStoredTitles(array_map(function($row) { return (int) $row->id; }, $rows));
+		$languageTag = KText::getLanguageTag();
+		$mainTag = KenedoLanguageHelper::getMainLanguageTag();
+
+		foreach ($rows as $row) {
+			$own = $titles[(int) $row->id] ?? array();
+			$row->title = $own[$languageTag] ?? $own[$mainTag] ?? (string) $row->title;
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * The name of a payment method in the reader's language, by its provider key - what a document names as its way of
+	 * payment. The published row first, also an unpublished one (an order keeps the method it was paid with).
+	 *
+	 * @param string $providerKey
+	 * @return string '' when the store has no such method
+	 */
+	function getTitleForKey($providerKey) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_payment_provider` WHERE `provider_key` = :key ORDER BY `published` DESC, `id` LIMIT 1", array('key' => (string) $providerKey));
+		$row = $db->loadObject();
+
+		if (!$row) {
+			return '';
+		}
+
+		$rows = self::withTitles(array($row));
+		return trim((string) $rows[0]->title);
 	}
 
 	/**
@@ -167,7 +320,7 @@ class ConfigboxModelPaymentProvider extends KenedoModel {
 			}
 			$out[] = $row;
 		}
-		return $out;
+		return self::withTitles($out);
 	}
 
 	/**

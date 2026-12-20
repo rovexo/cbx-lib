@@ -7,6 +7,12 @@ class ConfigboxViewAdminapitokens extends KenedoView {
 	public $controllerName = 'adminapitokens';
 
 	/**
+	 * @var string The API key minted by the request before, shown once - the example in "How to use the API"
+	 * (tmpl/usage.php, adminapitokens) uses it. '' otherwise.
+	 */
+	public $mintedToken = '';
+
+	/**
 	 * @return ConfigboxModelApiTokens
 	 */
 	function getDefaultModel() {

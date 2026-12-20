@@ -37,11 +37,26 @@ storefront sends people to ConfigBox's page or to the platform's login.
   `KenedoPlatform::authenticate()` → `KenedoPlatform::login($username, $remember)` → ConfigBox
   session; without a ConfigBox account, the address is tried as the platform's login name and the
   ConfigBox account is created by `syncWithPlatformUser(true)`. Guest carts and orders move over.
+- The password check: `ConfigboxUserHelper::authenticateUser()` asks `KenedoPlatform::authenticateAccount($platformUserId, $password)`
+  where the platform has it (Joomla), else `authenticate()` with the e-mail address. Joomla's authentication plugins are
+  asked.
 - `getRegisterLinks()` - "Become a sales partner" while sales partners are on; "Open a customer
   account" → none while Commerce is on and direct customers are off (`customers_enabled`), the company
   account request when Commerce is on and `company_accounts_mode = request`, else the platform's own
   registration where it `ownsCustomerRegistration()` (Magento), else the registration layout.
 - `getAreaLinks()` - partner area / customer area / account page for somebody signed in.
+
+## A new password ends the other sessions
+
+`KenedoPlatform::changeUserPassword()` signs the account out on every other device and keeps the one that changes the password; ConfigBox's own session (its own
+cookie) follows the host's on the next request, page or `/cbx-api/` (`syncWithPlatformUser()`). Joomla: the platform class
+calls `UserHelper::destroyUserSessions()` and keeps the session that changes the password; the "Keep me signed in" keys go
+with the saving (System - Remember Me plugin, which needs `password_clear` on the user object), the current device's included: it stays
+signed in until its session ends. WordPress: `wp_set_password()` ends every sign-in, the current one included
+(the cookie holds a piece of the password's hash), so the platform class sets a new cookie for the current session, as
+`wp_update_user()` does. Magento: `resetPassword()` ends the sessions itself. **Joomla finds the sessions in its
+session table, so with "Track Session Metadata" off (Global Configuration > System) the others stay signed in until they
+run out** - the same as with Joomla's own password reset.
 
 ## `user/loginUser` answers
 
@@ -116,8 +131,7 @@ Shared code: `getPlatformLoginLinkTo()` (`wp_login_url($return)`), `supportsReme
   destination was wp-admin's start page (no `redirect_to`, or `/wp-admin/`) goes to the shop's home
   page; a `redirect_to` they asked for (a storefront page, `wp-admin/profile.php`) is kept.
 - **`register_url` filter** → the customer link of `getRegisterLinks()`, in either setting: WordPress's
-  own registration form asks for a user name, and every registration makes the address the login
-  (Martin, 2026-12-13). `createPlatformUser()` and `registerUser()` both create the WordPress user with
+  own registration form asks for a user name, and every registration makes the address the login. `createPlatformUser()` and `registerUser()` both create the WordPress user with
   the address as `user_login` (fallback to the local part only for an address WordPress cannot take).
 - **The page:** `/account/?layout=login` - the `cb_internal` "account" post, `[configbox view=user]`.
   The shortcode hands the request's `layout` (login, register, editprofile) to the view, since

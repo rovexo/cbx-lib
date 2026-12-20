@@ -47,7 +47,6 @@ if (empty($redirectUrl)) {
 
 	$post_response = curl_exec($request);
 	$info = curl_getinfo($request);
-	curl_close ($request);
 
 	$message = str_replace("\r","", $post_response);
 	$message = explode("\n\n", $message);

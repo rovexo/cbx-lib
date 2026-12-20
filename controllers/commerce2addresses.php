@@ -35,11 +35,25 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 	function display() {
 		if ($this->guard() === false) { return; }
 
-		// On the way through checkout (cart_id) the address is added right here. Otherwise the
-		// address book is a tab of the customer area - for everybody but a sales partner's people,
-		// who keep their customers' addresses in the partner area.
-		if (KRequest::getInt('cart_id') === 0 && ConfigboxCommerce2CustomerArea::isCurrentUserInArea()) {
-			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('addresses'), false));
+		// .../checkout/addresses: on the way through the checkout, with the visitor's current cart
+		if (KRequest::getInt('checkout')) {
+			ConfigboxStepAddresses::useCurrentCart();
+		}
+
+		// The address book is the customer area's Addresses tab. From the cart exit (cart_id) the tab opens with
+		// its form and leads back there after saving, the new address chosen (ConfigboxCommerce2CustomerArea::
+		// getAddAddressLink()).
+		if (ConfigboxCommerce2CustomerArea::isCurrentUserInArea()) {
+			$link = KRequest::getInt('cart_id') ? ConfigboxCommerce2CustomerArea::getAddAddressLink(KRequest::getInt('cart_id')) : ConfigboxCommerce2CustomerArea::getAreaLink('addresses');
+			$this->setRedirect(KLink::getRoute($link, false));
+			$this->redirect();
+			return;
+		}
+
+		// A sales partner's people keep their customers' addresses in the partner area; this page only adds one
+		// of their own on the way through the cart exit
+		if (KRequest::getInt('cart_id') === 0) {
+			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getAreaLink(), false));
 			$this->redirect();
 			return;
 		}
@@ -48,9 +62,9 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 	}
 
 	/**
-	 * Shared gate: mode on + logged in. Returns the current party id, or false after redirecting to the cart.
+	 * Shared gate: mode on + logged in. Returns false after redirecting to the cart.
 	 *
-	 * @return int|false
+	 * @return bool
 	 */
 	protected function guard() {
 
@@ -60,7 +74,7 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 			return false;
 		}
 
-		return (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		return true;
 	}
 
 	/**
@@ -69,22 +83,21 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 	 */
 	function save() {
 
-		$partyId = $this->guard();
-		if ($partyId === false) { return; }
+		if ($this->guard() === false) { return; }
 
 		$model = $this->getDefaultModel();
 
-		// Read the address fields from the request, then FORCE ownership + a fresh insert. Never trust a
+		// Read the address fields from the request, then FORCE ownership (below) + a fresh insert. Never trust a
 		// posted id or party_id — this controller only ever writes the current user's own addresses.
 		$data = $model->getDataFromRequest();
 		$data->id = 0;
-		$data->party_id = $partyId;
 
 		// store() THROWS on refusal since the exceptions conversion - the `=== false` branch it
 		// replaced was dead code, so a refused address rendered the host's error page mid-checkout
 		// instead of this message. The refusal's own field messages ride along; they are what the
 		// customer can act on.
 		try {
+			$data->party_id = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 			$model->prepareForStorage($data);
 			$model->store($data);
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVED'), 'notice');
@@ -98,12 +111,23 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 
 		$cartId = KRequest::getInt('cart_id');
 		if ($cartId) {
-			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2exit&cart_id='.(int) $cartId, false));
+			$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId), false));
 		}
 		else {
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2addresses&task=display', false));
 		}
 		$this->redirect();
+	}
+
+	/**
+	 * The address of this page on the way through the checkout (ConfigboxStepAddresses): .../checkout/addresses.
+	 * The address book itself is a tab of the customer area.
+	 *
+	 * @param string[] $queryParameters
+	 * @return string[]
+	 */
+	function getUrlSegments(&$queryParameters) {
+		return ConfigboxStepAddresses::getUrlSegments($queryParameters);
 	}
 
 }

@@ -178,7 +178,6 @@ class ConfigboxProductImageHelper {
 			imagesavealpha($visImage, true);
 
 			self::mergeImages($base, $visImage, 0, 0, 0, 0, $maxWidth, $maxHeight);
-			imagedestroy($visImage);
 
 		}
 
@@ -390,9 +389,7 @@ class ConfigboxProductImageHelper {
 	
 			/* call imagecopy passing our alpha adjusted image as src */
 			imagecopyresized($dst, $srccopy, $dstX, $dstY, 0, 0, $w, $h, imagesx($src), imagesy($src));
-	
-			/* cleanup, free memory */
-			imagedestroy($srccopy);
+
 			return;
 		}
 		

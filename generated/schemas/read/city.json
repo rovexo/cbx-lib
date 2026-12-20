@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/city.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/city.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one city record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -21,7 +21,7 @@
             "x-configbox-references": {
                 "entity": "county",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/county.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/county.json"
             }
         },
         "county_id_display_value": {

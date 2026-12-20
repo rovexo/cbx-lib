@@ -2,7 +2,7 @@
 
 # cbx_shop_decide_approval
 
-APPROVE or DECLINE an order that waits for an approval (cbx_shop_list_approvals). Approving PLACES THE ORDER - a binding purchase - so do it only when the person told you to approve this one. Refused unless the customer is an approver of the same company and the order is within what they, and this connection, may order. Declining orders nothing; the quote stays.
+APPROVE or DECLINE an order that waits for an approval (cbx_shop_list_approvals). Approving PLACES THE ORDER - a binding purchase - so do it only when the person told you to approve this one. Where the colleague who asked pays before ordering (not on account), approving places nothing yet: the answer has `ordered: false` and `checkoutUrl`, where they pay and the order is placed. Refused unless the customer is an approver of the same company and the order is within what they, and this connection, may order. Declining orders nothing; the quote stays.
 
 | | |
 |---|---|
@@ -18,7 +18,7 @@ APPROVE or DECLINE an order that waits for an approval (cbx_shop_list_approvals)
 | Parameter | Type | Required | Description | Allowed values and limits |
 |---|---|---|---|---|
 | `quote_id` | integer | yes | The quote of the waiting order, from cbx_shop_list_approvals. | at least 1 |
-| `decision` | string | yes | "approve" places the order (binding); "decline" orders nothing and leaves the quote as it is. | one of `approve`, `decline` |
+| `decision` | string | yes | "approve" places the order (binding) - or, for a colleague who pays first, lets them check it out and pay; "decline" orders nothing and leaves the quote as it is. | one of `approve`, `decline` |
 | `note` | string | no | A note for the colleague who asked - why it was declined, say. | at most 500 characters |
 | `idempotency_key` | string | no | A key you choose for THIS attempt (any unique string). If the call times out or you do not hear back, retry with the SAME key: you get the first call's result instead of a second document. | at most 100 characters |
 

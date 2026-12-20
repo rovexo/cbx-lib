@@ -6,7 +6,7 @@ abstract class ConfigboxCalcTerm {
 	/**
 	 * @var ConfigboxCalcTerm[] Holds the singleton pattern-like ConfigboxCalcTerms
 	 */
-	static private $instances = array();
+	static protected $instances = array();
 
 	/**
 	 * @var string[] Cache for names of all term classes (built-in and custom)
@@ -31,7 +31,7 @@ abstract class ConfigboxCalcTerm {
 	 * @return ConfigboxCalcTerm actually sub-class of it
 	 * @throws Exception when if type's class is not found or no $type was provided
 	 */
-	final static function getTerm($type) {
+	static function getTerm($type) {
 
 		// Load any condition classes
 		self::loadTermClasses();
@@ -72,7 +72,7 @@ abstract class ConfigboxCalcTerm {
 	 * Loads the PHP class files dealing with condition types.
 	 * There are the system conditions and optionally custom ones.
 	 */
-	private static function loadTermClasses() {
+	protected static function loadTermClasses() {
 
 		if (!self::$termClassesLoaded) {
 

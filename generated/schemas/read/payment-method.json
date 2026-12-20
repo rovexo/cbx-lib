@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/read/payment-method.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/payment-method.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one payment-method record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
@@ -45,7 +45,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             },
             "x-configbox-storage": "derived"
         },
@@ -58,9 +58,9 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "multiselect",
             "x-configbox-references": {
-                "entity": null,
+                "entity": "customer-group",
                 "property": "id",
-                "schema": null
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
             },
             "x-configbox-storage": "derived"
         },
@@ -180,7 +180,7 @@
             "x-configbox-references": {
                 "entity": "tax-class",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/tax-class.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/tax-class.json"
             }
         },
         "taxclass_id_display_value": {

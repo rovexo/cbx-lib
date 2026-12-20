@@ -244,7 +244,9 @@ button that names the page the customer is on and opens the list of all of them.
 approvals waiting - shows on **More** or on that button while its tab is in the list. The partner
 area's tabs work the same way.
 
-Above the tabs the area says who is signed in, with a **Log out** button. The address forms in the area offer the shop's own lists of countries,
+Above the tabs stand the area's title, the company and **Configure a product**. Who is signed in and the
+**Log out** button stand at the end of the **Account** tab; on a phone, **Log out** is the last entry of the
+list of tabs. A person's role is on the **Company** tab. The address forms in the area offer the shop's own lists of countries,
 states, counties and cities, the same as the checkout.
 
 ![The customer area of a company's administrator](./img/customer-area-overview.jpeg)

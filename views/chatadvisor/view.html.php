@@ -11,7 +11,8 @@ defined('CB_VALID_ENTRY') or die();
  * attributes). A change to the input, the ARIA wiring or the greeting had to be made twice, and
  * missing one of them is the kind of bug nobody finds until a screen reader user does.
  *
- * The host pages now render THIS view and pipe in what differs. What differs is small:
+ * The host pages now render THIS view, which brings its own stylesheets and script, and pipe in what
+ * differs. What differs is small:
  *
  * - the SURFACE, which is what tells the server which tools the assistant may hold (see
  *   ConfigboxChatAdvisorHelper::getToolDefinitions);
@@ -30,7 +31,7 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewChatadvisor extends KenedoView {
 
-	/** @var string 'configurator', 'cart' or 'productlist' - which page the panel is sitting on. */
+	/** @var string 'configurator', 'cart' or 'productlist' (also product and website pages) - where the panel is. */
 	protected $surface = 'configurator';
 
 	/** @var int The cart position a fresh conversation binds to. 0 when the page supplies none. */
@@ -48,11 +49,51 @@ class ConfigboxViewChatadvisor extends KenedoView {
 	 */
 	protected $pageContext = '';
 
+	/** @var bool Whether the wrapper is printed: the template's parts go into it */
+	protected $isInWrapper = false;
+
 	/**
 	 * @return NULL This view renders a shell; it has no records of its own.
 	 */
 	function getDefaultModel() {
 		return NULL;
+	}
+
+	function getStyleSheetUrls() {
+		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/chatadvisor.css';
+		return $urls;
+	}
+
+	function getJsInitCallsEach() {
+		$calls = parent::getJsInitCallsEach();
+		$calls[] = 'configbox/chatadvisor::initPanel';
+		return $calls;
+	}
+
+	/**
+	 * The template inside a view wrapper of its own: the panel brings its stylesheets and its script to
+	 * whatever page it stands on, and takes the storefront's tokens and colour scheme from the wrapper. The
+	 * wrapper is printed here and not in the template, so an overridden template gets it as well; the corner
+	 * the store chose is on it for the same reason. The parts the template loads (toggle, header, form) come
+	 * through here too and are printed as they are.
+	 *
+	 * @param string|null $template
+	 */
+	function renderView($template = NULL) {
+
+		if ($this->isInWrapper) {
+			parent::renderView($template);
+			return;
+		}
+
+		$this->isInWrapper = true;
+		echo '<div '.$this->getViewAttributes().' data-chatadvisor-corner="'.hsc(ConfigboxChatAdvisorHelper::getCorner($this->getSurface())).'">';
+		parent::renderView($template);
+		echo '</div>';
+		$this->isInWrapper = false;
+
 	}
 
 	/**

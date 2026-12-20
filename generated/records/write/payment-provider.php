@@ -28,7 +28,8 @@ defined('CB_VALID_ENTRY') or die();
  * @property bool|string $published    Published — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
  * @property string      $settings     Settings — The provider's credentials and options (API keys, webhook secret, test mode), as the provider's form sets them. Sensitive: stored, never returned by an API read.
  * @property bool|string $test_mode    Test mode — Whether the provider runs against its sandbox. Payments taken in test mode are not real.
- * @property string      $title        Name — Identifies the provider in the admin. Not shown to customers.
+ * @property string|null $title_de_DE  de-DE text of `title`; NULL when the request did not carry it
+ * @property string|null $title_en_US  en-US text of `title`; NULL when the request did not carry it
  * @property string      $updated_at   Last changed — When this record was last written. Maintained automatically - never send it.
  *
  * Assembled under OTHER keys, so they carry no property of their own here:

@@ -31,7 +31,7 @@ class ConfigboxFormIssuesHelper {
 	public static function getFormAttributes(array $texts = array()) {
 
 		$texts += array(
-			'required' => KText::_('COMMERCE2_PARTNER_ISSUE_REQUIRED', 'Please fill in this field.'),
+			'required' => KText::_('COMMERCE2_PARTNER_ISSUE_REQUIRED', 'Fill in this field.'),
 			'email'    => KText::_('COMMERCE2_PARTNER_EMAIL_INVALID', 'That e-mail address is not valid.'),
 			'repeat'   => KText::_('COMMERCE2_PARTNER_ISSUE_PASSWORD_REPEAT', 'The two passwords are not the same.'),
 			'one'      => KText::_('COMMERCE2_PARTNER_ISSUES_ONE', 'One field needs your attention - it is marked below.'),

@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/zone.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/zone.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one zone record. `required` applies to creation; an update may send any subset.",
@@ -14,7 +14,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "id": {
@@ -42,7 +42,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/zone.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/zone.json",
         "readOnly": [
             "id"
         ]

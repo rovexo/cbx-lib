@@ -56,6 +56,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		//
 		//   Store basics                          Checkout and payments              AI assistants
 		//      10-25    WordPress URLs              570-595   Checkout                 900-1100  AI Configurator Assistant
+		//                                           596-599   Order e-mails
 		//      30-45    Languages                   600-615   Payment Methods         1110-1210  Customers' AI Assistants
 		//      46-48    Time zones                  620-640   Shipping                1220-1320  AI Backend Assistant
 		//      50-70    Currencies, Taxes, Sal.     645-675   Invoicing              Connections and tracking
@@ -547,9 +548,9 @@ class ConfigboxModelConfig extends KenedoModel {
 			$propDefs['quote_pricing_mode'] = $commerceSetting + array(
 				'name' => 'quote_pricing_mode',
 				'label' => KText::_('COMMERCE2_QUOTE_SETTING_PRICING', 'Pricing of new quotes'),
-				'tooltip' => KText::_('COMMERCE2_QUOTE_SETTING_HINT', 'Manual pricing: a customer\'s quote arrives here as a price request - the customer sees no prices until you set and release them on the quote. Customers who may not see prices always get their quotes that way. Each sales partner can be set differently on its own record.'),
+				'tooltip' => KText::_('COMMERCE2_QUOTE_SETTING_HINT', 'Manual pricing: a customer\'s quote arrives here as a price request - the customer sees no prices until you set and release them on the quote. Customers who may not see prices always get their quotes that way. Each sales partner can be set differently on its own record.').' '.KText::_('COMMERCE2_QUOTE_SETTING_HINT_GROUP', 'A customer group can be set differently as well (Prices in quotes).'),
 				'apiTitle' => 'Quote pricing mode',
-				'apiDescription' => 'How a new quote gets its prices: `auto` (automatic pricing) shows the calculated prices to the customer at once, `on_request` (manual pricing) withholds them until staff set and release them on the quote. A sales partner company can override this on its own record. Kept in the Commerce settings store, not in the settings table.',
+				'apiDescription' => 'How a new quote gets its prices: `auto` (automatic pricing) shows the calculated prices to the customer at once, `on_request` (manual pricing) withholds them until staff set and release them on the quote. A sales partner company can override this on its own record, a customer group with its `quote_pricing_mode`. Kept in the Commerce settings store, not in the settings table.',
 				'type' => 'dropdown',
 				'choices' => ConfigboxCommerceEnums::quotePricingMode(),
 				// Sales partners that may order while their prices come on request are named under it.
@@ -636,6 +637,41 @@ class ConfigboxModelConfig extends KenedoModel {
 				'name' => 'quotes_end',
 				'type' => 'groupend',
 				'positionForm' => 545,
+			);
+
+			// Order e-mails (ConfigboxCommerce2OrderMail): each mail of a Commerce order on or off, with the store's
+			// own subject and text per language. A group of its own at 596-599, after Checkout (section Checkout
+			// and payments).
+			// Not on Magento: its checkout places the orders and sends their mails (ConfigboxCommerce2OrderMail::isSilent())
+			$propDefs['order_mails_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone'),
+				'name' => 'order_mails_start',
+				'type' => 'groupstart',
+				'title' => KText::_('ORDER_MAIL_SETTINGS_GROUP', 'Order e-mails'),
+				'notes' => hsc(KText::_('ORDER_MAIL_SETTINGS_NOTES', 'The e-mails your customers and you get about an order from the checkout. The customer\'s mails go to the person who placed the order, in their language. Your mails go to the address Email Sales in Store information.')),
+				'showNotes' => true,
+				'toggle' => true,
+				'defaultState' => 'closed',
+				'positionForm' => 596,
+			);
+
+			$propDefs['order_mails'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone'),
+				'name' => 'order_mails',
+				'label' => KText::_('ORDER_MAIL_SETTINGS_LABEL', 'E-mails'),
+				'tooltip' => KText::_('ORDER_MAIL_SETTINGS_HINT', 'Switch each e-mail on or off, and write your own subject and text where you want to. A subject or text you leave empty is sent as the built-in one, which shows in grey. The order\'s lines, totals, addresses and payment always follow your text.'),
+				'apiTitle' => 'Order e-mails',
+				'apiDescription' => 'The e-mails of Commerce orders, per kind (`customer_received`, `customer_paid`, `customer_shipped`, `customer_cancelled`, `store_new_order`, `store_paid`): `{"customer_received": {"enabled": "1", "texts": {"en-GB": {"subject": "...", "text": "..."}}}}`. `enabled` `0` switches a mail off; a kind never set is on. An empty subject or text sends the built-in one. Placeholders {order_number}, {name}, {customer}, {total} and {shop_name} are replaced on sending. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'ordermails',
+				'hideAdminLabel' => true,
+				'positionForm' => 597,
+			);
+
+			$propDefs['order_mails_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone'),
+				'name' => 'order_mails_end',
+				'type' => 'groupend',
+				'positionForm' => 599,
 			);
 
 			$propDefs['sales_partners_start'] = array(
@@ -821,14 +857,16 @@ class ConfigboxModelConfig extends KenedoModel {
 
 			$propDefs['partner_area_list_id'] = $partnerSetting + array(
 				'name' => 'partner_area_list_id', 'nullable' => false, 'dataType' => 'int',
+				// On Magento the button leads to the shop's start page (ConfigboxCommerce2Partner::getProductListUrl())
+				'platforms' => array('joomla', 'wordpress', 'standalone'),
 				'label' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_LIST_LABEL', 'Product list for the button Configure a product'),
-				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_LIST_HINT', 'The overview of the partner area has a button Configure a product. It leads to the product list you choose here. Choose none and the button is not shown.'),
+				'tooltip' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_LIST_HINT', 'The overview of the partner area has a button Configure a product. It leads to the product list you choose here. Choose none and it leads to the Product List for continue shopping of the checkout settings. With neither chosen the button is not shown.'),
 				'apiTitle' => 'Partner area product list',
-				'apiDescription' => 'The id of the product list the partner area\'s "Configure a product" button leads to; 0 for none, which leaves the button out. Kept in the Commerce settings store, not in the settings table.',
+				'apiDescription' => 'The id of the product list the partner area\'s "Configure a product" button leads to; 0 for none: the button then leads to the list `continue_list_id`, and is left out when that is empty, too. Kept in the Commerce settings store, not in the settings table.',
 				'type' => 'pseudojoin',
 				'propNameKey' => 'id',
 				'propNameDisplay' => 'title',
-				'defaultlabel' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_LIST_NONE', 'None - no button'),
+				'defaultlabel' => KText::_('COMMERCE2_PARTNER_SETTINGS_AREA_LIST_NONE', 'None - use the list for continue shopping'),
 				'modelClass' => 'ConfigboxModelLists',
 				'modelMethod' => 'getRecords',
 				'required' => 0,
@@ -893,6 +931,89 @@ class ConfigboxModelConfig extends KenedoModel {
 				'name' => 'manager_may_end',
 				'type' => 'groupend',
 				'positionForm' => 825,
+			);
+
+			// The dealer locator (ConfigboxPartnerLocator): a group of its own inside "Sales partners"
+			// (positions 826-829). `partner_` keys, so they rest while sales partners are switched off.
+			// No 'default' on any of them: what shows is what the load callback says is in effect.
+			$propDefs['partner_locator_start'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'appliesWhen' => array('partners_enabled' => '1'),
+				'name' => 'partner_locator_start',
+				'type' => 'groupstart',
+				'title' => KText::_('LOCATOR_SETTINGS_GROUP', 'Dealer locator'),
+				'notes' => KText::_('LOCATOR_SETTINGS_NOTES', 'A page of your shop where visitors find your sales partners near them - by country and postal code, or by their own location - see them on a map, and send one a message. It lists the active sales partners that have "Show on the dealer locator" on their record. Switching it on adds a "Find a dealer" entry to the main menu of every language of your shop; the setup checklist on the dashboard names one that is missing.'),
+				'showNotes' => true,
+				'toggle' => true,
+				'defaultState' => 'opened',
+				'positionForm' => 826,
+			);
+
+			$propDefs['partner_locator_enabled'] = $partnerSetting + array(
+				'name' => 'partner_locator_enabled',
+				'label' => KText::_('LOCATOR_SETTINGS_ENABLED', 'Turn on the dealer locator'),
+				'tooltip' => KText::_('LOCATOR_SETTINGS_ENABLED_HINT', 'Switched off, the page does not exist: its address answers "not found", also when it is opened without a menu item. Your sales partners\' logos and coordinates are kept.'),
+				'apiTitle' => 'Dealer locator enabled',
+				'apiDescription' => 'Whether the storefront dealer locator page exists (`1`) or answers 404 (`0`, the default). Needs sales partners switched on. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'positionForm' => 826.1,
+			);
+
+			$locatorSetting = $commerceSetting + array(
+				'appliesWhen' => array('partners_enabled' => '1', 'partner_locator_enabled' => '1'),
+			);
+
+			$propDefs['partner_locator_map'] = $locatorSetting + array(
+				'name' => 'partner_locator_map',
+				'label' => KText::_('LOCATOR_SETTINGS_MAP', 'Map'),
+				'tooltip' => KText::_('LOCATOR_SETTINGS_MAP_HINT', 'The built-in map needs nothing and sends nothing to anybody: a map of the world drawn by your shop, with the borders of countries and states. Google Maps shows streets and places and lets visitors get directions; it needs an API key from the Google Cloud console, and Google receives the visitor\'s IP address when the map loads.'),
+				'apiTitle' => 'Dealer locator map',
+				'apiDescription' => 'Which map the dealer locator shows: `own` (the built-in SVG world map, the default) or `google` (Google Maps, which needs `partner_locator_google_key`; without a key the built-in map shows). Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'dropdown',
+				'choices' => ConfigboxPartnerLocator::getMapChoices(),
+				'required' => 1,
+				'positionForm' => 826.2,
+			);
+
+			$propDefs['partner_locator_google_key'] = $commerceSetting + array(
+				'appliesWhen' => array('partners_enabled' => '1', 'partner_locator_enabled' => '1', 'partner_locator_map' => ConfigboxPartnerLocator::MAP_GOOGLE),
+				'name' => 'partner_locator_google_key',
+				'label' => KText::_('LOCATOR_SETTINGS_GOOGLE_KEY', 'Google Maps API key'),
+				'tooltip' => KText::_('LOCATOR_SETTINGS_GOOGLE_KEY_HINT', 'A key of the Google Cloud console with the Maps JavaScript API switched on. It is part of the page, so restrict it in the console to your website\'s address. To also find places with Google (Geocoding below), switch on the Geocoding API for a key without that restriction - otherwise places are found with OpenStreetMap.'),
+				'apiTitle' => 'Google Maps API key',
+				'apiDescription' => 'The Google Maps API key the dealer locator loads Google Maps with, and the Google geocoder asks with. Not secret: it is part of the storefront page - restrict it to the site in the Google Cloud console. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'string',
+				'stringLength' => 200,
+				'positionForm' => 826.3,
+			);
+
+			$propDefs['partner_locator_geocoder'] = $locatorSetting + array(
+				'name' => 'partner_locator_geocoder',
+				'label' => KText::_('LOCATOR_SETTINGS_GEOCODER', 'Find places with'),
+				'tooltip' => KText::_('LOCATOR_SETTINGS_GEOCODER_HINT', 'Where the pins of your sales partners go, and where the postal code a visitor searches for is. Your shop asks the service with the address or postal code only - never with anything about the visitor - and remembers each answer, so the same place is asked for once. Without a service, enter the coordinates of each sales partner on its record; a visitor\'s postal code is then compared with your partners\' postal codes.'),
+				'apiTitle' => 'Dealer locator geocoding service',
+				'apiDescription' => 'The service that turns addresses and postal codes into coordinates: `osm` (OpenStreetMap Nominatim, the default), `google` (the Google Geocoding API with `partner_locator_google_key`; falls back to OpenStreetMap when Google refuses) or `none` (coordinates are entered by hand; postal codes are matched against the partners\' own). Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'dropdown',
+				'choices' => ConfigboxGeocoder::getServices(),
+				'required' => 1,
+				'positionForm' => 826.4,
+			);
+
+			$propDefs['partner_locator_contact'] = $locatorSetting + array(
+				'name' => 'partner_locator_contact',
+				'label' => KText::_('LOCATOR_SETTINGS_CONTACT', 'Visitors can send a sales partner a message'),
+				'tooltip' => KText::_('LOCATOR_SETTINGS_CONTACT_HINT', 'Yes: each sales partner on the locator has a contact form. The message goes by e-mail to all of the partner\'s employees whose accounts are not suspended - to the company\'s own e-mail address if it has none. The visitor\'s e-mail address is in the message, so the partner answers them directly.'),
+				'apiTitle' => 'Dealer locator contact form',
+				'apiDescription' => 'Whether visitors can send a listed sales partner a message from the dealer locator (`1`, the default) or not (`0`). The message goes to every employee of the partner whose account is not suspended, else to the company e-mail. Kept in the Commerce settings store, not in the settings table.',
+				'type' => 'boolean',
+				'positionForm' => 826.5,
+			);
+
+			$propDefs['partner_locator_end'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+				'name' => 'partner_locator_end',
+				'type' => 'groupend',
+				'positionForm' => 829,
 			);
 
 			$propDefs['sales_partners_end'] = array(
@@ -1626,10 +1747,183 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm'=>155,
 		);
 
+		$propDefs['page_layout'] = array(
+			'name' => 'page_layout',
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'label' => KText::_('PAGE_LAYOUT_LABEL', 'Configurator page layout'),
+			'tooltip' => KText::_('PAGE_LAYOUT_SETTINGS_TOOLTIP', 'The layout of the configurator pages of every product that does not choose its own (product › Page layout): where the product picture, the configuration overview and the questions go, for desktop, tablet and phone.'),
+			'type' => 'pagelayout',
+			'allowStoreDefault' => false,
+			'nullable' => true,
+			'default' => '',
+			'tooltipAsText' => true,
+			'positionForm' => 157,
+			'apiTitle' => 'Default configurator page layout',
+			'apiDescription' => 'The configurator page layout of every product whose own `page_layout` is `{"preset":"default"}`: a preset by name, or `custom` with `desktop`, `tablet` and `phone` (see the product field). Empty means the `standard` preset - picture and overview left, questions right.',
+		);
+
+		// What an answer's price says (ConfigboxAnswerSurchargeHelper). The overview, the price bar, the cart
+		// and the documents keep the full prices either way.
+		// Prices on the product page: the answers' prices and the price bar, a small group of their own
+		// after the page layout editor (positions 157.5 to 159.9)
+		$propDefs['configurator_prices_start'] = array(
+			'name'=>'configurator_prices_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('CONFIGURATOR_PRICES_GROUP', 'Prices on the product page'),
+			'toggle'=>false,
+			'defaultState'=>'opened',
+			'positionForm'=>157.5,
+		);
+
+		$propDefs['answer_price_display'] = array(
+			'name' => 'answer_price_display', 'dataType' => 'varchar(16)',
+			'label' => KText::_('ANSWER_PRICE_DISPLAY_LABEL', 'Answer prices'),
+			'tooltip' => KText::_('ANSWER_PRICE_DISPLAY_TOOLTIP', 'Full price: each answer shows its own price. What it costs more or less: each answer shows the difference to the answer chosen now, such as + € 370.00, and the chosen answer says selected. The overview, the price bar, the cart and all documents always show the full prices.'),
+			'type' => 'dropdown',
+			'choices' => array(
+				'full' => KText::_('ANSWER_PRICE_DISPLAY_FULL', 'Full price'),
+				'surcharge' => KText::_('ANSWER_PRICE_DISPLAY_SURCHARGE', 'What it costs more or less'),
+			),
+			'default' => 'full',
+			'positionForm' => 158,
+			'apiTitle' => 'Answer prices',
+			'apiDescription' => 'What the configurator shows as an answer\'s price. `full` (the default): its own price. `surcharge`: the difference to the answer chosen now ("+ € 370.00", "− € 330.00", "same price"; the chosen answer says "selected"). The overview, the price bar, the cart and all documents keep the full prices. Where a customer may not see prices, neither is shown.',
+		);
+
+		// The price bar's three switches (views/configuratorpage/tmpl/pricebar.php): each adds or removes a
+		// class or a part. Defaults: the look before they existed.
+		$propDefs['pricebar_sticky'] = array(
+			'name' => 'pricebar_sticky', 'dataType' => 'varchar(1)',
+			'label' => KText::_('PRICEBAR_STICKY_LABEL', 'Price bar stays at the bottom of the screen'),
+			'tooltip' => KText::_('PRICEBAR_STICKY_TOOLTIP', 'On: the bar with the price and the buttons stays at the bottom of the screen while customers scroll. Off: it stands in the page after the questions.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 159,
+			'apiTitle' => 'Price bar stays at the bottom of the screen',
+			'apiDescription' => 'Whether the configurator\'s price bar is fixed to the bottom of the screen (true, the default) or stands in the page flow after the questions.',
+		);
+
+		$propDefs['pricebar_second_line'] = array(
+			'name' => 'pricebar_second_line', 'dataType' => 'varchar(1)',
+			'label' => KText::_('PRICEBAR_SECOND_AMOUNT_LABEL', 'Second amount in the price bar'),
+			'tooltip' => KText::_('PRICEBAR_SECOND_AMOUNT_TOOLTIP', 'Where the price bar shows net prices: the gross amount beside them, as in net · € 3,879.40 incl. tax. Off: the net price alone. The word net or incl. tax and the delivery time are always shown. With prices shown incl. tax there is no second amount.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 159.1,
+			'apiTitle' => 'Second amount in the price bar',
+			'apiDescription' => 'Whether the price bar shows the gross amount beside a net price. The tax statement (net / incl. tax) and the delivery time are shown either way; with gross prices there is no second amount.',
+		);
+
+		$propDefs['pricebar_summary_link'] = array(
+			'name' => 'pricebar_summary_link', 'dataType' => 'varchar(1)',
+			'label' => KText::_('PRICEBAR_SUMMARY_LINK_LABEL', 'View selections link on phones'),
+			'tooltip' => KText::_('PRICEBAR_SUMMARY_LINK_TOOLTIP', 'On phones the price bar has a link that scrolls to the list of the customer\'s selections.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 159.2,
+			'apiTitle' => 'View selections link on phones',
+			'apiDescription' => 'Whether the price bar shows the "View selections" link on phones. It is left out anyway where the page layout hides the overview on a phone.',
+		);
+
+		$propDefs['configurator_prices_end'] = array(
+			'name'=>'configurator_prices_end',
+			'type'=>'groupend',
+			'positionForm'=>159.9,
+		);
+
 		$propDefs['configuration_end'] = array(
 			'name'=>'configuration_end',
 			'type'=>'groupend',
 			'positionForm'=>290,
+		);
+
+		$propDefs['storefront_start'] = array(
+			'name' => 'storefront_start',
+			'type' => 'groupstart',
+			'title' => KText::_('STOREFRONT_SETTINGS_GROUP', 'Storefront pages'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 291,
+		);
+
+		$propDefs['storefront_color_scheme'] = array(
+			'name' => 'storefront_color_scheme',
+			'label' => KText::_('STOREFRONT_SCHEME_LABEL', 'Colour scheme of the storefront'),
+			'tooltip' => KText::_('STOREFRONT_SCHEME_TOOLTIP', 'The colours of the configurator, product lists, product pages, cart, checkout and order page. Same as the website follows the light or dark mode your website sets, and is light where it sets none. Light and Dark always stay that way, whatever the website does. Same as the visitor\'s device follows the visitor\'s own setting, unless the website sets a mode itself.'),
+			'type' => 'dropdown',
+			'choices' => array(
+				ConfigboxStorefrontSchemeHelper::HOST => KText::_('STOREFRONT_SCHEME_HOST', 'Same as the website'),
+				ConfigboxStorefrontSchemeHelper::LIGHT => KText::_('STOREFRONT_SCHEME_LIGHT', 'Light'),
+				ConfigboxStorefrontSchemeHelper::DARK => KText::_('STOREFRONT_SCHEME_DARK', 'Dark'),
+				ConfigboxStorefrontSchemeHelper::DEVICE => KText::_('STOREFRONT_SCHEME_DEVICE', 'Same as the visitor\'s device'),
+			),
+			'default' => ConfigboxStorefrontSchemeHelper::HOST,
+			'positionForm' => 292,
+			'apiTitle' => 'Colour scheme of the storefront',
+			'apiDescription' => 'The colour scheme of the storefront pages (configurator, product list, product page, cart, checkout, order page). `host` follows the website\'s `data-bs-theme` and is light without one; `light` and `dark` win over the website; `device` follows the visitor\'s system setting unless the website sets `data-bs-theme`.',
+		);
+
+		$propDefs['product_list_page_size'] = array(
+			'name' => 'product_list_page_size',
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'label' => KText::_('PRODUCT_LIST_PAGE_SIZE_LABEL', 'Products per page in product lists'),
+			'tooltip' => KText::_('PRODUCT_LIST_PAGE_SIZE_TOOLTIP', 'How many products a product list shows at first, and how many more each Show more adds. From 4 to 96. A multiple of 12 fills the rows on every screen size.'),
+			'type' => 'number', 'numberType' => 'integer',
+			'min' => ConfigboxModelProductList::PAGE_SIZE_MIN,
+			'max' => ConfigboxModelProductList::PAGE_SIZE_MAX,
+			'default' => ConfigboxModelProductList::PAGE_SIZE_DEFAULT,
+			'required' => 1,
+			'positionForm' => 293,
+			'apiTitle' => 'Products per page in product lists',
+			'apiDescription' => 'How many product cards a product list page shows at first, and how many each "Show more" adds (4 to 96).',
+		);
+
+		// The sort choices a product list offers besides its own order ("Recommended", always there), and
+		// the order of its category chips (views/productlist).
+		$propDefs['product_list_sort_price'] = array(
+			'name' => 'product_list_sort_price', 'dataType' => 'varchar(1)',
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'label' => KText::_('PRODUCT_LIST_SORT_PRICE_LABEL', 'Customers can sort by price'),
+			'tooltip' => KText::_('PRODUCT_LIST_SORT_PRICE_TOOLTIP', 'Offers Price, low to high in the sort field of the product lists. Recommended, the list\'s own order, is always offered. With no sort choice besides it, the sort field is left out.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 293.1,
+			'apiTitle' => 'Customers can sort by price',
+			'apiDescription' => 'Whether the product lists offer "Price, low to high" as a sort choice. "Recommended" (the list\'s own order) is always offered; with no other choice the sort field is left out.',
+		);
+
+		$propDefs['product_list_sort_name'] = array(
+			'name' => 'product_list_sort_name', 'dataType' => 'varchar(1)',
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'label' => KText::_('PRODUCT_LIST_SORT_NAME_LABEL', 'Customers can sort by name'),
+			'tooltip' => KText::_('PRODUCT_LIST_SORT_NAME_TOOLTIP', 'Offers Name in the sort field of the product lists.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 293.2,
+			'apiTitle' => 'Customers can sort by name',
+			'apiDescription' => 'Whether the product lists offer "Name" as a sort choice.',
+		);
+
+		$propDefs['product_list_chip_order'] = array(
+			'name' => 'product_list_chip_order', 'dataType' => 'varchar(16)',
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'label' => KText::_('PRODUCT_LIST_CHIP_ORDER_LABEL', 'Order of the category chips'),
+			'tooltip' => KText::_('PRODUCT_LIST_CHIP_ORDER_TOOLTIP', 'The chips above a product list that lead to the other lists. By name: alphabetically. As in the lists: in the order you give the lists under Product lists.'),
+			'type' => 'dropdown',
+			'choices' => array(
+				'name' => KText::_('PRODUCT_LIST_CHIP_ORDER_NAME', 'By name'),
+				'ordering' => KText::_('PRODUCT_LIST_CHIP_ORDER_ORDERING', 'As in the lists'),
+			),
+			'default' => 'name',
+			'positionForm' => 293.3,
+			'apiTitle' => 'Order of the category chips',
+			'apiDescription' => 'The order of a product list\'s category chips. `name` (the default): alphabetical. `ordering`: the product lists\' own order (the lists\' `ordering` field).',
+		);
+
+		$propDefs['storefront_end'] = array(
+			'name' => 'storefront_end',
+			'type' => 'groupend',
+			'positionForm' => 294,
 		);
 
 
@@ -1706,7 +2000,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		$propDefs['pm_regular_show_prices'] = array(
 			'name'=>'pm_regular_show_prices',
 			'label'=>KText::_('Show Prices'),
-			'apiDescription'=>'Whether the overview of the one-off (regular) prices shows prices, or only lists what was selected. The store default; a product can decide otherwise.',
+			'apiDescription'=>'Whether customers see the one-off (regular) prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure and the cart has no total; the product can then be quoted, not ordered. The store default; a product can decide otherwise.',
 			'type'=>'boolean',
 			'default'=>1,
 			'positionForm'=>195,
@@ -1733,7 +2027,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		$propDefs['pm_regular_show_questionprices'] = array(
 			'name'=>'pm_regular_show_questionprices',
 			'label'=>KText::_('Show question prices'),
-			'apiDescription'=>'Whether the overview of the one-off (regular) prices shows a price per question. The store default; a product can decide otherwise.',
+			'apiDescription'=>'Whether customers see what each question and answer adds to the one-off (regular) price, and each configurator page\'s subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product\'s price and total stay. The store default; a product can decide otherwise.',
 			'type'=>'boolean',
 			'default'=>1,
 			'positionForm'=>210,
@@ -1757,18 +2051,6 @@ class ConfigboxModelConfig extends KenedoModel {
 			'default'=>0,
 			'positionForm'=>220,
 		);
-
-
-		$propDefs['pm_regular_show_cart_button'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'name' => 'pm_regular_show_cart_button',
-			'label' => KText::_('Show cart button'),
-			'apiDescription'=>'Whether the overview of the one-off (regular) prices carries its own add-to-cart button. The store default; a product can decide otherwise.',
-			'type' => 'boolean',
-			'default' => 0,
-			'positionForm'=>225,
-		);
-
 
 		$propDefs['pm_price_module_end_regular'] = array(
 			'name'=>'price_module_end_regular',
@@ -1795,7 +2077,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		$propDefs['pm_recurring_show_prices'] = array(
 			'name'=>'pm_recurring_show_prices',
 			'label'=>KText::_('Show Prices'),
-			'apiDescription'=>'Whether the overview of the recurring prices shows prices, or only lists what was selected. The store default; a product can decide otherwise.',
+			'apiDescription'=>'Whether customers see the recurring prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure. The store default; a product can decide otherwise.',
 			'type'=>'boolean',
 			'default'=>1,
 			'positionForm'=>245,
@@ -1822,7 +2104,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		$propDefs['pm_recurring_show_questionprices'] = array(
 			'name'=>'pm_recurring_show_questionprices',
 			'label'=>KText::_('Show question prices'),
-			'apiDescription'=>'Whether the overview of the recurring prices shows a price per question. The store default; a product can decide otherwise.',
+			'apiDescription'=>'Whether customers see what each question and answer adds to the recurring price, and each configurator page\'s subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product\'s price and total stay. The store default; a product can decide otherwise.',
 			'type'=>'boolean',
 			'default'=>1,
 			'positionForm'=>260,
@@ -1846,18 +2128,6 @@ class ConfigboxModelConfig extends KenedoModel {
 			'default'=>0,
 			'positionForm'=>270,
 		);
-
-
-		$propDefs['pm_recurring_show_cart_button'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'name' => 'pm_recurring_show_cart_button',
-			'label' => KText::_('Show cart button'),
-			'apiDescription'=>'Whether the overview of the recurring prices carries its own add-to-cart button. The store default; a product can decide otherwise.',
-			'type' => 'boolean',
-			'default' => 0,
-			'positionForm'=>275,
-		);
-
 
 		$propDefs['price_module_end_recurring'] = array(
 			'name'=>'price_module_end_recurring',
@@ -2537,6 +2807,59 @@ class ConfigboxModelConfig extends KenedoModel {
 			'foreignTableKey' => 'config_id',
 		);
 
+		// ---------------------------------------------------------------------------------------
+		// AI PROVIDERS: one key per provider, each with its Check key button and what the provider
+		// does with the data. The models are chosen per feature below (chat, analysis, back office),
+		// each from any provider whose key is here - so the keys come first. Endpoints are code
+		// (ConfigboxAiModels), never a setting. A provider none of whose models has passed acceptance
+		// yet keeps its field (the schema does not change with it) but the field is invisible.
+		// ---------------------------------------------------------------------------------------
+
+		$propDefs['ai_providers_start'] = array(
+			'name'=>'ai_providers_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('AI_PROVIDERS_GROUP', 'AI providers'),
+			'notes'=>hsc(KText::_('AI_PROVIDERS_NOTES', 'The AI assistants send what visitors and your team write to the provider of the model you choose for them. Where that provider processes and keeps it is a data protection decision that is yours to make: read the note under each key, and check with your data protection officer. A key you enter here is stored encrypted and never reaches the browser - keep it secret, anyone with it can spend on your account.')),
+			'showNotes'=>true,
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>870,
+		);
+
+		$offeredProviders = ConfigboxAiModels::getOfferedProviders();
+		$keyPosition = 871;
+
+		foreach (ConfigboxAiModels::getProviders() as $providerId => $provider) {
+
+			$propDefs[$provider['keySetting']] = array_merge($aiExternal, array(
+				'name'=>$provider['keySetting'],
+				'label'=>sprintf(KText::_('AI_PROVIDER_KEY_LABEL', '%s API key'), $provider['name']),
+				'tooltip'=>sprintf(KText::_('AI_PROVIDER_KEY_TOOLTIP', 'Get it from your account with %s at %s'), $provider['name'], $provider['consoleUrl']),
+				'helpText'=>ConfigboxAiModels::getDataNote($providerId),
+				'type'=>'secret',
+				'encrypted'=>true,
+				'default'=>'',
+				'apiSensitive'=>true,
+				'apiTitle'=>$provider['name'].' API key',
+				'apiDescription'=>'The API key of the AI provider '.$provider['name'].', used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one.',
+				'keyCheck'=>array(
+					'controller'=>'adminconfig',
+					'task'=>'checkAiKey',
+					'params'=>array('provider'=>$providerId),
+				),
+				// Not offered until one of its models passed acceptance (ConfigboxAiModels: verified).
+				'invisible'=>!isset($offeredProviders[$providerId]),
+				'positionForm'=>$keyPosition++,
+			));
+
+		}
+
+		$propDefs['ai_providers_end'] = array(
+			'name'=>'ai_providers_end',
+			'type'=>'groupend',
+			'positionForm'=>899,
+		);
+
 		$propDefs['ai_start'] = array(
 			'name'=>'ai_start',
 			'type'=>'groupstart',
@@ -2562,23 +2885,27 @@ class ConfigboxModelConfig extends KenedoModel {
 
 		$propDefs['ai_catalog_advisor_enabled'] = array_merge($aiExternal, array(
 			'name'=>'ai_catalog_advisor_enabled',
-			'label'=>KText::_('Enable the product finder on product list pages'),
-			'tooltip'=>KText::_('Shows the advisor panel on product list pages, where it helps the visitor work out WHICH product suits them and then takes them to its configurator or adds it to the cart. It knows your whole catalog, not just the products on the list being viewed. Uses the same key, model and persona as the setting above; needs an API key either way.'),
+			'label'=>KText::_('Enable the product finder on product list and product pages'),
+			'tooltip'=>KText::_('Shows the advisor panel on product list and product pages, where it helps the visitor work out WHICH product suits them and then takes them to its configurator or adds it to the cart. It knows your whole catalog, not just the products on the list being viewed. Uses the same key, model and persona as the setting above; needs an API key either way.'),
 			'type'=>'boolean',
 			'default'=>'0',
 			'positionForm'=>915,
 		));
 
-		$propDefs['ai_api_key'] = array_merge($aiExternal, array(
-			'name'=>'ai_api_key',
-			'label'=>KText::_('Anthropic API key'),
-			'tooltip'=>KText::_('The key the store uses to talk to the Claude API. It never reaches the browser. Keep it secret - anyone with it can spend on your account.'),
-			'type'=>'secret',
-			'encrypted'=>true,
-			'default'=>'',
-			'apiSensitive'=>true,
-			'apiTitle'=>'Anthropic API key',
-			'apiDescription'=>'The Claude API key of the AI assistants. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one.',
+		$propDefs['ai_advisor_corner'] = array_merge($aiExternal, array(
+			'name'=>'ai_advisor_corner',
+			'label'=>KText::_('AI_ADVISOR_CORNER_LABEL', 'Corner of the product advisor'),
+			'tooltip'=>KText::_('AI_ADVISOR_CORNER_TOOLTIP', 'Where the button that opens the advisor stands, on every page that has it. The chat window opens from the same corner. Visitors can move the window to the other side; they then keep their side. On a phone the chat opens from the bottom edge, whichever corner the button is in.'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				'bottom_right' => KText::_('AI_ADVISOR_CORNER_BOTTOM_RIGHT', 'Bottom right'),
+				'bottom_left' => KText::_('AI_ADVISOR_CORNER_BOTTOM_LEFT', 'Bottom left'),
+				'top_right' => KText::_('AI_ADVISOR_CORNER_TOP_RIGHT', 'Top right'),
+				'top_left' => KText::_('AI_ADVISOR_CORNER_TOP_LEFT', 'Top left'),
+			),
+			'default'=>'bottom_right',
+			'apiTitle'=>'Corner of the product advisor',
+			'apiDescription'=>'The corner of the window in which the product advisor\'s button floats on the product list, the product page, the configurator and the cart, and from which its chat window opens: `bottom_right` (default), `bottom_left`, `top_right` or `top_left`. A visitor who moved the window to the other side keeps that side.',
 			'positionForm'=>920,
 		));
 
@@ -2587,11 +2914,15 @@ class ConfigboxModelConfig extends KenedoModel {
 			'label'=>KText::_('Model'),
 			'tooltip'=>KText::_('Smaller models are cheaper and faster; larger ones follow instructions more reliably and give better advice.'),
 			'type'=>'dropdown',
-			'choices'=>array(
-				'claude-sonnet-5' => KText::_('Claude Sonnet 5 (recommended)'),
-				'claude-haiku-4-5-20251001' => KText::_('Claude Haiku 4.5 (cheapest; less reliable when the visitor and the chat disagree, and files fewer wishlist items)'),
-				'claude-opus-5' => KText::_('Claude Opus 5 (most capable, most expensive)'),
-			),
+			// From ConfigboxAiModels: only the models that do everything the chat needs. The provider's
+			// key goes in the AI providers group, where its data-protection note is.
+			'choices'=>ConfigboxAiModels::getChoices(ConfigboxAiModels::USE_CHAT, array(
+				'claude-sonnet-5' => KText::_('AI_MODEL_NOTE_RECOMMENDED', 'recommended'),
+				'claude-haiku-4-5-20251001' => KText::_('AI_MODEL_NOTE_HAIKU_CHAT', 'cheapest; less reliable when the visitor and the chat disagree, and files fewer wishlist items'),
+				'claude-opus-5' => KText::_('AI_MODEL_NOTE_MOST_CAPABLE', 'most capable, most expensive'),
+			)),
+			'searchable'=>true,
+			'helpText'=>KText::_('AI_MODEL_PROVIDER_HELP', 'Needs the key of the model\'s provider under AI providers. The provider receives what visitors write - read its note there about where the data is processed.'),
 			'default'=>'claude-sonnet-5',
 			'positionForm'=>930,
 		));
@@ -2601,11 +2932,13 @@ class ConfigboxModelConfig extends KenedoModel {
 			'label'=>KText::_('Model for the journal analysis'),
 			'tooltip'=>KText::_('Used for the per-conversation lessons and the Insights reports. These run rarely and their quality decides what the team works on, so a bigger model than the chat one usually pays off.'),
 			'type'=>'dropdown',
-			'choices'=>array(
-				'claude-sonnet-5' => KText::_('Claude Sonnet 5 (recommended)'),
-				'claude-opus-5' => KText::_('Claude Opus 5 (deepest analysis)'),
-				'claude-haiku-4-5-20251001' => KText::_('Claude Haiku 4.5 (cheapest)'),
-			),
+			'choices'=>ConfigboxAiModels::getChoices(ConfigboxAiModels::USE_ANALYSIS, array(
+				'claude-sonnet-5' => KText::_('AI_MODEL_NOTE_RECOMMENDED', 'recommended'),
+				'claude-opus-5' => KText::_('AI_MODEL_NOTE_DEEPEST', 'deepest analysis'),
+				'claude-haiku-4-5-20251001' => KText::_('AI_MODEL_NOTE_CHEAPEST', 'cheapest'),
+			)),
+			'searchable'=>true,
+			'helpText'=>KText::_('AI_MODEL_PROVIDER_HELP_ANALYSIS', 'May be another provider than the chat\'s, and needs that provider\'s key under AI providers. It reads whole conversations - read the provider\'s note there about where the data is processed.'),
 			'default'=>'claude-sonnet-5',
 			'positionForm'=>935,
 		));
@@ -2862,7 +3195,7 @@ class ConfigboxModelConfig extends KenedoModel {
 			'label'=>KText::_('Vendor endpoint URL'),
 			'tooltip'=>KText::_('Where the vendor recommendations are sent - an https:// address. Leave at the default unless the vendor tells you otherwise.'),
 			'type'=>'string',
-			'default'=>'https://insights.rovexo.com',
+			'default'=>'https://insights.cbx-configurator.com',
 			'positionForm'=>1062,
 		));
 
@@ -3469,7 +3802,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		$propDefs['ai_admin_enabled'] = array_merge($adminAssistantExternal, array(
 			'name'=>'ai_admin_enabled',
 			'label'=>KText::_('Enable the authoring assistant'),
-			'tooltip'=>KText::_('Adds an assistant panel to every ConfigBox admin screen. Describe a product and it builds it - pages, questions, answers, rules and prices - showing each step and opening what it just changed. It writes to your live store immediately and there is no undo, so it is off until you switch it on. It also needs the Anthropic API key from the AI group above. Only users who may manage ConfigBox can see or use it.'),
+			'tooltip'=>KText::_('Adds an assistant panel to every ConfigBox admin screen. Describe a product and it builds it - pages, questions, answers, rules and prices - showing each step and opening what it just changed. It writes to your live store immediately and there is no undo, so it is off until you switch it on. It also needs the key of the provider of its model, under AI providers. Only users who may manage ConfigBox can see or use it.'),
 			'type'=>'boolean',
 			'default'=>'0',
 			'positionForm'=>1230,
@@ -3487,10 +3820,13 @@ class ConfigboxModelConfig extends KenedoModel {
 			// recommended model; this says so in the form.
 			'choices'=>array(
 				'' => KText::_('Recommended - currently Claude Sonnet 5'),
-				'claude-sonnet-5' => KText::_('Claude Sonnet 5 (recommended)'),
-				'claude-haiku-4-5-20251001' => KText::_('Claude Haiku 4.5 (cheapest; least reliable over long builds)'),
-				'claude-opus-5' => KText::_('Claude Opus 5 (most capable, most expensive)'),
-			),
+			) + ConfigboxAiModels::getChoices(ConfigboxAiModels::USE_ADMIN, array(
+				'claude-sonnet-5' => KText::_('AI_MODEL_NOTE_RECOMMENDED', 'recommended'),
+				'claude-haiku-4-5-20251001' => KText::_('AI_MODEL_NOTE_HAIKU_ADMIN', 'cheapest; least reliable over long builds'),
+				'claude-opus-5' => KText::_('AI_MODEL_NOTE_MOST_CAPABLE', 'most capable, most expensive'),
+			)),
+			'searchable'=>true,
+			'helpText'=>KText::_('AI_MODEL_PROVIDER_HELP_ADMIN', 'Only models that can also read the images you attach are listed. Needs the key of the model\'s provider under AI providers.'),
 			'default'=>'claude-sonnet-5',
 			'positionForm'=>1240,
 		));
@@ -3503,7 +3839,7 @@ class ConfigboxModelConfig extends KenedoModel {
 			'choices'=>array(
 				'catalog'    => KText::_('Products, pages, questions, answers, rules and prices (recommended)'),
 				'store'      => KText::_('The above, plus store settings, tax, shipping and payment'),
-				'everything' => KText::_('Everything an administrator can change, apart from code calculations'),
+				'everything' => KText::_('Everything an administrator can change'),
 			),
 			'default'=>'catalog',
 			'positionForm'=>1250,
@@ -3861,7 +4197,7 @@ class ConfigboxModelConfig extends KenedoModel {
 			'ai' => array(
 				'title' => KText::_('SETTINGS_SECTION_AI', 'AI assistants'),
 				'intro' => KText::_('SETTINGS_SECTION_AI_INTRO', 'The assistant on your configurator pages, your customers\' own AI assistants, and the assistant in the back office.'),
-				'firstGroup' => 'ai_start',
+				'firstGroup' => 'ai_providers_start',
 			),
 			'connections' => array(
 				'title' => KText::_('SETTINGS_SECTION_CONNECTIONS', 'Connections and tracking'),

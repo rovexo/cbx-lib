@@ -22,6 +22,17 @@ class Commerce2ProviderInvoice extends Commerce2PaymentProviderBase {
 		return true;
 	}
 
+	/**
+	 * The order's page says how the customer pays: the store sends an invoice. A store changes the sentence with the
+	 * text key COMMERCE2_PAYMENT_INVOICE_PLACED (overrides.ini).
+	 *
+	 * @param object $settings
+	 * @return string
+	 */
+	public function getPaymentNote($settings) {
+		return KText::_('COMMERCE2_PAYMENT_INVOICE_PLACED', 'We\'ll send an invoice with payment details after your order is confirmed.');
+	}
+
 	public function startPayment(Commerce2PaymentContext $ctx) {
 		// Offline: the order is placed pending/unpaid; go straight to the confirmation page.
 		return Commerce2PaymentResult::complete('pending', KText::_('COMMERCE2_PAYMENT_INVOICE_PLACED'));

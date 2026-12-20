@@ -1,7 +1,7 @@
 /**
- * The page an invitation's link opens (views/invitation). Builds on commerce2-partner.css - the view
- * carries .commerce2-partner-view, which defines the --cb-* tokens on the storefront - and adds only
- * what that page has of its own: the facts list, the password rules and the busy button.
+ * The page an invitation's link opens (views/invitation). Builds on storefront.css (tokens and
+ * components) and commerce2-partner.css (the view carries .commerce2-partner-view), and adds only
+ * what that page has of its own: the facts list and the password rules.
  */
 
 .cb-invitation-view {
@@ -18,9 +18,9 @@
 	gap: 8px;
 	margin: 0 0 20px;
 	padding: 14px 16px;
-	background: var(--cb-surface-2);
-	border: 1px solid var(--cb-border);
-	border-radius: var(--cb-radius-sm);
+	background: var(--cb-ground);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
 }
 
 .cb-invitation-view .cb-invitation-facts > div {
@@ -62,7 +62,7 @@
 	gap: 8px;
 	margin: 12px 0 0;
 	color: var(--cb-text-muted);
-	font-size: calc(0.875 * var(--cbx-rem, 1rem));
+	font-size: var(--cb-text-sm);
 	cursor: pointer;
 }
 
@@ -73,7 +73,7 @@
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(calc(15 * var(--cbx-rem, 1rem)), 1fr));
 	gap: 6px 20px;
-	font-size: calc(0.875 * var(--cbx-rem, 1rem));
+	font-size: var(--cb-text-sm);
 }
 
 .cb-invitation-view .cb-invitation-rule {
@@ -94,11 +94,11 @@
 
 .cb-invitation-view .cb-invitation-rule[data-state="open"] .cb-invitation-rule-mark::before {
 	content: "\2022";
-	color: var(--cb-text-faint);
+	color: var(--cb-text-muted);
 }
 
 .cb-invitation-view .cb-invitation-rule[data-state="met"] {
-	color: var(--cb-success);
+	color: var(--cb-primary);
 }
 
 .cb-invitation-view .cb-invitation-rule[data-state="met"] .cb-invitation-rule-mark::before {
@@ -119,40 +119,6 @@
 
 .cb-invitation-view .cb-invitation-failure {
 	margin: 0 0 16px;
-}
-
-.cb-invitation-view .cb-invitation-submit {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.cb-invitation-view .cb-invitation-submit[aria-busy="true"] {
-	opacity: 0.75;
-	pointer-events: none;
-}
-
-.cb-invitation-view .cb-invitation-spinner {
-	width: var(--cbx-rem, 1rem);
-	height: var(--cbx-rem, 1rem);
-	border: 2px solid currentColor;
-	border-right-color: transparent;
-	border-radius: 50%;
-	animation: cb-invitation-spin 0.7s linear infinite;
-}
-
-.cb-invitation-view .cb-invitation-spinner[hidden] {
-	display: none;
-}
-
-@keyframes cb-invitation-spin {
-	to { transform: rotate(360deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.cb-invitation-view .cb-invitation-spinner {
-		animation-duration: 2.4s;
-	}
 }
 
 .cb-invitation-view .cb-invitation-done p,

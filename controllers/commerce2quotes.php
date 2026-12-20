@@ -77,7 +77,7 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 			return false;
 		}
 
-		return (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		return (int) ConfigboxCommerce2Party::getCurrentPartyId();
 	}
 
 	/**
@@ -133,8 +133,24 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 
 		// The service owns the rules a quote is accepted by - prices released, not expired, the
 		// company allowed to order - so this page, the PDF and an assistant all get the same answer.
+		// Accepting leads into the quote's checkout ("Accept and check out"): addresses and payment there, and the
+		// quote stays open until the order is placed. Only a quote above the person's order limit is accepted here -
+		// it waits for an approval (ConfigboxCommerce2ApprovalRequired) and its checkout follows that.
 		try {
 			Commerce2QuoteService::setBuyerDetails($quoteId, $partyId, $this->getDetail('customer_reference'), $this->getDetail('cost_center'));
+
+			$approved = ((string) $quote->approval_status === ConfigboxCommerce2Mandate::APPROVAL_APPROVED);
+			$blocker = Commerce2QuoteService::getAcceptBlocker($quote);
+			$excess = ($approved || $blocker !== '') ? null : ConfigboxCommerce2Mandate::getExcess($partyId, ConfigboxDocumentCurrency::toBase($quote->total_net, $quote), true);
+
+			if (!$excess && !ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+				if ($blocker !== '') {
+					throw new KenedoValidationException($blocker);
+				}
+				$this->leadTo(KLink::getRoute(Commerce2QuoteService::checkoutLink($quoteId), false));
+				return;
+			}
+
 			$orderId = Commerce2QuoteService::accept($quoteId, $partyId);
 		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
@@ -180,6 +196,68 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 		}
 
 		$this->done($quoteId, KText::_('COMMERCE2_QUOTE_DETAILS_SAVED', 'Saved.'));
+	}
+
+	/** The customer dialog's fields => what the services call them in a refusal. */
+	const CUSTOMER_FIELD_MAP = array('display_name' => 'customer_display_name', 'email' => 'customer_email', 'phone' => 'customer_phone', 'tax_id' => 'customer_tax_id');
+
+	/**
+	 * A sales partner's quote: the customer's details, or another customer (the dialog behind "Edit"
+	 * on the customer block - Commerce2QuoteService::setCustomer()).
+	 */
+	function setQuoteCustomer() {
+
+		$partyId = $this->guardWrite();
+		if ($partyId === false) { return; }
+
+		$quoteId = KRequest::getInt('quote_id');
+		$choice = KRequest::getString('customer_id', '');
+		$choice = ($choice === 'new') ? 'new' : (int) $choice;
+
+		// The store's customer fields decide which of them the dialog shows: one it does not show is left alone.
+		$modes = ConfigboxStorefrontCommerceHelper::getAccountFieldModes();
+		$details = array('display_name' => KRequest::getString('customer_display_name', ''));
+
+		if (KRequest::getVar('customer_kind', null) !== null) {
+			$details['kind'] = KRequest::getKeyword('customer_kind', 'person');
+		}
+
+		foreach (array('email', 'phone', 'tax_id') as $field) {
+			if ($modes[$field] !== 'hidden') {
+				$details[$field] = KRequest::getString('customer_'.$field, '');
+			}
+		}
+
+		if ($choice !== 0) {
+			$issues = ConfigboxStorefrontCommerceHelper::getAccountFieldIssues(array_intersect_key($details, array_flip(array('email', 'phone', 'tax_id'))), array_intersect_key($modes, array_flip(array('email', 'phone', 'tax_id'))));
+			if (trim($details['display_name']) === '') {
+				array_unshift($issues, array('field' => 'display_name', 'label' => 'Name', 'message' => KText::_('COMMERCE2_PARTNER_CUSTOMER_NAME_NEEDED', 'A customer needs a name.')));
+			}
+			if ($issues) {
+				$e = new KenedoValidationException(KText::_('COMMERCE2_PARTNER_CUSTOMER_INCOMPLETE', 'Some details of the customer are missing.'), array_values($issues));
+				$this->refuse($quoteId, $e->getMessage(), ConfigboxXhrFormHelper::getIssues($e, self::CUSTOMER_FIELD_MAP));
+				return;
+			}
+		}
+
+		try {
+			$result = Commerce2QuoteService::setCustomer($quoteId, $partyId, $choice, $details);
+		}
+		catch (KenedoNotFoundException $e) {
+			$this->refuseNotYours();
+			return;
+		}
+		catch (KenedoValidationException $e) {
+			$this->refuse($quoteId, $e->getMessage(), ConfigboxXhrFormHelper::getIssues($e, self::CUSTOMER_FIELD_MAP));
+			return;
+		}
+
+		if ($result->retaxed) {
+			$this->done($quoteId, KText::_('COMMERCE2_QUOTE_CUSTOMER_SAVED_RETAXED', 'The customer of the quote is saved. The VAT and the totals are recalculated for this customer - the net prices are the same.'));
+			return;
+		}
+
+		$this->done($quoteId, KText::_('COMMERCE2_QUOTE_CUSTOMER_SAVED', 'The customer of the quote is saved.'));
 	}
 
 	/**
@@ -252,9 +330,13 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 			return;
 		}
 
-		$message = $amend
-			? sprintf(KText::_('COMMERCE2_QUOTE_AMEND_DONE', 'Quote %s is in your cart to be amended - %s of %s lines. Change what is needed, then ask for a quote: it is sent to us again under the same number.'), $report['quoteNumber'], $report['linesCopied'], count($report['lines']))
-			: sprintf(KText::_('COMMERCE2_QUOTE_COPY_DONE', 'Quote %s is copied into your cart - %s of %s lines. Asking for a quote from it raises a new quote.'), $report['quoteNumber'], $report['linesCopied'], count($report['lines']));
+		$messages = array();
+
+		if ($report['linesCopied'] > 0) {
+			$messages[] = $amend
+				? sprintf(KText::_('COMMERCE2_QUOTE_AMENDING', 'Quote %s is in your cart. Change what you need, then request the quote again. It keeps its number.'), $report['quoteNumber'])
+				: sprintf(KText::_('COMMERCE2_QUOTE_COPIED', 'Quote %s is copied into your cart. Requesting a quote from there creates a new one.'), $report['quoteNumber']);
+		}
 
 		$missing = array();
 		foreach ($report['lines'] as $line) {
@@ -263,11 +345,13 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 			}
 		}
 
+		// The count says something only when an item did not make it.
 		if ($missing) {
-			$message .= ' '.KText::_('COMMERCE2_QUOTE_COPY_MISSING', 'Not copied').': '.implode('; ', $missing);
+			$messages[] = sprintf(KText::_('COMMERCE2_QUOTE_COPIED_COUNT', '%s of %s items were copied.'), $report['linesCopied'], count($report['lines']));
+			$messages[] = KText::_('COMMERCE2_QUOTE_COPY_MISSING', 'Not copied').': '.implode('; ', $missing);
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($message, $missing ? 'warning' : 'notice');
+		KenedoPlatform::p()->sendSystemMessage(implode(' ', $messages), $missing ? 'warning' : 'notice');
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 		$this->redirect();
 	}
@@ -377,7 +461,12 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 				throw new KenedoNotFoundException('Quote '.$quoteId.' not found.');
 			}
 			// The one approvals model decides (first decision wins); the quote page is a shortcut to it.
-			ConfigboxApprovals::decide(ConfigboxApprovals::TYPE_COMPANY_ORDER, $quoteId, $approve, KRequest::getString('decision_note', ''));
+			$result = ConfigboxApprovals::decide(ConfigboxApprovals::TYPE_COMPANY_ORDER, $quoteId, $approve, KRequest::getString('decision_note', ''));
+			if ($approve && empty($result['orderId'])) {
+				// Its requester pays first: approved, and checked out and paid like any quote (Mandate::decide())
+				$this->done($quoteId, KText::_('COMMERCE2_APPROVAL_APPROVED_CHECKOUT', 'Approved. The quote can now be checked out and paid - the order is placed with the payment.'));
+				return;
+			}
 			$this->done($quoteId, $approve
 				? KText::_('COMMERCE2_APPROVAL_APPROVED', 'Approved - the order is placed.')
 				: KText::_('COMMERCE2_APPROVAL_DECLINED', 'Declined. The quote stays as it is; nothing was ordered.'));
@@ -492,6 +581,28 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 		}
 
 		$this->sendJsonResponse($data);
+	}
+
+	/**
+	 * On to another page (the quote's checkout): the script is told where (`data.redirectUrl`, configbox/
+	 * commerce2quotepage goes there), the plain form is redirected.
+	 *
+	 * @param string $url routed
+	 */
+	protected function leadTo($url) {
+
+		if ($this->isXhr()) {
+			$this->sendJsonResponse(array(
+				'success'  => true,
+				'errors'   => array(),
+				'messages' => array(),
+				'data'     => array('issues' => (object) array(), 'redirectUrl' => $url),
+			));
+			return;
+		}
+
+		$this->setRedirect($url);
+		$this->redirect();
 	}
 
 	protected function redirectToQuote($quoteId) {

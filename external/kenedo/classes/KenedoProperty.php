@@ -1624,6 +1624,17 @@ class KenedoProperty {
 	}
 
 	/**
+	 * Why a value sent through the entity API under this property's name cannot be stored. Such a value is refused with
+	 * this reason (ConfigboxEntityApiHelper), and the API describes the field with it, instead of answering success and
+	 * dropping the value. A property type that fills its column itself overrides this.
+	 *
+	 * @return string Empty when the value is taken
+	 */
+	public function getUnwritableReason() {
+		return '';
+	}
+
+	/**
 	 * The fixed set of allowed values, when the property type has one (dropdowns, radios and the
 	 * like carry a 'choices' map). Keys are what gets stored, values are the labels.
 	 *
@@ -2017,7 +2028,8 @@ class KenedoProperty {
 	 */
 	protected function getChosenFilterValue($filters, $filterName) {
 
-		if (!isset($filters[$filterName]) || $filters[$filterName] === '') {
+		// A property without a filter has no filter name.
+		if ($filterName === NULL || !isset($filters[$filterName]) || $filters[$filterName] === '') {
 			return NULL;
 		}
 

@@ -270,7 +270,7 @@ class ConfigboxCommerce2PartnerTeam {
 				COALESCE(NULLIF(p.`email`, ''), (SELECT u.`billing_email` FROM `#__configbox_users` AS u WHERE u.`platform_user_id` = p.`platform_user_id` AND u.`is_temporary` = 0 ORDER BY u.`id` LIMIT 1)) AS `email`,
 				(SELECT u.`id` FROM `#__configbox_users` AS u WHERE u.`platform_user_id` = p.`platform_user_id` AND p.`platform_user_id` > 0 AND u.`is_temporary` = 0 ORDER BY u.`id` LIMIT 1) AS `cb_user_id`,
 				(SELECT COUNT(*) FROM `#__cbx_quote` AS q WHERE q.`author_party_id` = p.`id`) AS `quotes`,
-				(SELECT COUNT(*) FROM `#__cbx_order` AS o WHERE o.`author_party_id` = p.`id`) AS `orders`
+				(SELECT COUNT(*) FROM `#__cbx_order` AS o WHERE o.`author_party_id` = p.`id` AND ".ConfigboxCommerce2Provisional::sqlVisible('o.').") AS `orders`
 			FROM `#__cbx_party_relationship` AS r
 			JOIN `#__cbx_party` AS p ON p.`id` = r.`from_party_id`
 			WHERE r.`to_party_id` = :company AND r.`relation` = 'works_at' AND (r.`valid_to` IS NULL OR r.`valid_to` > UTC_TIMESTAMP())
@@ -514,7 +514,7 @@ class ConfigboxCommerce2PartnerTeam {
 		$out = array();
 
 		foreach (array('quotes' => '#__cbx_quote', 'orders' => '#__cbx_order') as $key => $table) {
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `".$table."` WHERE `author_party_id` = :member", array('member' => (int) $memberPartyId));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `".$table."` WHERE `author_party_id` = :member".(($table === '#__cbx_order') ? " AND ".ConfigboxCommerce2Provisional::sqlVisible() : ''), array('member' => (int) $memberPartyId));
 			$out[$key] = (int) $db->loadResult();
 		}
 

@@ -26,7 +26,7 @@ defined('CB_VALID_ENTRY') or die();
  * flat <field>_<languageTag> keys below, and writeOnly fields are dropped. What a client
  * receives is generated/schemas/read/tax-class.json.
  *
- * @property float  $default_tax_rate Default rate — Rate applied where no zone-specific rate matches, as a percentage. [decimal(4,2) unsigned NOT NULL; form-required]
+ * @property float  $default_tax_rate Default rate — The class's rate in percent, for addresses whose country, state, county and city have no rate of their own for it. The most specific place with a rate wins; rates are never added. [decimal(4,2) unsigned NOT NULL; form-required]
  * @property int    $id               ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property string $id_external      External id — Identifier used by an external tax or accounting system for this class. [varchar(255) NOT NULL]
  * @property string $title            Name — Identifies the tax class where products and methods select one. [varchar(255) NOT NULL; form-required]

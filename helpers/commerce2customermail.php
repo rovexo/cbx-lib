@@ -64,7 +64,7 @@ class ConfigboxCommerce2CustomerMail {
 
 			$subject = sprintf(KText::_('COMMERCE2_CUSTOMER_NOTIFY_SUBJECT', 'Company account requested: %1$s, %2$s'), $request->display_name, $request->company_name);
 
-			return self::send($recipient->email, $subject, implode("\n", $lines), 'store');
+			return self::send($recipient->email, $subject, implode("\n", $lines), 'store', ($queueUrl !== '') ? array($queueUrl, KText::_('MAIL_BUTTON_DECIDE', 'Approve or decline'), ConfigboxMailHelper::getBackOfficeLinkText()) : array());
 			});
 		}
 		catch (Exception $e) {
@@ -95,7 +95,7 @@ class ConfigboxCommerce2CustomerMail {
 				self::getStorefrontUrl(ConfigboxCommerce2CustomerArea::getRequestLink()),
 			);
 
-			return array($subject, $lines);
+			return array($subject, $lines, array(self::getStorefrontUrl(ConfigboxCommerce2CustomerArea::getRequestLink()), KText::_('MAIL_BUTTON_VIEW_REQUEST', 'View your request')));
 		});
 	}
 
@@ -130,6 +130,7 @@ class ConfigboxCommerce2CustomerMail {
 				$lines[] = '';
 				$lines[] = KText::_('COMMERCE2_CUSTOMER_MAIL_APPROVED_LINK', 'Your customer area:');
 				$lines[] = self::getStorefrontUrl(ConfigboxCommerce2CustomerArea::getAreaLink());
+				$button = array(self::getStorefrontUrl(ConfigboxCommerce2CustomerArea::getAreaLink()), KText::_('MAIL_BUTTON_CUSTOMER_AREA', 'Open your customer area'));
 			}
 			else {
 
@@ -150,7 +151,7 @@ class ConfigboxCommerce2CustomerMail {
 				$lines[] = KText::_('COMMERCE2_CUSTOMER_MAIL_REJECTED_STILL', 'Your customer account is not affected by this, and you can send a new request at any time.');
 			}
 
-			return array($subject, $lines);
+			return array($subject, $lines, isset($button) ? $button : array());
 		});
 	}
 
@@ -188,13 +189,17 @@ class ConfigboxCommerce2CustomerMail {
 			$shopData = ConfigboxStoreHelper::getStoreRecord();
 			$shopName = ($shopData && !empty($shopData->shopname)) ? (string) $shopData->shopname : (string) KenedoPlatform::p()->getMailerFromName();
 
-			list($subject, $lines) = call_user_func($compose, $request, $shopName);
+			// subject, lines, and optionally the main action: array(url, label)
+			$composed = call_user_func($compose, $request, $shopName);
+			$subject = $composed[0];
+			$lines = $composed[1];
+			$button = isset($composed[2]) ? (array) $composed[2] : array();
 
 			$lines[] = '';
 			$lines[] = KText::_('COMMERCE2_CUSTOMER_MAIL_REGARDS', 'Best regards');
 			$lines[] = $shopName;
 
-			$sent = self::send((string) $request->email, $subject, implode("\n", $lines), ($kind === 'decision') ? (string) $request->status : $kind);
+			$sent = self::send((string) $request->email, $subject, implode("\n", $lines), ($kind === 'decision') ? (string) $request->status : $kind, $button);
 
 			KText::setLanguage($languageBefore);
 
@@ -248,7 +253,7 @@ class ConfigboxCommerce2CustomerMail {
 	 * @param int $partyId
 	 * @return string The language tag of the person's shop account, '' when it has none
 	 */
-	protected static function getLanguageOfParty($partyId) {
+	public static function getLanguageOfParty($partyId) {
 
 		$cbUserIds = ConfigboxCommerce2Party::getCbUserIdsForParty((int) $partyId);
 
@@ -269,37 +274,14 @@ class ConfigboxCommerce2CustomerMail {
 	 * @param string $kind store | received | approved | rejected
 	 * @return bool
 	 */
-	protected static function send($to, $subject, $body, $kind) {
+	protected static function send($to, $subject, $body, $kind, array $button = array()) {
 
-		$shopData = ConfigboxStoreHelper::getStoreRecord();
+		$html = $button ? ConfigboxMailHelper::frameTextWithButton($body, $button[0], $button[1], isset($button[2]) ? $button[2] : null) : ConfigboxMailHelper::frameText($body);
 
-		$fromEmail = ($shopData && !empty($shopData->shopemailsales)) ? $shopData->shopemailsales : KenedoPlatform::p()->getMailerFromEmail();
-		$fromName = ($shopData && !empty($shopData->shopname)) ? $shopData->shopname : KenedoPlatform::p()->getMailerFromName();
+		// A store changes the recipients, the subject or the text, attaches a file - or sends nothing (send = false)
+		$mail = ConfigboxMailHelper::askStore('onConfigboxCommerceBeforeMail', array('type' => 'company_account', 'kind' => $kind, 'to' => array($to), 'subject' => $subject, 'html' => $html, 'text' => $body));
 
-		$sent = false;
-		$html = '';
-
-		if (empty($fromEmail)) {
-			KLog::log('This site has no sender address configured - the company account e-mail "'.$subject.'" was not sent.', 'error');
-		}
-		else {
-			try {
-				$html = ConfigboxMailHelper::frameText($body);
-				$sent = (bool) KenedoPlatform::p()->sendEmail($fromEmail, $fromName, $to, $subject, $html, true);
-			}
-			catch (Exception $e) {
-				KLog::log('The company account e-mail "'.$subject.'" to '.$to.' failed: '.$e->getMessage(), 'error');
-			}
-
-			if (!$sent) {
-				KLog::log('The mailer did not accept the company account e-mail "'.$subject.'" to '.$to.'.', 'error');
-			}
-		}
-
-		// body: the text as written; html: what was sent
-		self::$dispatched[] = array('to' => $to, 'subject' => $subject, 'body' => $body, 'html' => $html, 'sent' => $sent, 'kind' => $kind);
-
-		return $sent;
+		return $mail ? ConfigboxMailHelper::sendToAll($mail, self::$dispatched) : false;
 	}
 
 	/**

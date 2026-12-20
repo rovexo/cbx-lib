@@ -63,6 +63,13 @@ class ConfigboxViewRfqthankyou extends KenedoView {
 		return KenedoModel::getModel('ConfigboxModelRfq');
 	}
 
+	function getStyleSheetUrls() {
+		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/checkout.css';
+		return $urls;
+	}
+
 	function prepareTemplateVars() {
 
 		// Get group info
@@ -80,9 +87,17 @@ class ConfigboxViewRfqthankyou extends KenedoView {
 		$this->showQuotationEmail = false;
 		$this->showRequestConfirmation = false;
 
+		// Put the order record in the view (for use in tracking template)
+		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
+		$orderId = KRequest::getInt('order_id');
+		$this->orderRecord = $orderModel->getOrderRecord($orderId);
+
+		// The store names the price first: no quotation yet, neither to download nor in a mail
+		if ($this->orderRecord && ConfigboxBuyingOptions::needsStorePrice($this->orderRecord)) {
+			$this->showRequestConfirmation = true;
+		}
 		// If quote downloads are enabled, generate the download URL and indicate
-		if ($group->quotation_download == true) {
-			$orderId = KRequest::getInt('order_id');
+		elseif ($group->quotation_download == true) {
 			$this->urlQuotationDownload = KLink::getRoute('index.php?option=com_configbox&view=quotation&order_id='.$orderId);
 			$this->showQuotationDownload = true;
 		}
@@ -93,16 +108,12 @@ class ConfigboxViewRfqthankyou extends KenedoView {
 			$this->showRequestConfirmation = true;
 		}
 
-		// Put the order record in the view (for use in tracking template)
-		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
-		$orderId = KRequest::getInt('order_id');
-		$this->orderRecord = $orderModel->getOrderRecord($orderId);
-
 		// Add the continue shopping URL
 		$listId = CbSettings::getInstance()->get('continue_list_id');
-		if ($listId) {
+		// Where the host has the product pages (Magento) no list is chosen: the link goes to the shop's start page.
+		if ($listId || KenedoPlatform::p()->hostOwnsProductPages()) {
 			$this->showContinueButton = true;
-			$this->urlContinueShopping = KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.intval($listId));
+			$this->urlContinueShopping = ConfigboxStorefrontCatalogHelper::getProductListUrl($listId);
 		}
 		else {
 			$this->showContinueButton = false;
@@ -123,6 +134,8 @@ class ConfigboxViewRfqthankyou extends KenedoView {
 
 		// Get tracking code (comes from overridden templates, empty otherwise)
 		$this->trackingCode = $this->getViewOutput('tracking_code');
+
+		ConfigboxStepAddresses::describePage(KText::_('Thank you'));
 
 		$this->addViewCssClasses();
 

@@ -138,27 +138,33 @@ class ConfigboxProductVerificationHelper {
 	}
 
 	/**
-	 * The price of the configuration a customer starts with - the product's preset answers - as the
-	 * engine computes it, on a throwaway position (see the class comment). What
-	 * ConfigboxConfiguratorApiHelper::getFromPrice() caches.
+	 * The configuration a customer starts with - the product's preset answers - as the engine sees
+	 * it, on a throwaway position (see the class comment): its price, and whether it could go into the
+	 * cart as it is. What ConfigboxConfiguratorApiHelper::getStartingConfiguration() caches.
 	 *
 	 * @param int $productId
-	 * @return array The `total` block of ConfigboxModelCartposition::getPricing() (priceNet,
-	 *               priceGross, ... in the current currency); empty when there is none
+	 * @return array{pricing: array, complete: bool} pricing: the `total` block of
+	 *               ConfigboxModelCartposition::getPricing() (priceNet, priceGross, ... in the current
+	 *               currency), empty when there is none; complete: no required question is open
 	 * @throws Exception if the throwaway position cannot be made
 	 */
-	public static function getStartingPricing($productId) {
+	public static function getStartingState($productId) {
 
 		$scratch = self::openScratchPosition((int) $productId, array());
 
 		try {
-			$pricing = KenedoModel::getModel('ConfigboxModelCartposition')->getPricing($scratch['positionId']);
+			$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
+			$pricing = $positionModel->getPricing($scratch['positionId']);
+			$missing = $positionModel->getMissingSelections(NULL, $scratch['positionId']);
 		}
 		finally {
 			self::closeScratchPosition($scratch);
 		}
 
-		return (is_array($pricing) && isset($pricing['total']) && is_array($pricing['total'])) ? $pricing['total'] : array();
+		return array(
+			'pricing'  => (is_array($pricing) && isset($pricing['total']) && is_array($pricing['total'])) ? $pricing['total'] : array(),
+			'complete' => empty($missing),
+		);
 
 	}
 

@@ -12,6 +12,9 @@ browsing the catalog through configuring, buying, and managing orders. Each stor
 - **B2B buyer** — belongs to a business customer group (net prices, possibly quotations).
 - **Customer** — registered user with order history.
 
+How each screen changes with the store's settings, the customer's group and the visitor (prices on
+request, sales partners, Commerce on or off): [Storefront screens and their variants](com_configbox_storefront_screens.md).
+
 The overall journey the epics walk through:
 
 ```mermaid
@@ -41,8 +44,8 @@ As a visitor, I want to see a grid of products, so that I can find something to 
 As a visitor, I want to open a product's detail page, so that I can read its description, price
 and reviews before deciding.
 - Shows title, image, price (regular and/or recurring, was-price, or custom price text) and the
-  long description. Optional detail panes (tabs or accordion) and reviews with an aggregate
-  rating appear when set up.
+  long description. Optional detail panes (as tabs) and reviews - the average under the title, the
+  reviews at the end of the page - appear when set up.
 - Description text can embed live placeholders such as `{productprice}` and `{linkconfigure}`,
   so prices and buttons in the copy stay current.
 
@@ -98,13 +101,12 @@ As a shopper, I want the price breakdown to update immediately after each change
 always know the current cost without reloading.
 - Shows regular and recurring totals, per-question and per-page lines, tax, delivery and
   payment. B2C shoppers see prices including tax; B2B buyers see net prices with tax listed
-  separately.
+  separately, unless the store shows gross prices to B2B customers too.
 
 **US-2.5 — See a live visualization of my configuration**
 As a shopper, I want the product to update visually as I select options, so that I can preview
 what I'm building.
-- 2D visualization stacks layered images that show or hide per selected answer; 3D visualization
-  drives an interactive ShapeDiver viewer whose parameters follow my selections.
+- 2D visualization stacks layered images that show or hide per selected answer.
 
 **US-2.6 — Only be shown choices that apply (rules)**
 As a shopper, I want questions and options that don't fit my other choices to be hidden or
@@ -283,8 +285,8 @@ partner on one page, so that I can quote and order for my own customers.
   the company details the store asks for. Sending creates the shop account, signs them in and files
   the request. A signed-in customer gets the form without the account part.
 - Missing or invalid fields are marked in place, with a count above the form.
-- No e-mail confirms the application. The page says the request is with the store; until it is
-  decided, the applicant uses the shop as a regular customer.
+- An e-mail confirms that the request arrived, with a link to it. The page says the request is
+  with the store; until it is decided, the applicant uses the shop as a regular customer.
 
 **US-6a.2 — Know where my request stands**
 As an applicant, I want the partner area to tell me whether my request is waiting, was declined
@@ -297,8 +299,9 @@ details and an address - so that I can raise quotes and orders for them. My cust
 and no e-mail from the store.
 
 **US-6a.4 — Quote and order for a customer**
-As a sales partner, I want to configure a product, put it in the cart and choose the customer it is
-for, so that the quote or order is raised in their name.
+As a sales partner, I want to configure a product and add it to a quote for the customer it is for
+("Add to a quote"), so that the quote or order is raised in their name. Where my company may place
+orders, I can also put it in the cart and raise the order for the customer from there.
 
 **US-6a.5 — Charge my customer my own price**
 As a sales partner, I want to set what I charge my customer on a quote, so that the document they
@@ -368,10 +371,15 @@ that I decide what marketing I receive.
 **US-8.1 — Read product reviews and ratings**
 As a visitor, I want to read star ratings and review comments on a product, so that I can judge
 it before buying.
+- The average with the number of reviews stands under the product's name and leads to the section at the end of the
+  page: the newest three reviews, the rest on demand, and from five ratings on how they spread.
+- The page says that reviews are read before they appear and that purchases are not checked.
 
 **US-8.2 — Submit a review**
 As a customer, I want to submit a star rating and comment for a product I bought, so that I can
 share genuine feedback.
+- The form opens in the page: one to five stars, a text and the name to show. What is missing is said at the field, and
+  nothing typed is lost. One address can send five reviews an hour.
 - Submitted reviews are held unpublished for admin moderation, and the shop is notified by
   email — nothing appears on the site until approved.
 - Note: submission is not currently restricted to logged-in purchasers; moderation is the

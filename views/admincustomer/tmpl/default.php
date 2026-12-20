@@ -58,7 +58,7 @@ defined('CB_VALID_ENTRY') or die();
 
 	<?php if ($this->canHaveCompany) {
 		$companyTypes = ConfigboxCommerce2Company::getTypes(); ?>
-		<div class="card mt-3 cb-customer-company" style="max-width: 46rem;">
+		<div class="card mt-3 cb-customer-company">
 			<div class="card-body">
 				<h2 class="h6"><?php echo KText::_('COMMERCE2_TITLE_COMPANY', 'Company');?></h2>
 
@@ -81,7 +81,7 @@ defined('CB_VALID_ENTRY') or die();
 
 					<p class="small text-body-secondary mb-2 cb-customer-no-company"><?php echo KText::_('COMMERCE2_CUSTOMER_NO_COMPANY', 'This customer belongs to no company. Create one from the data above - company name, address and VAT ID - and the customer is put in it. Colleagues are added on the company afterwards.');?></p>
 
-					<form method="post" action="<?php echo $this->urlCreateCompany;?>" class="input-group input-group-sm cb-create-company-form" style="max-width: 30rem;">
+					<form method="post" action="<?php echo $this->urlCreateCompany;?>" class="input-group input-group-sm cb-create-company-form">
 						<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 						<input type="hidden" name="customer_id" value="<?php echo (int) $this->record->id;?>" />
 						<select class="form-select cb-create-company-type" name="company_type" aria-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LABEL_TYPE', 'Type'));?>">
@@ -112,7 +112,7 @@ defined('CB_VALID_ENTRY') or die();
 	<?php } ?>
 	<?php if ($this->showSignInSecurity) {
 		$protecting = array_filter($this->signInFactors, function($factor) { return $factor['kind'] !== 'backup_codes'; }); ?>
-		<div class="card mt-3 cb-customer-signin-security" style="max-width: 46rem;">
+		<div class="card mt-3 cb-customer-signin-security">
 			<div class="card-body">
 				<h2 class="h6"><?php echo KText::_('ACCOUNT_SECURITY_SETTINGS_TITLE', 'Sign-in security');?></h2>
 
@@ -195,7 +195,7 @@ defined('CB_VALID_ENTRY') or die();
 	<?php } ?>
 
 	<?php if ($this->agentConnections) { ?>
-		<div class="card mt-3 cb-customer-agents" style="max-width: 46rem;">
+		<div class="card mt-3 cb-customer-agents">
 			<div class="card-body">
 				<h2 class="h6"><?php echo KText::_('AGENT_CUSTOMER_AGENTS_TITLE', 'Connected AI agents');?></h2>
 				<p class="small text-body-secondary mb-2"><?php echo KText::_('AGENT_CUSTOMER_AGENTS_TEXT', 'The agents this customer connected, under the names they gave them. The customer turns an agent off and sets its limits in their account.');?></p>

@@ -38,11 +38,11 @@ class KenedoLanguageHelper {
 	protected static $memoizedMainLanguageTag;
 
 	/**
-	 * Text types (a property's langType) that are part of an address: the URL segments of products and
-	 * pages. They never fall back to the main language - the router looks a segment up in the language of
+	 * Text types (a property's langType) that are part of an address: the URL segments of products,
+	 * pages and product lists. They never fall back to the main language - the router looks a segment up in the language of
 	 * the request, so an address built with another language's segment would not be found again.
 	 */
-	const TYPES_WITHOUT_FALLBACK = array(17, 18);
+	const TYPES_WITHOUT_FALLBACK = array(17, 18, 19);
 
 	/**
 	 * The language whose texts are shown where a text has no translation: the store's default language

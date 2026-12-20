@@ -63,6 +63,11 @@ define(['cbj', 'configbox/server', 'kenedo', 'bootstrap'], function(cbj, server,
 					module.copy(page, cbj(this));
 				});
 
+				// AI assistant step: the key of the chosen model's provider.
+				page.on('change', '.cb-sa-field :input', function() {
+					module.showDependentFields(page, cbj(this).closest('.cb-sa-field').data('property'));
+				});
+
 				// A role's "Somebody else": choosing an account in its list chooses the option.
 				page.on('change', '.cb-sa-choice-select', function() {
 					cbj(this).closest('.cb-sa-choice--other').find('input[type="radio"]').prop('checked', true);
@@ -125,6 +130,36 @@ define(['cbj', 'configbox/server', 'kenedo', 'bootstrap'], function(cbj, server,
 		},
 
 		/**
+		 * Shows the fields that depend on a field's value (data-shown-for, data-shown-for-values) and
+		 * hides the others. What was typed into a hidden one stays, but is not stored (next()).
+		 *
+		 * @param {jQuery} page
+		 * @param {string} name The field that changed
+		 */
+		showDependentFields: function(page, name) {
+
+			const dependents = page.find('.cb-sa-field').filter(function() {
+				return this.dataset.shownFor === name;
+			});
+
+			if (!dependents.length) {
+				return;
+			}
+
+			const value = String(page.find('.cb-sa-field').filter(function() {
+				return this.dataset.property === name;
+			}).find(':input[name="' + name + '"]').val() ?? '');
+
+			dependents.each(function() {
+				this.hidden = !JSON.parse(this.dataset.shownForValues).includes(value);
+			});
+
+			// What is missing was said about the stored choice ("the key for Anthropic is empty"): the next
+			// save says it again about this one.
+			page.find('.cb-sa-open').prop('hidden', true);
+		},
+
+		/**
 		 * @param {jQuery} button
 		 * @param {boolean} busy
 		 */
@@ -168,8 +203,10 @@ define(['cbj', 'configbox/server', 'kenedo', 'bootstrap'], function(cbj, server,
 
 			if (action === 'storeStep') {
 				// The step's fields as the Settings form posts them (names with brackets included), and
-				// the people chosen for its roles.
-				const fields = page.find('.cb-sa-fields, .cb-sa-role').find(':input').serialize();
+				// the people chosen for its roles. A field hidden by another one's value is not stored.
+				const fields = page.find('.cb-sa-fields, .cb-sa-role').find(':input').filter(function() {
+					return cbj(this).closest('.cb-sa-field[hidden]').length === 0;
+				}).serialize();
 				module.send(page, button, 'storeStep', 'step=' + encodeURIComponent(step) + (fields ? '&' + fields : ''), false);
 				return;
 			}

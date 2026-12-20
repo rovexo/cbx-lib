@@ -87,7 +87,7 @@ class ConfigboxModelCartPosition extends KenedoModel {
 		// Check if the user has an unfinished configuration mathing the product id and cart id and session id
 		$query = "SELECT `id` FROM `#__configbox_cart_positions` WHERE `prod_id` = ".(int)$prodId." AND `id` = ".(int)$sessionOrderId." AND `cart_id` = ".(int)$cartId." AND `finished` = '0' ORDER BY `created` DESC  LIMIT 1";
 		$db->setQuery($query);
-		$exists = (boolean)$db->loadResult();
+		$exists = (bool)$db->loadResult();
 		if ($exists) {
 			return $sessionOrderId;
 		}
@@ -751,6 +751,52 @@ class ConfigboxModelCartPosition extends KenedoModel {
 	}
 
 	/**
+	 * Where the store shows answer prices as surcharges (ConfigboxAnswerSurchargeHelper): each answer's texts
+	 * under $pricing['answers'][id] (priceSurchargeText, priceSurchargeSpoken, priceSurchargeIsAmount,
+	 * priceRecurringSurchargeText, priceRecurringSurchargeSpoken) and each question's longest text under
+	 * $pricing['questions'][id]['priceSurchargeLongest'] - the same texts the page renders, so after a
+	 * selection configurator.js (updateAnswerPrices) rewrites every answer of a question together. Made from
+	 * the prices the customer sees on the page (a kind the store hides counts as 0, as there). The keys name
+	 * a price, so ConfigboxConfiguratorApiHelper::pricingForBrowser() drops them where the prices are hidden.
+	 *
+	 * @param array $pricing
+	 * @param int $productId
+	 * @param object $product
+	 * @param string[] $questionTypes [questionId => question_type]
+	 * @param ConfigboxConfiguration $configuration
+	 */
+	protected function addAnswerSurcharges(&$pricing, $productId, $product, $questionTypes, $configuration) {
+
+		if (ConfigboxAnswerSurchargeHelper::isOn() == false) {
+			return;
+		}
+
+		$shown = ConfigboxConfiguratorApiHelper::getShownPrices($productId);
+		$label = ($shown['questionsRecurring'] && !empty($product->use_recurring_pricing)) ? (string) $product->priceLabelRecurring : '';
+
+		$byQuestion = array();
+		foreach ($pricing['answers'] as $answerId => $answer) {
+			$byQuestion[$answer['questionId']][$answerId] = array(
+				'price' => $shown['questions'] ? (float) $answer['price'] : 0.0,
+				'priceRecurring' => $shown['questionsRecurring'] ? (float) $answer['priceRecurring'] : 0.0,
+			);
+		}
+
+		foreach ($byQuestion as $questionId => $prices) {
+
+			$type = isset($questionTypes[$questionId]) ? $questionTypes[$questionId] : '';
+			$selection = $configuration->getSelection($questionId);
+			$selectedId = ($selection !== null && isset($prices[(int) $selection])) ? (int) $selection : null;
+
+			foreach (ConfigboxAnswerSurchargeHelper::getTexts($type, $prices, $selectedId, $label) as $answerId => $texts) {
+				$pricing['answers'][$answerId] = array_merge($pricing['answers'][$answerId], $texts);
+			}
+
+			$pricing['questions'][$questionId]['priceSurchargeLongest'] = ConfigboxAnswerSurchargeHelper::getLongestText($type, $prices, $label);
+		}
+	}
+
+	/**
 	 *
 	 * This function returns a nested associative array with all prices and selection output values used for updating prices and the selection overview
 	 * Prices are in user currency and net/gross by configuration
@@ -779,6 +825,7 @@ class ConfigboxModelCartPosition extends KenedoModel {
 	 *
 	 * $pricing['answers'][$answerId]['price']							float 	Price of an xref
 	 * $pricing['answers'][$answerId]['priceRecurring']
+	 * $pricing['answers'][$answerId]['priceSurchargeText'] etc.		string	Only with answer prices as surcharges (addAnswerSurcharges())
 	 *
 	 * $pricing['total']['pricePerItemNet']								float	Product total price per item
 	 * $pricing['total']['pricePerItemTax']								float
@@ -862,6 +909,7 @@ class ConfigboxModelCartPosition extends KenedoModel {
 		$pricing['answers'] = array();
 
 		$questionIds = ConfigboxAssignmentsHelper::getProductQuestionIds($productId);
+		$questionTypes = array();
 
 		foreach ($questionIds as $questionId) {
 
@@ -874,6 +922,8 @@ class ConfigboxModelCartPosition extends KenedoModel {
 				$pricing['answers'][$answer->id]['priceRecurring'] = $answer->getPriceRecurring();
 				$pricing['answers'][$answer->id]['questionId'] = $questionId;
 			}
+
+			$questionTypes[$questionId] = $question->question_type;
 
 			$pricing['questions'][$questionId]['questionTitle'] = $question->title;
 			$pricing['questions'][$questionId]['outputValue'] = $question->getOutputValue($configuration->getSelection($questionId));
@@ -923,24 +973,27 @@ class ConfigboxModelCartPosition extends KenedoModel {
 			unset($question);
 		}
 
+		// The line: the net of one piece times the quantity, and the tax on that - as the cart has it
+		// (getPositionDetails()), so the configurator, the cart and the order agree to the cent. The
+		// question/page rows above stay per-piece prices; total.* is the line. A question that drives the
+		// cart quantity (ConfigboxQuestion::providesCartQuantity) sets it while the customer is still configuring.
+		if ($pricing['quantity'] > 1) {
+			$pricing['total']['price'] 				= $pricing['total']['price'] * $pricing['quantity'];
+			$pricing['total']['priceRecurring'] 	= $pricing['total']['priceRecurring'] * $pricing['quantity'];
+			$pricing['total']['priceNet'] 			= $pricing['total']['priceNet'] * $pricing['quantity'];
+			$pricing['total']['priceRecurringNet'] 	= $pricing['total']['priceRecurringNet'] * $pricing['quantity'];
+		}
+
 		$pricing['total']['priceGross'] 			= ConfigboxPrices::getPositionPriceGross($pricing['total']['priceNet'], $productId);
 		$pricing['total']['priceTax'] 				= $pricing['total']['priceGross'] - $pricing['total']['priceNet'];
 
 		$pricing['total']['priceRecurringGross'] 	= ConfigboxPrices::getPositionPriceRecurringGross($pricing['total']['priceRecurringNet'], $productId);
 		$pricing['total']['priceRecurringTax'] 		= $pricing['total']['priceRecurringGross'] - $pricing['total']['priceRecurringNet'];
 
-		// The line quantity, as this method's own contract states (priceNet: "product total price
-		// * quantity") and as the cart's math has always done (getPositionDetails multiplies the
-		// base totals). The multiplication was missing HERE, which never showed while a position
-		// under configuration always had quantity 1 - but a question that drives the cart quantity
-		// (ConfigboxQuestion::providesCartQuantity) sets it while the customer is still
-		// configuring, and the per-item figures below then divided a ONE-piece price by the piece
-		// count. The question/page rows above stay per-piece prices; total.* is the line.
-		if ($pricing['quantity'] > 1) {
-			foreach (array('price', 'priceNet', 'priceGross', 'priceTax',
-				'priceRecurring', 'priceRecurringNet', 'priceRecurringGross', 'priceRecurringTax') as $totalKey) {
-				$pricing['total'][$totalKey] = $pricing['total'][$totalKey] * $pricing['quantity'];
-			}
+		// At prices with tax: the gross of the line, not the rounded gross of each part of one piece, added up
+		if (ConfigboxPrices::showNetPrices() == false) {
+			$pricing['total']['price'] 				= $pricing['total']['priceGross'];
+			$pricing['total']['priceRecurring'] 	= $pricing['total']['priceRecurringGross'];
 		}
 
 		$pricing['total']['pricePerItem'] 					= $pricing['total']['price'] / $pricing['quantity'];
@@ -967,6 +1020,9 @@ class ConfigboxModelCartPosition extends KenedoModel {
 			$item['priceFormatted'] = cbprice($item['price']);
 			$item['priceRecurringFormatted'] = cbprice($item['priceRecurring']);
 		}
+		unset($item);
+
+		$this->addAnswerSurcharges($pricing, $productId, $product, $questionTypes, $configuration);
 
 		// Set the product's tax rates
 		$pricing['total']['productTaxRate'] 				= ConfigboxPrices::getProductTaxRate($productId);
@@ -1225,12 +1281,14 @@ class ConfigboxModelCartPosition extends KenedoModel {
 
 			if ($question->published && $question->required) {
 				if ($question->applies() && !isset($selections[$questionId])) {
+					// A question with answers to pick from asks for one of them; any other for an entry
+					$isChoice = (count($question->answers) != 0 || !empty($question->getChoiceList()));
 					$missingQuestion = array(
 						'id' => $question->id,
 						'title' => $question->title,
 						'productId' => $productId,
 						'pageId' => $question->page_id,
-						'message' => KText::_('MESSAGE_MISSING_SELECTION'),
+						'message' => $isChoice ? KText::_('MESSAGE_MISSING_ANSWER', 'Please choose an answer.') : KText::_('MESSAGE_MISSING_SELECTION'),
 					);
 					$missingQuestions[] = $missingQuestion;
 				}

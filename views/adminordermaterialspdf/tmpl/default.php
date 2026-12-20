@@ -8,7 +8,7 @@ defined('CB_VALID_ENTRY') or die();
  * @var $this ConfigboxViewAdminordermaterialspdf
  */
 $m = $this->materials;
-$fmt = 'ConfigboxBomHelper::formatNumber';
+$fmt = 'ConfigboxBomHelper::formatNumberForReader';
 $orderId = (int) $this->orderRecord->id;
 ?>
 <!DOCTYPE html>

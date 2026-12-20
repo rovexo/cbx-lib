@@ -26,7 +26,7 @@ build with a canary file outside the site:
 | copy the cart line (`cart/copyPosition`, re-order) | **copied that file into the public upload folder**, where the web server serves it - a read of any file of an allowed type |
 | clear the upload, remove the line, replace the upload | **deleted that file** (`unlink`) when no other selection named it |
 | the `url` of the record | printed unescaped into the cart / order / quotation HTML (`views/position`), which quotation PDFs render with dompdf - markup injection into the customer's and the back office's pages and into PDFs |
-| `size`, `type` | the client's word, used by the ShapeDiver visualization to decide what is an image |
+| `size`, `type` | the client's word, used by the ShapeDiver visualization (removed in 3.8.372) to decide what is an image |
 
 Mails never attached an upload, and no PDF embeds one; the reach was the copy, the delete and the
 markup.
@@ -62,8 +62,7 @@ ConfigboxQuestionUpload::resolveStoredFile($record, $questionId = null)  // path
    the folder's `realpath()`.
 
 Every place that touches a file goes through it: `isValidValue()`, `onBeforeSetSelection()`,
-`onSelectionCopied()`, `removeStoredFile()`, `getFileUrl()` (cart, order and quotation pages, the
-ShapeDiver visualization). No code reads a path from a record.
+`onSelectionCopied()`, `removeStoredFile()`, `getFileUrl()` (cart, order and quotation pages). No code reads a path from a record.
 
 ## 4. Input — what a client may send
 

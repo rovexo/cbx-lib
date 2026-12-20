@@ -31,6 +31,8 @@ Sales partners only: add a customer, or change one (pass customer_id). A custome
 | `address.postal_code` | string | no | Postal or ZIP code. |  |
 | `address.city` | string | no | City or town. |  |
 | `address.country_code` | string | no | ISO 3166-1 alpha-2, e.g. AT, DE, US. | at least 2 characters; at most 2 characters |
+| `address.phone` | string | no | Phone number for this address, with its country code, e.g. "+43 1 5550116". Carriers want one, and some shops take no order without it. |  |
+| `address.email` | string | no | Contact e-mail for this address, when it differs from the customer's. |  |
 | `address.tax_id` | string | no | VAT or tax id for this address, when it differs from the company's. |  |
 | `address.label` | string | no | A short name to tell this address from others, e.g. "HQ". Derived from the address when left out. |  |
 

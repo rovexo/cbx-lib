@@ -4,7 +4,6 @@ defined('CB_VALID_ENTRY') or die();
 
 // Net or gross: the order's customer group mode through the one rule (ConfigboxPrices::groupShowsNet)
 $b2b = ConfigboxPrices::groupShowsNet($this->orderRecord->groupData->b2b_mode);
-$taxIncEx = ($b2b) ? 'excl.':'incl.';
 $taxPlusInc = ($b2b) ? 'Plus':'Incl.';
 ?>
 <div <?php echo $this->getViewAttributes();?>>
@@ -12,7 +11,7 @@ $taxPlusInc = ($b2b) ? 'Plus':'Incl.';
 		<table class="order-overview-table table">
 			<thead>
 				<tr>
-					<th class="item-name"><?php echo KText::_('Position');?></th>
+					<th class="item-name"><?php echo KText::_('RECORD_ITEM', 'Item');?></th>
 					<?php if ($this->orderRecord->usesRecurring) { ?>
 						<th class="item-price item-price-recurring"><?php echo hsc($this->orderRecord->labelRecurring);?></th>
 					<?php } ?>
@@ -24,11 +23,14 @@ $taxPlusInc = ($b2b) ? 'Plus':'Incl.';
 				<?php foreach ($this->orderRecord->positions as $position) { ?>
 					<tr class="position-total position-product-id-<?php echo (int)$position->product_id;?>">
 						<td class="item-name">
-							<span class="position-title"><?php echo (int) $position->quantity;?> x <?php echo hsc( $position->productTitle );?></span>
+							<span class="position-title"><?php echo ConfigboxCurrencyHelper::getFormattedInteger($position->quantity);?> × <?php echo hsc( $position->productTitle );?></span>
 							<?php if ($position->quantity > 1) { ?>
-							<span class="position-unit-price"><?php echo KText::sprintf('(Price per item %s)', cbprice( ( ($b2b) ? $position->totalUnreducedNet : $position->totalUnreducedGross) / $position->quantity ) );?></span>
+							<div class="position-unit-price"><?php echo sprintf(KText::_('RECORD_PRICE_EACH', '%s each'), cbprice( ( ($b2b) ? $position->totalUnreducedNet : $position->totalUnreducedGross) / $position->quantity ) );?></div>
 							<?php } ?>
-							<span class="position-tax-rate"><?php echo KText::sprintf( ($position->totalUnreducedRecurringNet && $position->taxRateRecurring != $position->taxRate) ? '('.$taxIncEx.' %s regular, %s tax recurring)' : '('.$taxIncEx.' %s tax)' , cbtaxrate($position->taxRate), cbtaxrate($position->taxRateRecurring));?></span>
+							<?php // The tax as a line of its own, without brackets: "excl. 19% tax" ?>
+							<div class="position-tax-rate"><?php echo ($position->totalUnreducedRecurringNet && $position->taxRateRecurring != $position->taxRate)
+								? sprintf($b2b ? KText::_('RECORD_TAX_EXCL_RECURRING', 'excl. %s tax regular, %s tax recurring') : KText::_('RECORD_TAX_INCL_RECURRING', 'incl. %s tax regular, %s tax recurring'), cbtaxrate($position->taxRate), cbtaxrate($position->taxRateRecurring))
+								: sprintf($b2b ? KText::_('RECORD_TAX_EXCL', 'excl. %s tax') : KText::_('RECORD_TAX_INCL', 'incl. %s tax'), cbtaxrate($position->taxRate));?></div>
 
 							<?php if (!empty($position->configuration_code) && ($this->showConfigurationCode ?? (CbSettings::getInstance()->get('show_configuration_code') == '1'))) { ?>
 								<div class="position-configuration-code"><?php echo KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code');?>: <?php echo hsc($position->configuration_code);?></div>
@@ -95,7 +97,7 @@ $taxPlusInc = ($b2b) ? 'Plus':'Incl.';
 
 				<?php if ($this->orderRecord->usesDiscount or count($this->orderRecord->positions) > 1) { ?>
 					<tr class="sub-total sub-total-merchandise">
-						<td class="item-name"><?php echo KText::_('Subtotal Products');?></td>
+						<td class="item-name"><?php echo KText::_('RECORD_SUBTOTAL', 'Subtotal');?></td>
 						<?php if ($this->orderRecord->usesRecurring) { ?>
 							<td class="item-price item-price-recurring"><?php echo cbprice( ($b2b) ? $this->orderRecord->totalRecurringNet : $this->orderRecord->totalRecurringGross );?></td>
 						<?php } ?>
@@ -121,7 +123,7 @@ $taxPlusInc = ($b2b) ? 'Plus':'Incl.';
 									<span class="delivery-title"><?php echo hsc($this->orderRecord->delivery->title);?></span>
 
 									<?php if ($this->orderRecord->delivery->priceNet != 0 && $this->orderRecord->isVatFree == false) { ?>
-										<span class="delivery-tax"><?php echo KText::sprintf('('.$taxIncEx.' %s tax)', cbtaxrate($this->orderRecord->delivery->taxRate));?></span>
+										<div class="delivery-tax"><?php echo sprintf($b2b ? KText::_('RECORD_TAX_EXCL', 'excl. %s tax') : KText::_('RECORD_TAX_INCL', 'incl. %s tax'), cbtaxrate($this->orderRecord->delivery->taxRate));?></div>
 									<?php } ?>
 
 									<?php if ($this->orderRecord->delivery->deliverytime != 0) { ?>
@@ -159,7 +161,7 @@ $taxPlusInc = ($b2b) ? 'Plus':'Incl.';
 								<span class="payment-title"><?php echo hsc($this->orderRecord->payment->title);?></span>
 
 								<?php if ($this->orderRecord->payment->priceNet != 0 && $this->orderRecord->isVatFree == false) { ?>
-									<span class="payment-tax"><?php echo KText::sprintf('('.$taxIncEx.' %s tax)', cbtaxrate($this->orderRecord->payment->taxRate));?></span>
+									<div class="payment-tax"><?php echo sprintf($b2b ? KText::_('RECORD_TAX_EXCL', 'excl. %s tax') : KText::_('RECORD_TAX_INCL', 'incl. %s tax'), cbtaxrate($this->orderRecord->payment->taxRate));?></div>
 								<?php } ?>
 							<?php } else { ?>
 								<span class="payment-text"><?php echo KText::_('No payment method chosen');?></span>

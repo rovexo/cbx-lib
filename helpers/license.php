@@ -17,7 +17,11 @@ defined('CB_VALID_ENTRY') or die();
  *    check keeps the stored entitlement and is retried an hour later at the earliest. No visitor ever
  *    waits for a check; licensing never locks the storefront.
  *  - The token is valid until its `exp` (3 days after issue): from the second day without a
- *    successful check the back office shows "could not check", past `exp` the add-ons pause.
+ *    successful check the back office shows "could not check", a day past `exp` the add-ons pause.
+ *  - THE GRACE (getGraceEnd()): a stored token that cannot be used right now - past its `exp`, or
+ *    written for another address of this store while the check that replaces it runs - never switches
+ *    the add-ons off at once. What this installation verifiably had stays on for a day; a token that
+ *    verifies and is current always decides alone.
  *  - Data is never deleted when an add-on ends; its screens, routes, tools, jobs and events go.
  *
  * ENFORCED: every installation checks with the production licence server (DEFAULT_SERVER_URL,
@@ -73,6 +77,24 @@ class ConfigboxLicense {
 	const VAR_FIRST_FAILURE = 'licence_first_failure';
 	const VAR_BOM_BACKFILL = 'licence_bom_backfill';
 	const VAR_DISMISSED = 'licence_notices_dismissed';
+	/** What each identity of this installation had by its last strictly verified token (the grace) */
+	const VAR_VERIFIED = 'licence_addons_verified';
+
+	/** How long the add-ons of an unusable stored token stay on, past its `exp` (getGraceEnd()). */
+	const GRACE_SECONDS = 86400;
+
+	/** A recorded token counts for at most this long after it was issued (the production `exp`). */
+	const VERIFIED_MAX_SECONDS = 259200;
+
+	/** How many identities' records are kept. */
+	const VERIFIED_MAX_RECORDS = 4;
+
+	/**
+	 * Why a stored token may be refused without that saying anything about the licence: it belongs to
+	 * another address or key of this store (a request under another host name, a key just entered),
+	 * or the clocks disagree. A broken signature, an unknown key or a malformed token get no grace.
+	 */
+	const GRACE_ERRORS = array('BAD_AUD', 'BAD_HOST', 'NOT_YET_VALID');
 
 	/** Seconds between attempts after a failure (spec §7.5: at least an hour later). */
 	const RETRY_AFTER_FAILURE = 3600;
@@ -187,6 +209,12 @@ class ConfigboxLicense {
 	/** @var bool[] has() per add-on */
 	protected static $memoHas = array();
 
+	/** @var bool[] hasStrictly() per add-on */
+	protected static $memoStrict = array();
+
+	/** @var bool The verified token's add-ons were recorded (or found recorded) this request */
+	protected static $verifiedNoted = false;
+
 	/** @var array|null The installation's identity, per request */
 	protected static $identity = null;
 
@@ -221,13 +249,231 @@ class ConfigboxLicense {
 			return self::$memoHas[$addon] = true;
 		}
 
+		if (self::hasStrictly($addon)) {
+			self::noteVerifiedAddons();
+			return self::$memoHas[$addon] = true;
+		}
+
+		self::noteVerifiedAddons();
+
+		// The stored token cannot be used right now (past its `exp`, or written for another address
+		// of this store while the check that replaces it runs): what this installation verifiably
+		// had stays on for a short while, so partner pages and API keys do not flicker off.
+		return self::$memoHas[$addon] = self::hasInGrace($addon);
+	}
+
+	/**
+	 * has() without the grace: what the stored token says, read strictly.
+	 *
+	 * @param string $addon
+	 * @return bool
+	 */
+	protected static function hasStrictly($addon) {
+
+		if (isset(self::$memoStrict[$addon])) {
+			return self::$memoStrict[$addon];
+		}
+
 		// The trusted answer is the encoded engine's (decision D1) where it has one; reading the
 		// entitlement here first is what refreshes a copied site's token (getEntitlement()).
 		if (self::getEntitlement() !== null && class_exists('ConfigboxAddonHelper') && method_exists('ConfigboxAddonHelper', 'hasProductAddon')) {
-			return self::$memoHas[$addon] = (bool) ConfigboxAddonHelper::hasProductAddon($addon);
+			return self::$memoStrict[$addon] = (bool) ConfigboxAddonHelper::hasProductAddon($addon);
 		}
 
-		return self::$memoHas[$addon] = (self::getAddon($addon) !== null && self::addonsAreOn());
+		return self::$memoStrict[$addon] = (self::getAddon($addon) !== null && self::addonsAreOn());
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// The grace for a token that cannot be used right now
+	// ---------------------------------------------------------------------------------------------
+
+	/**
+	 * Until when the add-ons of an unusable stored token stay on (0: no grace applies now).
+	 *
+	 * Two cases, nothing else:
+	 *
+	 *  - The stored token verifies (it is this installation's) but is past its `exp`: what it grants
+	 *    stays on until `exp` + GRACE_SECONDS. A denial, a suspended or ended licence, an add-on that
+	 *    ended - all of it still applies; only the `exp` is stretched.
+	 *  - The stored token was refused for a reason that says nothing about the licence (GRACE_ERRORS:
+	 *    written for another address or key of this store, or not valid yet): the add-ons THIS
+	 *    installation (its identity: key and address) had by its last strictly verified token stay on,
+	 *    until that token's `exp` (at most VERIFIED_MAX_SECONDS after it was issued) + GRACE_SECONDS.
+	 *    A copied database on a new address has no record of its own and gets nothing; a token of the
+	 *    test key counts only while the development mode is on.
+	 *
+	 * A token that verifies and is not expired always decides alone: the grace never overrules it.
+	 *
+	 * @return int Unix time, 0 when no grace applies now
+	 */
+	public static function getGraceEnd() {
+
+		if (!self::isEnforced()) {
+			return 0;
+		}
+
+		$entitlement = self::getEntitlement();
+
+		if ($entitlement !== null) {
+			$exp = isset($entitlement['exp']) ? (int) $entitlement['exp'] : 0;
+			if ($exp <= 0 || $exp >= time() || !empty($entitlement['denial'])) {
+				return 0;
+			}
+			$end = $exp + self::GRACE_SECONDS;
+			return ($end > time()) ? $end : 0;
+		}
+
+		$record = self::getVerifiedRecord();
+
+		if ($record === null) {
+			return 0;
+		}
+
+		$end = min((int) $record['exp'], (int) $record['iat'] + self::VERIFIED_MAX_SECONDS) + self::GRACE_SECONDS;
+
+		return ($end > time()) ? $end : 0;
+	}
+
+	/**
+	 * @param string $addon
+	 * @return bool Whether the add-on is on by the grace (see getGraceEnd())
+	 */
+	protected static function hasInGrace($addon) {
+
+		if (self::getGraceEnd() === 0) {
+			return false;
+		}
+
+		if (self::getEntitlement() !== null) {
+			return (self::getAddon($addon) !== null && self::addonsAreOn(true));
+		}
+
+		$record = self::getVerifiedRecord();
+
+		return ($record !== null && in_array($addon, $record['addons'], true));
+	}
+
+	/**
+	 * This installation's record of its last strictly verified token - only while the stored token is
+	 * refused for one of GRACE_ERRORS.
+	 *
+	 * @return array|null {iat, exp, test, addons}
+	 */
+	protected static function getVerifiedRecord() {
+
+		if (self::getEntitlement() !== null) {
+			return null;
+		}
+
+		$code = (string) strtok(self::$storedError, ':');
+
+		if (!in_array($code, self::GRACE_ERRORS, true)) {
+			return null;
+		}
+
+		$records = self::getVerifiedRecords();
+		$identity = self::getIdentity();
+
+		if (!isset($records[$identity['identity']])) {
+			return null;
+		}
+
+		$record = $records[$identity['identity']];
+
+		if (!empty($record['test']) && !self::isDevModeOn()) {
+			return null;
+		}
+
+		return $record;
+	}
+
+	/**
+	 * @return array[] identity => {iat, exp, test, addons}
+	 */
+	protected static function getVerifiedRecords() {
+
+		$records = json_decode((string) self::getVar(self::VAR_VERIFIED), true);
+
+		if (!is_array($records)) {
+			return array();
+		}
+
+		$clean = array();
+
+		foreach ($records as $identity => $record) {
+			if (is_array($record) && isset($record['iat'], $record['exp']) && isset($record['addons']) && is_array($record['addons'])) {
+				$clean[(string) $identity] = array(
+					'iat' => (int) $record['iat'],
+					'exp' => (int) $record['exp'],
+					'test' => !empty($record['test']),
+					'addons' => array_values(array_intersect(self::ADDONS, $record['addons'])),
+				);
+			}
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Records what the stored token grants THIS installation, read strictly (never by the grace, so
+	 * the grace cannot renew itself) - once per token: only when the token verifies, is not past its
+	 * `exp`, and was not recorded yet. Keeps the records of a few identities (a store reached under
+	 * more than one address), dropping those whose grace is over.
+	 *
+	 * @return void
+	 */
+	protected static function noteVerifiedAddons() {
+
+		if (self::$verifiedNoted) {
+			return;
+		}
+
+		self::$verifiedNoted = true;
+
+		$entitlement = self::getEntitlement();
+
+		if ($entitlement === null || !isset($entitlement['iat'], $entitlement['exp']) || (int) $entitlement['exp'] < time()) {
+			return;
+		}
+
+		$identity = self::getIdentity();
+		$records = self::getVerifiedRecords();
+		$iat = (int) $entitlement['iat'];
+
+		if (isset($records[$identity['identity']]) && $records[$identity['identity']]['iat'] === $iat) {
+			return;
+		}
+
+		$addons = array();
+		foreach (self::ADDONS as $addon) {
+			if (self::hasStrictly($addon)) {
+				$addons[] = $addon;
+			}
+		}
+
+		unset($records[$identity['identity']]);
+
+		$now = time();
+		foreach ($records as $id => $record) {
+			if (min($record['exp'], $record['iat'] + self::VERIFIED_MAX_SECONDS) + self::GRACE_SECONDS < $now) {
+				unset($records[$id]);
+			}
+		}
+
+		$records[$identity['identity']] = array(
+			'iat' => $iat,
+			'exp' => (int) $entitlement['exp'],
+			'test' => (isset($entitlement['env']) && $entitlement['env'] === 'test'),
+			'addons' => $addons,
+		);
+
+		// The newest few.
+		uasort($records, function ($a, $b) {
+			return $b['iat'] - $a['iat'];
+		});
+		$records = array_slice($records, 0, self::VERIFIED_MAX_RECORDS, true);
+
+		self::setVar(self::VAR_VERIFIED, json_encode($records));
 	}
 
 	/**
@@ -250,9 +496,10 @@ class ConfigboxLicense {
 	 * Whether the licence as a whole lets add-ons run: a verified token, not past `exp`, no denial,
 	 * the licence active or expired within its grace.
 	 *
+	 * @param bool $ignoreExp For the grace of a token past its `exp` (getGraceEnd())
 	 * @return bool
 	 */
-	protected static function addonsAreOn() {
+	protected static function addonsAreOn($ignoreExp = false) {
 
 		$entitlement = self::getEntitlement();
 
@@ -260,7 +507,7 @@ class ConfigboxLicense {
 			return false;
 		}
 
-		if (isset($entitlement['exp']) && (int) $entitlement['exp'] < time()) {
+		if (!$ignoreExp && isset($entitlement['exp']) && (int) $entitlement['exp'] < time()) {
 			return false;
 		}
 
@@ -722,7 +969,8 @@ class ConfigboxLicense {
 
 			case 'check_failing':
 				$since = self::formatTimestamp((int) self::getVar(self::VAR_LAST_SUCCESS));
-				$paused = ($entitlement === null || (isset($entitlement['exp']) && (int) $entitlement['exp'] < time()));
+				// Within the grace of an expired token the add-ons still run (getGraceEnd()).
+				$paused = ($entitlement === null || (isset($entitlement['exp']) && (int) $entitlement['exp'] < time())) && self::getGraceEnd() === 0;
 				$notices[] = self::notice('check_failing', $paused ? 'danger' : 'warning',
 					$paused
 						? str_replace('{date}', $since, KText::_('LICENCE_NOTICE_CHECK_PAUSED_TITLE', 'Your add-ons are paused because CBX could not check your licence since {date}.'))
@@ -937,7 +1185,8 @@ class ConfigboxLicense {
 		}
 
 		ob_start();
-		include KenedoPlatform::p()->getComponentDir('com_configbox').'/views/adminlicense/tmpl/notices.php';
+		// A store's override of the part is looked at first; the part reads $notices and $asCard
+		include KenedoView::findPartPath('com_configbox', 'adminlicense', 'notices');
 		return (string) ob_get_clean();
 	}
 
@@ -1295,7 +1544,7 @@ class ConfigboxLicense {
 	 *
 	 * @return string e.g. /components/com_configbox
 	 */
-	protected static function getComponentUrlPath() {
+	public static function getComponentUrlPath() {
 
 		$componentDir = rtrim(str_replace('\\', '/', (string) KenedoPlatform::p()->getComponentDir('com_configbox')), '/');
 
@@ -1807,6 +2056,19 @@ class ConfigboxLicense {
 	}
 
 	/**
+	 * Whether this store has the add-on in its licence history and it did not end: it was licensed at
+	 * a successful check, and no later successful check found it gone. For visitor pages that must
+	 * tell "this store does not offer it" from "not available right now" (has() is false either way).
+	 *
+	 * @param string $addon
+	 * @return bool
+	 */
+	public static function hadAddon($addon) {
+		$ended = self::getEndedAddons();
+		return self::wasEverLicensed($addon) && !isset($ended[$addon]);
+	}
+
+	/**
 	 * Add-ons that ended, with when.
 	 *
 	 * @return array addon => {at: int, source: string}
@@ -1874,6 +2136,8 @@ class ConfigboxLicense {
 		self::$entitlement = false;
 		self::$storedError = '';
 		self::$memoHas = array();
+		self::$memoStrict = array();
+		self::$verifiedNoted = false;
 		self::$identity = null;
 		if (class_exists('ConfigboxAddonHelper', false) && method_exists('ConfigboxAddonHelper', 'flushEntitlement')) {
 			ConfigboxAddonHelper::flushEntitlement();
@@ -1941,7 +2205,6 @@ class ConfigboxLicense {
 		$status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
 		$error = curl_error($handle);
 
-		curl_close($handle);
 
 		return array(
 			'status' => ($raw === false) ? 0 : $status,

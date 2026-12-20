@@ -14,10 +14,6 @@
 	margin: 0;
 }
 
-.cb-account-security > .alert[hidden] {
-	display: none;
-}
-
 .cb-account-security .cb-account-security-state {
 	display: flex;
 	align-items: center;
@@ -30,22 +26,14 @@
 	flex: 1 1 calc(20 * var(--cbx-rem, 1rem));
 }
 
-.cb-account-security .cb-account-security-badge--off {
-	background: var(--cb-surface-2, #f7f8fa);
-	color: var(--cb-text-muted, #5b6472);
-	border: 1px solid var(--cb-border, #e3e6ec);
-}
-
-.cb-account-security .cb-account-security-prompt {
-	border-left: 4px solid var(--cb-primary, #3d5afe);
+/* The card that asks for a second step, or says that it is set up */
+.cb-account-security .cb-account-security-prompt,
+.cb-account-security .cb-account-security-done {
+	border-color: var(--cb-primary);
 }
 
 .cb-account-security .cb-account-security-prompt--required {
-	border-left-color: var(--cb-warning, #c77700);
-}
-
-.cb-account-security .cb-account-security-done {
-	border-left: 4px solid var(--cb-success, #1e8e3e);
+	border-color: var(--cb-text);
 }
 
 .cb-account-security .cb-account-security-list {
@@ -62,9 +50,9 @@
 	justify-content: space-between;
 	gap: var(--cbx-rem, 1rem);
 	padding: calc(0.65 * var(--cbx-rem, 1rem)) calc(0.85 * var(--cbx-rem, 1rem));
-	border: 1px solid var(--cb-border, #e3e6ec);
-	border-radius: var(--cb-radius-sm, 8px);
-	background: var(--cb-surface, #ffffff);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
 }
 
 .cb-account-security .cb-account-security-item-text {
@@ -92,8 +80,8 @@
 	max-width: 100%;
 	padding: calc(0.5 * var(--cbx-rem, 1rem));
 	background: #ffffff; /* a QR code needs a light background whatever the scheme */
-	border: 1px solid var(--cb-border, #e3e6ec);
-	border-radius: var(--cb-radius-sm, 8px);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
 }
 
 .cb-account-security .cb-account-security-qr svg {
@@ -103,7 +91,7 @@
 }
 
 .cb-account-security .cb-account-security-secret {
-	font-size: calc(0.95 * var(--cbx-rem, 1rem));
+	font-size: var(--cb-text-md);
 	letter-spacing: 0.08em;
 	word-break: break-all;
 }
@@ -119,9 +107,9 @@
 .cb-account-security .cb-account-security-codes {
 	margin: calc(0.75 * var(--cbx-rem, 1rem)) 0;
 	padding: var(--cbx-rem, 1rem);
-	border: 1px dashed var(--cb-border-strong, #cbd1db);
-	border-radius: var(--cb-radius-sm, 8px);
-	background: var(--cb-surface-2, #f7f8fa);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
 }
 
 .cb-account-security .cb-account-security-codes-list {
@@ -130,7 +118,7 @@
 	gap: calc(0.35 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
 	margin: calc(0.5 * var(--cbx-rem, 1rem)) 0 var(--cbx-rem, 1rem);
 	padding-left: calc(1.5 * var(--cbx-rem, 1rem));
-	font-family: var(--bs-font-monospace, monospace);
+	font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 	font-size: calc(1.05 * var(--cbx-rem, 1rem));
 }
 
@@ -140,7 +128,7 @@
 	flex-wrap: wrap;
 }
 
-.cb-account-security .cb-account-security-inline .form-control {
+.cb-account-security .cb-account-security-inline .cb-field {
 	flex: 1 1 calc(14 * var(--cbx-rem, 1rem));
 }
 
@@ -163,36 +151,28 @@
 	display: none !important;
 }
 
-/* Round-4 polish: the same text sizes and spacing as the AI agents tab, in rem, so a host theme's
-   larger body text (WordPress' Ollie: 18.6px) does not blow up paragraphs and labels. */
-.cb-account-security > .c2p-card {
-	margin: 0;
-}
-
+/* The same text sizes as the AI agents tab, whatever the host theme's body text is */
 .cb-account-security p,
 .cb-account-security .cb-account-security-steps li {
-	font-size: calc(0.925 * var(--cbx-rem, 1rem));
+	font-size: var(--cb-text-md);
 	line-height: 1.55;
 }
 
 .cb-account-security .cb-account-security-state p,
 .cb-account-security .c2p-status p {
-	color: var(--cb-text-muted, #5b6472);
+	color: var(--cb-text-muted);
 }
 
-.cb-account-security .form-label {
-	display: block;
-	margin: 0 0 5px;
-	font-size: calc(0.875 * var(--cbx-rem, 1rem));
-	font-weight: 600;
+.cb-account-security .cb-label {
+	margin-bottom: var(--cb-gap-xs);
 }
 
 .cb-account-security .cb-account-security-item-text strong {
-	font-size: calc(0.95 * var(--cbx-rem, 1rem));
+	font-size: var(--cb-text-md);
 }
 
 .cb-account-security .cb-account-security-item-text .c2p-muted {
-	font-size: calc(0.85 * var(--cbx-rem, 1rem));
+	font-size: var(--cb-text-sm);
 }
 
 /* The buttons of a card start on the left, under what they act on, like the forms of the other tabs. */

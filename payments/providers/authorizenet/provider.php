@@ -275,7 +275,6 @@ class ConfigboxPaymentProviderAuthorizenet extends ConfigboxPaymentProvider {
 		));
 		$body = curl_exec($ch);
 		$code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-		curl_close($ch);
 
 		if ($body === false || $code >= 400) {
 			KLog::log('Authorize.net API answered '.$code.': '.substr((string) $body, 0, 500), 'error', '', 'payments');

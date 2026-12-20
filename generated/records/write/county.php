@@ -30,7 +30,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property int|string      $ordering    Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.
  * @property bool|string     $published   Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
  * @property int|string|null $state_id    State — The state this county belongs to.
- * @property string          $tax_class_rates
+ * @property string          $tax_class_rates Tax rates — This county's own rate per tax class, in percent - 0 means no tax is charged there, an empty value that the place has no rate of its own (sent as `tax_rate_tcr_<taxClassId>`, with a tax code as `tax_code_tcr_<taxClassId>`). It replaces the state's, the country's and the class's default rate for addresses in this county unless their city has a rate of its own: the most specific place wins, rates are never added - enter the combined rate.
  *
  * Assembled under OTHER keys, so they carry no property of their own here:
  *   - tax_class_rates — taxclassrates from `tax_rate_tcr_<taxClassId>` / `tax_code_tcr_<taxClassId>`

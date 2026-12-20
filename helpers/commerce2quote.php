@@ -101,18 +101,23 @@ class Commerce2QuoteService {
 			return self::pickPricingMode(false, null);
 		}
 
-		return self::pickPricingMode(true, ConfigboxCommerce2Partner::getApprovedPartnerForParty($authorPartyId));
+		$customerGroup = ConfigboxUserHelper::getGroupData(ConfigboxUserHelper::getGroupId($cbUserId ? (int) $cbUserId : null));
+
+		return self::pickPricingMode(true, ConfigboxCommerce2Partner::getApprovedPartnerForParty($authorPartyId), $customerGroup);
 	}
 
 	/**
-	 * The three levels of the quote pricing, in order - what resolvePricingMode() decides with, and what
-	 * the company form says is in effect (ConfigboxInheritedValues::partnerPricingMode()).
+	 * The levels of the quote pricing, in order: a customer group that may not see prices, the sales
+	 * partner's own choice, the customer group's ("Prices in quotes"), the store's. What resolvePricingMode()
+	 * decides with, and what the forms say is in effect (ConfigboxInheritedValues::partnerPricingMode(),
+	 * groupQuotePricing()).
 	 *
 	 * @param bool        $canSeePricing Whether the buyer's customer group may see prices
 	 * @param object|null $partner       The sales partner's cbx_company row, null for none
+	 * @param object|null $customerGroup The buyer's customer group (ConfigboxUserHelper::getGroupData()), null for none
 	 * @return string auto | on_request
 	 */
-	public static function pickPricingMode($canSeePricing, $partner) {
+	public static function pickPricingMode($canSeePricing, $partner, $customerGroup = null) {
 
 		if (!$canSeePricing) {
 			return 'on_request';
@@ -120,6 +125,10 @@ class Commerce2QuoteService {
 
 		if ($partner && isset($partner->pricing_mode) && ConfigboxCommerceEnums::isValid('quotePricingMode', $partner->pricing_mode)) {
 			return $partner->pricing_mode;
+		}
+
+		if ($customerGroup && isset($customerGroup->quote_pricing_mode) && ConfigboxCommerceEnums::isValid('quotePricingMode', $customerGroup->quote_pricing_mode)) {
+			return $customerGroup->quote_pricing_mode;
 		}
 
 		return self::getStorePricingMode();
@@ -164,6 +173,12 @@ class Commerce2QuoteService {
 
 		$mode = self::resolvePricingMode($authorPartyId, isset($spec->cbUserId) ? (int) $spec->cbUserId : 0);
 
+		// A product whose prices are hidden is priced by the store too: a calculated figure on the quote
+		// would show what the product's own "Show prices" withholds (fails closed, like the storefront).
+		if ($mode === 'auto' && ConfigboxCommerce2DirectOrder::positionsHidePrices((int) $spec->cartId, isset($spec->positionIds) ? $spec->positionIds : null)) {
+			$mode = 'on_request';
+		}
+
 		$freeze = new stdClass();
 		$freeze->cartId = (int) $spec->cartId;
 		$freeze->targetType = 'quote';
@@ -201,6 +216,7 @@ class Commerce2QuoteService {
 		}
 
 		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::QUOTE_REQUESTED, (int) $quoteId, array(), array(), 'requested');
+		self::tellObservers('onConfigboxCommerceQuoteRequested', array((int) $quoteId, 1));
 
 		if ($mode === 'on_request') {
 			self::tellPricers((int) $quoteId);
@@ -223,6 +239,22 @@ class Commerce2QuoteService {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `requested_at` = :now WHERE `id` = :id", array('now' => KenedoTimeHelper::getFormattedOnly('now', 'datetime'), 'id' => (int) $quoteId));
 		$db->query();
+	}
+
+	/**
+	 * Tells the store's observers what happened to a quote. It has happened: what goes wrong in an observer is logged
+	 * and changes nothing about it.
+	 *
+	 * @param string $event
+	 * @param array  $arguments
+	 */
+	public static function tellObservers($event, array $arguments) {
+		try {
+			KenedoObserver::triggerEvent($event, $arguments);
+		}
+		catch (Throwable $e) {
+			KLog::log('An observer of '.$event.' failed ('.json_encode($arguments).'): '.$e->getMessage(), 'error');
+		}
 	}
 
 	/**
@@ -447,6 +479,7 @@ class Commerce2QuoteService {
 		KLog::log('Quote '.$quote->quote_number.' amended by party '.(int) $authorPartyId.' - revision '.($revision + 1).', '.count($positionIds).' line(s).', 'debug');
 
 		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::QUOTE_REQUESTED, (int) $quote->id, array(), array('revision' => $revision + 1), 'requested-r'.($revision + 1));
+		self::tellObservers('onConfigboxCommerceQuoteRequested', array((int) $quote->id, $revision + 1));
 
 		self::tellPricers((int) $quote->id);
 
@@ -490,11 +523,12 @@ class Commerce2QuoteService {
 	// ================================================================================================
 
 	/**
-	 * The quotes somebody of a sales partner can still put a configuration in: quotes of their own
-	 * company that nobody has committed to yet.
+	 * The quotes somebody can still put a configuration in: for somebody of a sales partner those of their
+	 * company, for anybody else the ones they raised for themselves - that nobody has committed to yet.
 	 *
 	 * "Open for lines" means, all of it:
-	 *   - it is a quote of the person's sales partner company (not one they merely can see),
+	 *   - it is a quote of the person's sales partner company, or else one they raised and that is for them
+	 *     (not one they merely can see: a colleague's, or one the store's staff made for them),
 	 *   - it is still being put together: a draft with automatic pricing, a price request (manual pricing)
 	 *     where the store names them - and the quote is priced the way a quote raised NOW would be,
 	 *     so a line added to it gets its price the same way the others did,
@@ -505,40 +539,48 @@ class Commerce2QuoteService {
 	 *
 	 * @param int $authorPartyId The person
 	 * @param int $cbUserId      Their ConfigBox user; 0 = the current one
-	 * @return object[] id, quote_number, status, customer_party_id, customer_undisclosed, customer_name, total_net, line_count, created_at
+	 * @param int $limit         The most to return, newest first; 0 = all
+	 * @param string|null $mode  The pricing of the line to add (resolveLinePricingMode()); null = the person's own
+	 * @return object[] id, quote_number, status, customer_party_id, customer_undisclosed, customer_reference, customer_name, total_net, line_count, created_at
 	 */
-	public static function getQuotesOpenForLines($authorPartyId, $cbUserId = 0) {
+	public static function getQuotesOpenForLines($authorPartyId, $cbUserId = 0, $limit = 0, $mode = null) {
 
 		$partner = ConfigboxCommerce2Partner::getApprovedPartnerForParty((int) $authorPartyId);
 
-		if (!$partner) {
+		if ((int) $authorPartyId === 0) {
 			return array();
 		}
 
-		$mode = self::resolvePricingMode((int) $authorPartyId, (int) $cbUserId);
+		$mode = ($mode === null) ? self::resolvePricingMode((int) $authorPartyId, (int) $cbUserId) : $mode;
 
-		// An employee who sees only their own quotes adds to their own quotes only.
-		$own = ConfigboxCommerce2PartnerTeam::seesAllDocuments((int) $authorPartyId) ? '' : ' AND '.ConfigboxCommerce2PartnerTeam::ownDocumentsCondition((int) $authorPartyId, 'q.');
+		if ($partner) {
+			$whose = "q.`sales_partner_id` = ".(int) $partner->id;
+			// An employee who sees only their own quotes adds to their own quotes only.
+			if (ConfigboxCommerce2PartnerTeam::seesAllDocuments((int) $authorPartyId) == false) {
+				$whose .= ' AND '.ConfigboxCommerce2PartnerTeam::ownDocumentsCondition((int) $authorPartyId, 'q.');
+			}
+		}
+		else {
+			$whose = "q.`author_party_id` = ".(int) $authorPartyId." AND q.`customer_party_id` = ".(int) $authorPartyId." AND q.`sales_partner_id` IS NULL";
+		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT q.`id`, q.`quote_number`, q.`status`, q.`customer_party_id`, q.`customer_undisclosed`, q.`total_net`, q.`created_at`,
+		$db->setPreparedQuery("SELECT q.`id`, q.`quote_number`, q.`status`, q.`customer_party_id`, q.`customer_undisclosed`, q.`customer_reference`, q.`total_net`, q.`created_at`,
 				p.`display_name` AS `customer_name`,
 				(SELECT COUNT(*) FROM `#__cbx_quote_line` AS l WHERE l.`quote_id` = q.`id`) AS `line_count`
 			FROM `#__cbx_quote` AS q
 			LEFT JOIN `#__cbx_party` AS p ON p.`id` = q.`customer_party_id`
-			WHERE q.`sales_partner_id` = :partner
+			WHERE ".$whose."
 				AND q.`status` = :status
 				AND q.`pricing_mode` = :mode
 				AND (q.`valid_until` IS NULL OR q.`valid_until` >= :today)
-				AND (q.`approval_status` IS NULL OR q.`approval_status` != :pending)".$own."
-			ORDER BY q.`created_at` DESC, q.`id` DESC
-			LIMIT 50", array(
-				'partner' => (int) $partner->id,
+				AND (q.`approval_status` IS NULL OR q.`approval_status` != :pending)
+			ORDER BY q.`created_at` DESC, q.`id` DESC", array(
 				'status'  => ($mode === 'on_request') ? 'requested' : 'draft',
 				'mode'    => $mode,
 				'today'   => self::storeToday(),
 				'pending' => ConfigboxCommerce2Mandate::APPROVAL_PENDING,
-			));
+			), 0, (int) $limit);
 		$rows = $db->loadObjectList();
 
 		return $rows ? $rows : array();
@@ -558,20 +600,57 @@ class Commerce2QuoteService {
 	 */
 	public static function addPositionToQuote($quoteId, $authorPartyId, $cartId, $positionId, $cbUserId = 0) {
 
-		$open = false;
+		$lineMode = self::resolveLinePricingMode((int) $authorPartyId, (int) $cartId, (int) $positionId, (int) $cbUserId);
 
-		foreach (self::getQuotesOpenForLines($authorPartyId, $cbUserId) as $quote) {
-			if ((int) $quote->id === (int) $quoteId) {
-				$open = true;
-				break;
+		if (self::isOpenForLines($quoteId, $authorPartyId, $cbUserId, $lineMode) == false) {
+
+			// A product that hides its prices does not join a quote with calculated prices - its own quote is
+			// priced by the store (createFromCart()).
+			if ($lineMode === 'on_request' && self::resolvePricingMode((int) $authorPartyId, (int) $cbUserId) === 'auto' && self::isOpenForLines($quoteId, $authorPartyId, $cbUserId, 'auto')) {
+				throw new KenedoValidationException(KText::_('COMMERCE2_QUOTE_LINE_PRICES_ON_REQUEST', 'This product\'s prices are given on request, so it cannot go into a quote with calculated prices. Start a new quote for it.'));
 			}
-		}
 
-		if ($open == false) {
 			throw new KenedoValidationException(KText::_('COMMERCE2_PARTNER_QUOTE_CLOSED_FOR_LINES', 'Nothing can be added to that quote any more. Choose another one or start a new quote.'));
 		}
 
 		Commerce2FreezeService::appendToQuote((int) $quoteId, (int) $cartId, array((int) $positionId));
+	}
+
+	/**
+	 * How a quote of one cart position gets its price: as the person's quotes do, and by the store wherever the
+	 * product hides its prices - the rule createFromCart() raises a new quote by.
+	 *
+	 * @param int $authorPartyId
+	 * @param int $cartId
+	 * @param int $positionId
+	 * @param int $cbUserId 0 = the current one
+	 * @return string auto | on_request
+	 */
+	public static function resolveLinePricingMode($authorPartyId, $cartId, $positionId, $cbUserId = 0) {
+
+		$mode = self::resolvePricingMode((int) $authorPartyId, (int) $cbUserId);
+
+		return ($mode === 'auto' && ConfigboxCommerce2DirectOrder::positionsHidePrices((int) $cartId, array((int) $positionId))) ? 'on_request' : $mode;
+	}
+
+	/**
+	 * Whether a quote is one this person can still add to - the check behind a quote id that comes from a request.
+	 *
+	 * @param int    $quoteId
+	 * @param int    $authorPartyId
+	 * @param int    $cbUserId
+	 * @param string $mode auto | on_request
+	 * @return bool
+	 */
+	protected static function isOpenForLines($quoteId, $authorPartyId, $cbUserId, $mode) {
+
+		foreach (self::getQuotesOpenForLines($authorPartyId, $cbUserId, 0, $mode) as $quote) {
+			if ((int) $quote->id === (int) $quoteId) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -604,11 +683,17 @@ class Commerce2QuoteService {
 		if ($partner && $partner->status !== ConfigboxCommerce2Partner::STATUS_APPROVED) {
 			throw new KenedoValidationException('Your company is not approved as a sales partner (status: '.$partner->status.'), so it cannot raise documents for customers.');
 		}
+
+		// Nor does anybody outside a sales partner - owning a customer from before does not make an agent
+		// (ConfigboxCommerce2Party::isAgent()); the store's staff may.
+		if (!$partner && ConfigboxCommerce2Party::isStaffParty($authorPartyId) == false) {
+			throw new KenedoValidationException(KText::_('COMMERCE2_STORE_NOT_AN_AGENT'));
+		}
 	}
 
 	/**
-	 * An address id from a caller, kept only when the author may use it for this customer: the
-	 * customer's own, or (a quote for oneself) the author's or their company's.
+	 * An address id from a caller, kept only when the author may use it for this customer: the author's own
+	 * or their company's (ConfigboxModelAddress::mayUseAddress()), and for a customer that customer's own.
 	 *
 	 * @param int|null $addressId
 	 * @param int      $authorPartyId
@@ -625,16 +710,11 @@ class Commerce2QuoteService {
 			return null;
 		}
 
-		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `party_id` FROM `#__cbx_address` WHERE `id` = ".$addressId);
-		$ownerId = (int) $db->loadResult();
+		$model = KenedoModel::getModel('ConfigboxModelAddress');
+		$isCustomersOwn = ((int) $customerPartyId !== (int) $authorPartyId && $model->addressBelongsToParty($addressId, $customerPartyId));
 
-		$allowed = ((int) $customerPartyId === (int) $authorPartyId)
-			? ConfigboxCommerce2Party::getActingPartyIds($authorPartyId)
-			: array_merge(array((int) $customerPartyId), ConfigboxCommerce2Party::getActingPartyIds($authorPartyId));
-
-		if ($ownerId === 0 || !in_array($ownerId, $allowed, true)) {
-			throw new KenedoValidationException('Address '.$addressId.' is not one you can use for this document.');
+		if ($isCustomersOwn == false && $model->mayUseAddress($addressId, $authorPartyId) == false) {
+			throw new KenedoValidationException(KText::_('COMMERCE2_ADDRESS_NOT_YOURS', 'That address is not one of yours, or it was removed already.'));
 		}
 
 		return $addressId;
@@ -665,6 +745,27 @@ class Commerce2QuoteService {
 	 * @return string
 	 */
 	public static function visibilityCondition($partyId, $alias = '', $document = '') {
+
+		$condition = self::partyVisibilityCondition($partyId, $alias, $document);
+
+		// An order that waits for its online payment is nobody's yet (ConfigboxCommerce2Provisional)
+		if ($document === 'order') {
+			$condition = "(".$condition." AND ".ConfigboxCommerce2Provisional::sqlVisible($alias).")";
+		}
+
+		return $condition;
+	}
+
+	/**
+	 * visibilityCondition() for the people alone: who may see a document, provisional orders included - for the
+	 * payment of one's own order that waits for its money (ConfigboxModelSalesOrder::getPayableOrderForParty()).
+	 *
+	 * @param int    $partyId
+	 * @param string $alias
+	 * @param string $document
+	 * @return string
+	 */
+	public static function partyVisibilityCondition($partyId, $alias = '', $document = '') {
 
 		$acting = ConfigboxCommerce2Party::getActingPartyIds($partyId);
 
@@ -711,6 +812,75 @@ class Commerce2QuoteService {
 		return true;
 	}
 
+	/** @var int[] Memo of groupIdOfParty(), by party id */
+	protected static $groupIdOfParty = array();
+
+	/**
+	 * Whether the customer group that orders a quote has checkout switched off (Enable checkout) - then the
+	 * quote does not become an order by accepting it (getAcceptBlocker()).
+	 *
+	 * The group that orders: the END CUSTOMER's, where the quote is for somebody else (a sales partner's
+	 * quote for a customer) and that customer has a group - their account's (their company's group
+	 * included, ConfigboxUserHelper::getGroupId()) or, for a customer without an account, their company
+	 * record's. Otherwise the group of the person who raised it (the partner's own group for a partner's
+	 * quote, the buyer's for a quote of their own).
+	 *
+	 * @param object $quote A cbx_quote row
+	 * @return bool
+	 */
+	public static function buyerGroupMayNotOrder($quote) {
+
+		$customerId = isset($quote->customer_party_id) ? (int) $quote->customer_party_id : 0;
+		$authorId = isset($quote->author_party_id) ? (int) $quote->author_party_id : 0;
+
+		$groupId = ($customerId && $customerId !== $authorId) ? self::groupIdOfParty($customerId) : 0;
+
+		if (!$groupId) {
+			$groupId = self::groupIdOfParty($authorId);
+		}
+
+		if (!$groupId) {
+			return false;
+		}
+
+		$group = ConfigboxUserHelper::getGroupData($groupId);
+
+		return ($group && empty($group->enable_checkout_order));
+	}
+
+	/**
+	 * The customer group of a party: its ConfigBox account's, else its company record's. 0 for none.
+	 *
+	 * @param int $partyId
+	 * @return int
+	 */
+	protected static function groupIdOfParty($partyId) {
+
+		$partyId = (int) $partyId;
+
+		if ($partyId === 0) {
+			return 0;
+		}
+
+		if (isset(self::$groupIdOfParty[$partyId])) {
+			return self::$groupIdOfParty[$partyId];
+		}
+
+		$groupId = 0;
+		$cbUserIds = ConfigboxCommerce2Party::getCbUserIdsForParty($partyId);
+
+		if ($cbUserIds) {
+			$groupId = (int) ConfigboxUserHelper::getGroupId((int) max($cbUserIds));
+		}
+		else {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT `customer_group_id` FROM `#__cbx_company` WHERE `party_id` = :party LIMIT 1", array('party' => $partyId));
+			$groupId = (int) $db->loadResult();
+		}
+
+		return self::$groupIdOfParty[$partyId] = $groupId;
+	}
+
 	/**
 	 * Whether a quote can be accepted right now, and if not, why - in a sentence for the buyer.
 	 *
@@ -751,6 +921,14 @@ class Commerce2QuoteService {
 
 		if ($quote->status === self::DECLINE_RETURN) {
 			return KText::_('COMMERCE2_QUOTE_BLOCKER_RETURNED', 'The store sent this quote back for changes. Amend it and ask for prices again.');
+		}
+
+		// A customer group without checkout orders nothing - not by accepting a quote either: "customer
+		// groups without checkout cannot order, just getting quotes. The rest is handled off the
+		// application" (Martin, 2026-12-16). They still see the quote and its PDF. The store's own
+		// approval of an order (storeApproved) is staff and is not asked.
+		if ($storeApproved == false && self::buyerGroupMayNotOrder($quote)) {
+			return KText::_('COMMERCE2_QUOTE_BLOCKER_NO_CHECKOUT', 'To order, please contact us.');
 		}
 
 		// Past its validity the prices are no longer held: it cannot be accepted, only copied into a new
@@ -1034,8 +1212,8 @@ class Commerce2QuoteService {
 			'customer'          => self::projectParty((int) $quote->customer_party_id),
 			'isForACustomer'    => ((int) $quote->author_party_id !== (int) $quote->customer_party_id || !empty($quote->customer_undisclosed)),
 			'customerUndisclosed' => !empty($quote->customer_undisclosed),
-			'billingAddress'    => self::decode($quote->billing_address_snapshot),
-			'shippingAddress'   => self::decode($quote->shipping_address_snapshot),
+			'billingAddress'    => ConfigboxAddressStoreFields::getPublicSnapshot($quote->billing_address_snapshot),
+			'shippingAddress'   => ConfigboxAddressStoreFields::getPublicSnapshot($quote->shipping_address_snapshot),
 			'orderId'           => !empty($quote->converted_order_id) ? (int) $quote->converted_order_id : null,
 			'lines'             => self::projectLines('#__cbx_quote_line', 'quote_id', '#__cbx_quote_line_config', (int) $quote->id, $showPrices),
 		);
@@ -1426,6 +1604,7 @@ class Commerce2QuoteService {
 		$projection = self::projectQuote($quoteId, false);
 
 		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::QUOTE_PRICES_RELEASED, (int) $quoteId, array(), array('reason' => ($reason !== '') ? (string) $reason : null), $now);
+		self::tellObservers('onConfigboxCommerceQuotePricesReleased', array((int) $quoteId, (int) $releasedByUserId));
 
 		// The buyer is told - once, here: a release happens once per request (only a requested quote
 		// can be released), and saving prices without releasing them tells nobody.
@@ -1490,6 +1669,7 @@ class Commerce2QuoteService {
 		$projection = self::projectQuote($quoteId, false);
 
 		ConfigboxWebhookEvents::emit(($outcome === self::DECLINE_RETURN) ? ConfigboxWebhookEvents::QUOTE_RETURNED : ConfigboxWebhookEvents::QUOTE_DECLINED, $quoteId, array(), array('message' => $message), $now);
+		self::tellObservers(($outcome === self::DECLINE_RETURN) ? 'onConfigboxCommerceQuoteReturned' : 'onConfigboxCommerceQuoteDeclined', array($quoteId, $message, (int) $byUserId));
 
 		try {
 			ConfigboxQuotePricing::notifyBuyerOfDecline($quoteId);
@@ -1506,28 +1686,23 @@ class Commerce2QuoteService {
 	// ================================================================================================
 
 	/**
-	 * Accept a quote: it becomes an order, at the quote's frozen prices.
+	 * Everything that decides whether a quote may become an order now, before it is made: the quote can be accepted
+	 * (getAcceptBlocker()), the person may order, an AI agent's stamp, the person's order limit (above it the quote is
+	 * parked for the approvers - ConfigboxCommerce2ApprovalRequired) and the store's look at an agent's order. The
+	 * buyer's reference is written on the quote. accept() and acceptForPayment() both go through it.
 	 *
-	 * @param int         $quoteId
-	 * @param int         $partyId            The person accepting.
-	 * @param string|null $customerReference  The buyer's order reference; null keeps the quote's.
-	 * @param bool        $mandateChecked     The approver's own mandate was checked (ConfigboxCommerce2Mandate::decide()).
-	 * @param bool        $storeApproved      The store approved an agent's order (ConfigboxAgentAccess::decideStoreApproval()).
-	 * @return int the order id
-	 * @throws KenedoNotFoundException   when the quote is not theirs to see (same answer as "does not exist")
-	 * @throws KenedoValidationException when it cannot be accepted, with the reason
+	 * @param object      $quote             The cbx_quote row (the agent stamp is updated on it)
+	 * @param int         $partyId
+	 * @param string|null $customerReference
+	 * @param bool        $mandateChecked
+	 * @param bool        $storeApproved
+	 * @return int|null An order id when an approver accepting it decided it (ConfigboxCommerce2Mandate::decide()), else null
+	 * @throws KenedoValidationException|ConfigboxCommerce2ApprovalRequired
 	 */
-	public static function accept($quoteId, $partyId, $customerReference = null, $mandateChecked = false, $storeApproved = false) {
+	protected static function clearForOrder($quote, $partyId, $customerReference, $mandateChecked, $storeApproved) {
 
-		$quoteId = (int) $quoteId;
+		$quoteId = (int) $quote->id;
 		$db = KenedoPlatform::getDb();
-
-		$db->setQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = ".$quoteId." AND ".self::visibilityCondition($partyId, '', 'quote'));
-		$quote = $db->loadObject();
-
-		if (!$quote) {
-			throw new KenedoNotFoundException('There is no quote with ID '.$quoteId.'.');
-		}
 
 		$blocker = self::getAcceptBlocker($quote, $storeApproved);
 
@@ -1576,8 +1751,10 @@ class Commerce2QuoteService {
 				ConfigboxAgentAccess::stamp('#__cbx_quote', $quoteId, true);
 				$quote->agent_accepted_at = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
 			}
-			elseif (!empty($quote->agent_accepted_at) && (string) $quote->approval_status !== ConfigboxCommerce2Mandate::APPROVAL_PENDING) {
-				// The person orders it themselves after all: it is their order, not the agent's.
+			elseif (!empty($quote->agent_accepted_at) && (string) $quote->approval_status !== ConfigboxCommerce2Mandate::APPROVAL_PENDING
+				&& (string) $quote->store_approval_status !== ConfigboxAgentAccess::STORE_APPROVED) {
+				// The person orders it themselves after all: it is their order, not the agent's. Not so for the agent's order
+				// the store approved, which its customer checks out and pays: that stays the agent's order.
 				$db->setQuery("UPDATE `#__cbx_quote` SET `agent_accepted_at` = NULL WHERE `id` = ".$quoteId);
 				$db->query();
 				ConfigboxCommerceTouch::quote($quoteId);
@@ -1591,15 +1768,25 @@ class Commerce2QuoteService {
 
 			if ((string) $quote->approval_status === ConfigboxCommerce2Mandate::APPROVAL_PENDING) {
 
-				// Somebody who may approve it accepting it IS the approval.
+				// Somebody who may approve it accepting it IS the approval. Where its requester pays first the approval
+				// makes no order (Mandate::decide()): the quote is approved now and this acceptance goes on with it.
 				if (ConfigboxCommerce2Mandate::getDecisionBlocker($quote, $partyId, true) === '') {
-					return ConfigboxCommerce2Mandate::decide($quoteId, $partyId, true, '', true);
+					$decidedOrderId = (int) ConfigboxCommerce2Mandate::decide($quoteId, $partyId, true, '', true);
+					if ($decidedOrderId) {
+						return $decidedOrderId;
+					}
+					$quote->approval_status = ConfigboxCommerce2Mandate::APPROVAL_APPROVED;
 				}
-
-				throw new KenedoValidationException(KText::_('COMMERCE2_APPROVAL_ALREADY_WAITING', 'This order is already waiting for an approval.'));
+				else {
+					throw new KenedoValidationException(KText::_('COMMERCE2_APPROVAL_ALREADY_WAITING', 'This order is already waiting for an approval.'));
+				}
 			}
 
-			$excess = ConfigboxCommerce2Mandate::getExcess($partyId, ConfigboxDocumentCurrency::toBase($quote->total_net, $quote), true);
+			// An approval given for this quote counts: its prices are fixed, so the amount approved is the amount
+			// ordered (net prices and discount are the quote's). No second one.
+			$excess = ((string) $quote->approval_status === ConfigboxCommerce2Mandate::APPROVAL_APPROVED)
+				? null
+				: ConfigboxCommerce2Mandate::getExcess($partyId, ConfigboxDocumentCurrency::toBase($quote->total_net, $quote), true);
 
 			if ($excess) {
 
@@ -1625,8 +1812,318 @@ class Commerce2QuoteService {
 		// first, the store second). Where the store holds agent orders the quote is parked once more -
 		// for the store this time - and becomes the order when staff approve it. Nothing is numbered,
 		// reserved or paid before that: there is no order yet.
-		if ($storeApproved == false && $hasStamp && !empty($quote->agent_accepted_at) && ConfigboxAgentAccess::holdsAgentOrders()) {
+		// Approved by the store already (its customer pays first and checks the approved order out): it counts.
+		$storeSaidYes = (isset($quote->store_approval_status) && (string) $quote->store_approval_status === ConfigboxAgentAccess::STORE_APPROVED);
+		if ($storeApproved == false && $storeSaidYes == false && $hasStamp && !empty($quote->agent_accepted_at) && ConfigboxAgentAccess::holdsAgentOrders()) {
 			throw new ConfigboxCommerce2ApprovalRequired($quoteId, ConfigboxAgentAccess::requestStoreApproval($quoteId, $partyId));
+		}
+
+		return null;
+	}
+
+	/**
+	 * A quote accepted in the checkout and paid online (ConfigboxControllerCommerce2Checkout with quote_id): the same
+	 * checks as accept() (clearForOrder()), then a copy that waits for its payment (Commerce2ConvertService::convert()
+	 * with $provisional). The quote stays open; it becomes accepted with the order once the payment went through
+	 * (finishPaidQuote()). A cancelled payment leaves the quote as it was.
+	 *
+	 * @param int  $quoteId
+	 * @param int  $partyId        The person accepting
+	 * @param bool $mandateChecked The quote's approval was given already (checkoutApprovalCounts())
+	 * @param object|null $treatment The tax for the addresses chosen, for a quote that names none (Commerce2ConvertService::convert())
+	 * @return int The provisional order id - or, where the person is the approver of the quote's pending approval and
+	 *             accepting it decided it, the order that made (not provisional: the caller sends them to it)
+	 * @throws KenedoNotFoundException|KenedoValidationException|ConfigboxCommerce2ApprovalRequired
+	 */
+	public static function acceptForPayment($quoteId, $partyId, $mandateChecked = false, $treatment = null) {
+
+		$quote = self::loadForAccept($quoteId, $partyId);
+
+		if (ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+			throw new KenedoValidationException(KText::_('COMMERCE2_QUOTE_BLOCKER_HOST_CHECKOUT_PENDING', 'This quote cannot be accepted online yet. Please contact us to order it.'));
+		}
+
+		$decided = self::clearForOrder($quote, $partyId, null, $mandateChecked, false);
+		if ($decided !== null) {
+			return $decided;
+		}
+
+		return (int) Commerce2ConvertService::convert((int) $quote->id, true, $treatment);
+	}
+
+	/**
+	 * The checks of accepting a quote, before its checkout (an assistant's cbx_shop_accept_quote for a customer who
+	 * pays first): clearForOrder() - above the order limit the quote is parked for the approvers, an assistant's
+	 * order for the store - without making an order. The checkout makes it.
+	 *
+	 * @param int $quoteId
+	 * @param int $partyId
+	 * @return int|null An order id where an approver accepting it decided it, else null
+	 * @throws KenedoNotFoundException|KenedoValidationException|ConfigboxCommerce2ApprovalRequired
+	 */
+	public static function prepareCheckout($quoteId, $partyId) {
+		return self::clearForOrder(self::loadForAccept($quoteId, $partyId), $partyId, null, false, false);
+	}
+
+	/**
+	 * The paid copy of a quote became its order (ConfigboxCommerce2Provisional::finishPromotion()): the quote is
+	 * accepted now, as accept() would have done it.
+	 *
+	 * @param int $orderId
+	 * @param int $quoteId
+	 */
+	public static function finishPaidQuote($orderId, $quoteId) {
+
+		if (!Commerce2ConvertService::linkPaidCopy($orderId, $quoteId)) {
+			return;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = :id", array('id' => (int) $quoteId));
+		$quote = $db->loadObject();
+		if ($quote) {
+			self::carryApproval($quote, $orderId);
+		}
+
+		KLog::log('Quote '.(int) $quoteId.' accepted in the checkout and paid -> order '.(int) $orderId.'.', 'debug');
+
+		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::QUOTE_ACCEPTED, (int) $quoteId, array(), array('orderId' => (int) $orderId), 'accepted');
+		self::tellObservers('onConfigboxCommerceQuoteAccepted', array((int) $quoteId, (int) $orderId));
+	}
+
+	/**
+	 * An approved quote's approver goes onto its order (approved_by_party_id).
+	 *
+	 * @param object $quote
+	 * @param int    $orderId
+	 */
+	protected static function carryApproval($quote, $orderId) {
+		if ((string) $quote->approval_status !== ConfigboxCommerce2Mandate::APPROVAL_APPROVED || empty($quote->approval_decided_by_party_id)) {
+			return;
+		}
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("UPDATE `#__cbx_order` SET `approved_by_party_id` = :by WHERE `id` = :id AND `approved_by_party_id` IS NULL",
+			array('by' => (int) $quote->approval_decided_by_party_id, 'id' => (int) $orderId));
+		$db->query();
+		ConfigboxCommerceTouch::order((int) $orderId);
+	}
+
+	/**
+	 * The link of a quote's checkout (ConfigboxControllerCommerce2Checkout with quote_id): its lines and prices as
+	 * quoted, the addresses prefilled from it.
+	 *
+	 * @param int $quoteId
+	 * @return string internal URL (not routed)
+	 */
+	/**
+	 * @param object $quote
+	 * @return bool whether the quote names an address with a country - what its tax was worked out for. A quote
+	 *              without one was taxed provisionally; in its checkout the tax follows the address chosen.
+	 */
+	public static function namesAddress($quote) {
+
+		foreach (array('billing_address_snapshot', 'shipping_address_snapshot') as $key) {
+			$address = !empty($quote->$key) ? json_decode((string) $quote->$key, true) : null;
+			if (is_array($address) && !empty($address['country_code'])) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * How a quote is taxed for other addresses (its checkout): ConfigboxTaxTreatment's answer.
+	 *
+	 * @param object    $quote
+	 * @param int|array $billing  a saved address's id, or a typed address's fields
+	 * @param int|array $shipping the same; empty: the billing address
+	 * @return object
+	 */
+	public static function treatmentForAddresses($quote, $billing, $shipping) {
+
+		$snapshot = function($address) {
+			if (is_array($address)) {
+				return json_encode($address, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+			}
+			return $address ? Commerce2FreezeService::addressSnapshot((int) $address) : null;
+		};
+
+		$doc = clone $quote;
+		$doc->billing_address_snapshot = $snapshot($billing);
+		$doc->shipping_address_snapshot = $snapshot($shipping ?: $billing);
+
+		return Commerce2FreezeService::documentTreatment(new stdClass(), $doc);
+	}
+
+	/**
+	 * A document taxed again for a treatment: every line's tax, the tax rows, the discount's split and the totals.
+	 * The net prices and the discount stay (Commerce2FreezeService::retaxDocument(), ConfigboxLinePrices::
+	 * afterPricesChanged()).
+	 *
+	 * @param string $docType quote | order
+	 * @param int    $docId
+	 * @param object $treatment
+	 * @return bool whether anything changed
+	 */
+	public static function retaxForAddress($docType, $docId, $treatment) {
+
+		if (!Commerce2FreezeService::retaxDocument($docType, (int) $docId, $treatment)) {
+			return false;
+		}
+
+		ConfigboxLinePrices::afterPricesChanged($docType, (int) $docId);
+
+		return true;
+	}
+
+	/**
+	 * An approval given for a quote that is not ordered yet covers the amount approved. When the quote's prices or tax
+	 * change before it is ordered (a partner's customer prices, another customer), the approval no longer counts: it is
+	 * withdrawn, and accepting the quote asks the limits again (clearForOrder()). Its request stays on record. The same
+	 * goes for the store's approval of an AI agent's order (ConfigboxAgentAccess::decideStoreApproval() for a customer
+	 * who pays first): it is taken back, and the agent's next accept waits for the store again.
+	 *
+	 * @param int $quoteId
+	 * @return bool whether an approval was withdrawn
+	 */
+	public static function withdrawApproval($quoteId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `approval_status` = NULL, `approval_decided_by_party_id` = NULL, `approval_decided_at` = NULL, `approval_decision_note` = NULL
+			WHERE `id` = :id AND `approval_status` = :approved AND `converted_order_id` IS NULL",
+			array('id' => (int) $quoteId, 'approved' => ConfigboxCommerce2Mandate::APPROVAL_APPROVED));
+		$db->query();
+		$withdrawn = ((int) $db->getAffectedRows() > 0);
+
+		if (ConfigboxUpdateHelper::tableFieldExists('#__cbx_quote', 'store_approval_status')) {
+			$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `store_approval_status` = NULL, `store_approval_requested_at` = NULL, `store_approval_decided_at` = NULL, `store_approval_decided_by_user_id` = NULL, `store_approval_note` = NULL
+				WHERE `id` = :id AND `store_approval_status` = :approved AND `converted_order_id` IS NULL",
+				array('id' => (int) $quoteId, 'approved' => ConfigboxAgentAccess::STORE_APPROVED));
+			$db->query();
+			$withdrawn = ((int) $db->getAffectedRows() > 0) || $withdrawn;
+		}
+
+		if ($withdrawn) {
+			ConfigboxCommerceTouch::quote((int) $quoteId);
+		}
+
+		return $withdrawn;
+	}
+
+	/**
+	 * @param int $quoteId
+	 * @return string The quote's checkout (.../checkout/quote/7), before routing
+	 */
+	public static function checkoutLink($quoteId) {
+		return ConfigboxStepAddresses::getQuoteCheckoutLink($quoteId);
+	}
+
+	/**
+	 * Whether the quote is on its way to the checkout: Pay was pressed in its checkout before (a copy waits for its
+	 * payment, or waited), or its approval - the company's or the store's - was given and it waits to be checked out
+	 * (Mandate::decide(), ConfigboxAgentAccess::decideStoreApproval() for somebody who pays first). The quote page and the lists say "Continue to checkout" then.
+	 *
+	 * @param int $quoteId
+	 * @return bool
+	 */
+	public static function checkoutStarted($quoteId) {
+
+		if (ConfigboxCommerce2Provisional::getLatestForQuote((int) $quoteId) !== null) {
+			return true;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_quote` WHERE `id` = :id AND (`approval_status` = :approved OR `store_approval_status` = :storeApproved) AND `converted_order_id` IS NULL",
+			array('id' => (int) $quoteId, 'approved' => ConfigboxCommerce2Mandate::APPROVAL_APPROVED, 'storeApproved' => ConfigboxAgentAccess::STORE_APPROVED));
+
+		return (int) $db->loadResult() > 0;
+	}
+
+	/**
+	 * Days until a quote's validity runs out, in the store's calendar: 0 on its last day.
+	 *
+	 * @param object $quote
+	 * @return int|null null for a quote without a validity date, or one past it
+	 */
+	public static function daysLeft($quote) {
+		$date = self::validUntilDate($quote);
+		if ($date === '' || self::hasExpired($quote)) {
+			return null;
+		}
+		$today = new DateTime(self::storeToday().' 12:00:00', new DateTimeZone('UTC'));
+		$until = new DateTime($date.' 12:00:00', new DateTimeZone('UTC'));
+		return (int) $today->diff($until)->days;
+	}
+
+	/**
+	 * How long the quote can still be ordered, as the quote page says it ("3 days left", "Last day today"). '' for a
+	 * quote without a validity date.
+	 *
+	 * @param object $quote
+	 * @return string
+	 */
+	public static function daysLeftText($quote) {
+		$days = self::daysLeft($quote);
+		if ($days === null) {
+			return '';
+		}
+		if ($days === 0) {
+			return KText::_('COMMERCE2_QUOTE_VALID_LAST_DAY', 'Last day today');
+		}
+		if ($days === 1) {
+			return KText::_('COMMERCE2_QUOTE_VALID_ONE_DAY_LEFT', '1 day left');
+		}
+		return sprintf(KText::_('COMMERCE2_QUOTE_VALID_DAYS_LEFT', '%s days left'), $days);
+	}
+
+	/**
+	 * The quote row for accepting, if the person may see it.
+	 *
+	 * @param int $quoteId
+	 * @param int $partyId
+	 * @return object
+	 * @throws KenedoNotFoundException
+	 */
+	protected static function loadForAccept($quoteId, $partyId) {
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = ".(int) $quoteId." AND ".self::visibilityCondition($partyId, '', 'quote'));
+		$quote = $db->loadObject();
+		if (!$quote) {
+			throw new KenedoNotFoundException('There is no quote with ID '.(int) $quoteId.'.');
+		}
+		return $quote;
+	}
+
+	/**
+	 * Accept a quote: it becomes an order, at the quote's frozen prices.
+	 *
+	 * @param int         $quoteId
+	 * @param int         $partyId            The person accepting.
+	 * @param string|null $customerReference  The buyer's order reference; null keeps the quote's.
+	 * @param bool        $mandateChecked     The approver's own mandate was checked (ConfigboxCommerce2Mandate::decide()).
+	 * @param bool        $storeApproved      The store approved an agent's order (ConfigboxAgentAccess::decideStoreApproval()).
+	 * @param object|null $treatment          The tax for the addresses chosen in its checkout, for a quote that names none
+	 *                                        (Commerce2ConvertService::convert()); null: the quote's tax.
+	 * @return int the order id
+	 * @throws KenedoNotFoundException   when the quote is not theirs to see (same answer as "does not exist")
+	 * @throws KenedoValidationException when it cannot be accepted, with the reason
+	 */
+	public static function accept($quoteId, $partyId, $customerReference = null, $mandateChecked = false, $storeApproved = false, $treatment = null) {
+
+		$quoteId = (int) $quoteId;
+		$db = KenedoPlatform::getDb();
+
+		$db->setQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = ".$quoteId." AND ".self::visibilityCondition($partyId, '', 'quote'));
+		$quote = $db->loadObject();
+
+		if (!$quote) {
+			throw new KenedoNotFoundException('There is no quote with ID '.$quoteId.'.');
+		}
+
+		$decided = self::clearForOrder($quote, $partyId, $customerReference, $mandateChecked, $storeApproved);
+		if ($decided !== null) {
+			return $decided;
 		}
 
 		if (ConfigboxCommerce2Settings::hostOwnsCheckout()) {
@@ -1644,19 +2141,24 @@ class Commerce2QuoteService {
 			$orderId = (int) KenedoPlatform::p()->placeHostOrderForQuote($quoteId, $partyId);
 		}
 		else {
-			$orderId = (int) Commerce2ConvertService::convert($quoteId);
+			$orderId = (int) Commerce2ConvertService::convert($quoteId, false, $treatment);
 		}
 
-		// Who signed it off, when somebody other than the requester did.
+		// Who signed it off, when somebody other than the requester did - now, or earlier on the quote (the
+		// requester orders an approved quote in its checkout).
 		if ($mandateChecked && !empty($quote->approval_requested_by_party_id)) {
 			$db->setQuery("UPDATE `#__cbx_order` SET `approved_by_party_id` = ".(int) $partyId." WHERE `id` = ".$orderId);
 			$db->query();
 			ConfigboxCommerceTouch::order($orderId);
 		}
+		else {
+			self::carryApproval($quote, $orderId);
+		}
 
 		KLog::log('Quote '.$quote->quote_number.' accepted by party '.(int) $partyId.' -> order '.$orderId.'.', 'debug');
 
 		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::QUOTE_ACCEPTED, (int) $quoteId, array(), array('orderId' => (int) $orderId), 'accepted');
+		self::tellObservers('onConfigboxCommerceQuoteAccepted', array((int) $quoteId, (int) $orderId));
 
 		return $orderId;
 	}
@@ -1774,6 +2276,143 @@ class Commerce2QuoteService {
 		$db->setQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = ".$quoteId);
 
 		return $db->loadObject();
+	}
+
+	/** The quote statuses in which a sales partner may still change who the quote is for. */
+	const CUSTOMER_CHANGEABLE_STATUSES = array('draft', 'requested', 'sent', 'returned');
+
+	/**
+	 * A sales partner's quote: the customer's details updated, or the quote given to another customer
+	 * (one the partner keeps, a new one, or nobody named where the store allows that) - the partner's
+	 * "Edit" on the quote's customer block.
+	 *
+	 * One way for both, because both re-derive the same things: the customer, whether it is undisclosed,
+	 * the addresses (another customer's quote carries that customer's default addresses, never the
+	 * previous one's) and the VAT treatment. The lines were taxed for the customer when the quote was
+	 * frozen; a change that taxes them differently (another country, a VAT ID that makes the supply
+	 * VAT-free, or the reverse) taxes them again for the customer now
+	 * (Commerce2FreezeService::retaxDocument()): every line's rate and tax, every price layer's, the tax
+	 * rows, the discount's split, the totals and the tax per rate, and what the sales partner charges
+	 * with tax. The net prices stay. Not while an approval of the quote is pending - its approver is
+	 * looking at these figures.
+	 *
+	 * @param int        $quoteId
+	 * @param int        $partyId        The person of the sales partner
+	 * @param int|string $customerChoice A customer's party id, 'new', or 0 (nobody named)
+	 * @param array      $details        display_name, kind, email, phone, tax_id - only the keys given are
+	 *                                   changed; ignored for "nobody named"
+	 * @return object {customerId: int the customer the quote is for now, retaxed: bool whether the lines
+	 *                 were taxed again}
+	 * @throws KenedoNotFoundException when the quote is not one the person works on
+	 * @throws KenedoValidationException when the change is not allowed
+	 */
+	public static function setCustomer($quoteId, $partyId, $customerChoice, array $details) {
+
+		$quoteId = (int) $quoteId;
+		$partyId = (int) $partyId;
+
+		if (ConfigboxCommerce2PartnerTeam::mayWorkOnPartnerQuote($quoteId, $partyId) == false) {
+			throw new KenedoNotFoundException('There is no quote with ID '.$quoteId.'.');
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = :id", array('id' => $quoteId));
+		$quote = $db->loadObject();
+
+		if (!$quote) {
+			throw new KenedoNotFoundException('There is no quote with ID '.$quoteId.'.');
+		}
+
+		if (!in_array((string) $quote->status, self::CUSTOMER_CHANGEABLE_STATUSES, true) || !empty($quote->converted_order_id)) {
+			throw new KenedoValidationException(KText::_('COMMERCE2_QUOTE_CUSTOMER_CLOSED', 'The customer of this quote can no longer be changed.'));
+		}
+
+		$authorPartyId = (int) $quote->author_party_id;
+		$oldCustomerId = (int) $quote->customer_party_id;
+
+		$db->startTransaction();
+
+		try {
+
+			if ($customerChoice === 'new') {
+				$customerId = (int) ConfigboxCommerce2Party::saveCustomerForAgent($partyId, $details);
+			}
+			elseif ((int) $customerChoice > 0) {
+				$customerId = (int) $customerChoice;
+				// Checks the customer is one of the company's before anything is written.
+				$customerId = (int) ConfigboxCommerce2Party::saveCustomerForAgent($partyId, $details, $customerId);
+			}
+			else {
+				// Nobody named: the quote is the author's own (resolveUndisclosedCustomer() says whether the store allows it).
+				$customerId = $authorPartyId;
+			}
+
+			self::assertMayActFor($authorPartyId, $customerId);
+
+			$update = new stdClass();
+			$update->id = $quoteId;
+			$update->customer_party_id = $customerId;
+			$update->customer_undisclosed = ConfigboxCommerce2Partner::resolveUndisclosedCustomer($authorPartyId, $customerId) ? 1 : 0;
+
+			// The addresses go with the customer: another one's are its own defaults, nobody named has none.
+			if ($customerId !== $oldCustomerId) {
+				list($billingId, $shippingId) = ($customerId === $authorPartyId) ? array(0, 0) : Commerce2FreezeService::defaultAddressIds($customerId, $authorPartyId);
+				$update->billing_address_id = $billingId ?: null;
+				$update->shipping_address_id = $shippingId ?: null;
+				$update->billing_address_snapshot = Commerce2FreezeService::addressSnapshot($billingId);
+				$update->shipping_address_snapshot = Commerce2FreezeService::addressSnapshot($shippingId);
+			}
+			else {
+				$update->billing_address_snapshot = $quote->billing_address_snapshot;
+				$update->shipping_address_snapshot = $quote->shipping_address_snapshot;
+			}
+
+			// Taxed as the lines are, or taxed again for the customer now - measured against the lines, not
+			// against the customer's details, which may have changed elsewhere since.
+			$now = Commerce2FreezeService::documentTreatment(new stdClass(), $update);
+			$retax = Commerce2FreezeService::needsRetax('quote', $quoteId, $now);
+
+			if ($retax && ((string) $quote->approval_status === ConfigboxCommerce2Mandate::APPROVAL_PENDING
+					|| (string) $quote->store_approval_status === ConfigboxAgentAccess::STORE_PENDING)) {
+				throw new KenedoValidationException(KText::_('COMMERCE2_QUOTE_CUSTOMER_APPROVAL_PENDING', 'This customer is taxed differently, so the totals of the quote would change while its approval is pending. Wait for the decision, then change the customer.'));
+			}
+
+			// Columns written only when they change - updateObject() leaves out what is NULL.
+			$sets = array('`customer_party_id` = :customer', '`customer_undisclosed` = :undisclosed');
+			$params = array('id' => $quoteId, 'customer' => $customerId, 'undisclosed' => (int) $update->customer_undisclosed);
+
+			if ($customerId !== $oldCustomerId) {
+				$sets[] = '`billing_address_id` = :billing_id';
+				$sets[] = '`shipping_address_id` = :shipping_id';
+				$sets[] = '`billing_address_snapshot` = :billing_snapshot';
+				$sets[] = '`shipping_address_snapshot` = :shipping_snapshot';
+				$params['billing_id'] = $update->billing_address_id;
+				$params['shipping_id'] = $update->shipping_address_id;
+				$params['billing_snapshot'] = $update->billing_address_snapshot;
+				$params['shipping_snapshot'] = $update->shipping_address_snapshot;
+			}
+
+			$db->setPreparedQuery("UPDATE `#__cbx_quote` SET ".implode(', ', $sets)." WHERE `id` = :id AND `converted_order_id` IS NULL", $params);
+			$db->query();
+
+			// The lines first, then everything that is summed up from them.
+			$retaxed = $retax && Commerce2FreezeService::retaxDocument('quote', $quoteId, $now);
+			if ($retaxed) {
+				ConfigboxLinePrices::afterPricesChanged('quote', $quoteId);
+				// Other totals: an approval given for the old ones no longer counts
+				self::withdrawApproval($quoteId);
+			}
+
+			$db->commitTransaction();
+		}
+		catch (Exception $e) {
+			$db->rollbackTransaction();
+			throw $e;
+		}
+
+		ConfigboxCommerceTouch::quote($quoteId);
+
+		return (object) array('customerId' => $customerId, 'retaxed' => $retaxed);
 	}
 
 	public static function effectiveUnitNet($line) {

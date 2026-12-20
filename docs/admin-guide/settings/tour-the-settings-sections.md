@@ -85,7 +85,7 @@ How configurator pages navigate and what they show.
 | **Block continuing if selections are missing** | Disables next/finish while required questions are unanswered — overridable per product |
 | **Show cart button only on last page** | Keeps the cart button off the intermediate pages |
 | **Display conversion table** | A currency conversion table below the currency block |
-| **Default Product Image** | Used in lists wherever a product has no image of its own |
+| **Default Product Image** | Used in lists wherever a product has no image of its own. CBX ships a plain box that suits light and dark pages; upload a picture to use your own |
 | **Show internal question names in backend** | Useful when several questions share a title |
 | **Show internal answer names in backend** | The same, for answers |
 | **Weight Unit** | The unit shown wherever weights appear |
@@ -113,7 +113,7 @@ The section itself holds the settings that apply to both overviews:
 | **Show payment option** | The payment line |
 | **Show net in B2C mode** | Net amounts even in a gross-priced B2C store |
 
-Below it, under the sub-headings **Regular Prices** and **Recurring Prices**, the same eight
+Below it, under the sub-headings **Regular Prices** and **Recurring Prices**, the same seven
 switches are repeated, so a
 subscription product can show its recurring breakdown at a different level of detail than its
 one-off prices — see [charge recurring prices](../pricing/recurring-pricing.md):
@@ -121,16 +121,24 @@ one-off prices — see [charge recurring prices](../pricing/recurring-pricing.md
 | Setting | What it does |
 |---|---|
 | **Show overview** | The overview as a whole |
-| **Show Prices** | Prices, as opposed to a plain list of selections |
+| **Show Prices** | Prices at all. **No** hides them everywhere in the store: in the overview, beside the answers, in the product list, on the product page and in the cart, which then shows no total |
 | **Show Configurator Pages** | Group the lines by configurator page |
 | **Expand Configurator Pages** | Whether those groups start open |
 | **Show questions** | The question titles |
-| **Show question prices** | A price per question |
+| **Show question prices** | A price per question, the price beside each answer and per selection in the cart. Needs **Show Prices**; the total stays visible without it |
 | **Show taxes** | The tax lines |
-| **Show cart button** | A cart button inside the overview |
 
 Turn detail up while you're testing pricing, down for a cleaner storefront. Products can also
 override the overview detail individually.
+
+### Storefront pages
+
+How the pages your customers see look and behave, beside the configurator's own settings above.
+
+| Setting | What it does |
+|---|---|
+| **Colour scheme of the storefront** | The colours of the configurator, product lists, product pages, cart, checkout and order page. **Same as the website** (the default) follows the light or dark mode your website sets and is light where it sets none. **Light** and **Dark** stay that way whatever the website does. **Same as the visitor's device** follows the visitor's own setting, unless the website sets a mode itself |
+| **Products per page in product lists** | How many products a list shows at first, and how many more each **Show more** adds. 12 unless you change it, from 4 to 96; a multiple of 12 fills the rows on every screen size. Not on Magento, which has its own lists |
 
 ### Custom Fields
 
@@ -371,19 +379,29 @@ required. See [Protect customer sign-ins](protect-customer-sign-ins.md).
 
 *The assistant on your configurator pages, your customers' own AI assistants, and the assistant in the back office.*
 
+### AI providers
+
+One API key per AI provider: Anthropic, OpenAI, Google Gemini, xAI, Mistral AI, DeepSeek,
+Moonshot AI (Kimi) and MiniMax. Every assistant below uses the key of the provider whose model you
+choose for it. Each field has a **Check key** button and a note on where that provider processes
+your data. See [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md).
+
+![The AI providers group](img/ai-providers-keys.jpeg)
+
 ### AI Configurator Assistant
 
-The chat advisor that helps visitors through the configurator. It needs an **Anthropic API key**
-before the panel appears at all.
+The chat advisor that helps visitors through the configurator. It needs the API key of its model's
+provider, entered under **AI providers** at the top of this section, before the panel appears at all.
+See [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md).
 
 ![The AI Configurator Assistant section](img/settings-ai-assistant.jpeg)
 
 | Setting | What it does |
 |---|---|
 | **Enable the chat advisor** | Shows the panel on configurator pages and on the cart |
-| **Anthropic API key** | The key the store uses to reach the Claude API — it never reaches the browser |
-| **Model** | Smaller models are cheaper and faster; larger ones advise better |
-| **Model for the journal analysis** | Used for the lessons and Insights reports, which run rarely |
+| **Corner of the product advisor** | The corner of the page the advisor's button floats in: bottom right, bottom left, top right or top left. The window opens there too, until a visitor moves it. On phones the window always opens from the bottom |
+| **Model** | *Provider · Model*. Smaller models are cheaper and faster; larger ones advise better |
+| **Model for the journal analysis** | Used for the lessons and Insights reports, which run rarely; may be another provider than the chat's |
 | **Persona** | Neutral advisor, sales agent, or technical consultant |
 | **Greeting** | The panel's first message; empty means the default |
 | **House rules for the assistant** | Your own instructions — shop facts, what to emphasise, what never to promise |
@@ -399,9 +417,9 @@ before the panel appears at all.
 | **Who acts on what visitors ask for** | Per group (catalog & marketing, product owner, developers, the whole team) the user accounts that get its recommendations |
 | **Who reviews what goes to the software vendor** | While vendor recommendations are not sent automatically: who reads and sends them. Nobody chosen: the supervisor. See [Review what goes to the software vendor](../ai-assistant/review-what-goes-to-the-software-vendor.md) |
 
-The journal's own settings sit in a block **Conversation journal and recommendations**, and show only while **Keep the diagnostic journal** is on; the vendor relay's address and quotes in **Vendor recommendations** show only while the relay is on. The rest stays visible whichever assistant is on - the persona, greeting and rules serve the configurator assistant and the product finder alike, and the API key serves every AI feature.
+The journal's own settings sit in a block **Conversation journal and recommendations**, and show only while **Keep the diagnostic journal** is on; the vendor relay's address and quotes in **Vendor recommendations** show only while the relay is on. The rest stays visible whichever assistant is on - the persona, greeting and rules serve the configurator assistant and the product finder alike, and the keys under **AI providers** serve every AI feature.
 
-Two of these deserve a deliberate decision rather than a default. **The API key is a spending
+Two of these deserve a deliberate decision rather than a default. **An API key is a spending
 credential** — anyone holding it can spend on your account. And **the journal stores what
 visitors typed**, so the retention setting is a privacy decision, not just housekeeping.
 
@@ -413,8 +431,9 @@ visitors typed**, so the retention setting is a privacy decision, not just house
   AI agents* and *Agent platforms (ACP, UCP)*. Switched off, the group shows the switch and a note. See
   [Let customers use their own assistant](../ai-assistant/let-customers-use-their-own-assistant.md).
 - **AI Backend Assistant** — the assistant that works with you in the back
-  office: whether it is on, which model it uses and what it may change. Its settings show while
-  it is on.
+  office: whether it is on, which model it uses, what it may change, whether your screen follows it
+  and how many safety copies it keeps. Its settings show while it is on. See
+  [Run your store with the AI Backend Assistant](../ai-assistant/run-your-store-with-the-backend-assistant.md).
 
 ## Connections and tracking
 

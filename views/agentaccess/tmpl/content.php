@@ -32,11 +32,12 @@ if ($this->showWebhooks) {
 	$jumps[] = array('agent-access-webhooks', KText::_('CWH_TITLE', 'Webhooks'), KText::_('CWH_JUMP_TEXT', 'Your software hears at once when a quote or order changes.'));
 }
 ?>
-<div class="c2p-agents agent-access agent-access-state-<?php echo hsc($this->state);?>" data-state="<?php echo hsc($this->state);?>">
+<?php // Embedded in an area, the content brings its own scripts (KenedoView::getEmbeddedViewAttributes()). ?>
+<div class="c2p-agents agent-access agent-access-state-<?php echo hsc($this->state);?><?php echo $this->embedded ? ' kenedo-embedded-view' : '';?>" data-state="<?php echo hsc($this->state);?>"<?php echo $this->embedded ? ' '.$this->getEmbeddedViewAttributes() : '';?>>
 
 	<?php if ($this->state === 'off') { ?>
 
-		<section class="c2p-card c2p-status agent-access-status agent-access-status-off" id="agent-access-status">
+		<section class="cb-card c2p-card c2p-status agent-access-status agent-access-status-off" id="agent-access-status">
 			<h2><?php echo KText::_('AGENT_PAGE_OFF_TITLE', 'AI agents cannot be connected at the moment');?></h2>
 			<p><?php echo KText::_('AGENT_PAGE_OFF_TEXT', 'This shop does not take connections from AI agents right now. Please contact us if you would like to use one.');?></p>
 		</section>
@@ -44,10 +45,10 @@ if ($this->showWebhooks) {
 	<?php } else { ?>
 
 		<?php // ---------------------------------------------------------------- where the account stands ?>
-		<section class="c2p-card c2p-status agent-access-status agent-access-status-<?php echo hsc($this->state);?><?php echo ($this->state === 'pending') ? ' c2p-status-pending' : '';?><?php echo ($this->state === 'blocked' || $this->state === 'rejected' || $this->state === 'company_denied') ? ' c2p-status-suspended' : '';?>" id="agent-access-status">
+		<section class="cb-card c2p-card c2p-status agent-access-status agent-access-status-<?php echo hsc($this->state);?><?php echo ($this->state === 'pending') ? ' c2p-status-pending' : '';?><?php echo ($this->state === 'blocked' || $this->state === 'rejected' || $this->state === 'company_denied') ? ' c2p-status-suspended' : '';?>" id="agent-access-status">
 
 			<?php if ($this->state === 'enabled') { ?>
-				<h2><span class="c2p-badge c2p-badge-ok agent-access-badge"><?php echo KText::_('AGENT_PAGE_STATE_ENABLED_BADGE', 'Enabled');?></span> <?php echo KText::_('AGENT_PAGE_STATE_ENABLED_TITLE', 'Your account can use AI agents');?></h2>
+				<h2><span class="cb-badge cb-badge-strong c2p-badge agent-access-badge"><?php echo KText::_('AGENT_PAGE_STATE_ENABLED_BADGE', 'Enabled');?></span> <?php echo KText::_('AGENT_PAGE_STATE_ENABLED_TITLE', 'Your account can use AI agents');?></h2>
 				<p><span class="agent-access-why"><?php echo hsc($this->reason);?></span> <?php echo KText::_('AGENT_PAGE_STATE_ENABLED_TEXT_ADDRESS', 'Give your agent the address below. Nothing else is needed.');?></p>
 			<?php } ?>
 
@@ -67,7 +68,7 @@ if ($this->showWebhooks) {
 			<?php } ?>
 
 			<?php if ($this->state === 'pending') { ?>
-				<h2><span class="c2p-badge c2p-badge-pending agent-access-badge"><?php echo KText::_('AGENT_PAGE_STATE_PENDING_BADGE', 'Waiting');?></span> <?php echo KText::_('AGENT_PAGE_STATE_PENDING_TITLE', 'Your request is with us');?></h2>
+				<h2><span class="cb-badge c2p-badge agent-access-badge"><?php echo KText::_('AGENT_PAGE_STATE_PENDING_BADGE', 'Waiting');?></span> <?php echo KText::_('AGENT_PAGE_STATE_PENDING_TITLE', 'Your request is with us');?></h2>
 				<p><?php echo sprintf(KText::_('AGENT_PAGE_STATE_PENDING_TEXT', 'You asked on %s. We will write to you as soon as it is decided - there is nothing you need to do until then.'), hsc(KenedoTimeHelper::getFormatted($this->request->requested_at, 'date')));?></p>
 				<blockquote class="agent-access-request-purpose"><?php echo nl2br(hsc($this->request->purpose));?></blockquote>
 			<?php } ?>
@@ -91,7 +92,7 @@ if ($this->showWebhooks) {
 
 		<?php // ---------------------------------------------------------------- the request ?>
 		<?php if ($showForm) { ?>
-			<form method="post" action="<?php echo hsc($this->urlRequest);?>" class="c2p-card c2p-form agent-access-request-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('agent-request');?> id="agent-access-request">
+			<form method="post" action="<?php echo hsc($this->urlRequest);?>" class="cb-card c2p-card c2p-form agent-access-request-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('agent-request');?> id="agent-access-request">
 				<?php echo ConfigboxXhrFormHelper::getSummaryHtml();?>
 				<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 				<h2><?php echo ($this->state === 'rejected') ? KText::_('AGENT_REQUEST_FORM_TITLE_AGAIN', 'Send a new request') : KText::_('AGENT_REQUEST_FORM_TITLE', 'Request the use of AI agents');?></h2>
@@ -107,12 +108,15 @@ if ($this->showWebhooks) {
 					</div>
 					<div class="c2p-field c2p-col-12">
 						<label for="agent-intent"><?php echo KText::_('AGENT_REQUEST_FIELD_INTENT', 'What it should be able to do');?></label>
-						<select id="agent-intent" name="agent_intent">
-							<?php foreach ($this->intents as $key => $label) {
-								if ($key === 'orders' && !$this->hasOrders) { continue; } ?>
-								<option value="<?php echo hsc($key);?>"<?php echo ($this->values['agent_intent'] === $key) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
-							<?php } ?>
-						</select>
+						<span class="cb-select">
+							<select class="cb-field" id="agent-intent" name="agent_intent">
+								<?php foreach ($this->intents as $key => $label) {
+									if ($key === 'orders' && !$this->hasOrders) { continue; } ?>
+									<option value="<?php echo hsc($key);?>"<?php echo ($this->values['agent_intent'] === $key) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
+								<?php } ?>
+							</select>
+							<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+						</span>
 					</div>
 					<div class="c2p-field c2p-col-12">
 						<label for="agent-purpose"><?php echo KText::_('AGENT_REQUEST_FIELD_PURPOSE_OWN', 'What do you want to use it for?');?> <span class="c2p-required" aria-hidden="true">*</span></label>
@@ -121,8 +125,7 @@ if ($this->showWebhooks) {
 				</div>
 
 				<div class="c2p-form-actions">
-					<button type="submit" class="btn btn-primary button-agent-access-request">
-						<span class="c2p-spinner" aria-hidden="true"></span>
+					<button type="submit" class="cb-btn cb-btn-primary button-agent-access-request">
 						<?php echo KText::_('AGENT_REQUEST_SEND', 'Send request');?>
 					</button>
 					<span class="c2p-form-note"><?php echo KText::_('AGENT_REQUEST_SEND_NOTE', 'You get an e-mail when we have received it and when it is decided.');?></span>
@@ -134,7 +137,7 @@ if ($this->showWebhooks) {
 		<?php if (count($jumps) > 1) { ?>
 			<nav class="c2p-agent-jumps agent-access-jumps" aria-label="<?php echo hsc(KText::_('AGENT_JUMP_LABEL', 'On this page'));?>">
 				<?php foreach ($jumps as $jump) { ?>
-					<a class="c2p-agent-jump agent-access-jump-<?php echo hsc($jump[0]);?>" href="#<?php echo hsc($jump[0]);?>">
+					<a class="c2p-agent-jump agent-access-jump-<?php echo hsc($jump[0]);?>" <?php echo $this->getSectionLinkAttributes($jump[0]);?>>
 						<strong><?php echo hsc($jump[1]);?></strong>
 						<span><?php echo hsc($jump[2]);?></span>
 					</a>
@@ -144,14 +147,14 @@ if ($this->showWebhooks) {
 
 		<?php // ---------------------------------------------------------------- the agents that are connected ?>
 		<?php if ($this->hasConnections) { ?>
-		<section class="c2p-card c2p-agent-connections" id="agent-access-connections">
+		<section class="cb-card c2p-card c2p-agent-connections" id="agent-access-connections">
 			<div class="c2p-card-head c2p-agent-connections-head">
-				<h2><?php echo KText::_('AGENT_PAGE_CONNECTIONS_TITLE', 'Your connected agents');?> <span class="c2p-badge c2p-agent-count agent-access-connection-count"><?php echo count($this->connections);?></span></h2>
+				<h2><?php echo KText::_('AGENT_PAGE_CONNECTIONS_TITLE', 'Your connected agents');?> <span class="cb-badge cb-badge-quiet c2p-badge c2p-agent-count agent-access-connection-count"><?php echo count($this->connections);?></span></h2>
 				<div class="c2p-agent-connections-tools">
 					<?php if ($mayConnect) { ?>
-						<a class="btn btn-sm btn-primary agent-access-connect-another" href="#agent-access-howto"><?php echo KText::_('AGENT_PAGE_CONNECT_ANOTHER', 'Connect another agent');?></a>
+						<a class="cb-btn cb-btn-sm cb-btn-primary agent-access-connect-another" <?php echo $this->getSectionLinkAttributes('agent-access-howto');?>><?php echo KText::_('AGENT_PAGE_CONNECT_ANOTHER', 'Connect another agent');?></a>
 					<?php } ?>
-					<a class="btn btn-sm btn-outline-secondary agent-access-activity-link" href="<?php echo hsc($this->urlActivity);?>"><?php echo KText::_('AGENT_PAGE_ACTIVITY_LINK', 'What they did');?></a>
+					<a class="cb-btn cb-btn-sm cb-btn-outline agent-access-activity-link" href="<?php echo hsc($this->urlActivity);?>"><?php echo KText::_('AGENT_PAGE_ACTIVITY_LINK', 'What they did');?></a>
 				</div>
 			</div>
 
@@ -184,7 +187,7 @@ if ($this->showWebhooks) {
 
 							<div class="c2p-agent-connection-title">
 								<h3 class="agent-access-connection-name"><?php echo hsc($connection->name);?></h3>
-								<span class="c2p-badge c2p-agent-level agent-access-connection-level"><?php echo hsc(ConfigboxAgentPermission::getLabel($permission['level']));?></span>
+								<span class="cb-badge c2p-badge c2p-agent-level agent-access-connection-level"><?php echo hsc(ConfigboxAgentPermission::getLabel($permission['level']));?></span>
 							</div>
 
 							<div class="c2p-muted c2p-agent-connection-meta">
@@ -197,7 +200,7 @@ if ($this->showWebhooks) {
 
 							<?php // The name the customer gives it: how it is listed here, in its activity and on its quotes and orders. ?>
 							<details class="c2p-agent-rename agent-access-rename"<?php echo ($nameIssue !== '' || $askName) ? ' open="open"' : '';?>>
-								<summary class="btn btn-sm btn-link agent-access-rename-toggle"><?php echo KText::_('AGENT_NAME_CHANGE', 'Rename');?></summary>
+								<summary class="cb-link agent-access-rename-toggle"><?php echo KText::_('AGENT_NAME_CHANGE', 'Rename');?></summary>
 								<form method="post" action="<?php echo hsc($this->urlRename);?>" class="c2p-agent-rename-form agent-access-rename-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('agent-rename-'.$cid);?>>
 									<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 									<input type="hidden" name="token_id" value="<?php echo $cid;?>" />
@@ -208,8 +211,7 @@ if ($this->showWebhooks) {
 										<?php } ?>
 										<div class="c2p-agent-rename-row">
 											<input type="text" id="agent-name-<?php echo $cid;?>" name="agent_name" class="agent-access-name-input" maxlength="<?php echo (int) ConfigboxAgentAccess::NAME_MAX_LENGTH;?>" required="required" value="<?php echo hsc(($nameIssue !== '' && isset($refused['values']['agent_name'])) ? $refused['values']['agent_name'] : $connection->name);?>" data-msg-required="<?php echo hsc(KText::_('AGENT_NAME_MISSING', 'Please give the agent a name.'));?>"<?php echo ($nameIssue !== '') ? ' aria-invalid="true"' : '';?> />
-											<button type="submit" class="btn btn-primary button-agent-access-rename">
-												<span class="c2p-spinner" aria-hidden="true"></span>
+											<button type="submit" class="cb-btn cb-btn-primary button-agent-access-rename">
 												<?php echo KText::_('AGENT_NAME_SAVE', 'Save name');?>
 											</button>
 										</div>
@@ -220,15 +222,14 @@ if ($this->showWebhooks) {
 						</div>
 
 						<div class="c2p-agent-connection-actions">
-							<a class="btn btn-outline-primary c2p-agent-see agent-access-connection-activity" href="<?php echo hsc($this->getActivityUrl($connection));?>"><?php echo KText::_('AGENT_PAGE_SEE_ACTIVITY', 'See what it did');?></a>
+							<a class="cb-btn cb-btn-outline c2p-agent-see agent-access-connection-activity" href="<?php echo hsc($this->getActivityUrl($connection));?>"><?php echo KText::_('AGENT_PAGE_SEE_ACTIVITY', 'See what it did');?></a>
 							<?php if ($connection->revoked) { ?>
-								<span class="c2p-badge c2p-badge-cancelled connection-off"><?php echo KText::_('Turned off');?></span>
+								<span class="cb-badge cb-badge-quiet c2p-badge connection-off"><?php echo KText::_('Turned off');?></span>
 							<?php } else { ?>
 								<form method="post" action="<?php echo hsc($this->urlTurnOff);?>" class="c2p-inline-form agent-access-turn-off-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('agent-turn-off-'.$cid);?>>
 									<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 									<input type="hidden" name="token_id" value="<?php echo $cid;?>" />
-									<button type="submit" class="btn btn-outline-secondary button-agent-access-turn-off">
-										<span class="c2p-spinner" aria-hidden="true"></span>
+									<button type="submit" class="cb-btn cb-btn-outline button-agent-access-turn-off">
 										<?php echo KText::_('Turn off');?>
 									</button>
 								</form>
@@ -263,8 +264,7 @@ if ($this->showWebhooks) {
 									<?php } ?>
 								</div>
 							</fieldset>
-							<button type="submit" class="btn btn-primary button-agent-access-save-permission">
-								<span class="c2p-spinner" aria-hidden="true"></span>
+							<button type="submit" class="cb-btn cb-btn-primary button-agent-access-save-permission">
 								<?php echo KText::_('AGENT_LEVEL_SAVE', 'Save');?>
 							</button>
 						</form>
@@ -289,8 +289,7 @@ if ($this->showWebhooks) {
 									<input type="text" inputmode="decimal" id="agent-limit-month-<?php echo $cid;?>" name="order_limit_month_net" class="agent-access-limit-month" value="<?php echo hsc($limitValue('order_limit_month_net', $connection->limit_month));?>" placeholder="<?php echo hsc(KText::_('OAUTH_ORDER_LIMIT_PLACEHOLDER', 'no limit'));?>" data-amount="1" data-msg-amount="<?php echo hsc(KText::_('AGENT_LIMIT_MONTH_INVALID', 'Please enter the total per month as an amount above zero, or leave the field empty for no limit.'));?>"<?php echo ($limitIssue('order_limit_month_net') !== '') ? ' aria-invalid="true"' : '';?> />
 									<?php if ($limitIssue('order_limit_month_net') !== '') { ?><div class="c2p-field-error"><?php echo hsc($limitIssue('order_limit_month_net'));?></div><?php } ?>
 								</div>
-								<button type="submit" class="btn btn-primary button-agent-access-save-limits">
-									<span class="c2p-spinner" aria-hidden="true"></span>
+								<button type="submit" class="cb-btn cb-btn-primary button-agent-access-save-limits">
 									<?php echo KText::_('AGENT_LIMITS_SAVE', 'Save limits');?>
 								</button>
 							</div>
@@ -311,7 +310,7 @@ if ($this->showWebhooks) {
 
 		<?php // ---------------------------------------------------------------- setting one up: what it can do, how to connect, the guide ?>
 		<?php if ($mayGuide) { ?>
-		<section class="c2p-card c2p-agent-intro">
+		<section class="cb-card c2p-card c2p-agent-intro">
 			<div class="c2p-agent-intro-text">
 				<h2><?php echo KText::_('AGENT_PAGE_INTRO_TITLE', 'Let your AI agent work in this shop for you');?></h2>
 				<p class="c2p-lede"><?php echo KText::_('AGENT_PAGE_INTRO_TEXT', 'Connect an AI agent - Claude, ChatGPT or the software your company uses - to your account. It sees what you see: your products, your prices, your quotes and orders. You stay in charge: you see everything it does and can turn it off at any time.');?></p>
@@ -343,7 +342,7 @@ if ($this->showWebhooks) {
 
 		<?php // ---------------------------------------------------------------- how to connect ?>
 		<?php if ($mayGuide) { ?>
-		<section class="c2p-card c2p-agent-howto<?php echo $mayConnect ? '' : ' is-later';?>" id="agent-access-howto">
+		<section class="cb-card c2p-card c2p-agent-howto<?php echo $mayConnect ? '' : ' is-later';?>" id="agent-access-howto">
 			<h2><?php echo $mayConnect
 				? ($this->hasConnections ? KText::_('AGENT_PAGE_HOWTO_TITLE_ANOTHER', 'Connect another agent') : KText::_('AGENT_PAGE_HOWTO_TITLE', 'Connect your agent'))
 				: KText::_('AGENT_PAGE_HOWTO_TITLE_LATER', 'How you connect your agent once your account is enabled');?></h2>
@@ -362,13 +361,13 @@ if ($this->showWebhooks) {
 				<label class="c2p-agent-copy-label" for="agent-access-mcp-url"><?php echo KText::_('AGENT_PAGE_ADDRESS_LABEL', 'The address for your agent');?></label>
 				<div class="c2p-agent-address">
 					<input type="text" readonly="readonly" class="agent-access-mcp-url" id="agent-access-mcp-url" value="<?php echo hsc($this->mcpUrl);?>" />
-					<button type="button" class="btn btn-primary button-agent-access-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
+					<button type="button" class="cb-btn cb-btn-primary button-agent-access-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
 				</div>
 
 				<label class="c2p-agent-copy-label c2p-agent-prompt-title" for="agent-access-prompt"><?php echo KText::_('AGENT_GUIDE_PROMPT_TITLE', 'Or copy this and send it to your agent:');?></label>
 				<div class="c2p-agent-address c2p-agent-command">
 					<textarea readonly="readonly" rows="3" class="agent-access-prompt" id="agent-access-prompt"><?php echo hsc(sprintf(KText::_('AGENT_GUIDE_PROMPT_TEXT', 'Please connect to the shop at %s - it is an MCP server, and I have an account there. Set the connection up, or tell me how to, and then tell me which products the shop has.'), $this->mcpUrl));?></textarea>
-					<button type="button" class="btn btn-primary button-agent-access-copy-command" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
+					<button type="button" class="cb-btn cb-btn-primary button-agent-access-copy-command" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
 				</div>
 
 			</div>
@@ -376,12 +375,12 @@ if ($this->showWebhooks) {
 			<p class="c2p-muted c2p-agent-menu-note"><?php echo KText::_('AGENT_GUIDE_CONNECT_HELP', 'If your agent cannot set the connection up by itself, it tells you where to enter the address in its settings.');?></p>
 
 			<?php if ($showSystems) { ?>
-				<p class="c2p-muted c2p-agent-machine-note"><?php echo sprintf(hsc(KText::_('MACHINE_ACCESS_HOWTO_NOTE_LINK', 'Software that works without a person - a purchasing or ERP system that orders at night - cannot sign in like this. It gets an access of its own, see %s below.')), '<a href="#machine-access">'.hsc(KText::_('MACHINE_ACCESS_TITLE_CONNECT', 'Connect your purchasing or ERP system')).'</a>');?></p>
+				<p class="c2p-muted c2p-agent-machine-note"><?php echo sprintf(hsc(KText::_('MACHINE_ACCESS_HOWTO_NOTE_LINK', 'Software that works without a person - a purchasing or ERP system that orders at night - cannot sign in like this. It gets an access of its own, see %s below.')), '<a '.$this->getSectionLinkAttributes('machine-access').'>'.hsc(KText::_('MACHINE_ACCESS_TITLE_CONNECT', 'Connect your purchasing or ERP system')).'</a>');?></p>
 			<?php } ?>
 
 			<?php // The guide - what to ask, what it means, what if - folded away under "More info". ?>
 			<details class="c2p-agent-more agent-access-more">
-				<summary class="btn btn-link agent-access-more-toggle"><?php echo KText::_('AGENT_GUIDE_MORE_INFO', 'More info');?></summary>
+				<summary class="cb-link agent-access-more-toggle"><?php echo KText::_('AGENT_GUIDE_MORE_INFO', 'More info');?></summary>
 
 			<div class="c2p-agent-guide" id="agent-access-guide">
 
@@ -481,7 +480,7 @@ if ($this->showWebhooks) {
 		</section>
 		<?php } ?>
 
-		<?php require(__DIR__.'/systems.php'); ?>
+		<?php $this->renderView('systems'); ?>
 
 		<?php // ---------------------------------------------------------------- API keys (ConfigboxCustomerApiKeys) ?>
 		<?php if ($showApiKeys) {
@@ -490,7 +489,7 @@ if ($this->showWebhooks) {
 			$chosenPreset = (string) $keyValue('level', ConfigboxCustomerApiKeys::LEVEL_READ);
 			$chosenScopes = (array) $keyValue('scopes', array());
 			?>
-		<section class="c2p-card c2p-agent-api-keys" id="agent-access-api-keys">
+		<section class="cb-card c2p-card c2p-agent-api-keys" id="agent-access-api-keys">
 			<div class="c2p-card-head">
 				<h2><?php echo KText::_('API_KEYS_TITLE', 'API keys');?></h2>
 			</div>
@@ -501,7 +500,7 @@ if ($this->showWebhooks) {
 					<strong><?php echo KText::_('API_KEY_ISSUED', 'Your API key is ready. Copy it now - it is not shown again.');?></strong>
 					<div class="c2p-agent-address">
 						<input type="text" readonly="readonly" class="api-key-secret" value="<?php echo hsc($this->apiKeyIssued['token']);?>" aria-label="<?php echo hsc(KText::_('API_KEYS_TITLE', 'API keys'));?>" />
-						<button type="button" class="btn btn-primary button-agent-access-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
+						<button type="button" class="cb-btn cb-btn-primary button-agent-access-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
 					</div>
 					<p class="c2p-muted"><?php echo sprintf(hsc(KText::_('API_KEY_HOW_TO_USE', 'Send it as "Authorization: Bearer <key>". Start with %s - it says what the key can reach.')), '<code>GET '.hsc($this->apiBaseUrl).'/my</code>');?></p>
 				</div>
@@ -539,17 +538,16 @@ if ($this->showWebhooks) {
 							<td class="text-end">
 								<?php if (!$key->is_active) { ?>
 									<?php if ((int) $key->revoked && (string) $key->revoked_by === ConfigboxApiTokenHelper::REVOKED_BY_STORE) { ?>
-										<span class="c2p-badge c2p-badge-cancelled api-key-revoked-by-store"><?php echo KText::_('API_KEY_REVOKED_BY_STORE_BADGE', 'Revoked by the store');?></span>
+										<span class="cb-badge cb-badge-quiet c2p-badge api-key-revoked-by-store"><?php echo KText::_('API_KEY_REVOKED_BY_STORE_BADGE', 'Revoked by the store');?></span>
 										<?php if ((string) $key->revoke_reason !== '') { ?><div class="c2p-muted small api-key-revoke-reason"><?php echo hsc($key->revoke_reason);?></div><?php } ?>
 									<?php } else { ?>
-										<span class="c2p-badge c2p-badge-cancelled"><?php echo (int) $key->revoked ? KText::_('API_KEY_REVOKED_BADGE', 'Revoked') : KText::_('API_KEY_EXPIRED_BADGE', 'Expired');?></span>
+										<span class="cb-badge cb-badge-quiet c2p-badge"><?php echo (int) $key->revoked ? KText::_('API_KEY_REVOKED_BADGE', 'Revoked') : KText::_('API_KEY_EXPIRED_BADGE', 'Expired');?></span>
 									<?php } ?>
 								<?php } else { ?>
 									<form method="post" action="<?php echo hsc($this->urlRevokeKey);?>" class="c2p-inline-form api-key-revoke-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('api-key-revoke-'.(int) $key->id);?>>
 										<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 										<input type="hidden" name="token_id" value="<?php echo (int) $key->id;?>" />
-										<button type="submit" class="btn btn-sm btn-outline-secondary button-api-key-revoke">
-											<span class="c2p-spinner" aria-hidden="true"></span>
+										<button type="submit" class="cb-btn cb-btn-sm cb-btn-outline button-api-key-revoke">
 											<?php echo KText::_('API_KEY_REVOKE', 'Revoke');?>
 										</button>
 									</form>
@@ -567,7 +565,7 @@ if ($this->showWebhooks) {
 			<?php if ($mayConnect) { ?>
 			<?php // Like "Set up a system": a button that opens the form; open again when a plain (non-script) post came back refused. ?>
 			<details class="c2p-agent-fold c2p-panel-toggle api-key-new"<?php echo !empty($keyRefused) ? ' open="open"' : '';?>>
-			<summary class="btn btn-outline-primary api-key-new-toggle"><?php echo KText::_('API_KEY_NEW_TITLE', 'New API key');?></summary>
+			<summary class="cb-btn cb-btn-outline api-key-new-toggle"><?php echo KText::_('API_KEY_NEW_TITLE', 'New API key');?></summary>
 			<form method="post" action="<?php echo hsc($this->urlIssueKey);?>" class="c2p-form api-key-issue-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('api-key-issue');?> id="api-key-issue">
 				<?php echo ConfigboxXhrFormHelper::getSummaryHtml();?>
 				<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
@@ -579,11 +577,14 @@ if ($this->showWebhooks) {
 					<?php if (count($this->apiKeyHolders) > 1) { ?>
 						<div class="c2p-field c2p-col-6">
 							<label for="api-key-holder"><?php echo KText::_('API_KEY_FIELD_HOLDER', 'Acts as');?></label>
-							<select id="api-key-holder" name="api_key_holder">
-								<?php foreach ($this->apiKeyHolders as $holderId => $holderName) { ?>
-									<option value="<?php echo (int) $holderId;?>"<?php echo ((int) $keyValue('holder_id', 0) === (int) $holderId) ? ' selected="selected"' : '';?>><?php echo hsc($holderName);?></option>
-								<?php } ?>
-							</select>
+							<span class="cb-select">
+								<select class="cb-field" id="api-key-holder" name="api_key_holder">
+									<?php foreach ($this->apiKeyHolders as $holderId => $holderName) { ?>
+										<option value="<?php echo (int) $holderId;?>"<?php echo ((int) $keyValue('holder_id', 0) === (int) $holderId) ? ' selected="selected"' : '';?>><?php echo hsc($holderName);?></option>
+									<?php } ?>
+								</select>
+								<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+							</span>
 						</div>
 					<?php } ?>
 					<fieldset class="c2p-col-12 api-key-presets">
@@ -616,11 +617,10 @@ if ($this->showWebhooks) {
 					</div>
 				</div>
 				<div class="c2p-form-actions">
-					<button type="submit" class="btn btn-primary button-api-key-issue">
-						<span class="c2p-spinner" aria-hidden="true"></span>
+					<button type="submit" class="cb-btn cb-btn-primary button-api-key-issue">
 						<?php echo KText::_('API_KEY_ISSUE', 'Create key');?>
 					</button>
-					<button type="button" class="btn btn-outline-secondary c2p-panel-close api-key-new-close"><?php echo KText::_('AGENT_PANEL_CLOSE', 'Close');?></button>
+					<button type="button" class="cb-btn cb-btn-outline c2p-panel-close api-key-new-close"><?php echo KText::_('AGENT_PANEL_CLOSE', 'Close');?></button>
 				</div>
 			</form>
 			</details>
@@ -634,7 +634,7 @@ if ($this->showWebhooks) {
 					<dd>
 						<div class="c2p-agent-address">
 							<input type="text" readonly="readonly" class="api-key-help-base-url" value="<?php echo hsc($this->apiBaseUrl);?>" aria-label="<?php echo hsc(KText::_('API_KEY_HELP_ADDRESS', 'Address of the API'));?>" />
-							<button type="button" class="btn btn-outline-secondary button-api-key-help-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
+							<button type="button" class="cb-btn cb-btn-outline button-api-key-help-copy" data-copied="<?php echo hsc(KText::_('AGENT_PAGE_COPIED', 'Copied'));?>"><?php echo KText::_('AGENT_PAGE_COPY', 'Copy');?></button>
 						</div>
 					</dd>
 					<dt><?php echo KText::_('API_KEY_HELP_AUTH', 'Signing in');?></dt>
@@ -652,7 +652,7 @@ if ($this->showWebhooks) {
 		</section>
 		<?php } ?>
 
-		<?php require(__DIR__.'/webhooks.php'); ?>
+		<?php $this->renderView('webhooks'); ?>
 
 		<script>
 			(() => {

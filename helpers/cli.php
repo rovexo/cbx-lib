@@ -866,7 +866,7 @@ class ConfigboxCliHelper {
 	/**
 	 * Classifies a config property as editable-from-CLI or not, and why.
 	 *
-	 * Editable scalars live in the config row (string/boolean/dropdown/join). Translatables live in
+	 * Editable scalars live in the config row (string/number/boolean/dropdown/join). Translatables live in
 	 * #__configbox_strings (per language). Everything else is layout (groupstart/groupend/note), a
 	 * sub-listing (childentries), multi-valued/xref (multiselect), file-backed (image), the key (id),
 	 * or hidden (invisible) — none of which this simple get/set pair handles.
@@ -883,7 +883,7 @@ class ConfigboxCliHelper {
 			return array('editable' => false, 'kind' => 'not-editable', 'reason' => 'hidden (invisible)');
 		}
 
-		if (in_array($type, array('string', 'boolean', 'dropdown', 'join'), true)) {
+		if (in_array($type, array('string', 'number', 'boolean', 'dropdown', 'join'), true)) {
 			return array('editable' => true, 'kind' => 'scalar', 'reason' => $type);
 		}
 
@@ -916,7 +916,7 @@ class ConfigboxCliHelper {
 	public static function listConfig($languageTag = '') {
 
 		$model = KenedoModel::getModel('ConfigboxModelConfig');
-		$propDefs = $model->getPropertyDefinitions();
+		$propDefs = $model->getEffectivePropertyDefinitions();
 
 		$languageTag = $languageTag ?: KText::getLanguageTag();
 		$record = $model->getRecord(self::CONFIG_RECORD_ID, $languageTag);
@@ -955,13 +955,13 @@ class ConfigboxCliHelper {
 	 *
 	 * @param string $key         The setting name.
 	 * @param string $languageTag Language for a translatable setting (defaults to the current language).
-	 * @return string|null The value, or null if unset.
+	 * @return string|null The value, or null if unset; a setting made of several values (order_mails) as JSON.
 	 * @throws Exception If the setting name is unknown.
 	 */
 	public static function getConfig($key, $languageTag = '') {
 
 		$model = KenedoModel::getModel('ConfigboxModelConfig');
-		$propDefs = $model->getPropertyDefinitions();
+		$propDefs = $model->getEffectivePropertyDefinitions();
 
 		if (!isset($propDefs[$key])) {
 			throw new Exception('Unknown ConfigBox setting "' . $key . '". Use config:list to see the available settings.');
@@ -975,6 +975,10 @@ class ConfigboxCliHelper {
 		if ($class['kind'] === 'translatable') {
 			$dataFieldKey = $key . '-' . $languageTag;
 			return isset($record->$dataFieldKey) ? (string)$record->$dataFieldKey : null;
+		}
+
+		if (isset($record->$key) && (is_array($record->$key) || is_object($record->$key))) {
+			return json_encode($record->$key, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		}
 
 		return isset($record->$key) ? (string)$record->$key : null;
@@ -999,7 +1003,7 @@ class ConfigboxCliHelper {
 	public static function setConfig($key, $value, $languageTag = '') {
 
 		$model = KenedoModel::getModel('ConfigboxModelConfig');
-		$propDefs = $model->getPropertyDefinitions();
+		$propDefs = $model->getEffectivePropertyDefinitions();
 
 		if (!isset($propDefs[$key])) {
 			throw new Exception('Unknown ConfigBox setting "' . $key . '". Use config:list to see the available settings.');
@@ -1023,15 +1027,21 @@ class ConfigboxCliHelper {
 			$data->$key = $value;
 		}
 
-		$model->prepareForStorage($data);
+		// The record and the argument hold plain numbers (decimal point), whatever the language.
+		$plainBefore = KenedoPropertyNumber::$readPlainNumbers;
+		KenedoPropertyNumber::$readPlainNumbers = true;
 
 		// The exact same validation the admin form runs.
 		try {
+			$model->prepareForStorage($data);
 			$model->validateData($data);
 			$model->store($data);
 		}
 		catch (KenedoValidationException $e) {
 			throw new Exception('Validation failed: ' . implode(' ', $e->getMessages()));
+		}
+		finally {
+			KenedoPropertyNumber::$readPlainNumbers = $plainBefore;
 		}
 
 		// Settings and translatables are cached; drop the cache so reads see the new value.
@@ -2243,6 +2253,7 @@ class ConfigboxCliHelper {
 		'configbox:punchout:account'  => array('ai'),
 		'configbox:client:create'     => array('ai'),
 		'configbox:recommendations:remind' => array('ai'),
+		'configbox:locator:geocode'   => array('portal'),
 	);
 
 	/** The exit code of a command refused for a missing add-on. */
@@ -2316,6 +2327,11 @@ class ConfigboxCliHelper {
 		}
 		elseif (ConfigboxLicense::getStoredError() !== '') {
 			$lines[] = sprintf('%-14s: %s', 'Stored token', 'refused - '.ConfigboxLicense::getStoredError());
+		}
+
+		$graceEnd = ConfigboxLicense::getGraceEnd();
+		if ($graceEnd > 0) {
+			$lines[] = sprintf('%-14s: %s', 'Grace until', gmdate('Y-m-d H:i', $graceEnd).' UTC - the add-ons last verified stay on while the token is replaced');
 		}
 
 		foreach (ConfigboxLicense::ADDONS as $addon) {

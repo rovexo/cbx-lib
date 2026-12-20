@@ -257,7 +257,7 @@ class ConfigboxCommerce2Mandate {
 			$problems[] = array('field' => 'company_name', 'label' => 'company_name', 'message' => $message);
 		}
 		if ($taxMode === 'required' && trim((string) $taxId) === '') {
-			$message = KText::_('COMMERCE2_FIELD_ISSUE_REQUIRED', 'Please fill in this field.');
+			$message = KText::_('COMMERCE2_FIELD_ISSUE_REQUIRED', 'Fill in this field.');
 			$problems[] = array('field' => 'company_tax_id', 'label' => 'company_tax_id', 'message' => $message);
 		}
 		if ($problems) {
@@ -710,7 +710,7 @@ class ConfigboxCommerce2Mandate {
 		$out = array();
 
 		foreach (array('quotes' => '#__cbx_quote', 'orders' => '#__cbx_order') as $key => $table) {
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `".$table."` WHERE `author_party_id` = :member OR (`customer_party_id` = :member AND `sales_partner_id` IS NULL)",
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `".$table."` WHERE (`author_party_id` = :member OR (`customer_party_id` = :member AND `sales_partner_id` IS NULL))".(($table === '#__cbx_order') ? " AND ".ConfigboxCommerce2Provisional::sqlVisible() : ''),
 				array('member' => (int) $memberPartyId));
 			$out[$key] = (int) $db->loadResult();
 		}
@@ -1097,7 +1097,7 @@ class ConfigboxCommerce2Mandate {
 
 			$db = KenedoPlatform::getDb();
 			$db->setQuery("SELECT COALESCE(SUM(".ConfigboxDocumentCurrency::sqlToBase('`total_net`')."), 0) FROM `#__cbx_order`
-				WHERE `created_by_party_id` = ".(int) $partyId." AND `status` != 'cancelled'
+				WHERE `created_by_party_id` = ".(int) $partyId." AND `status` != 'cancelled' AND ".ConfigboxCommerce2Provisional::sqlVisible()."
 				AND `created_at` >= '".$db->getEscaped(gmdate('Y-m-01 00:00:00'))."'");
 			$out['orderedThisMonth'] = (float) $db->loadResult();
 		}
@@ -1322,7 +1322,23 @@ class ConfigboxCommerce2Mandate {
 
 		$orderId = 0;
 
-		if ($approve) {
+		// Who asked pays first (not on account): no order before the payment. The approval makes the quote
+		// approved, and the requester checks it out and pays like any quote - the amount is the quote's, so the
+		// checkout asks for no second approval (Commerce2QuoteService::clearForOrder()).
+		$checksOut = $approve && self::requesterChecksOut($quote);
+
+		if ($checksOut) {
+			$blocker = Commerce2QuoteService::getAcceptBlocker($quote);
+			if ($blocker !== '') {
+				// It cannot be ordered (it ran out meanwhile, say): it waits again rather than claiming an approval
+				// that leads nowhere.
+				$db->setQuery("UPDATE `#__cbx_quote` SET `approval_status` = 'pending', `approval_decided_by_party_id` = NULL, `approval_decided_at` = NULL WHERE `id` = ".$quoteId);
+				$db->query();
+				ConfigboxCommerceTouch::quote($quoteId);
+				throw new KenedoValidationException($blocker);
+			}
+		}
+		elseif ($approve) {
 
 			try {
 				// The approver's own mandate was just checked; the conversion itself is the ordinary one.
@@ -1484,28 +1500,60 @@ class ConfigboxCommerce2Mandate {
 
 		foreach (array_unique($addresses) as $address) {
 			// The time in each approver's own zone (not the requester's), with the zone named
-			$body = sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_INTRO', 'An order is waiting for your approval: quote %s over %s %s net.'), $quote->quote_number, number_format((float) $quote->total_net, 2, '.', ''), $quote->currency)."\n"
+			// The amount as the quote shows it ("€ 7,560.00"); a key of its own - the old one took the currency apart
+			$body = sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_INTRO_TOTAL', 'An order is waiting for your approval: quote %1$s over %2$s net.'), $quote->quote_number, cbdocprice((float) $quote->total_net, $quote))."\n"
 				.$excess['text']."\n\n"
 				.KText::_('COMMERCE2_APPROVAL_MAIL_REQUESTED_BY', 'Requested by').': '.($requester ? $requester['name'] : '—')."\n"
 				.(!empty($quote->approval_requested_at) ? KText::_('COMMERCE2_APPROVAL_MAIL_REQUESTED_AT', 'Requested on').': '.KenedoTimeHelper::getFormattedIn((string) $quote->approval_requested_at, '', ConfigboxTimeZoneHelper::getZoneForEmail($address), true)."\n" : '')
 				.(!empty($quote->approval_note) ? KText::_('COMMERCE2_APPROVAL_MAIL_NOTE', 'Note').': '.$quote->approval_note."\n" : '')
 				."\n".KText::_('COMMERCE2_APPROVAL_MAIL_LINK', 'Look at it, then approve or decline it here').":\n".$url."\n";
 
-			self::send($address, $subject, $body);
+			self::send($address, $subject, $body, array($url, KText::_('MAIL_BUTTON_DECIDE', 'Approve or decline')));
 		}
 
 		return array_values(array_unique($addresses));
 	}
 
-	protected static function notifyRequester($quote, $approved, $deciderPartyId, $note, $orderId) {
+	/**
+	 * Who asked for the approval - or, where the requester left the company and the quote went to an administrator
+	 * (removeMember()), whoever has it now.
+	 *
+	 * @param object $quote
+	 * @return int
+	 */
+	protected static function requesterOf($quote) {
 
 		$requesterId = (int) $quote->approval_requested_by_party_id;
 
-		// The requester left the company and the quote went to an administrator (removeMember()): the
-		// answer goes to whoever has it now - the leaver no longer sees it.
 		if (!empty($quote->handed_over_from_party_id) && (int) $quote->handed_over_from_party_id === $requesterId) {
 			$requesterId = (int) $quote->author_party_id;
 		}
+
+		return $requesterId;
+	}
+
+	/**
+	 * Whether an approved quote goes to its requester's checkout instead of becoming the order at once: the
+	 * requester pays first (not on account - ConfigboxBuyingOptions::ordersOnAccount()) and the store runs the
+	 * checkout. A store's observer on onConfigboxCommerceOrderOnAccount changes the answer (cart: null).
+	 *
+	 * @param object $quote
+	 * @return bool
+	 */
+	public static function requesterChecksOut($quote) {
+
+		if (ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+			return false;
+		}
+
+		$requesterId = self::requesterOf($quote) ?: (int) $quote->author_party_id;
+
+		return !ConfigboxBuyingOptions::ordersOnAccount($requesterId, null);
+	}
+
+	protected static function notifyRequester($quote, $approved, $deciderPartyId, $note, $orderId) {
+
+		$requesterId = self::requesterOf($quote);
 
 		if ($requesterId === (int) $deciderPartyId) {
 			return;
@@ -1517,45 +1565,64 @@ class ConfigboxCommerce2Mandate {
 			return;
 		}
 
+		// Approved and ordered: the order's own e-mail tells them, naming the approver and the note - not two mails
+		if ($approved && $orderId && ConfigboxCommerce2OrderMail::takeOver((int) $orderId, $requesterId, 'approval', (string) $note)) {
+			return;
+		}
+
 		$decider = Commerce2QuoteService::projectParty((int) $deciderPartyId);
 
-		$subject = $approved
-			? sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_APPROVED_SUBJECT', 'Approved: quote %s is ordered'), $quote->quote_number)
-			: sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_DECLINED_SUBJECT', 'Declined: quote %s'), $quote->quote_number);
+		// Approved for somebody who pays first: no order yet - the link leads into the quote's checkout
+		$toCheckout = ($approved && !$orderId);
 
-		$body = ($approved
-				? sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_APPROVED', '%s approved quote %s. It is an order now.'), $decider ? $decider['name'] : '—', $quote->quote_number)
-				: sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_DECLINED', '%s declined quote %s. Nothing was ordered.'), $decider ? $decider['name'] : '—', $quote->quote_number))
+		if ($toCheckout) {
+			$subject = sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_CHECKOUT_SUBJECT', 'Approved: check out quote %s'), $quote->quote_number);
+			$text = sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_CHECKOUT', '%s approved quote %s. Check it out and pay to place the order.'), $decider ? $decider['name'] : '—', $quote->quote_number);
+		}
+		elseif ($approved) {
+			$subject = sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_APPROVED_SUBJECT', 'Approved: quote %s is ordered'), $quote->quote_number);
+			$text = sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_APPROVED', '%s approved quote %s. It is an order now.'), $decider ? $decider['name'] : '—', $quote->quote_number);
+		}
+		else {
+			$subject = sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_DECLINED_SUBJECT', 'Declined: quote %s'), $quote->quote_number);
+			$text = sprintf(KText::_('COMMERCE2_APPROVAL_MAIL_DECLINED', '%s declined quote %s. Nothing was ordered.'), $decider ? $decider['name'] : '—', $quote->quote_number);
+		}
+
+		if ($orderId) {
+			$link = 'index.php?option=com_configbox&controller=commerce2order&task=showOrder&order_id='.(int) $orderId;
+		}
+		elseif ($toCheckout) {
+			$link = Commerce2QuoteService::checkoutLink((int) $quote->id);
+		}
+		else {
+			$link = 'index.php?option=com_configbox&controller=commerce2quotes&task=showQuote&quote_id='.(int) $quote->id;
+		}
+
+		$body = $text
 			."\n"
 			.((trim((string) $note) !== '') ? "\n".trim((string) $note)."\n" : '')
-			."\n".self::absoluteUrl($orderId
-				? 'index.php?option=com_configbox&controller=commerce2order&task=showOrder&order_id='.(int) $orderId
-				: 'index.php?option=com_configbox&controller=commerce2quotes&task=showQuote&quote_id='.(int) $quote->id)."\n";
+			."\n".self::absoluteUrl($link)."\n";
 
-		self::send((string) $requester['email'], $subject, $body);
+		$label = $orderId ? KText::_('MAIL_BUTTON_VIEW_ORDER', 'View your order') : ($toCheckout ? KText::_('MAIL_BUTTON_CHECKOUT', 'Check out') : KText::_('MAIL_BUTTON_VIEW_QUOTE', 'View the quote'));
+
+		self::send((string) $requester['email'], $subject, $body, array(self::absoluteUrl($link), $label));
 	}
 
-	protected static function send($to, $subject, $body) {
+	/**
+	 * @param string $to
+	 * @param string $subject
+	 * @param string $body   Plain text
+	 * @param array  $button The main action: array(url, label) - a button with the address small below it
+	 * @return bool
+	 */
+	protected static function send($to, $subject, $body, array $button = array()) {
 
-		$store = ConfigboxStoreHelper::getStoreRecord();
-		$from = (!empty($store->shopemailsales)) ? $store->shopemailsales : KenedoPlatform::p()->getMailerFromEmail();
-		$fromName = (!empty($store->shopname)) ? $store->shopname : KenedoPlatform::p()->getMailerFromName();
+		$html = $button ? ConfigboxMailHelper::frameTextWithButton($body, $button[0], $button[1], isset($button[2]) ? $button[2] : null) : ConfigboxMailHelper::frameText($body);
 
-		$sent = false;
-		$html = '';
+		// A store changes the recipients, the subject or the text, attaches a file - or sends nothing (send = false)
+		$mail = ConfigboxMailHelper::askStore('onConfigboxCommerceBeforeMail', array('type' => 'approval', 'kind' => '', 'to' => array($to), 'subject' => $subject, 'html' => $html, 'text' => $body));
 
-		try {
-			// Written as text, sent in the store's e-mail frame.
-			$html = ConfigboxMailHelper::frameText($body);
-			$sent = (bool) KenedoPlatform::p()->sendEmail($from, $fromName, $to, $subject, $html, true);
-		}
-		catch (Exception $e) {
-			KLog::log('Approval mail to '.$to.' failed: '.$e->getMessage(), 'error');
-		}
-
-		self::$dispatched[] = array('to' => $to, 'subject' => $subject, 'body' => $body, 'html' => $html, 'sent' => $sent);
-
-		return $sent;
+		return $mail ? ConfigboxMailHelper::sendToAll($mail, self::$dispatched) : false;
 	}
 
 	protected static function absoluteUrl($url) {

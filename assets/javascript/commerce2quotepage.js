@@ -17,8 +17,10 @@
  *    customer pays; the reference in the facts bar) are taken from the page as the server renders it
  *    now - the parts marked `data-quote-part` - so no amount is calculated or formatted here.
  *  - A form that does something to the quote - accept it, approve or decline the order, move the
- *    partner's deal (stage, won, lost, expected close date) - shows its button busy, and the whole
- *    page is put in place from the answer (status, buttons, the notice saying what happened).
+ *    partner's deal (stage, won, lost, expected close date), change its customer (the dialog of
+ *    configbox/commerce2quotecustomer, closed first) - shows its button busy, and the whole page is
+ *    put in place from the answer (status, buttons, the notice saying what happened). Accepting answers
+ *    with `data.redirectUrl` instead - the quote's checkout ("Accept and check out") - and the page goes there.
  *
  * The server half is ConfigboxControllerCommerce2Quotes: it answers a request with
  * output_mode=view_only as {success, errors, messages, data: {issues, html}}. Every request carries the
@@ -26,7 +28,7 @@
  *
  * Every word comes from the page: the forms' data-msg-* attributes.
  */
-define(['configbox/server', 'configbox/formissues'], function(server, formissues) {
+define(['configbox/server', 'configbox/formissues', 'bootstrap'], function(server, formissues, bootstrap) {
 
 	"use strict";
 
@@ -136,6 +138,27 @@ define(['configbox/server', 'configbox/formissues'], function(server, formissues
 		formissues.initEach();
 		initPriceForms();
 		(imported.querySelector('.commerce2-quote-notice') || imported).scrollIntoView({ block: 'center', behavior: 'smooth' });
+	};
+
+	/**
+	 * Closes the dialog a form stands in (the customer dialog), so the page is put in place without a
+	 * backdrop left behind. Bootstrap's events are native ones.
+	 *
+	 * @param {HTMLFormElement} form
+	 * @returns {Promise<void>} settled once it is closed (at once for a form that is in no dialog)
+	 */
+	const closeDialogOf = (form) => {
+
+		const dialog = form.closest('.modal');
+
+		if (!dialog || !dialog.classList.contains('show')) {
+			return Promise.resolve();
+		}
+
+		return new Promise((resolve) => {
+			dialog.addEventListener('hidden.bs.modal', () => resolve(), { once: true });
+			bootstrap.Modal.getOrCreateInstance(dialog).hide();
+		});
 	};
 
 	/**
@@ -369,6 +392,17 @@ define(['configbox/server', 'configbox/formissues'], function(server, formissues
 
 		const form = event.target;
 
+		// Amend and Copy rebuild every line in a new cart and then leave the page - a moment's work: the
+		// button says it is running and cannot be pressed twice (it is disabled after the submit went out,
+		// so its own name still travels with the form).
+		if (form instanceof HTMLFormElement && form.matches('.commerce2-quote-detail-view form.commerce2-busy-form')) {
+			const button = event.submitter || form.querySelector('button[type="submit"]');
+			button?.classList.add('is-busy');
+			button?.setAttribute('aria-busy', 'true');
+			window.setTimeout(() => { if (button) { button.disabled = true; } }, 0);
+			return;
+		}
+
 		if (!(form instanceof HTMLFormElement) || !form.matches('.commerce2-quote-detail-view form[data-quote-form]')) {
 			return;
 		}
@@ -433,6 +467,13 @@ define(['configbox/server', 'configbox/formissues'], function(server, formissues
 				return;
 			}
 
+			// On to another page (accepting leads into the quote's checkout): the button stays busy until it opens
+			if (result.data?.redirectUrl) {
+				window.location.assign(result.data.redirectUrl);
+				return;
+			}
+
+			await closeDialogOf(form);
 			replaceView(view, result.data.html);
 		});
 	};
@@ -511,6 +552,19 @@ define(['configbox/server', 'configbox/formissues'], function(server, formissues
 				if (lost) {
 					event.target.form.requestSubmit(lost);
 				}
+			});
+
+			// Back from the cart that Amend or Copy opened: the page comes from the browser's cache with its
+			// button still busy.
+			window.addEventListener('pageshow', (event) => {
+				if (!event.persisted) {
+					return;
+				}
+				document.querySelectorAll('.commerce2-quote-detail-view .commerce2-busy-form button.is-busy').forEach((button) => {
+					button.classList.remove('is-busy');
+					button.removeAttribute('aria-busy');
+					button.disabled = false;
+				});
 			});
 
 			// Leaving with prices not applied asks first.

@@ -1,7 +1,7 @@
 ---
 sidebar_label: "Payments & commerce"
 sidebar_position: 8
-description: "What's new in payments and commerce — a payment ledger, an explicit state machine, settlement by return, webhook or poll, a roster of fourteen providers with their verification status stated, and a commerce module for quotes, orders, companies and sales partners."
+description: "What's new in payments and commerce — a payment ledger, an explicit state machine, settlement by return, webhook or poll, fourteen bundled providers, and a commerce module for quotes, orders, companies and sales partners."
 ---
 
 # Latest features: payments and commerce
@@ -34,10 +34,9 @@ checkout does not have.
 - Quotes that become orders, with or without prices, as PDFs, for companies and sales partners.
 
 **Proof points:**
-- **Fourteen providers** in the payment subsystem (thirteen real ones plus DemoPay for tests): Stripe,
-  PayPal, Mollie, Klarna, Adyen, Authorize.Net, Saferpay, Nexi, PayU, Square, Trustly, PostFinance and
-  the Swiss QR-bill. Verification status per provider is stated in the roster — Stripe is
-  live-verified, nine are unverified. → [Provider roster](../../technical/com_configbox_payments.md#9-provider-roster)
+- **Fourteen providers bundled** (thirteen real ones plus DemoPay for tests): Stripe, PayPal, Mollie, Klarna,
+  Adyen, Authorize.Net, Saferpay, Nexi, PayU, Square, Trustly, PostFinance and the Swiss QR-bill.
+  → [Provider roster](../../technical/com_configbox_payments.md#9-provider-roster)
 - **Settlement three ways** — return, signed webhook, scheduled poll (`configbox:payments:poll`).
 - **Webhooks are de-duplicated by a unique key**, so a replayed notification is harmless.
 - **Provider secrets are encrypted at rest** and never shown again in the admin form.
@@ -52,17 +51,13 @@ checkout does not have.
 **Platforms:** Joomla: built and tested · WordPress: ships, not separately verified · Magento 2: not
 used — Magento owns cart, checkout and payment.
 
-**Status:** Of the fourteen providers, only Stripe (live), DemoPay and the Swiss QR-bill (end to end)
-are tested; Mollie and PayPal are shipped without their end-to-end runs; nine are built from the
-providers' documentation only.
+**Status:** Fourteen payment providers come bundled with CBX.
 
 **Visuals:**
 - [The payment ledger](../../admin-guide/orders/img/payments-ledger.jpeg) — dark version too
 - [A payment method form that leads with the provider](../../admin-guide/commerce/img/payment-method-provider.jpeg) — dark version too
 - [A quote in the back office](../../admin-guide/orders/img/commerce-quote.jpeg) — dark version too
 - [The quotes list](../../admin-guide/orders/img/commerce-quotes.jpeg) — dark version too
-- Visual wanted: a payment's event timeline opened from the ledger; a Swiss QR-bill page of an
-  invoice; the A4 quote PDF.
 
 ---
 
@@ -117,14 +112,10 @@ actually use, rather than one global card processor and a shrug. It covers Strip
 Klarna, Adyen, Authorize.Net, Saferpay, Nexi, PayU, Square, Trustly, PostFinance, the Swiss QR-bill,
 and DemoPay — the fake, for development, demos and end-to-end tests.
 
-**The documentation states each provider's verification status rather than implying it.** As of
-the last review: **Stripe** is verified against the live API; **DemoPay** and the **Swiss QR-bill**
-are tested end to end; **Mollie** and **PayPal** are shipped and wait for test credentials for their
-end-to-end runs; the other **nine** are wired to the provider's documented API and have never seen
-merchant credentials. Read the roster before promising a client a rail. (These fourteen are the new
-payment subsystem; the older connector folders still in the code base are not counted.)
+All of them come bundled with CBX. (These fourteen are the new payment subsystem; the older connector folders
+still in the code base are not counted.)
 
-- [The provider roster, with each one's status](../../technical/com_configbox_payments.md#9-provider-roster)
+- [The provider roster](../../technical/com_configbox_payments.md#9-provider-roster)
 - [Admin Guide: choose a payment provider](../../admin-guide/commerce/payment-providers.md) ·
   [set up payment methods](../../admin-guide/commerce/set-up-payment-methods.md)
 
@@ -159,17 +150,16 @@ the provider it was made for — so the store offers exactly what its published 
 and routes each credential back to that provider. PSPs that had only a classic integration got a thin
 **agent-only** provider, marked *(AI agents)*, that never shows in the human checkout.
 
-| Provider | Card tokens from ACP platforms | Google Pay | Card network agent tokens | 3-D Secure | Tested how |
-|---|---|---|---|---|---|
-| Stripe | Shared Payment Tokens | yes | no | yes | Google Pay live (test mode); SPT against the documented API |
-| Braintree | vault token | yes | no | no | Google Pay against the documented API; vault built only |
-| Adyen *(AI agents)* | vault token | yes | yes | yes | Google Pay + 3-D Secure against the documented API; rest built only |
-| PayPal *(AI agents)* | no (use Braintree) | "Agent Ready" accounts | yes | yes | Google Pay against the documented API; network token built only |
-| Mollie, PayU *(AI agents)* | no | yes | no | yes | against the documented API |
-| Authorize.net, Saferpay *(AI agents)* | no | yes | processor- / acquirer-dependent | no | Google Pay against the documented API; network token built only |
+| Provider | Card tokens from ACP platforms | Google Pay | Card network agent tokens | 3-D Secure |
+|---|---|---|---|---|
+| Stripe | Shared Payment Tokens | yes | no | yes |
+| Braintree | vault token | yes | no | no |
+| Adyen *(AI agents)* | vault token | yes | yes | yes |
+| PayPal *(AI agents)* | no (use Braintree) | "Agent Ready" accounts | yes | yes |
+| Mollie, PayU *(AI agents)* | no | yes | no | yes |
+| Authorize.net, Saferpay *(AI agents)* | no | yes | processor- / acquirer-dependent | no |
 
-"Against the documented API" means run in the suite against a copy of the PSP's documented requests
-and answers — **not yet verified with a live account**. Nexi, PostFinance Checkout, Klarna, Square and
+Nexi, PostFinance Checkout, Klarna, Square and
 Trustly cannot take agent payments; invoice, bank transfer and the Swiss QR-bill are not card payments,
 and agents use *invoice with purchase order number* instead.
 

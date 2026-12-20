@@ -22,8 +22,9 @@ defined('CB_VALID_ENTRY') or die();
  * THE MINOR UNIT. Currencies carry no decimals setting, and every amount the store prints has two
  * decimals, so shares are rounded to two decimals (MINOR_UNIT_DECIMALS).
  *
- * Used by the classic cart (ConfigboxModelCart::applyDiscountToPositions) and by Commerce 2
- * documents (ConfigboxDocumentDiscount).
+ * Used by the classic cart (ConfigboxModelCart::applyDiscountToPositions) and its orders
+ * (ConfigboxModelOrderrecord, those that round per line: ConfigboxOrderTaxRounding) through overLines(), and
+ * by Commerce 2 documents (ConfigboxDocumentDiscount).
  */
 class ConfigboxDiscountSplit {
 
@@ -96,6 +97,63 @@ class ConfigboxDiscountSplit {
 				'taxable'  => $taxable,
 				'tax'      => round($taxable * (float) $key / 100, $decimals),
 			);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The tax of a line: on its whole quantity, rounded once.
+	 *
+	 * @param float $net     The line's net (price times quantity)
+	 * @param float $taxRate percent
+	 * @return float
+	 */
+	public static function lineTax($net, $taxRate) {
+		return round((float) $net / 100 * (float) $taxRate, self::MINOR_UNIT_DECIMALS);
+	}
+
+	/**
+	 * A discount on several lines, per line: each rate takes its share of it by net, within a rate each line by its
+	 * net. A rate's tax is then the tax of its reduced net (byRate()), so what comes off the lines' taxes adds up to
+	 * exactly what the Commerce documents take off (ConfigboxDocumentDiscount::shares()). A line whose tax rounds
+	 * to nothing counts as untaxed, as it does there.
+	 *
+	 * @param float   $discount The discount, a negative amount
+	 * @param array[] $lines    key => [net, tax, rate]
+	 * @return array[] key => [net, tax], both zero or negative
+	 */
+	public static function overLines($discount, array $lines) {
+
+		$out = array();
+		$netByRate = array();
+		$taxByRate = array();
+		$rates = array(); // the rate itself: the key rounds it to two decimals
+		$netByLine = array();
+
+		foreach ($lines as $key => $line) {
+			$out[$key] = array('net' => 0.0, 'tax' => 0.0);
+			if ((float) $line['net'] == 0.0) {
+				continue;
+			}
+			$rateKey = self::rateKey(((float) $line['tax'] != 0.0) ? $line['rate'] : 0);
+			$netByRate[$rateKey] = (isset($netByRate[$rateKey]) ? $netByRate[$rateKey] : 0.0) + (float) $line['net'];
+			$taxByRate[$rateKey] = (isset($taxByRate[$rateKey]) ? $taxByRate[$rateKey] : 0.0) + (float) $line['tax'];
+			$rates[$rateKey] = (float) $rateKey == 0.0 ? 0.0 : (float) $line['rate'];
+			$netByLine[$rateKey][$key] = (float) $line['net'];
+		}
+
+		if (!$netByRate || round((float) $discount, self::MINOR_UNIT_DECIMALS) == 0.0) {
+			return $out;
+		}
+
+		foreach (self::byRate(-(float) $discount, $netByRate) as $rateKey => $split) {
+			$taxOff = ($rates[$rateKey] != 0.0) ? self::lineTax($split['taxable'], $rates[$rateKey]) - $taxByRate[$rateKey] : 0.0;
+			$nets = self::allocate(-$split['discount'], $netByLine[$rateKey]);
+			$taxes = self::allocate($taxOff, $netByLine[$rateKey]);
+			foreach ($nets as $key => $net) {
+				$out[$key] = array('net' => $net, 'tax' => $taxes[$key]);
+			}
 		}
 
 		return $out;

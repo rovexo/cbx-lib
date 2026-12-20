@@ -99,6 +99,10 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/dashboard.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/chatadvisorjournal.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/recommendations.css';
+		if (self::mayShowTerritoryMap()) {
+			$urls[] = ConfigboxPeriodPickerHelper::getStyleSheetUrl();
+			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/sales-partner-map.css';
+		}
 		return $urls;
 	}
 
@@ -108,6 +112,9 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 		// Check now in the licence notices (ConfigboxLicense::getNotices()).
 		$calls[] = 'configbox/adminLicense::initLicenseNoticesOnce';
 		$calls[] = ConfigboxViewCommerce2dashboard::getInitCall();
+		if (self::mayShowTerritoryMap()) {
+			$calls[] = 'configbox/salesPartnerMap::initMapEach';
+		}
 		return $calls;
 	}
 
@@ -126,6 +133,35 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 
 	/** @var bool Commerce and sales partners are switched on: the dashboard says who waits for an account */
 	public $showAccountRequests = false;
+
+	/**
+	 * @var bool Whether the classic checkout's panels show: the pulse band (part `pulse`: its orders and net
+	 * value of 30 days, customers, published products, the 12 weeks of carts, quotations and orders) and the
+	 * latest classic orders. Only where Commerce is off (mode `off`); in `eval` and `live` the Commerce panel
+	 * takes their place.
+	 */
+	public $showClassicPanels = true;
+
+	/** @var bool Whether the territory map leads the dashboard (part `territories`), see mayShowTerritoryMap() */
+	public $showTerritoryMap = false;
+
+	/** @var string The territory map (ConfigboxViewSalesPartnerMap, embedded, sales trends first) */
+	public $territoryMapHtml = '';
+
+	/** @var string The full map's screen */
+	public $urlTerritoryMap = '';
+
+	/**
+	 * Whether the dashboard shows the territory map: Commerce on, sales partners on, and the person may open the
+	 * map's own screen (the menu's and the controller's gate).
+	 *
+	 * @return bool
+	 */
+	public static function mayShowTerritoryMap() {
+		return ConfigboxCommerce2Settings::isEnabled()
+			&& ConfigboxCommerce2Partner::isEnabled()
+			&& ConfigboxBackOfficePermissions::mayOpenController('salespartnermap');
+	}
 	/** @var object[] The people waiting for a decision on their account request, oldest first (a handful) */
 	public $accountRequests = array();
 	/** @var int How many wait in all */
@@ -177,14 +213,28 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 		$this->performanceTips = $model->getPerformanceTips();
 		$this->currentStats = $model->getCurrentStats();
 
-		$this->storeKpis = $model->getStoreKpis();
-		$this->weeklyActivity = $model->getWeeklyActivity(12);
-		if (ConfigboxCommerce2Dashboard::mayShow()) {
-			$this->commerceHtml = KenedoView::getView('ConfigboxViewCommerce2dashboard')->getHtml();
-			$this->recentOrders = array();
+		// With Commerce on (eval or live), the classic checkout's panels go - and their queries with them.
+		$this->showClassicPanels = !ConfigboxCommerce2Settings::isEnabled();
+		if ($this->showClassicPanels) {
+			$this->storeKpis = $model->getStoreKpis();
+			$this->weeklyActivity = $model->getWeeklyActivity(12);
+			$this->recentOrders = $model->getRecentOrders(6);
 		}
 		else {
-			$this->recentOrders = $model->getRecentOrders(6);
+			$this->recentOrders = array();
+		}
+		if (ConfigboxCommerce2Dashboard::mayShow()) {
+			$this->commerceHtml = KenedoView::getView('ConfigboxViewCommerce2dashboard')->getHtml();
+		}
+
+		// The territory map on top, its sales trends first.
+		$this->showTerritoryMap = self::mayShowTerritoryMap();
+		if ($this->showTerritoryMap) {
+			$mapView = KenedoView::getView('ConfigboxViewSalesPartnerMap');
+			$mapView->embedded = true;
+			$mapView->initialMode = 'trend';
+			$this->territoryMapHtml = $mapView->getHtml();
+			$this->urlTerritoryMap = KLink::getRoute('index.php?option=com_configbox&controller=salespartnermap', false);
 		}
 		$this->catalogCounts = $model->getCatalogCounts();
 		$this->currencySymbol = ConfigboxCurrencyHelper::getBaseCurrency()->symbol;

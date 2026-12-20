@@ -11,6 +11,9 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewApprovals extends KenedoView {
 
+	/** The browser's title is the page's (KenedoView::display()). */
+	public $setsDocumentTitle = true;
+
 	public $component = 'com_configbox';
 	public $controllerName = 'approvals';
 
@@ -52,6 +55,12 @@ class ConfigboxViewApprovals extends KenedoView {
 	 *               they may), suggestedValidUntil */
 	public $adjust = array();
 
+	/** @var object|null The item tmpl/adjust.php is for - set by the decision form right before rendering it */
+	public $adjustItem;
+
+	/** @var array|null That item's entry of $adjust - set with $adjustItem */
+	public $adjustEntry;
+
 	function getPageTitle() {
 		return KText::_('APPROVALS_PAGE_TITLE', 'Approvals');
 	}
@@ -60,6 +69,7 @@ class ConfigboxViewApprovals extends KenedoView {
 		$urls = parent::getStyleSheetUrls();
 		// The company pickers are searchable Tom Selects, like the storefront areas' list filters.
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/approvals.css';
 		return $urls;

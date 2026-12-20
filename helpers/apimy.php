@@ -171,7 +171,10 @@ class ConfigboxApiMyHelper {
 
 		$in = implode(',', $acting);
 
-		return "(`author_party_id` IN (".$in.") OR `customer_party_id` IN (".$in."))";
+		$condition = "(`author_party_id` IN (".$in.") OR `customer_party_id` IN (".$in."))";
+
+		// An order that waits for its online payment is nobody's yet (ConfigboxCommerce2Provisional)
+		return ($document === 'order') ? "(".$condition." AND ".ConfigboxCommerce2Provisional::sqlVisible().")" : $condition;
 	}
 
 	/**

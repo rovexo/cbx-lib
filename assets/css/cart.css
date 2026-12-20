@@ -1,150 +1,606 @@
-.view-cart .visualization-frame:before {
-	content: " ";
-	display: table;
+/* The cart page: one card per line, the summary card beside them (below them on a phone), and the classic
+ * checkout under the lines once it is opened (its sections are checkout.css').
+ * Tokens and the base components (cb-btn, cb-card, cb-stepper, cb-summary-table ...) are storefront.css'. */
+
+/* ---- Page ---------------------------------------------------------------------------------- */
+
+.cb-content.view-cart {
+	--cb-sticky-top: var(--cb-gap-lg);
+	padding: var(--cb-gap-2xl);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-ground);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-base);
+	line-height: 1.5;
 }
 
-.view-cart .visualization-frame:after {
-	display: table;
-	content: "";
-	clear: both;
+.cb-content .cb-cart-title {
+	margin: 0 0 var(--cb-gap-xl);
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-xl);
+	font-weight: 600;
+	line-height: 1.05;
+	letter-spacing: -.01em;
+	color: var(--cb-text);
 }
 
-.view-cart .visualization-frame .base-image,
-.view-cart .visualization-frame .visualization-image {
-	float:left;
-	margin-right:-100%;
-	width:100%;
+.cb-content .cart-amends-quote {
+	margin-bottom: var(--cb-gap-xl);
 }
 
-.view-cart .visualization-frame .base-image img,
-.view-cart .visualization-frame .visualization-image img {
-	width:100%;
-	max-width:none;
+/* Lines and summary; the checkout goes under the lines. On a phone: lines, summary, checkout. */
+.cb-content .cb-cart-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: "lines" "summary" "checkout";
+	gap: var(--cb-gap-xl);
 }
 
-.view-cart .cart-summary {
-	width:calc(100% + 16px);
-	margin:20px -8px;
+@media (min-width: 992px) {
+	.cb-content .cb-cart-layout {
+		grid-template-columns: minmax(0, 1fr) minmax(calc(20 * var(--cbx-rem, 1rem)), calc(27.5 * var(--cbx-rem, 1rem)));
+		grid-template-areas: "lines summary" "checkout summary";
+		grid-template-rows: auto 1fr;
+		align-items: start;
+		column-gap: var(--cb-gap-3xl);
+	}
+
+	/* Stays in view beside the lines and the checkout; a host with a pinned header sets --cb-sticky-top */
+	.cb-content .cb-cart-summary-card {
+		position: sticky;
+		top: var(--cb-sticky-top);
+	}
 }
 
-.view-cart .cart-summary > thead > tr > th,
-.view-cart .cart-summary > tbody > tr > th,
-.view-cart .cart-summary > tbody > tr > td {
-	border:none;
-	padding:3px 10px;
+.cb-content .cb-cart-lines {
+	grid-area: lines;
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	min-width: 0;
 }
 
-.view-cart .cart-summary > thead > tr > th {
-	border-bottom:1px solid #ccc;
+.cb-content .cb-cart-summary-card {
+	grid-area: summary;
+	align-self: start;
 }
 
-.view-cart .cart-summary .grand-total td,
-.view-cart .cart-summary .sub-total-merchandise td {
-	border-top:1px solid #ccc;
+.cb-content .wrapper-checkout-view {
+	grid-area: checkout;
+	min-width: 0;
 }
 
-.view-cart .cart-summary .item-price {
-	text-align:right;
-	white-space: nowrap;
+.cb-content .wrapper-checkout-view:empty {
+	display: none;
 }
 
-.view-cart .cart-summary .item-quantity {
-	width:90px;
-	white-space: nowrap;
+.cb-content .cb-cart-add-another {
+	align-self: flex-start;
 }
 
-.view-cart .cart-summary .trigger-remove-position {
-	margin-left:3px;
+/* The line cards, spaced like the rest of the column (the positions wrapper is one item of .cb-cart-lines) */
+.cb-content .cb-cart-positions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
 }
 
-.view-cart .cart-summary .quantity-edit-wrapper {
-	display:none;
+/* ---- A line -------------------------------------------------------------------------------- */
+
+.cb-content .cb-cart-line {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-xl);
+	padding: calc(1.25 * var(--cbx-rem, 1rem));
 }
 
-.view-cart .cart-summary .sub-total-merchandise,
-.view-cart .cart-summary .grand-total {
-	font-weight:bold;
+/* Removed: "<Product> removed. Undo" in the card's place (cart.js), until the page is left */
+.cb-content .cb-cart-line.is-removed > :not(.cb-cart-line-removed) {
+	display: none;
 }
 
-.view-cart .cart-summary .quantity-edit-wrapper .quantity-edit-box,
-.view-cart .cart-summary .quantity-edit-wrapper .quantity-edit-box:focus {
-	display: inline-block;
-	width: 30px;
-	height: 1.3em;
-	line-height: 1.3em;
-	border: none;
-	padding: 0;
+.cb-content .cb-cart-line-removed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-2xs) var(--cb-gap-md);
+	min-height: var(--cb-target);
 	margin: 0;
-	font-size: inherit;
-	font-family: inherit;
-	outline:none;
-	box-shadow:none;
+	color: var(--cb-text-muted);
 }
 
-.view-cart .cart-position-configuration .selection-list-price-recurring,
-.view-cart .cart-position-configuration .selection-list-price,
-.view-cart .cart-position-configuration .selection-price-recurring,
-.view-cart .cart-position-configuration .selection-price {
-	text-align:right;
+/* Takes the focus for a moment (cart.js), so it is not lost with the line; it is no control */
+.cb-content .cb-cart-line-removed:focus {
+	outline: none;
+}
+
+/* The picture keeps its box from the start (no shift when it loads); layered visualizations stack in it. The box
+ * has no ground of its own: a square picture would stand between two bars in it */
+.cb-content .cb-cart-line-picture {
+	position: relative;
+	flex: 0 1 calc(13.75 * var(--cbx-rem, 1rem));
+	align-self: flex-start; /* keeps its 4:3 when the line grows (an opened "All selections and prices") */
+	min-width: 0;
+	aspect-ratio: 4 / 3;
+	overflow: hidden;
+	border-radius: calc(var(--cb-radius-control) - 2px);
+}
+
+.cb-content .cb-cart-line-picture:not(:has(img)) {
+	display: none;
+}
+
+.cb-content .cb-cart-line-picture img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: contain;
+}
+
+/* A plain picture in its own proportions, so its own corners are the round ones */
+.cb-content .cb-cart-line-picture > img {
+	position: absolute;
+	inset: 0;
+	width: auto;
+	height: auto;
+	max-width: 100%;
+	max-height: 100%;
+	margin: auto;
+	border-radius: calc(var(--cb-radius-control) - 2px);
+}
+
+.cb-content .cb-cart-line-picture .visualization-frame,
+.cb-content .cb-cart-line-picture .base-image,
+.cb-content .cb-cart-line-picture .visualization-image {
+	position: absolute;
+	inset: 0;
+}
+
+.cb-content .cb-cart-line-body {
+	display: flex;
+	flex: 1 1 calc(20 * var(--cbx-rem, 1rem));
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+	min-width: 0;
+}
+
+.cb-content .cb-cart-line-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--cb-gap-xs) var(--cb-gap-xl);
+}
+
+.cb-content .cb-cart-line-title {
+	margin: 0;
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-md);
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--cb-text);
+}
+
+.cb-content .cb-cart-line-prices {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+	transition: opacity .15s ease-in;
+}
+
+.cb-content .cb-cart-line-price {
+	font-family: var(--cb-font-display);
+	font-size: var(--cb-title-md);
+	font-weight: 600;
 	white-space: nowrap;
 }
 
-.view-cart .cart-position-configuration .selection-list-total {
-	font-weight:bold;
+.cb-content .cb-cart-line-recurring {
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+	white-space: nowrap;
 }
 
-.view-cart .modal-content {
-	padding:20px;
+.cb-content .cb-cart-line-head[aria-busy="true"] .cb-cart-line-prices {
+	opacity: .5;
 }
 
-@media (min-width: 768px) {
+/* The main selections */
+.cb-content .cb-cart-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(0.375 * var(--cbx-rem, 1rem)) var(--cb-gap-xs);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
 
-	.cb-content .modal-dialog {
-		width:90%;
-		max-width:1000px;
+.cb-content .cb-cart-chip {
+	max-width: 100%;
+	margin: 0;
+	padding: var(--cb-gap-2xs) var(--cb-gap-md);
+	overflow: hidden;
+	border-radius: var(--cb-radius-pill);
+	background: var(--cb-ground);
+	font-size: var(--cb-text-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* All selections and prices */
+.cb-content .cb-disclosure.cb-cart-details-toggle {
+	align-self: flex-start;
+	width: auto;
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-xs) 0 0;
+	border-radius: var(--cb-radius-inner);
+	font-size: var(--cb-text-md);
+	font-weight: 500;
+}
+
+.cb-content .cb-disclosure.cb-cart-details-toggle:hover {
+	background: none;
+	color: var(--cb-primary);
+}
+
+.cb-content .cb-cart-details {
+	padding: var(--cb-gap-xs) var(--cb-gap-lg);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
+}
+
+.cb-content .cb-cart-details .cb-summary-table th {
+	color: var(--cb-text);
+}
+
+.cb-content .cb-cart-details .selection-question-title {
+	display: block;
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-cart-details tfoot th,
+.cb-content .cb-cart-details tfoot td {
+	border-top: 1px solid var(--cb-border);
+}
+
+/* Quantity and Change / Copy / Remove */
+.cb-content .cb-cart-line-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-md) var(--cb-gap-xl);
+	margin-top: auto;
+	padding-top: var(--cb-gap-md);
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-content .cb-cart-line-foot:has(.cb-cart-quantity-box) {
+	align-items: flex-start;
+}
+
+/* The stepper and, under it, its message ("Enter a whole number between 1 and 99,999."): the message has the whole
+ * row's width without widening the stepper's box (the negative margin takes it back), so the links beside the
+ * stepper stay there. Its room is always kept - a second line where the row is narrow - so nothing moves. */
+.cb-content .cb-cart-line-foot {
+	container-type: inline-size;
+}
+
+.cb-content .cb-cart-quantity-box {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+}
+
+.cb-content .cb-cart-quantity-error {
+	width: 100cqw;
+	margin-right: -100cqw;
+}
+
+@container (max-width: 380px) {
+	.cb-content .cb-cart-quantity-error {
+		min-height: 2.8em;
 	}
-
 }
 
-.view-cart .cart-position-configuration > tbody > tr > th {
-	border-top:none;
+.cb-content .cb-cart-quantity-text {
+	margin: 0;
+	color: var(--cb-text-muted);
 }
 
-.view-cart .quantity-textfield {
-	width: 50px;
+.cb-content .cb-cart-quantity-text .position-quantity {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+.cb-content .cb-cart-line-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-2xs) var(--cb-gap-xl);
+}
+
+/* Beside the stepper (wider screens): level with it, its message line hanging below both */
+@media (min-width: 576px) {
+	.cb-content .cb-cart-line-actions {
+		min-height: var(--cb-control-height);
+	}
+}
+
+/* Change, Copy, Remove: words in the text colour, underlined under the pointer and with the keyboard's focus */
+.cb-content .cb-cart-line-actions .cb-link {
+	color: var(--cb-text);
+	text-decoration: none;
+}
+
+.cb-content .cb-cart-line-actions .cb-link:hover {
+	color: var(--cb-primary);
+	text-decoration: underline;
+}
+
+.cb-content .cb-cart-line-actions .cb-link:focus-visible {
+	text-decoration: underline;
+}
+
+.cb-content .cb-cart-line-actions .cb-link.is-busy {
+	opacity: .5;
+	cursor: progress;
+}
+
+/* ---- The summary card ------------------------------------------------------------------------ */
+
+.cb-content .cb-cart-summary-table th .cb-hint,
+.cb-content .cb-cart-summary-table th .discount-percentage {
+	display: block;
+}
+
+/* "Payment method:" and "E2E Invoice" each keep together: a narrow summary breaks between them, not inside */
+.cb-content .cb-cart-summary-table th > .delivery-text,
+.cb-content .cb-cart-summary-table th > .delivery-title,
+.cb-content .cb-cart-summary-table th > .payment-text,
+.cb-content .cb-cart-summary-table th > .payment-title {
 	display: inline-block;
-	padding: 6px 12px;
-	height: 45px;
-	font-size: 20px;
-	line-height: 1.42857143;
 }
 
-.view-cart .position-controls {
-	clear:both;
+.cb-content .wrapper-cart-summary .cart-summary {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
 }
 
-.view-cart .cart-position-product-title {
-	margin-top:0;
-	margin-left:6px;
+/* A customer without prices: nothing to sum up, so no gap either */
+.cb-content .wrapper-cart-summary:has(> .cart-summary-no-figures) {
+	display: none;
 }
 
-.view-cart a.fa:hover {
-	text-decoration:none;
+.cb-content .wrapper-cart-summary .cb-summary-table {
+	transition: opacity .15s ease-in;
 }
 
-/* On a touch screen the cart's small icons (change quantity, remove, details) get a 44px tap area -
-   padding the negative margin takes back, so the line does not move - and its buttons are 44px high. */
-@media (pointer: coarse) {
-	.view-cart .cart-summary .trigger-edit-quantity,
-	.view-cart .cart-summary .trigger-remove-position,
-	.view-cart .cart-summary .trigger-show-position-details {
-		padding: 14px;
-		margin: -14px -6px;
+.cb-content .wrapper-cart-summary[aria-busy="true"] .cb-summary-table {
+	opacity: .5;
+}
+
+.cb-content .total-no-tax-notice .vat-in {
+	display: block;
+}
+
+.cb-content .cb-cart-actions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .cb-cart-actions .cart-buttons {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .cb-cart-actions .cb-btn {
+	width: 100%;
+	white-space: normal;
+}
+
+.cb-content .cb-cart-actions .cb-cart-save,
+.cb-content .cb-cart-actions .button-continue-shopping {
+	align-self: center;
+}
+
+/* Save cart: busy while its dialog is on the way (configbox/saveorder) */
+.cb-content .cb-cart-actions .cb-cart-save.is-busy {
+	opacity: .5;
+	cursor: progress;
+}
+
+/* ---- The checkout is open --------------------------------------------------------------------- *
+ * The cart can no longer be changed (the checkout's order record holds it): the exits leave the summary
+ * card, the line controls stay where they are, out of use (cart.js makes them inert). */
+
+.cb-content.view-cart.is-checking-out .cb-cart-actions,
+.cb-content.view-cart.is-checking-out .cart-prices-on-request {
+	display: none;
+}
+
+.cb-content.view-cart.is-checking-out .cb-cart-line-foot,
+.cb-content.view-cart.is-checking-out .cb-cart-add-another {
+	opacity: .45;
+}
+
+/* ---- A phone's bottom bar (views/cart/tmpl/phonebar.php) --------------------------------------- *
+ * The total and the summary card's first exit, while that exit is out of view (cart.js). It lies over the
+ * page and slides in from below, so showing it moves nothing; the safe area of a phone without a home button
+ * stays free. Wider screens have the summary card beside the lines and no bar. */
+
+.cb-content .cb-cart-phonebar {
+	display: none;
+}
+
+@media (max-width: 767.98px) {
+	.cb-content .cb-cart-phonebar {
+		display: block;
+		position: fixed;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 30;
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		border-top: 1px solid var(--cb-border);
+		background: var(--cb-surface);
+		transform: translateY(100%);
+		visibility: hidden;
+		transition: transform .2s ease-out, visibility 0s linear .2s;
 	}
-	.view-cart .btn {
-		min-height: 44px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
+
+	.cb-content .cb-cart-phonebar.is-shown {
+		transform: none;
+		visibility: visible;
+		transition: transform .2s ease-out, visibility 0s;
+	}
+
+	.cb-content.view-cart.is-checking-out .cb-cart-phonebar {
+		visibility: hidden;
+	}
+
+	.cb-content .cb-cart-phonebar .cb-pricebar-inner {
+		gap: var(--cb-gap-sm) var(--cb-gap-lg);
+		padding: var(--cb-gap-md) var(--cb-gap-lg);
+	}
+
+	/* The total never gives way. It takes the free room, so a button beside it keeps its own width; one that
+	 * does not fit goes under it, where it has the row to itself and fills it. */
+	.cb-content .cb-cart-phonebar .cb-pricebar-price {
+		display: grid;
+		flex: 1000 0 auto;
+		gap: 0;
+	}
+
+	.cb-content .cb-cart-phonebar .cb-pricebar-actions {
+		flex: 1 0 auto;
+		max-width: 100%;
+	}
+
+	.cb-content .cb-cart-phonebar .cb-pricebar-actions .cb-btn {
+		flex: 1 1 auto;
+		max-width: 100%;
+		text-align: center;
+		white-space: normal;
+	}
+
+	.cb-content .cb-cart-phonebar .cb-pricebar-amount {
+		font-size: var(--cb-title-md);
+		white-space: nowrap;
+	}
+
+	.cb-content .cb-cart-phonebar .cb-pricebar-meta {
+		font-size: var(--cb-text-xs);
+		white-space: nowrap;
+	}
+
+	/* The sentence in the total's place: over the button, not squeezed beside it */
+	.cb-content .cb-cart-phonebar .cb-pricebar-inner:has(.cb-cart-phonebar-no-total) {
+		flex-direction: column;
+		align-items: stretch;
+		gap: var(--cb-gap-sm);
+	}
+
+	.cb-content .cb-cart-phonebar .cb-cart-phonebar-no-total {
+		white-space: normal;
+	}
+
+	.cb-content .cb-cart-phonebar .cb-pricebar-inner:has(.cb-cart-phonebar-no-total) .cb-btn {
+		flex: 1 1 auto;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .cb-cart-phonebar,
+	.cb-content .cb-cart-phonebar.is-shown {
+		transition: none;
+	}
+}
+
+/* ---- Empty ------------------------------------------------------------------------------------- */
+
+.cb-content .cb-cart-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .cb-cart-empty p {
+	margin: 0;
+}
+
+/* ---- Phones ------------------------------------------------------------------------------------ */
+
+@media (max-width: 575.98px) {
+	.cb-content.view-cart {
+		padding: var(--cb-gap-lg);
+	}
+
+	/* A card in the page's panel: one inset, not two, so a phone keeps its width for the content */
+	.cb-content.view-cart .cb-card {
+		padding: var(--cb-gap-lg);
+	}
+
+	/* The payable amount one size down: at full size it took half the summary's width from the labels */
+	.cb-content.view-cart .cb-summary-total .cb-summary-price {
+		font-size: var(--cb-title-md);
+	}
+
+	/* Each row sizes itself (one price column; with recurring prices the two columns have to line up): a
+	 * long payable amount goes under its label instead of over the card's edge, and narrows no other label */
+	.cb-content .cb-cart-summary-table:not(:has(.item-price-recurring)) tr {
+		display: flex;
+		justify-content: space-between;
+	}
+
+	.cb-content .cb-cart-summary-table:not(:has(.item-price-recurring)) .cb-summary-price {
+		flex: none;
+		width: auto;
+		margin-left: auto;
+	}
+
+	.cb-content .cb-cart-summary-table:not(:has(.item-price-recurring)) .cb-summary-total {
+		flex-wrap: wrap;
+		align-items: baseline;
+		border-top: 1px solid var(--cb-border);
+	}
+
+	.cb-content .cb-cart-summary-table:not(:has(.item-price-recurring)) .cb-summary-total > * {
+		border-top: 0;
+	}
+
+	.cb-content .cb-cart-title {
+		font-size: calc(2 * var(--cbx-rem, 1rem));
+	}
+
+	.cb-content .cb-cart-line {
+		padding: var(--cb-gap-lg);
+	}
+
+	.cb-content .cb-cart-line-picture {
+		flex-basis: 100%;
+	}
+}
+
+/* The phone bar owns the viewport's bottom corners while it is shown: Joomla Cassiopeia's back-to-top button
+ * stands above it (cart.initPhoneBar publishes the height, as the configurator's price bar does) */
+html:has(.view-cart:not(.is-checking-out) .cb-cart-phonebar.is-shown) .back-to-top-link {
+	bottom: calc(max(var(--cb-pricebar-height, 0px), var(--cbadv-button-top, 0px)) + var(--cbx-rem, 1rem));
+}
+
+/* On a phone the line cards are as wide as the screen: "back to top" floating above the bar would stand over their
+ * right edge, so it gives way while the bar is there (the advisor's button stands in the bar, chatadvisor.css) */
+@media (max-width: 767.98px) {
+	html:has(.view-cart:not(.is-checking-out) .cb-cart-phonebar.is-shown) .back-to-top-link {
+		display: none;
 	}
 }

@@ -12,7 +12,7 @@ $productTitle = (string) $this->product->title;
 ?>
 <div <?php echo $this->getViewAttributes();?>>
 
-	<section class="cb-gallery<?php echo ($count === 1) ? ' cb-gallery--single' : '';?>"
+	<section class="<?php echo hsc($this->galleryCssClasses);?>"
 		id="<?php echo hsc($galleryId);?>"
 		data-cb-gallery
 		aria-roledescription="<?php echo hsc(KText::_('PRODUCT_GALLERY_ROLE', 'slideshow'));?>"
@@ -97,17 +97,20 @@ $productTitle = (string) $this->product->title;
 
 			<?php if ($count > 1) { ?>
 				<button type="button" class="cb-gallery-nav cb-gallery-prev" aria-controls="<?php echo hsc($galleryId);?>-slides" aria-label="<?php echo hsc(KText::_('PRODUCT_GALLERY_PREVIOUS', 'Previous slide'));?>">
-					<span aria-hidden="true" class="cb-gallery-chevron cb-gallery-chevron--prev"></span>
+					<?php echo ConfigboxStorefrontIconHelper::get('chevron-left');?>
 				</button>
 				<button type="button" class="cb-gallery-nav cb-gallery-next" aria-controls="<?php echo hsc($galleryId);?>-slides" aria-label="<?php echo hsc(KText::_('PRODUCT_GALLERY_NEXT', 'Next slide'));?>">
-					<span aria-hidden="true" class="cb-gallery-chevron cb-gallery-chevron--next"></span>
+					<?php echo ConfigboxStorefrontIconHelper::get('chevron-right');?>
 				</button>
 				<span class="cb-gallery-counter" aria-hidden="true"><span class="cb-gallery-counter-current">1</span> / <?php echo (int) $count;?></span>
 			<?php } ?>
 
-			<button type="button" class="cb-gallery-expand" aria-label="<?php echo hsc(KText::_('PRODUCT_GALLERY_ENLARGE', 'Show large'));?>" data-label-open="<?php echo hsc(KText::_('PRODUCT_GALLERY_ENLARGE', 'Show large'));?>" data-label-close="<?php echo hsc(KText::_('PRODUCT_GALLERY_CLOSE', 'Close the large view'));?>">
-				<span aria-hidden="true" class="cb-gallery-expand-icon"></span>
-			</button>
+			<?php if ($this->hasImages) { ?>
+				<?php // Pictures only: a video or an embed plays in its slide. Hidden on those slides (configbox/productmedia). ?>
+				<button type="button" class="cb-gallery-expand" aria-haspopup="dialog" aria-label="<?php echo hsc(KText::_('PRODUCT_GALLERY_ENLARGE', 'Show large'));?>"<?php echo ($this->slides[0]['type'] === ConfigboxProductMediaHelper::TYPE_IMAGE) ? '' : ' hidden';?>>
+					<?php echo ConfigboxStorefrontIconHelper::get('expand');?>
+				</button>
+			<?php } ?>
 
 		</div>
 
@@ -133,5 +136,52 @@ $productTitle = (string) $this->product->title;
 		<?php } ?>
 
 	</section>
+
+	<?php if ($this->hasImages) { ?>
+		<?php // The large view: configbox/productmedia copies it into the page when it opens (part of the storefront's dialog skin, storefront.css). ?>
+		<template id="<?php echo hsc($galleryId);?>-dialog">
+			<div class="cb-content cb-dialog-host">
+				<div class="modal fade cb-gallery-dialog" tabindex="-1" aria-labelledby="<?php echo hsc($galleryId);?>-dialog-title" aria-hidden="true">
+					<div class="modal-dialog modal-xl modal-dialog-centered modal-fullscreen-md-down">
+						<div class="modal-content">
+							<div class="modal-header">
+								<h2 class="modal-title" id="<?php echo hsc($galleryId);?>-dialog-title"><?php echo hsc($productTitle);?></h2>
+								<span class="cb-gallery-dialog-counter" aria-hidden="true"></span>
+								<button type="button" class="cb-icon-btn" data-bs-dismiss="modal" aria-label="<?php echo hsc(KText::_('PRODUCT_GALLERY_CLOSE', 'Close the large view'));?>"><?php echo ConfigboxStorefrontIconHelper::get('close');?></button>
+							</div>
+							<div class="modal-body">
+								<figure class="cb-gallery-dialog-figure">
+									<div class="cb-gallery-dialog-stage">
+										<img class="cb-gallery-dialog-image" src="" alt="" decoding="async" />
+										<?php if ($this->imageCount > 1) { ?>
+											<button type="button" class="cb-gallery-nav cb-gallery-prev" aria-label="<?php echo hsc(KText::_('PRODUCT_GALLERY_PREVIOUS_PICTURE', 'Previous picture'));?>"><?php echo ConfigboxStorefrontIconHelper::get('chevron-left');?></button>
+											<button type="button" class="cb-gallery-nav cb-gallery-next" aria-label="<?php echo hsc(KText::_('PRODUCT_GALLERY_NEXT_PICTURE', 'Next picture'));?>"><?php echo ConfigboxStorefrontIconHelper::get('chevron-right');?></button>
+										<?php } ?>
+									</div>
+									<figcaption class="cb-gallery-dialog-caption" hidden></figcaption>
+								</figure>
+								<?php if ($this->imageCount > 1) {
+									$pictureNumber = 0;
+									?>
+									<div class="cb-gallery-dialog-thumbs" role="group" aria-label="<?php echo hsc(KText::_('PRODUCT_GALLERY_CHOOSE_PICTURE', 'Choose a picture'));?>">
+										<?php foreach ($this->slides as $i => $slide) {
+											if ($slide['type'] !== ConfigboxProductMediaHelper::TYPE_IMAGE) {
+												continue;
+											}
+											$pictureNumber++;
+											?>
+											<button type="button" class="cb-gallery-dialog-thumb" data-index="<?php echo (int) $i;?>" aria-label="<?php echo hsc(sprintf(KText::_('PRODUCT_GALLERY_SHOW_PICTURE', 'Show picture %s of %s'), $pictureNumber, $this->imageCount));?>">
+												<img src="<?php echo hsc($slide['src']);?>" alt="" loading="lazy" decoding="async" />
+											</button>
+										<?php } ?>
+									</div>
+								<?php } ?>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</template>
+	<?php } ?>
 
 </div>

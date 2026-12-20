@@ -504,6 +504,9 @@ class ConfigboxCommerce2Partner {
 	 *   approvals, addresses                the customer area's further tabs
 	 *   edit                                an address of the customer area being changed
 	 *   new, pdf, customer-pdf              what a visible link can ask for (`act`)
+	 *   checkout, checkout-or-quote,        the steps of the Commerce checkout (ConfigboxStepAddresses):
+	 *   payment, quote, request-quote,      /cart/checkout-or-quote, /checkout/payment/9, /checkout/quote/7,
+	 *   quote-requested                     /cart/request-quote, /cart/quote-requested/9 (classic quote request)
 	 *
 	 * Rules:
 	 *  - English is the base and stays as it is. A language without an entry, and a word missing
@@ -521,26 +524,26 @@ class ConfigboxCommerce2Partner {
 	 *    in the map: no visitor reads them in a link, so they stay English everywhere.
 	 */
 	const PATH_WORDS = array(
-		'en' => array('area' => self::SEGMENT_AREA, 'request' => self::SEGMENT_REQUEST, 'invitation' => 'invitation', 'quotes' => 'quotes', 'orders' => 'orders', 'customers' => 'customers', 'company' => 'company', 'new' => 'new', 'pdf' => 'pdf', 'customer-pdf' => 'customer-pdf', 'activity' => 'activity', 'customer-area' => 'customer-area', 'company-request' => 'company-account-request', 'approvals' => 'approvals', 'addresses' => 'addresses', 'edit' => 'edit', 'agents' => 'ai-agents', 'security' => 'security'),
-		'cs' => array('area' => 'partnerska-zona', 'request' => 'stante-se-partnerem', 'invitation' => 'pozvanka', 'quotes' => 'nabidky', 'orders' => 'objednavky', 'customers' => 'zakaznici', 'company' => 'firma', 'new' => 'nova', 'customer-pdf' => 'pdf-zakaznika', 'activity' => 'aktivita', 'customer-area' => 'zakaznicka-zona', 'company-request' => 'zadost-o-firemni-ucet', 'approvals' => 'schvalovani', 'addresses' => 'adresy', 'edit' => 'upravit', 'agents' => 'ai-agenti', 'security' => 'zabezpeceni-uctu'),
-		'da' => array('area' => 'partneromraade', 'request' => 'bliv-partner', 'invitation' => 'invitation', 'quotes' => 'tilbud', 'orders' => 'ordrer', 'customers' => 'kunder', 'company' => 'virksomhed', 'new' => 'ny', 'customer-pdf' => 'kunde-pdf', 'activity' => 'aktivitet', 'customer-area' => 'kundeomraade', 'company-request' => 'anmod-om-virksomhedskonto', 'approvals' => 'godkendelser', 'addresses' => 'adresser', 'edit' => 'rediger', 'agents' => 'ai-agenter', 'security' => 'kontosikkerhed'),
-		'de' => array('area' => 'partnerbereich', 'request' => 'partner-werden', 'invitation' => 'einladung', 'quotes' => 'angebote', 'orders' => 'auftraege', 'customers' => 'kunden', 'company' => 'firma', 'new' => 'neu', 'customer-pdf' => 'kunden-pdf', 'activity' => 'aktivitaet', 'customer-area' => 'kundenbereich', 'company-request' => 'firmenkonto-anfragen', 'approvals' => 'freigaben', 'addresses' => 'adressen', 'edit' => 'bearbeiten', 'agents' => 'ki-agenten', 'security' => 'kontosicherheit'),
-		'fr' => array('area' => 'espace-partenaire', 'request' => 'devenir-partenaire', 'quotes' => 'devis', 'orders' => 'commandes', 'customers' => 'clients', 'company' => 'societe', 'new' => 'nouveau', 'customer-pdf' => 'pdf-client', 'activity' => 'activite', 'customer-area' => 'espace-client', 'company-request' => 'demande-compte-societe', 'approvals' => 'validations', 'addresses' => 'adresses', 'edit' => 'modifier', 'agents' => 'agents-ia', 'security' => 'securite-du-compte'),
-		'fr-ca' => array('quotes' => 'soumissions'),
-		'es' => array('area' => 'area-de-socios', 'request' => 'hacerse-socio', 'invitation' => 'invitacion', 'quotes' => 'presupuestos', 'orders' => 'pedidos', 'customers' => 'clientes', 'company' => 'empresa', 'new' => 'nuevo', 'customer-pdf' => 'pdf-cliente', 'activity' => 'actividad', 'customer-area' => 'area-de-clientes', 'company-request' => 'solicitar-cuenta-de-empresa', 'approvals' => 'aprobaciones', 'addresses' => 'direcciones', 'edit' => 'editar', 'agents' => 'agentes-ia', 'security' => 'seguridad-de-la-cuenta'),
-		'fi' => array('area' => 'kumppaniportaali', 'request' => 'ryhdy-kumppaniksi', 'invitation' => 'kutsu', 'quotes' => 'tarjoukset', 'orders' => 'tilaukset', 'customers' => 'asiakkaat', 'company' => 'yritys', 'new' => 'uusi', 'customer-pdf' => 'asiakas-pdf', 'activity' => 'tapahtumat', 'customer-area' => 'asiakasportaali', 'company-request' => 'yritystilin-hakemus', 'approvals' => 'hyvaksynnat', 'addresses' => 'osoitteet', 'edit' => 'muokkaa', 'agents' => 'tekoalyagentit', 'security' => 'tilin-suojaus'),
-		'hu' => array('area' => 'partnerportal', 'request' => 'legyen-partnerunk', 'invitation' => 'meghivo', 'quotes' => 'arajanlatok', 'orders' => 'rendelesek', 'customers' => 'ugyfelek', 'company' => 'ceg', 'new' => 'uj', 'customer-pdf' => 'ugyfel-pdf', 'activity' => 'tevekenyseg', 'customer-area' => 'ugyfelportal', 'company-request' => 'ceges-fiok-igenylese', 'approvals' => 'jovahagyasok', 'addresses' => 'cimek', 'edit' => 'szerkesztes', 'agents' => 'ai-ugynokok', 'security' => 'fiokbiztonsag'),
-		'it' => array('area' => 'area-partner', 'request' => 'diventa-partner', 'invitation' => 'invito', 'quotes' => 'preventivi', 'orders' => 'ordini', 'customers' => 'clienti', 'company' => 'azienda', 'new' => 'nuovo', 'customer-pdf' => 'pdf-cliente', 'activity' => 'attivita', 'customer-area' => 'area-clienti', 'company-request' => 'richiesta-conto-aziendale', 'approvals' => 'approvazioni', 'addresses' => 'indirizzi', 'edit' => 'modifica', 'agents' => 'agenti-ia', 'security' => 'sicurezza-account'),
-		'nb' => array('area' => 'partneromrade', 'request' => 'bli-partner', 'invitation' => 'invitasjon', 'quotes' => 'tilbud', 'orders' => 'ordrer', 'customers' => 'kunder', 'company' => 'firma', 'new' => 'ny', 'customer-pdf' => 'kunde-pdf', 'activity' => 'aktivitet', 'customer-area' => 'kundeomrade', 'company-request' => 'be-om-firmakonto', 'approvals' => 'godkjenninger', 'addresses' => 'adresser', 'edit' => 'endre', 'agents' => 'ki-agenter', 'security' => 'kontosikkerhet'),
-		'nl' => array('area' => 'partneromgeving', 'request' => 'partner-worden', 'invitation' => 'uitnodiging', 'quotes' => 'offertes', 'orders' => 'bestellingen', 'customers' => 'klanten', 'company' => 'bedrijf', 'new' => 'nieuw', 'customer-pdf' => 'klant-pdf', 'activity' => 'activiteit', 'customer-area' => 'klantomgeving', 'company-request' => 'bedrijfsaccount-aanvragen', 'approvals' => 'goedkeuringen', 'addresses' => 'adressen', 'edit' => 'bewerken', 'agents' => 'ai-agents', 'security' => 'accountbeveiliging'),
-		'pl' => array('area' => 'strefa-partnera', 'request' => 'zostan-partnerem', 'invitation' => 'zaproszenie', 'quotes' => 'oferty', 'orders' => 'zamowienia', 'customers' => 'klienci', 'company' => 'firma', 'new' => 'nowy', 'customer-pdf' => 'pdf-klienta', 'activity' => 'aktywnosc', 'customer-area' => 'strefa-klienta', 'company-request' => 'wniosek-o-konto-firmowe', 'approvals' => 'zatwierdzenia', 'addresses' => 'adresy', 'edit' => 'edytuj', 'agents' => 'agenci-ai', 'security' => 'bezpieczenstwo-konta'),
-		'pt-br' => array('area' => 'area-do-parceiro', 'request' => 'seja-parceiro', 'invitation' => 'convite', 'quotes' => 'orcamentos', 'orders' => 'pedidos', 'customers' => 'clientes', 'company' => 'empresa', 'new' => 'novo', 'customer-pdf' => 'pdf-cliente', 'activity' => 'atividade', 'customer-area' => 'area-do-cliente', 'company-request' => 'solicitar-conta-empresarial', 'approvals' => 'aprovacoes', 'addresses' => 'enderecos', 'edit' => 'editar', 'agents' => 'agentes-ia', 'security' => 'seguranca-da-conta'),
-		'pt-pt' => array('area' => 'area-de-parceiro', 'request' => 'tornar-se-parceiro', 'invitation' => 'convite', 'quotes' => 'orcamentos', 'orders' => 'encomendas', 'customers' => 'clientes', 'company' => 'empresa', 'new' => 'novo', 'customer-pdf' => 'pdf-cliente', 'activity' => 'atividade', 'customer-area' => 'area-de-cliente', 'company-request' => 'pedir-conta-empresarial', 'approvals' => 'aprovacoes', 'addresses' => 'moradas', 'edit' => 'editar', 'agents' => 'agentes-ia', 'security' => 'seguranca-da-conta'),
-		'ro' => array('area' => 'portal-partener', 'request' => 'devino-partener', 'invitation' => 'invitatie', 'quotes' => 'oferte', 'orders' => 'comenzi', 'customers' => 'clienti', 'company' => 'companie', 'new' => 'nou', 'customer-pdf' => 'pdf-client', 'activity' => 'activitate', 'customer-area' => 'cont-client', 'company-request' => 'solicitare-cont-companie', 'approvals' => 'aprobari', 'addresses' => 'adrese', 'edit' => 'editare', 'agents' => 'agenti-ai', 'security' => 'securitate-cont'),
-		'ru' => array('area' => 'kabinet-partnera', 'request' => 'stat-partnerom', 'invitation' => 'priglashenie', 'quotes' => 'predlozheniya', 'orders' => 'zakazy', 'customers' => 'klienty', 'company' => 'kompaniya', 'new' => 'novyi', 'customer-pdf' => 'pdf-klienta', 'activity' => 'aktivnost', 'customer-area' => 'lichnyi-kabinet', 'company-request' => 'zapros-akkaunta-kompanii', 'approvals' => 'soglasovaniya', 'addresses' => 'adresa', 'edit' => 'izmenit', 'agents' => 'ii-agenty', 'security' => 'bezopasnost'),
-		'sk' => array('area' => 'partnerska-zona', 'request' => 'stat-sa-partnerom', 'invitation' => 'pozvanka', 'quotes' => 'cenove-ponuky', 'orders' => 'objednavky', 'customers' => 'zakaznici', 'company' => 'firma', 'new' => 'novy', 'customer-pdf' => 'pdf-zakaznika', 'activity' => 'aktivita', 'customer-area' => 'zakaznicka-zona', 'company-request' => 'ziadost-o-firemny-ucet', 'approvals' => 'schvalenia', 'addresses' => 'adresy', 'edit' => 'upravit', 'agents' => 'ai-agenti', 'security' => 'zabezpecenie-uctu'),
-		'sv' => array('area' => 'partneromrade', 'request' => 'bli-partner', 'invitation' => 'inbjudan', 'quotes' => 'offerter', 'orders' => 'order', 'customers' => 'kunder', 'company' => 'foretag', 'new' => 'ny', 'customer-pdf' => 'kund-pdf', 'activity' => 'aktivitet', 'customer-area' => 'kundomrade', 'company-request' => 'ansok-om-foretagskonto', 'approvals' => 'godkannanden', 'addresses' => 'adresser', 'edit' => 'andra', 'agents' => 'ai-agenter', 'security' => 'kontosakerhet'),
-		'tr' => array('area' => 'is-ortagi-paneli', 'request' => 'is-ortagi-ol', 'invitation' => 'davet', 'quotes' => 'teklifler', 'orders' => 'siparisler', 'customers' => 'musteriler', 'company' => 'firma', 'new' => 'yeni', 'customer-pdf' => 'musteri-pdf', 'activity' => 'etkinlik', 'customer-area' => 'musteri-paneli', 'company-request' => 'firma-hesabi-talebi', 'approvals' => 'onaylar', 'addresses' => 'adresler', 'edit' => 'duzenle', 'agents' => 'yapay-zeka-ajanlari', 'security' => 'hesap-guvenligi'),
+		'en' => array('area' => self::SEGMENT_AREA, 'request' => self::SEGMENT_REQUEST, 'invitation' => 'invitation', 'quotes' => 'quotes', 'orders' => 'orders', 'customers' => 'customers', 'company' => 'company', 'new' => 'new', 'pdf' => 'pdf', 'customer-pdf' => 'customer-pdf', 'activity' => 'activity', 'customer-area' => 'customer-area', 'company-request' => 'company-account-request', 'approvals' => 'approvals', 'addresses' => 'addresses', 'edit' => 'edit', 'agents' => 'ai-agents', 'security' => 'security', 'checkout' => 'checkout', 'checkout-or-quote' => 'checkout-or-quote', 'payment' => 'payment', 'quote' => 'quote', 'request-quote' => 'request-quote', 'quote-requested' => 'quote-requested', 'save' => 'save'),
+		'cs' => array('area' => 'partnerska-zona', 'request' => 'stante-se-partnerem', 'invitation' => 'pozvanka', 'quotes' => 'nabidky', 'orders' => 'objednavky', 'customers' => 'zakaznici', 'company' => 'firma', 'new' => 'nova', 'customer-pdf' => 'pdf-zakaznika', 'activity' => 'aktivita', 'customer-area' => 'zakaznicka-zona', 'company-request' => 'zadost-o-firemni-ucet', 'approvals' => 'schvalovani', 'addresses' => 'adresy', 'edit' => 'upravit', 'agents' => 'ai-agenti', 'security' => 'zabezpeceni-uctu', 'checkout' => 'pokladna', 'checkout-or-quote' => 'pokladna-nebo-nabidka', 'payment' => 'platba', 'quote' => 'nabidka', 'request-quote' => 'zadost-o-nabidku', 'quote-requested' => 'nabidka-vyzadana', 'save' => 'ulozit'),
+		'da' => array('area' => 'partneromraade', 'request' => 'bliv-partner', 'invitation' => 'invitation', 'quotes' => 'tilbud', 'orders' => 'ordrer', 'customers' => 'kunder', 'company' => 'virksomhed', 'new' => 'ny', 'customer-pdf' => 'kunde-pdf', 'activity' => 'aktivitet', 'customer-area' => 'kundeomraade', 'company-request' => 'anmod-om-virksomhedskonto', 'approvals' => 'godkendelser', 'addresses' => 'adresser', 'edit' => 'rediger', 'agents' => 'ai-agenter', 'security' => 'kontosikkerhed', 'checkout' => 'kasse', 'checkout-or-quote' => 'kasse-eller-tilbud', 'payment' => 'betaling', 'quote' => 'tilbuddet', 'request-quote' => 'anmod-om-tilbud', 'quote-requested' => 'tilbud-anmodet', 'save' => 'gem'),
+		'de' => array('area' => 'partnerbereich', 'request' => 'partner-werden', 'invitation' => 'einladung', 'quotes' => 'angebote', 'orders' => 'auftraege', 'customers' => 'kunden', 'company' => 'firma', 'new' => 'neu', 'customer-pdf' => 'kunden-pdf', 'activity' => 'aktivitaet', 'customer-area' => 'kundenbereich', 'company-request' => 'firmenkonto-anfragen', 'approvals' => 'freigaben', 'addresses' => 'adressen', 'edit' => 'bearbeiten', 'agents' => 'ki-agenten', 'security' => 'kontosicherheit', 'checkout' => 'kasse', 'checkout-or-quote' => 'kasse-oder-angebot', 'payment' => 'zahlung', 'quote' => 'angebot', 'request-quote' => 'angebot-anfragen', 'quote-requested' => 'angebot-angefragt', 'save' => 'speichern'),
+		'fr' => array('area' => 'espace-partenaire', 'request' => 'devenir-partenaire', 'quotes' => 'devis', 'orders' => 'commandes', 'customers' => 'clients', 'company' => 'societe', 'new' => 'nouveau', 'customer-pdf' => 'pdf-client', 'activity' => 'activite', 'customer-area' => 'espace-client', 'company-request' => 'demande-compte-societe', 'approvals' => 'validations', 'addresses' => 'adresses', 'edit' => 'modifier', 'agents' => 'agents-ia', 'security' => 'securite-du-compte', 'checkout' => 'caisse', 'checkout-or-quote' => 'caisse-ou-devis', 'payment' => 'paiement', 'quote' => 'offre', 'request-quote' => 'demander-un-devis', 'quote-requested' => 'devis-demande', 'save' => 'enregistrer'),
+		'fr-ca' => array('quotes' => 'soumissions', 'checkout-or-quote' => 'caisse-ou-soumission', 'quote' => 'soumission', 'request-quote' => 'demander-une-soumission', 'quote-requested' => 'soumission-demandee'),
+		'es' => array('area' => 'area-de-socios', 'request' => 'hacerse-socio', 'invitation' => 'invitacion', 'quotes' => 'presupuestos', 'orders' => 'pedidos', 'customers' => 'clientes', 'company' => 'empresa', 'new' => 'nuevo', 'customer-pdf' => 'pdf-cliente', 'activity' => 'actividad', 'customer-area' => 'area-de-clientes', 'company-request' => 'solicitar-cuenta-de-empresa', 'approvals' => 'aprobaciones', 'addresses' => 'direcciones', 'edit' => 'editar', 'agents' => 'agentes-ia', 'security' => 'seguridad-de-la-cuenta', 'checkout' => 'finalizar-compra', 'checkout-or-quote' => 'compra-o-presupuesto', 'payment' => 'pago', 'quote' => 'presupuesto', 'request-quote' => 'solicitar-presupuesto', 'quote-requested' => 'presupuesto-solicitado', 'save' => 'guardar'),
+		'fi' => array('area' => 'kumppaniportaali', 'request' => 'ryhdy-kumppaniksi', 'invitation' => 'kutsu', 'quotes' => 'tarjoukset', 'orders' => 'tilaukset', 'customers' => 'asiakkaat', 'company' => 'yritys', 'new' => 'uusi', 'customer-pdf' => 'asiakas-pdf', 'activity' => 'tapahtumat', 'customer-area' => 'asiakasportaali', 'company-request' => 'yritystilin-hakemus', 'approvals' => 'hyvaksynnat', 'addresses' => 'osoitteet', 'edit' => 'muokkaa', 'agents' => 'tekoalyagentit', 'security' => 'tilin-suojaus', 'checkout' => 'kassa', 'checkout-or-quote' => 'kassa-tai-tarjous', 'payment' => 'maksu', 'quote' => 'tarjous', 'request-quote' => 'pyyda-tarjous', 'quote-requested' => 'tarjous-pyydetty', 'save' => 'tallenna'),
+		'hu' => array('area' => 'partnerportal', 'request' => 'legyen-partnerunk', 'invitation' => 'meghivo', 'quotes' => 'arajanlatok', 'orders' => 'rendelesek', 'customers' => 'ugyfelek', 'company' => 'ceg', 'new' => 'uj', 'customer-pdf' => 'ugyfel-pdf', 'activity' => 'tevekenyseg', 'customer-area' => 'ugyfelportal', 'company-request' => 'ceges-fiok-igenylese', 'approvals' => 'jovahagyasok', 'addresses' => 'cimek', 'edit' => 'szerkesztes', 'agents' => 'ai-ugynokok', 'security' => 'fiokbiztonsag', 'checkout' => 'penztar', 'checkout-or-quote' => 'penztar-vagy-arajanlat', 'payment' => 'fizetes', 'quote' => 'arajanlat', 'request-quote' => 'arajanlat-kerese', 'quote-requested' => 'arajanlat-elkuldve', 'save' => 'mentes'),
+		'it' => array('area' => 'area-partner', 'request' => 'diventa-partner', 'invitation' => 'invito', 'quotes' => 'preventivi', 'orders' => 'ordini', 'customers' => 'clienti', 'company' => 'azienda', 'new' => 'nuovo', 'customer-pdf' => 'pdf-cliente', 'activity' => 'attivita', 'customer-area' => 'area-clienti', 'company-request' => 'richiesta-conto-aziendale', 'approvals' => 'approvazioni', 'addresses' => 'indirizzi', 'edit' => 'modifica', 'agents' => 'agenti-ia', 'security' => 'sicurezza-account', 'checkout' => 'cassa', 'checkout-or-quote' => 'cassa-o-preventivo', 'payment' => 'pagamento', 'quote' => 'preventivo', 'request-quote' => 'richiedi-preventivo', 'quote-requested' => 'preventivo-richiesto', 'save' => 'salva'),
+		'nb' => array('area' => 'partneromrade', 'request' => 'bli-partner', 'invitation' => 'invitasjon', 'quotes' => 'tilbud', 'orders' => 'ordrer', 'customers' => 'kunder', 'company' => 'firma', 'new' => 'ny', 'customer-pdf' => 'kunde-pdf', 'activity' => 'aktivitet', 'customer-area' => 'kundeomrade', 'company-request' => 'be-om-firmakonto', 'approvals' => 'godkjenninger', 'addresses' => 'adresser', 'edit' => 'endre', 'agents' => 'ki-agenter', 'security' => 'kontosikkerhet', 'checkout' => 'kasse', 'checkout-or-quote' => 'kasse-eller-tilbud', 'payment' => 'betaling', 'quote' => 'tilbudet', 'request-quote' => 'be-om-tilbud', 'quote-requested' => 'tilbud-forespurt', 'save' => 'lagre'),
+		'nl' => array('area' => 'partneromgeving', 'request' => 'partner-worden', 'invitation' => 'uitnodiging', 'quotes' => 'offertes', 'orders' => 'bestellingen', 'customers' => 'klanten', 'company' => 'bedrijf', 'new' => 'nieuw', 'customer-pdf' => 'klant-pdf', 'activity' => 'activiteit', 'customer-area' => 'klantomgeving', 'company-request' => 'bedrijfsaccount-aanvragen', 'approvals' => 'goedkeuringen', 'addresses' => 'adressen', 'edit' => 'bewerken', 'agents' => 'ai-agents', 'security' => 'accountbeveiliging', 'checkout' => 'afrekenen', 'checkout-or-quote' => 'afrekenen-of-offerte', 'payment' => 'betaling', 'quote' => 'offerte', 'request-quote' => 'offerte-aanvragen', 'quote-requested' => 'offerte-aangevraagd', 'save' => 'opslaan'),
+		'pl' => array('area' => 'strefa-partnera', 'request' => 'zostan-partnerem', 'invitation' => 'zaproszenie', 'quotes' => 'oferty', 'orders' => 'zamowienia', 'customers' => 'klienci', 'company' => 'firma', 'new' => 'nowy', 'customer-pdf' => 'pdf-klienta', 'activity' => 'aktywnosc', 'customer-area' => 'strefa-klienta', 'company-request' => 'wniosek-o-konto-firmowe', 'approvals' => 'zatwierdzenia', 'addresses' => 'adresy', 'edit' => 'edytuj', 'agents' => 'agenci-ai', 'security' => 'bezpieczenstwo-konta', 'checkout' => 'kasa', 'checkout-or-quote' => 'kasa-lub-oferta', 'payment' => 'platnosc', 'quote' => 'oferta', 'request-quote' => 'zapytanie-ofertowe', 'quote-requested' => 'zapytanie-wyslane', 'save' => 'zapisz'),
+		'pt-br' => array('area' => 'area-do-parceiro', 'request' => 'seja-parceiro', 'invitation' => 'convite', 'quotes' => 'orcamentos', 'orders' => 'pedidos', 'customers' => 'clientes', 'company' => 'empresa', 'new' => 'novo', 'customer-pdf' => 'pdf-cliente', 'activity' => 'atividade', 'customer-area' => 'area-do-cliente', 'company-request' => 'solicitar-conta-empresarial', 'approvals' => 'aprovacoes', 'addresses' => 'enderecos', 'edit' => 'editar', 'agents' => 'agentes-ia', 'security' => 'seguranca-da-conta', 'checkout' => 'finalizar-compra', 'checkout-or-quote' => 'compra-ou-orcamento', 'payment' => 'pagamento', 'quote' => 'orcamento', 'request-quote' => 'solicitar-orcamento', 'quote-requested' => 'orcamento-solicitado', 'save' => 'salvar'),
+		'pt-pt' => array('area' => 'area-de-parceiro', 'request' => 'tornar-se-parceiro', 'invitation' => 'convite', 'quotes' => 'orcamentos', 'orders' => 'encomendas', 'customers' => 'clientes', 'company' => 'empresa', 'new' => 'novo', 'customer-pdf' => 'pdf-cliente', 'activity' => 'atividade', 'customer-area' => 'area-de-cliente', 'company-request' => 'pedir-conta-empresarial', 'approvals' => 'aprovacoes', 'addresses' => 'moradas', 'edit' => 'editar', 'agents' => 'agentes-ia', 'security' => 'seguranca-da-conta', 'checkout' => 'finalizar-compra', 'checkout-or-quote' => 'compra-ou-orcamento', 'payment' => 'pagamento', 'quote' => 'orcamento', 'request-quote' => 'pedir-orcamento', 'quote-requested' => 'orcamento-pedido', 'save' => 'guardar'),
+		'ro' => array('area' => 'portal-partener', 'request' => 'devino-partener', 'invitation' => 'invitatie', 'quotes' => 'oferte', 'orders' => 'comenzi', 'customers' => 'clienti', 'company' => 'companie', 'new' => 'nou', 'customer-pdf' => 'pdf-client', 'activity' => 'activitate', 'customer-area' => 'cont-client', 'company-request' => 'solicitare-cont-companie', 'approvals' => 'aprobari', 'addresses' => 'adrese', 'edit' => 'editare', 'agents' => 'agenti-ai', 'security' => 'securitate-cont', 'checkout' => 'finalizare-comanda', 'checkout-or-quote' => 'comanda-sau-oferta', 'payment' => 'plata', 'quote' => 'oferta', 'request-quote' => 'cere-oferta', 'quote-requested' => 'oferta-ceruta', 'save' => 'salveaza'),
+		'ru' => array('area' => 'kabinet-partnera', 'request' => 'stat-partnerom', 'invitation' => 'priglashenie', 'quotes' => 'predlozheniya', 'orders' => 'zakazy', 'customers' => 'klienty', 'company' => 'kompaniya', 'new' => 'novyi', 'customer-pdf' => 'pdf-klienta', 'activity' => 'aktivnost', 'customer-area' => 'lichnyi-kabinet', 'company-request' => 'zapros-akkaunta-kompanii', 'approvals' => 'soglasovaniya', 'addresses' => 'adresa', 'edit' => 'izmenit', 'agents' => 'ii-agenty', 'security' => 'bezopasnost', 'checkout' => 'oformlenie-zakaza', 'checkout-or-quote' => 'zakaz-ili-predlozhenie', 'payment' => 'oplata', 'quote' => 'predlozhenie', 'request-quote' => 'zaprosit-predlozhenie', 'quote-requested' => 'zapros-otpravlen', 'save' => 'sokhranit'),
+		'sk' => array('area' => 'partnerska-zona', 'request' => 'stat-sa-partnerom', 'invitation' => 'pozvanka', 'quotes' => 'cenove-ponuky', 'orders' => 'objednavky', 'customers' => 'zakaznici', 'company' => 'firma', 'new' => 'novy', 'customer-pdf' => 'pdf-zakaznika', 'activity' => 'aktivita', 'customer-area' => 'zakaznicka-zona', 'company-request' => 'ziadost-o-firemny-ucet', 'approvals' => 'schvalenia', 'addresses' => 'adresy', 'edit' => 'upravit', 'agents' => 'ai-agenti', 'security' => 'zabezpecenie-uctu', 'checkout' => 'pokladna', 'checkout-or-quote' => 'pokladna-alebo-ponuka', 'payment' => 'platba', 'quote' => 'cenova-ponuka', 'request-quote' => 'ziadost-o-ponuku', 'quote-requested' => 'ponuka-vyziadana', 'save' => 'ulozit'),
+		'sv' => array('area' => 'partneromrade', 'request' => 'bli-partner', 'invitation' => 'inbjudan', 'quotes' => 'offerter', 'orders' => 'order', 'customers' => 'kunder', 'company' => 'foretag', 'new' => 'ny', 'customer-pdf' => 'kund-pdf', 'activity' => 'aktivitet', 'customer-area' => 'kundomrade', 'company-request' => 'ansok-om-foretagskonto', 'approvals' => 'godkannanden', 'addresses' => 'adresser', 'edit' => 'andra', 'agents' => 'ai-agenter', 'security' => 'kontosakerhet', 'checkout' => 'kassa', 'checkout-or-quote' => 'kassa-eller-offert', 'payment' => 'betalning', 'quote' => 'offert', 'request-quote' => 'begar-offert', 'quote-requested' => 'offert-begard', 'save' => 'spara'),
+		'tr' => array('area' => 'is-ortagi-paneli', 'request' => 'is-ortagi-ol', 'invitation' => 'davet', 'quotes' => 'teklifler', 'orders' => 'siparisler', 'customers' => 'musteriler', 'company' => 'firma', 'new' => 'yeni', 'customer-pdf' => 'musteri-pdf', 'activity' => 'etkinlik', 'customer-area' => 'musteri-paneli', 'company-request' => 'firma-hesabi-talebi', 'approvals' => 'onaylar', 'addresses' => 'adresler', 'edit' => 'duzenle', 'agents' => 'yapay-zeka-ajanlari', 'security' => 'hesap-guvenligi', 'checkout' => 'siparisi-tamamla', 'checkout-or-quote' => 'siparis-veya-teklif', 'payment' => 'odeme', 'quote' => 'teklif', 'request-quote' => 'teklif-iste', 'quote-requested' => 'teklif-istendi', 'save' => 'kaydet'),
 	);
 
 	/**
@@ -684,7 +687,7 @@ class ConfigboxCommerce2Partner {
 
 	/** What can be done with a quote or an order by its address: act => the task that does it. */
 	const DOCUMENT_ACTS = array(
-		'quote' => array('' => 'showQuote', 'pdf' => 'downloadPdf', 'customer-pdf' => 'downloadPdf', 'accept' => 'acceptQuote', 'prices' => 'setCustomerPrices', 'approval' => 'decideApproval', 'details' => 'saveQuoteDetails', 'amend' => 'amendQuote', 'copy' => 'copyQuote', 'deal' => 'setDeal'),
+		'quote' => array('' => 'showQuote', 'pdf' => 'downloadPdf', 'customer-pdf' => 'downloadPdf', 'accept' => 'acceptQuote', 'prices' => 'setCustomerPrices', 'approval' => 'decideApproval', 'details' => 'saveQuoteDetails', 'amend' => 'amendQuote', 'copy' => 'copyQuote', 'deal' => 'setDeal', 'customer' => 'setQuoteCustomer'),
 		'order' => array('' => 'showOrder', 'pdf' => 'downloadPdf'),
 	);
 
@@ -778,19 +781,30 @@ class ConfigboxCommerce2Partner {
 
 	/**
 	 * @return int The product list the partner area's "Configure a product" button leads to, as the
-	 *             store chose it in its settings; 0 when it chose none.
+	 *             store chose it in its settings; 0 when it chose none (getProductListUrl() then takes
+	 *             the shop's "continue shopping" list).
 	 */
 	public static function getAreaProductListId() {
 		return max(0, (int) ConfigboxCommerce2Settings::get('partner_area_list_id', 0));
 	}
 
 	/**
-	 * @return string The address of that product list, '' when the store chose none or the list is
-	 *                gone or unpublished - the area then shows no "Configure a product" button.
+	 * @return string The address "Configure a product" leads to: the list the store chose for the partner
+	 *                area, else the shop's "continue shopping" list (Settings, Checkout); '' when it
+	 *                chose neither, or when that list is gone or unpublished - no button then.
 	 */
 	public static function getProductListUrl() {
 
+		// The host has the product pages (Magento): there is no list to choose, the shop's start page it is.
+		if (KenedoPlatform::p()->hostOwnsProductPages()) {
+			return ConfigboxStorefrontCatalogHelper::getProductListUrl(0, false);
+		}
+
 		$listId = self::getAreaProductListId();
+
+		if (!$listId) {
+			$listId = (int) CbSettings::getInstance()->get('continue_list_id');
+		}
 
 		if (!$listId) {
 			return '';
@@ -803,7 +817,7 @@ class ConfigboxCommerce2Partner {
 			return '';
 		}
 
-		return (string) KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.$listId, false);
+		return ConfigboxStorefrontCatalogHelper::getProductListUrl($listId, false);
 	}
 
 	/**
@@ -822,37 +836,16 @@ class ConfigboxCommerce2Partner {
 	}
 
 	/**
-	 * What somebody who finished a configuration can do with it, as far as sales partners go.
+	 * Which buttons finish a configuration for this visitor. Kept for templates and views that ask here; the answer
+	 * is ConfigboxBuyingOptions::forConfigurator()'s, for everybody and not only a sales partner's people.
 	 *
-	 * Somebody of an approved sales partner can always put it in a quote. Whether they can also put
-	 * it in the cart - the way to an order - is the company's "may place orders" setting, nothing
-	 * else. (The customer group decides the price level and whether prices are shown at all, which
-	 * in turn makes a quote a request the store prices; it does not decide this.)
-	 *
-	 * Anybody else gets the cart and no quote button - they raise quotes from the cart as before.
-	 *
-	 * Where the partner's quotes have manual pricing (prices on request), the cart is no way to an order
-	 * either: there is no price to order at until the store released it in a quote. So no cart button.
-	 *
-	 * @return bool[] quote, cart
+	 * @param int $productId The product configured; 0 = leave the product's own price switches out
+	 * @return bool[] quote, cart, quoteNeedsLogin
 	 */
-	public static function getConfiguratorFinishOptions() {
-
-		// A visitor nobody knows yet may be one of a sales partner's people: while the store works with
-		// sales partners, they get "Add to a quote" too - pressing it asks them to sign in (the sign-in
-		// modal, configbox/loginModal) and then carries on with the configuration as it is.
-		if (self::isEnabled() && KenedoPlatform::p()->isLoggedIn() == false && KenedoPlatform::p()->isAdminArea() == false) {
-			return array('quote' => true, 'cart' => true, 'quoteNeedsLogin' => true);
-		}
-
-		if (self::isCurrentUserInArea() == false) {
-			return array('quote' => false, 'cart' => true, 'quoteNeedsLogin' => false);
-		}
-
-		$mayOrder = self::mayOrderDirectly((int) ConfigboxCommerce2Party::getCurrentPartyId()) && ConfigboxConfiguratorApiHelper::mayOrderWithoutQuote();
-
-		return array('quote' => true, 'cart' => $mayOrder, 'quoteNeedsLogin' => false);
+	public static function getConfiguratorFinishOptions($productId = 0) {
+		return ConfigboxBuyingOptions::forConfigurator($productId);
 	}
+
 
 	/**
 	 * Where "Back" on a quote or order page leads for somebody of a sales partner: the page of the
@@ -1761,7 +1754,8 @@ class ConfigboxCommerce2Partner {
 
 	/**
 	 * How the company's quotes get their prices, everything counted: a customer group that may not
-	 * see prices, then the company's own choice, then the store setting (Commerce2QuoteService::pickPricingMode()).
+	 * see prices, then the company's own choice, then the customer group's, then the store setting
+	 * (Commerce2QuoteService::pickPricingMode()).
 	 *
 	 * @param object $partner A cbx_company row
 	 * @return string auto | on_request
@@ -1772,7 +1766,7 @@ class ConfigboxCommerce2Partner {
 		$group = $groupId ? ConfigboxUserHelper::getGroupData($groupId) : null;
 		$canSeePricing = (!$group || !empty($group->enable_see_pricing));
 
-		return Commerce2QuoteService::pickPricingMode($canSeePricing, $partner);
+		return Commerce2QuoteService::pickPricingMode($canSeePricing, $partner, $group);
 	}
 
 	/**

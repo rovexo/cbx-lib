@@ -59,22 +59,27 @@ Good to know:
 - The partner sees its general rates (places 4 and 5) on the *Company* tab of its partner area, and
   each quote and order shows what applied line by line.
 
-## How a sales partner's quotes get their prices
+## How quotes get their prices
 
 | # | Place | Where you edit it |
 |---|---|---|
 | 1 | The customer group of the person raising the quote: a group that may **not see prices** always gets a request without prices | **Settings › Customer Groups** › the group › *Enable price display in configurator and cart* |
 | 2 | The sales partner: *Automatic pricing* or *Manual pricing* | **Commerce › Companies** › the partner › *Pricing* |
-| 3 | The store | **Settings › Quotes** › *Pricing of new quotes* |
+| 3 | The customer group: *Automatic* or *On request* | **Settings › Customer Groups** › the group › *Prices in quotes* |
+| 4 | The store | **Settings › Quotes** › *Pricing of new quotes* |
+
+For a direct customer, who has no sales partner's setting, the order is 1, 3, 4.
 
 The company's field offers *Global setting (…)* with the store's current choice in brackets, and says
 under the field what is in effect - including when the company's customer group overrules every choice.
 
 **Prices on request close the cart, not the quote.** A sales partner whose quotes end up with *Manual
-pricing* - by any of the three places above - cannot order straight from the cart, whatever its *May
-place orders* says: the configurator offers no *Add to cart*, and a checkout or an AI agent's order
-from the cart is refused with *Your company gets its prices from the store on request, so it cannot
-order straight from the cart.* It requests a quote, you release the prices, and it accepts the quote
+pricing* - by any of the places above - cannot order straight from the cart, whatever its *May
+place orders* says: the configurator offers no *Add to cart* - also while Commerce is on trial with the
+classic cart buttons on, which offer neither their checkout nor saving such a cart -, the product page says
+*Ask for a quote as shown*, and a checkout or an AI agent's order
+from the cart is refused with *Your prices come with a quote, so this cart cannot be ordered directly. Request a
+quote – once the store has released its prices, you can accept it.* It requests a quote, you release the prices, and it accepts the quote
 as its order - that is what *May place orders* still allows it (switched off, it cannot accept either).
 Because *May place orders* reads like more, a warning says so under it on the partner, under *Pricing of
 new quotes* in **Settings › Quotes** and under the customer group's price switch, and
@@ -118,7 +123,19 @@ Not a cascade - **both** have to say yes:
 - the product's *Show prices* (or the store setting it uses).
 
 Either one hides the prices. The configurator, the cart and the API leave the prices out, not just
-the page.
+the page. A cart with one product that hides its prices shows no total, as the total would give that
+price away; its other lines keep their prices.
+
+**Nobody orders at a price they were not shown.** Where either switch hides a price, the cart has no
+**Checkout**; the customer asks for a quote, and you name the price. Without quotes the cart says "Please contact
+us". See [Handle quotations and saved carts](../orders/quotations-and-saved-carts.md#when-the-prices-are-hidden).
+
+*Show question prices* goes one step less far: the product's total shows, but not what each answer adds,
+nor the subtotal of a configurator page.
+*Recurring prices* have the same two switches of their own.
+
+A saved cart in the customer's account follows the same two switches. A quotation the store sent and an
+order that was placed keep the prices they name.
 
 ## Gross or net prices
 

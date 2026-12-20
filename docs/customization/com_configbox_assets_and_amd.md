@@ -9,8 +9,8 @@ XHR-loaded views. This guide maps all of it.
 Read `com_configbox_customization_overview.md` first. For attaching CSS/JS to a *specific property type*,
 see `com_configbox_custom_properties.md` §8 — this guide covers the install-wide entry points and the
 RequireJS configuration; that one covers per-property asset hooks. All paths are relative to the component
-root `docroot/components/com_configbox/`. Source references are point-in-time (component **3.4.1**) — verify
-against the code.
+root `docroot/components/com_configbox/`. File and line references can move between versions:
+check them against the code of your installation.
 
 ---
 
@@ -40,9 +40,19 @@ The simplest customization: create one of these files and it loads everywhere, n
 
 | File | Loads as | Trigger |
 |---|---|---|
-| `data/customization/assets/css/custom.css` | a global stylesheet, added **last** so it can override | `file_exists()` check in `KenedoView::getStyleSheetUrls()` (`KenedoView.php:728-730`); ordered last (`:660-669`) |
+| `data/customization/assets/css/custom.css` | a global stylesheet, always the **last** CBX stylesheet, so it can override | `file_exists()` check in `KenedoView::getStyleSheetUrls()`; kept last as below |
 | `data/customization/assets/javascript/custom.js` | the AMD module **`configbox/custom/custom`**, required at app start | `requireCustomJs` flag set by `file_exists()` (`helpers/view.php:82`); loaded in `main.js:138-140` |
 | `data/customization/assets/javascript/custom_questions.js` | a second auto entry point for question/configurator JS | `requireCustomQuestionJs` flag (`helpers/view.php:83`) |
+
+**`custom.css` stays last, also with several views on a page and with views that arrive later.** Each view
+lists its stylesheets with `custom.css` at the end. When a second view on the page adds a stylesheet (the chat
+advisor, the sign-in form, a question type), the platform moves `custom.css` behind it again
+(`KenedoPlatform::getUrlsWithCustomCssLast()`). A stylesheet that a view brings by XHR goes into the page *before*
+`custom.css` (`insertStylesheet()` of `configbox/server`; `main.js`, `kenedo.addStylesheet()` and the dialogs use
+it). So a rule in `custom.css` with the same specificity as core's wins. A script of yours that loads a stylesheet
+should call `server.insertStylesheet(url)` too. Host template stylesheets can still come after `custom.css`.
+On Joomla, WordPress, Magento and standalone alike. (Before this release, a view after the first one, and every
+view loaded by XHR, put its stylesheet *after* `custom.css`.)
 
 So:
 
@@ -185,7 +195,9 @@ waiter fails against *that* view instead of timing out somewhere unrelated later
 Two narrower markers predate this one and remain, because they answer narrower questions:
 `body.cb-admin-ready` (Kenedo's shared admin handlers are bound — set once per page, so it says
 nothing about a view injected afterwards) and `.questions-init-done` on the configurator page (every
-*question type* has bound its handlers, which happens inside the configurator's own init).
+*question type* has bound its handlers, which happens inside the configurator's own init). What a
+visitor chooses or types before that is not lost: the `input` and `change` events of the questions'
+fields are dispatched again right after the class lands. A click on a button of yours is not.
 
 You rarely call this engine directly. You **feed** it via:
 

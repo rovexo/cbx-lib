@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/answer.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/answer.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one answer record. `required` applies to creation; an update may send any subset.",
@@ -66,7 +66,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_recurring": {
@@ -88,7 +88,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "calcmodel_weight": {
@@ -98,7 +98,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "default": {
@@ -363,7 +363,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "rules": {
@@ -371,24 +371,6 @@
             "description": "Visibility rule — Condition deciding whether this answer applies. Empty means it always applies. A question can apply while one of its answers does not, which is the case that most often needs explaining - `GET /configuratorpage/explainQuestion` reports both. — Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available too. Reading a record returns the same form. Omit or send an empty value for \"no rule\", which means the question or answer always applies.",
             "title": "Visibility rule",
             "x-configbox-property-type": "rule"
-        },
-        "shapediver_choice_value": {
-            "description": "Shapediver choice value — If the question is used for controlling a ShapeDiver parameter, enter the choice value for this answer.",
-            "type": "string",
-            "x-configbox-applies-when": {
-                "is_shapediver_control": {
-                    "in": [
-                        "1"
-                    ]
-                },
-                "joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type": {
-                    "in": [
-                        "shapediver"
-                    ]
-                }
-            },
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "shapediverparametervalue"
         },
         "sku": {
             "description": "SKU — Stock keeping unit for the component this answer represents. Carried onto order lines, so it is what an ERP or fulfilment integration matches on.",
@@ -477,12 +459,12 @@
         "entity": "answer",
         "kind": "write",
         "notWritable": {
-            "option_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage",
-            "option_picker_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage",
-            "visualization_image": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+            "option_image": "image — needs a file upload; a file name sent as the value cannot be stored",
+            "option_picker_image": "image — needs a file upload; a file name sent as the value cannot be stored",
+            "visualization_image": "image — needs a file upload; a file name sent as the value cannot be stored"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/answer.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/answer.json",
         "readOnly": [
             "id"
         ]

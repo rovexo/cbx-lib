@@ -21,7 +21,9 @@
 /* ---------------------------------------------------------------------------------------------------
  * TOKENS — re-point the ConfigBox (--cb-*) and namespaced Bootstrap (--bs-*) tokens at Atum's.
  * Declared on every token root admin-theme.css uses, light and dark selectors alike, so the skin
- * wins over admin-theme.css's per-scheme values by source order at equal specificity.
+ * wins over admin-theme.css's per-scheme values by source order at equal specificity - the last three
+ * mirror its "follow the OS" block, which otherwise won on a reader's dark machine and left the admin in
+ * ConfigBox's own blue next to Atum's.
  * ------------------------------------------------------------------------------------------------- */
 .cb-content,
 body.admin.com_configbox,
@@ -30,7 +32,10 @@ body.admin.com_configbox,
 .cb-content[data-bs-theme="dark"],
 [data-bs-theme="dark"] body.admin.com_configbox,
 [data-bs-theme="dark"] .kenedo-popup,
-.kenedo-popup[data-bs-theme="dark"] {
+.kenedo-popup[data-bs-theme="dark"],
+:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]),
+:root[data-color-scheme-os]:not([data-bs-theme="light"]) body.admin.com_configbox,
+:root:not([data-bs-theme="light"]) .kenedo-popup:not([data-bs-theme="light"]) {
 	--cb-body-bg:            var(--admin-background, #f0f4fb);
 	--cb-surface:            var(--body-bg, #fff);
 	--cb-text:               var(--body-color, #212529);
@@ -46,6 +51,7 @@ body.admin.com_configbox,
 	--cb-primary-border:     var(--btn-primary-bg, hsl(214, 40%, 40%));
 	--cb-primary-hover:      var(--btn-primary-bg-hvr, hsl(214, 40%, 30%));
 	--cb-primary-hover-border: var(--btn-primary-bg-hvr, hsl(214, 40%, 30%));
+	--cb-primary-contrast:   var(--btn-primary-color, #fff);
 
 	--bs-body-font-family:   var(--font-sans-serif, Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif);
 	--bs-body-color:         var(--body-color, #212529);
@@ -402,6 +408,10 @@ body.admin.com_configbox #subhead-container {
 .cb-content .cb-task-buttons .btn[data-task="cancel"]:before         { content:'\f00d'; }
 .cb-content .cb-task-buttons .btn[data-task="makeDefault"]:before,
 .cb-content .cb-task-buttons .btn[data-task="makeBase"]:before       { content:'\f005'; }
+/* The bulk actions on selected rows (ConfigboxGroupAssignment::getListingTasks()): companies, accounts. */
+.cb-content .cb-task-buttons .btn[data-task="bulkSetCustomerGroup"]:before   { content:'\f0c0'; }
+.cb-content .cb-task-buttons .btn[data-task="bulkAddWebsiteGroup"]:before    { content:'\f234'; }
+.cb-content .cb-task-buttons .btn[data-task="bulkRemoveWebsiteGroup"]:before { content:'\f503'; }
 
 /* The rule editor's and the formula editor's buttons take the same toolbar roles and icons. The
  * formula editor's stay small (btn-sm): they sit in the editor's own bar inside a form. The doubled
@@ -547,6 +557,19 @@ body.admin.com_configbox #subhead-container {
 
 .cb-content .form-control {
 	padding:.5rem 1rem;
+}
+
+/* Where boxes and pickers stand side by side (a list's labelled filters), one height for both. The
+ * picker's border is its wrapper's (Tom Select takes the control's away). */
+.cb-content .cb-filter-grid .ts-wrapper.single .ts-control {
+	min-height:2.5rem;
+	padding:.5rem 2rem .5rem 1rem;
+	font-size:1rem;
+	align-items:center;
+}
+
+.cb-content .cb-filter-grid .cb-filter-buttons .btn {
+	--bs-btn-padding-y:.5rem;
 }
 
 /* ---------------------------------------------------------------------------------------------------
@@ -1199,6 +1222,13 @@ body.admin.com_configbox #subhead-container {
 	width:15rem;
 	max-width:100%;
 	flex-wrap:nowrap;
+}
+
+/* Several labelled fields behind one Filter button take the row (admin.css). */
+.cb-content .cb-filters .cb-filter.cb-filter--fields {
+	flex:1 1 100%;
+	width:100%;
+	flex-wrap:wrap;
 }
 
 .cb-content .cb-filters .cb-filter>.form-control,

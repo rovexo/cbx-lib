@@ -234,14 +234,9 @@ the form widget, list column, request parsing, validation and storage all follow
 
 You usually don't override `display()` on a CRUD view. Instead you **extend a hook** and call `parent::`.
 `ConfigboxViewAdminproduct` (`views/adminproduct/view.html.php`) is the canonical example — it stays a
-property-driven form but adds custom JS and extra content:
+property-driven form but adds extra content (custom JS is added the same way, §5):
 
 ```php
-function getJsInitCallsOnce() {
-    $calls = parent::getJsInitCallsOnce();
-    $calls[] = 'configbox/adminShapediverV2::initBackendPropsOnce';   // §5
-    return $calls;
-}
 function prepareTemplateVarsForm() {
     parent::prepareTemplateVarsForm();                                // keep the property loop
     if (KenedoPlatform::getName() == 'wordpress') {
@@ -458,17 +453,17 @@ A view names AMD modules (and optionally a method) to run. Format is **`"moduleI
 ```php
 function getJsInitCallsOnce() {                        // once per page
     $calls = parent::getJsInitCallsOnce();
-    $calls[] = 'configbox/adminShapediverV2::initBackendPropsOnce';
+    $calls[] = 'configbox/adminCalculation::initCalcViewOnce';
     return $calls;
 }
 function getJsInitCallsEach() {                        // every time the view is (re)injected
     $calls = parent::getJsInitCallsEach();
-    $calls[] = 'configbox/adminShapediverV2::initBackendPropsEach';
+    $calls[] = 'configbox/adminCalculation::initCalcViewEach';
     return $calls;
 }
 ```
 
-(Real example: `views/adminproduct/view.html.php:23-36`; the configurator page uses
+(Real example: `views/admincalculation/view.html.php:23-36`; the configurator page uses
 `configbox/configurator::initConfiguratorPage` / `…Each`, `views/configuratorpage/view.html.php:239-254`.)
 The method receives the view (a jQuery collection) as its argument. The base class already wires
 `configbox/admin::initBackendOnce/Each` for `admin*` views (`:786-805`).

@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/materials-row-attribute.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/materials-row-attribute.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one materials-row-attribute record. `required` applies to creation; an update may send any subset.",
@@ -11,7 +11,7 @@
             "x-configbox-references": {
                 "entity": "materials-row",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/materials-row.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-row.json"
             }
         },
         "calculation_id": {
@@ -28,7 +28,7 @@
             "x-configbox-references": {
                 "entity": "calculation",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/calculation.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
         "id": {
@@ -65,7 +65,7 @@
             "x-configbox-references": {
                 "entity": "question",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/question.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
             }
         },
         "source": {
@@ -108,7 +108,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-row-attribute.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-row-attribute.json",
         "readOnly": [
             "id"
         ]

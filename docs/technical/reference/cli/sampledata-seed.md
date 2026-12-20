@@ -20,7 +20,7 @@ php cli/joomla.php configbox:sampledata:seed [--layer=<layer>] [--section=<secti
 | Option | Value | Description | Default |
 |---|---|---|---|
 | `--layer` | required | Which layer: demo (what a person finds), suite (the E2E fixtures) or all. | `demo` |
-| `--section` | required, repeatable | Only these sections, comma-separated or the option repeated (store = the demo store, its logo and company details): logo, store, settings, groups, materials, catalog, managers, companies, people, requests, history, documents, invitations, activity, accounts. |  |
+| `--section` | required, repeatable | Only these sections, comma-separated or the option repeated (store = the demo store, its logo and company details): logo, store, settings, payments, groups, materials, catalog, reviews, managers, companies, people, requests, history, documents, invitations, activity, accounts. |  |
 | `--dry-run` | none (a switch) | Say what would be made, updated or removed and write nothing. |  |
 | `--reset` | none (a switch) | First remove the Commerce data the seeder owns in the chosen sections (history, documents, people, requests, invitations, activity), then seed. |  |
 | `--report` | none (a switch) | Finish with the inventory: what of the sample data the site holds, counted per kind. |  |

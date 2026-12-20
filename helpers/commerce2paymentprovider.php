@@ -136,6 +136,23 @@ abstract class Commerce2PaymentProviderBase implements Commerce2PaymentProvider 
 	public function supportsWebhook() { return false; }
 	public function getClientAssets($settings) { return array(); }
 
+	/**
+	 * Whether payments are only simulated with these settings. The payment page then tells the test card numbers.
+	 * @param object $settings
+	 * @return bool
+	 */
+	public function isTestMode($settings) { return false; }
+
+	/**
+	 * What the customer reads on the order's page while it is unpaid and the method showed no payment details of its
+	 * own (a bank transfer shows its account): how the money is asked for, in one sentence. '' says nothing. Asked
+	 * for with method_exists(), so a store's provider without the base class needs none.
+	 *
+	 * @param object $settings
+	 * @return string
+	 */
+	public function getPaymentNote($settings) { return ''; }
+
 	/** Default: no async webhook / sync return to normalize. Override for redirect / webhook providers. */
 	public function handleCallback(Commerce2PaymentCallback $req) {
 		return Commerce2PaymentOutcome::pending(null, 'no callback for this provider');

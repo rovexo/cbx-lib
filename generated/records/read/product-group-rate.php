@@ -28,7 +28,7 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @property ?float  $commission_percent       Commission — The commission sales partners of this customer group earn on this product, as a percentage. Empty = no override. [decimal(5,2) NULL]
  * @property ?string $created_at               Created at — When the record was created (UTC). [datetime NULL]
- * @property ?int    $group_id                 Customer group — The customer group these percentages are for - the group of the sales partner's company, not of the customer it sells to. One row per product and group. [int unsigned NULL; form-required; references ConfigboxModelCustomerGroups]
+ * @property ?int    $group_id                 Customer group — The customer group these percentages are for - the group of the sales partner's company, not of the customer it sells to. One row per product and group. [int unsigned NULL; form-required; references customer-group]
  * @property ?string $group_id_display_value   derived; display value of the referenced record, NULL when unset
  * @property int     $id                       ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property ?float  $overage_percent          Overage share — The share of the overage sales partners of this customer group keep on this product, as a percentage. Empty = no override. [decimal(5,2) NULL]

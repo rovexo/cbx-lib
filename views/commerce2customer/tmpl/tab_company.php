@@ -5,7 +5,7 @@ defined('CB_VALID_ENTRY') or die();
 // Without a company account: what it is, and how to get one.
 if (!$this->membership) { ?>
 
-	<section class="c2p-card commerce2-customer-company-intro">
+	<section class="cb-card c2p-card commerce2-customer-company-intro">
 		<h2><?php echo KText::_('COMMERCE2_COMPANY_TITLE', 'Company account');?></h2>
 		<p><?php echo KText::_('COMMERCE2_COMPANY_INTRO', 'Buy as a team: your colleagues see the same quotes and orders, and you decide how much each of them - and each assistant - may order without asking.');?></p>
 		<ul class="c2p-role-help">
@@ -16,7 +16,7 @@ if (!$this->membership) { ?>
 	</section>
 
 	<?php
-	require(__DIR__.'/companyaccount.php');
+	$this->renderView('companyaccount');
 	return;
 }
 
@@ -27,10 +27,10 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 <div class="c2p-columns">
 
 	<div class="commerce2-customer-company-column">
-	<section class="c2p-card c2p-company-facts commerce2-customer-company-profile">
+	<section class="cb-card c2p-card c2p-company-facts commerce2-customer-company-profile">
 		<div class="c2p-card-head">
 			<h2><?php echo KText::_('COMMERCE2_PARTNER_GROUP_COMPANY', 'The company');?></h2>
-			<?php $changePart = 'button'; require(__DIR__.'/company_change.php'); ?>
+			<?php $this->changePart = 'button'; $this->renderView('company_change'); ?>
 		</div>
 		<dl class="c2p-facts">
 			<?php foreach ($this->companyFacts as $label => $value) { ?>
@@ -45,16 +45,16 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 
 	<?php
 	// The last change request: waiting (with Withdraw), or what became of it.
-	$changePart = 'status';
-	require(__DIR__.'/company_change.php');
+	$this->changePart = 'status';
+	$this->renderView('company_change');
 	?>
 	</div>
 
-	<section class="c2p-card c2p-company-facts commerce2-customer-own-mandate">
+	<section class="cb-card c2p-card c2p-company-facts commerce2-customer-own-mandate">
 		<h2><?php echo KText::_('COMMERCE2_CUSTOMER_YOUR_MANDATE', 'What you may order');?></h2>
 		<dl class="c2p-facts">
 			<dt><?php echo KText::_('COMMERCE2_COMPANY_ROLE', 'Role');?></dt>
-			<dd><?php echo hsc(isset($this->roles[$this->membership->role]) ? $this->roles[$this->membership->role] : $this->membership->role);?></dd>
+			<dd class="commerce2-company-own-role"><?php echo hsc(isset($this->roles[$this->membership->role]) ? $this->roles[$this->membership->role] : $this->membership->role);?></dd>
 			<dt><?php echo KText::_('COMMERCE2_COMPANY_LIMIT_ORDER', 'Per order, net');?></dt>
 			<dd class="commerce2-company-own-mandate"><?php echo ($this->mandate['perOrder'] !== null) ? hsc(cbdocprice($this->mandate['perOrder'], $this->currency)) : hsc($noLimit);?></dd>
 			<dt><?php echo KText::_('COMMERCE2_COMPANY_LIMIT_MONTH', 'Per month, net');?></dt>
@@ -68,14 +68,14 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 </div>
 
 <?php // The company's currency, with its other data (prepared only when this tab holds it). ?>
-<?php require(__DIR__.'/currency_card.php'); ?>
+<?php $this->renderView('currency_card'); ?>
 
-<?php $changePart = 'dialog'; require(__DIR__.'/company_change.php'); ?>
+<?php $this->changePart = 'dialog'; $this->renderView('company_change'); ?>
 
-<section class="c2p-card commerce2-company-members">
+<section class="cb-card c2p-card commerce2-company-members">
 	<h2><?php echo KText::_('COMMERCE2_COMPANY_MEMBERS', 'Accounts in this company');?></h2>
-	<div class="c2p-table-wrap">
-		<table class="c2p-table commerce2-company-members-table">
+	<div class="c2p-table-wrap cb-line-cards-wrap">
+		<table class="c2p-table cb-line-cards commerce2-company-members-table">
 			<thead>
 				<tr>
 					<th><?php echo KText::_('Name');?></th>
@@ -98,10 +98,10 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 							<strong class="commerce2-company-member-name"><?php echo hsc($system->name);?></strong>
 							<div class="c2p-muted commerce2-company-system-software"><?php echo hsc($system->software !== '' ? $system->software : KText::_('COMMERCE2_COMPANY_SYSTEM_GENERIC', 'Purchasing or ERP system'));?></div>
 						</td>
-						<td><span class="c2p-badge c2p-badge-sent commerce2-company-system-badge"><?php echo KText::_('COMMERCE2_COMPANY_SYSTEM_ROLE', 'System');?></span></td>
-						<td class="num commerce2-company-member-limit"><?php echo ($member->order_limit_net !== null) ? cbdocprice($member->order_limit_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
-						<td class="num commerce2-company-member-month-limit"><?php echo ($member->order_limit_month_net !== null) ? cbdocprice($member->order_limit_month_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
-						<td class="commerce2-company-system-access"><span class="c2p-muted"><?php echo KText::_('COMMERCE2_COMPANY_SYSTEM_ACCESS', 'system access');?></span></td>
+						<td data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_ROLE', 'Role'));?>"><span class="cb-badge c2p-badge commerce2-company-system-badge"><?php echo KText::_('COMMERCE2_COMPANY_SYSTEM_ROLE', 'System');?></span></td>
+						<td class="num commerce2-company-member-limit" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LIMIT_ORDER', 'Per order, net'));?>"><?php echo ($member->order_limit_net !== null) ? cbdocprice($member->order_limit_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
+						<td class="num commerce2-company-member-month-limit" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LIMIT_MONTH', 'Per month, net'));?>"><?php echo ($member->order_limit_month_net !== null) ? cbdocprice($member->order_limit_month_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
+						<td class="commerce2-company-system-access" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_AGENT_COLUMN', 'AI agent'));?>"><span class="c2p-muted"><?php echo KText::_('COMMERCE2_COMPANY_SYSTEM_ACCESS', 'system access');?></span></td>
 						<?php if ($this->isAdmin) { ?>
 							<td class="c2p-actions"><a class="button-commerce2-company-manage-system" href="<?php echo hsc($this->urlSystems);?>"><?php echo KText::_('COMMERCE2_COMPANY_SYSTEM_MANAGE', 'Manage');?></a></td>
 						<?php } ?>
@@ -113,15 +113,15 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 							<strong class="commerce2-company-member-name"><?php echo hsc($member->display_name);?></strong><?php if ((int) $member->from_party_id === $this->partyId) { ?> <span class="c2p-muted">(<?php echo KText::_('COMMERCE2_CUSTOMER_BY_YOU', 'You');?>)</span><?php } ?>
 							<div class="c2p-muted commerce2-company-member-email"><?php echo hsc((string) $member->email);?></div>
 						</td>
-						<td>
-							<span class="c2p-badge commerce2-company-member-role"><?php echo hsc(isset($this->roles[$member->role]) ? $this->roles[$member->role] : $member->role);?></span>
+						<td data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_ROLE', 'Role'));?>">
+							<span class="cb-badge cb-badge-quiet c2p-badge commerce2-company-member-role"><?php echo hsc(isset($this->roles[$member->role]) ? $this->roles[$member->role] : $member->role);?></span>
 							<?php if ($isSuspended) { ?>
-								<span class="c2p-badge c2p-badge-declined commerce2-company-member-suspended" title="<?php echo hsc(KText::_('COMMERCE2_COMPANY_SUSPENDED_HINT', 'Cannot sign in, and their API keys and AI agents do not work, until an administrator reactivates the account.'));?>"><?php echo KText::_('COMMERCE2_COMPANY_SUSPENDED', 'Suspended');?></span>
+								<span class="cb-badge cb-badge-quiet c2p-badge commerce2-company-member-suspended" title="<?php echo hsc(KText::_('COMMERCE2_COMPANY_SUSPENDED_HINT', 'Cannot sign in, and their API keys and AI agents do not work, until an administrator reactivates the account.'));?>"><?php echo KText::_('COMMERCE2_COMPANY_SUSPENDED', 'Suspended');?></span>
 							<?php } ?>
 						</td>
-						<td class="num commerce2-company-member-limit"><?php echo ($member->order_limit_net !== null) ? cbdocprice($member->order_limit_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
-						<td class="num commerce2-company-member-month-limit"><?php echo ($member->order_limit_month_net !== null) ? cbdocprice($member->order_limit_month_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
-						<td class="commerce2-company-member-agents" data-agent-connections="<?php echo (int) $agentCount;?>">
+						<td class="num commerce2-company-member-limit" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LIMIT_ORDER', 'Per order, net'));?>"><?php echo ($member->order_limit_net !== null) ? cbdocprice($member->order_limit_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
+						<td class="num commerce2-company-member-month-limit" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_LIMIT_MONTH', 'Per month, net'));?>"><?php echo ($member->order_limit_month_net !== null) ? cbdocprice($member->order_limit_month_net) : '<span class="c2p-muted">'.hsc($noLimit).'</span>';?></td>
+						<td class="commerce2-company-member-agents" data-label="<?php echo hsc(KText::_('COMMERCE2_COMPANY_AGENT_COLUMN', 'AI agent'));?>" data-agent-connections="<?php echo (int) $agentCount;?>">
 							<?php
 							// Set up or none (connections they made), and a mark when the company does not allow them.
 							$agentText = $agentCount
@@ -133,7 +133,7 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 								<span class="<?php echo $agentCount ? 'commerce2-company-member-agents-text' : 'c2p-muted commerce2-company-member-agents-text';?>"><?php echo hsc($agentText);?></span>
 							<?php } ?>
 							<?php if (isset($member->agents_allowed) && (int) $member->agents_allowed === 0) { ?>
-								<div><span class="c2p-badge c2p-badge-declined commerce2-company-member-agents-denied"><?php echo KText::_('COMMERCE2_COMPANY_AGENTS_NOT_ALLOWED_SHORT', 'not allowed');?></span></div>
+								<div><span class="cb-badge cb-badge-quiet c2p-badge commerce2-company-member-agents-denied"><?php echo KText::_('COMMERCE2_COMPANY_AGENTS_NOT_ALLOWED_SHORT', 'not allowed');?></span></div>
 							<?php } ?>
 						</td>
 						<?php if ($this->isAdmin) { ?>
@@ -146,19 +146,19 @@ $noLimit = KText::_('COMMERCE2_COMPANY_NO_LIMIT', 'no limit');
 										<form method="post" action="<?php echo $this->urlReactivateMember;?>" class="c2p-inline-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('member-reactivate-'.$memberId, sprintf(KText::_('COMMERCE2_COMPANY_REACTIVATE_CONFIRM', 'Reactivate %s? They can sign in again, and their API keys and AI agents work again.'), $name));?>>
 											<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 											<input type="hidden" name="member_party_id" value="<?php echo $memberId;?>" />
-											<button type="submit" class="btn btn-link button-commerce2-company-reactivate"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_COMPANY_REACTIVATE', 'Reactivate');?></button>
+											<button type="submit" class="cb-link button-commerce2-company-reactivate"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_COMPANY_REACTIVATE', 'Reactivate');?></button>
 										</form>
 									<?php } else { ?>
 										<form method="post" action="<?php echo $this->urlSuspendMember;?>" class="c2p-inline-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('member-suspend-'.$memberId, sprintf(KText::_('COMMERCE2_COMPANY_SUSPEND_CONFIRM', 'Suspend %s? They are signed out and cannot sign in, and their API keys and AI agents stop working - until you reactivate the account. Nothing is deleted.'), $name));?>>
 											<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 											<input type="hidden" name="member_party_id" value="<?php echo $memberId;?>" />
-											<button type="submit" class="btn btn-link button-commerce2-company-suspend"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_COMPANY_SUSPEND', 'Suspend');?></button>
+											<button type="submit" class="cb-link button-commerce2-company-suspend"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_COMPANY_SUSPEND', 'Suspend');?></button>
 										</form>
 									<?php } ?>
 									<form method="post" action="<?php echo $this->urlRemoveMember;?>" class="c2p-inline-form"<?php echo ConfigboxXhrFormHelper::getActionAttributes('member-remove-'.$memberId, isset($this->memberRemoveConfirms[$memberId]) ? $this->memberRemoveConfirms[$memberId] : '');?>>
 										<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 										<input type="hidden" name="member_party_id" value="<?php echo $memberId;?>" />
-										<button type="submit" class="btn btn-link button-commerce2-company-remove"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('Remove');?></button>
+										<button type="submit" class="cb-link button-commerce2-company-remove"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_COMPANY_REMOVE_PERSON', 'Remove');?></button>
 									</form>
 								<?php } ?>
 							</td>
@@ -189,7 +189,7 @@ if ($this->isAdmin) { ?>
 	$edit = $this->editMember;
 	$editAllowed = $edit ? (!isset($edit->agents_allowed) || (int) $edit->agents_allowed === 1) : true;
 	$agentHint = $edit ? $this->memberAgentHints[(int) $edit->from_party_id] : $this->agentStoreHint; ?>
-	<form method="post" action="<?php echo $this->urlSaveMember;?>" class="c2p-card c2p-form commerce2-company-member-form<?php echo $edit ? ' is-wanted is-editing' : '';?>" id="commerce2-company-member-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('member');?>>
+	<form method="post" action="<?php echo $this->urlSaveMember;?>" class="cb-card c2p-card c2p-form commerce2-company-member-form<?php echo $edit ? ' is-wanted is-editing' : '';?>" id="commerce2-company-member-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('member');?>>
 		<?php if ($edit) { ?>
 			<h2><?php echo hsc(sprintf(KText::_('COMMERCE2_COMPANY_MEMBER_FORM_EDIT', 'Change what %s may do'), $edit->display_name));?></h2>
 			<p class="c2p-muted c2p-form-intro"><?php echo KText::_('COMMERCE2_COMPANY_MEMBER_FORM_EDIT_HINT', 'Their role, their limits and whether they may set up AI agents. A company account always keeps at least one administrator.');?></p>
@@ -215,11 +215,14 @@ if ($this->isAdmin) { ?>
 			<?php } ?>
 			<div class="c2p-field c2p-col-3">
 				<label for="commerce2-member-role"><?php echo KText::_('COMMERCE2_COMPANY_ROLE', 'Role');?></label>
-				<select id="commerce2-member-role" name="member_role">
-					<?php foreach ($this->roles as $role => $label) { ?>
-						<option value="<?php echo hsc($role);?>"<?php echo ($edit && $edit->role === $role) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
-					<?php } ?>
-				</select>
+				<span class="cb-select">
+					<select class="cb-field" id="commerce2-member-role" name="member_role">
+						<?php foreach ($this->roles as $role => $label) { ?>
+							<option value="<?php echo hsc($role);?>"<?php echo ($edit && $edit->role === $role) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
+						<?php } ?>
+					</select>
+					<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+				</span>
 			</div>
 			<div class="c2p-field c2p-col-3">
 				<label for="commerce2-member-limit"><?php echo KText::_('COMMERCE2_COMPANY_LIMIT_ORDER', 'Per order, net');?> <span class="c2p-optional"><?php echo hsc($this->currency);?></span></label>
@@ -231,10 +234,13 @@ if ($this->isAdmin) { ?>
 			</div>
 			<div class="c2p-field c2p-col-<?php echo $edit ? '3' : '12';?>">
 				<label for="commerce2-member-agents"><?php echo KText::_('COMMERCE2_COMPANY_AGENTS_ALLOWED', 'May set up AI agents');?></label>
-				<select id="commerce2-member-agents" name="agents_allowed">
-					<option value="1"<?php echo $editAllowed ? ' selected="selected"' : '';?>><?php echo KText::_('COMMERCE2_COMPANY_AGENTS_ALLOWED_YES', 'Allowed');?></option>
-					<option value="0"<?php echo $editAllowed ? '' : ' selected="selected"';?>><?php echo KText::_('COMMERCE2_COMPANY_AGENTS_ALLOWED_NO', 'Not allowed');?></option>
-				</select>
+				<span class="cb-select">
+					<select class="cb-field" id="commerce2-member-agents" name="agents_allowed">
+						<option value="1"<?php echo $editAllowed ? ' selected="selected"' : '';?>><?php echo KText::_('COMMERCE2_COMPANY_AGENTS_ALLOWED_YES', 'Allowed');?></option>
+						<option value="0"<?php echo $editAllowed ? '' : ' selected="selected"';?>><?php echo KText::_('COMMERCE2_COMPANY_AGENTS_ALLOWED_NO', 'Not allowed');?></option>
+					</select>
+					<?php echo ConfigboxStorefrontIconHelper::get('chevron-down');?>
+				</span>
 				<div class="c2p-muted c2p-field-hint commerce2-company-member-agents-hint"><?php echo hsc($agentHint);?></div>
 			</div>
 		</div>
@@ -244,9 +250,9 @@ if ($this->isAdmin) { ?>
 			<li><strong><?php echo hsc($this->roles['admin']);?></strong> - <?php echo KText::_('COMMERCE2_COMPANY_ROLE_ADMIN_HELP', 'an approver who also decides who belongs to the account.');?></li>
 		</ul>
 		<div class="c2p-form-actions">
-			<button type="submit" class="btn btn-primary button-commerce2-company-save-member"><span class="c2p-spinner" aria-hidden="true"></span><?php echo KText::_('Save');?></button>
+			<button type="submit" class="cb-btn cb-btn-primary button-commerce2-company-save-member"><?php echo KText::_('Save');?></button>
 			<?php if ($edit) { ?>
-				<a class="btn btn-outline-secondary button-commerce2-company-cancel-edit" href="<?php echo hsc(KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('company'), false));?>"><?php echo KText::_('Cancel');?></a>
+				<a class="cb-btn cb-btn-outline button-commerce2-company-cancel-edit" href="<?php echo hsc(KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('company'), false));?>"><?php echo KText::_('Cancel');?></a>
 			<?php } ?>
 		</div>
 	</form>

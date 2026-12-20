@@ -49,6 +49,16 @@ $propDefs['created_at'] = array(
 );
 ```
 
+### [`phone`](phone.md)
+
+```php
+$propDefs['phone'] = array(
+    'name' => 'phone', 'type' => 'phone',
+    'label' => KText::_('Phone'),
+    'countryField' => 'country_code',
+);
+```
+
 ### [`json`](json.md)
 
 ```php
@@ -318,20 +328,6 @@ $propDefs['ordering'] = array(
 ```
 
 ## Integrations
-
-### [`shapediver*`](shapediver.md)
-
-```php
-$propDefs['shapediver_model_data'] = array(
-    'name' => 'shapediver_model_data', 'type' => 'shapedivermodel',
-    'label' => KText::_('ShapeDiver Model'),
-    'dataType' => 'text',
-    'appliesWhen' => array('visualization_type' => 'shapediver'),
-);
-```
-
-`shapediverparameter`, `shapediverparametervalue` and `shapedivergeometry` are declared the same
-way — shared settings only; the article covers how the four narrow each other.
 
 ### [`partnerwelcometexts` / `partnerapplicationfields`](partner-settings.md)
 

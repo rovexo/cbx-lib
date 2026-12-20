@@ -31,3 +31,76 @@
 body.single-cb_page .wp-block-post-content {
 	max-width: var(--wp--style--global--wide-size, 1260px);
 }
+
+/*
+ * Block themes style every input that is not a submit or radio button - checkboxes included - as a
+ * text field: Ollie gives them `padding: .5em 1em` and `background-color: #fff` under
+ * `input:not([type="submit"]):not([type="radio"])`, which outweighs Bootstrap's
+ * `.cb-content .form-check-input`. A checkbox becomes a white bar twice as wide as it is high, and a
+ * switch loses its track (seen on the sign-in modal's "Keep me signed in", in dark mode worst).
+ * Give Bootstrap's check inputs their own padding, ground and shadow back, one notch stronger.
+ */
+.cb-content input.form-check-input[type] {
+	padding: 0;
+	box-shadow: none;
+}
+
+/* Unchecked only: a checked box keeps whatever colour Bootstrap or the store gives it */
+.cb-content input.form-check-input[type]:not(:checked) {
+	background-color: var(--bs-form-check-bg, var(--bs-body-bg));
+}
+
+/*
+ * The configurator page's placeholder until the configurator arrives by XHR
+ * (views/wpconfigurator, configbox/wp): about the height of a configurator, so the footer stays down.
+ */
+.cb-content .cb-configurator-loading {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1rem;
+	min-height: 60vh;
+	color: var(--bs-secondary-color);
+}
+
+/*
+ * The same rule of Ollie's on ConfigBox's own text fields: white ground, the theme's text colour, padding,
+ * border and size, from a selector (0,2,1) that outweighs `.cb-content .cb-field` (0,2,0). In dark mode that
+ * is a white field with near-white text (the cart's quantity, "Your reference" of the Commerce checkout). The
+ * fields' own values again, at (0,2,2): above the theme's rule, still below the fields' hover, focus, disabled and invalid states.
+ */
+body .cb-content input.cb-field {
+	padding: 0 var(--cb-gap-lg);
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background-color: var(--cb-surface);
+	color: var(--cb-text);
+	font-size: var(--cb-text-md);
+	box-shadow: none;
+}
+
+/*
+ * The read-only fields to copy from in the customer and partner areas: the theme's text field rule wins over
+ * the component's here, in dark mode near-white words on white. The other fields keep their own look.
+ */
+body .commerce2-partner-view .c2p-agent-address input {
+	background-color: var(--cb-surface-2);
+	color: var(--cb-text);
+}
+
+/*
+ * Ollie takes the top padding off the first and the bottom padding off the last item of every list
+ * (`.entry-content :not(.wp-block-group) > li:first-child`): the cart line's first and last chip had
+ * their text off the middle.
+ */
+body .cb-content .cb-cart-chips > .cb-cart-chip.cb-cart-chip {
+	padding-top: var(--cb-gap-2xs);
+	padding-bottom: var(--cb-gap-2xs);
+}
+
+/* The cart page: ConfigBox prints the page's H1 itself, so a block theme's post title above it would say
+ * "Cart" twice. Only on ConfigBox's own cart page - a page that embeds the cart by shortcode keeps its title. */
+body.single-cb_internal:has(.view-cart .cb-cart-title) .wp-block-post-title {
+	display: none;
+}

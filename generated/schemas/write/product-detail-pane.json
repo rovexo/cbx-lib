@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/product-detail-pane.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/product-detail-pane.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one product-detail-pane record. `required` applies to creation; an update may send any subset.",
@@ -44,7 +44,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         }
     },
@@ -70,10 +70,10 @@
         "entity": "product-detail-pane",
         "kind": "write",
         "notWritable": {
-            "heading_icon_filename": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+            "heading_icon_filename": "image — needs a file upload; a file name sent as the value cannot be stored"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/product-detail-pane.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/product-detail-pane.json",
         "readOnly": [
             "id"
         ]

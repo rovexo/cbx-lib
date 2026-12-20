@@ -15,6 +15,11 @@ defined('CB_VALID_ENTRY') or die();
  *
  * The DB column stays a plain VARCHAR (not a SQL ENUM) so an out-of-set value never fatals the INSERT —
  * check() catches it first with a friendly message. (This folds in the former dedicated `enum` type.)
+ *
+ * `retiredChoices` (value => label): values a feature that is being given up still leaves in records. They are
+ * not offered, but a record that has one shows it as its current value, keeps it on save, and lists, the API and
+ * the schemas still know it - nothing is switched to another value behind anybody's back. A store's own property
+ * customization can offer one again by moving it back into `choices`/`items`.
  */
 class KenedoPropertyDropdown extends KenedoProperty {
 
@@ -41,6 +46,14 @@ class KenedoPropertyDropdown extends KenedoProperty {
 	}
 
 	/**
+	 * @return array Value => label of the choices no longer offered (`retiredChoices`)
+	 */
+	protected function getRetiredChoices() {
+		$retired = $this->getPropertyDefinition('retiredChoices', array());
+		return is_array($retired) ? array_diff_key($retired, $this->getChoices()) : array();
+	}
+
+	/**
 	 * The chosen label - as a badge when the definition maps the value to one (`'badges' =>
 	 * array('ok' => 'success', 'failed' => 'danger')`), the way an outcome column reads at a glance.
 	 */
@@ -54,14 +67,14 @@ class KenedoPropertyDropdown extends KenedoProperty {
 			return call_user_func($callback, $record);
 		}
 
-		$choices = $this->getChoices();
+		$choices = $this->getChoices() + $this->getRetiredChoices();
 
 		$value = $record->{$this->propertyName};
 		$label = (isset($choices[$value])) ? $choices[$value] : '';
 		$badges = $this->getPropertyDefinition('badges');
 
 		if ($label !== '' && is_array($badges) && isset($badges[$value])) {
-			return '<span class="badge text-bg-'.hsc($badges[$value]).'">'.hsc($label).'</span>';
+			return KenedoViewHelper::getBadgeHtml($badges[$value], $label);
 		}
 
 		return $label;
@@ -108,7 +121,7 @@ class KenedoPropertyDropdown extends KenedoProperty {
 			return true;
 		}
 
-		if (!array_key_exists($value, $choices)) {
+		if (!array_key_exists($value, $choices) && !array_key_exists($value, $this->getRetiredChoices())) {
 			throw KenedoValidationException::forProperty($this, KText::sprintf('The value for %s is not one of the allowed options.', $this->getPropertyDefinition('label')));
 		}
 
@@ -223,7 +236,8 @@ class KenedoPropertyDropdown extends KenedoProperty {
 		foreach (array('choices', 'items', 'radios') as $key) {
 			$set = $this->getPropertyDefinition($key, array());
 			if (is_array($set) && count($set)) {
-				return $set;
+				// Records may still carry a retired value: the API reads and accepts it
+				return $set + $this->getRetiredChoices();
 			}
 		}
 

@@ -52,6 +52,8 @@ class ConfigboxAgentLogHelper {
 	const SURFACE_STOREFRONT = 'storefront';
 	const SURFACE_ADMIN = 'admin';
 	const SURFACE_ACCOUNT = 'account';
+	/** The back-office assistant panel: an administrator's own requests, run with their permissions. */
+	const SURFACE_ASSISTANT = 'assistant';
 
 	/** Rows a screen shows at a time. */
 	const PAGE_SIZE = 50;
@@ -598,6 +600,11 @@ class ConfigboxAgentLogHelper {
 				array('AGENTLOG_S_DECIDE_APPROVAL_APPROVED', 'Approved quote {quote} - order {order} placed'),
 				array('AGENTLOG_S_DECIDE_APPROVAL_DECLINED', 'Declined the order waiting as quote {quote}'),
 				array('AGENTLOG_S_DECIDE_APPROVAL_BARE', 'Decided on an order that waited for an approval'),
+			),
+			// Approved for somebody who pays first: no order yet, it is checked out and paid (collectFacts() picks these)
+			'checkout' => array(
+				array('AGENTLOG_S_DECIDE_APPROVAL_CHECKOUT', 'Approved quote {quote} - it is checked out and paid next'),
+				array('AGENTLOG_S_DECIDE_APPROVAL_BARE', 'Decided on an order that waited for an approval'),
 			)),
 			'cbx_shop_list_orders' => array('level' => $e, 'kind' => 'order', 'category' => 'documents', 'subject' => '', 'sentences' => array(
 				array('AGENTLOG_S_LIST_ORDERS', 'Looked at the orders'),
@@ -611,6 +618,20 @@ class ConfigboxAgentLogHelper {
 			'upload_from_url' => array('level' => $m, 'kind' => 'configuration', 'category' => 'selections', 'subject' => 'configuration', 'sentences' => array(
 				array('AGENTLOG_S_UPLOAD_FROM_URL', 'Gave a file for {question}, to be downloaded from {source}'),
 				array('AGENTLOG_S_UPLOAD_FROM_URL_BARE', 'Gave a file to be downloaded from {source}'),
+			)),
+
+			// --- The dealer locator (ConfigboxDealerTools) -----------------------------------------
+			'cbx_shop_find_dealers' => array('level' => $e, 'kind' => 'catalog', 'category' => 'lookup_products', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_FIND_DEALERS', 'Looked for sales partners near {place}'),
+				array('AGENTLOG_S_FIND_DEALERS_BARE', 'Looked for sales partners'),
+			)),
+			'cbx_shop_get_dealer' => array('level' => $e, 'kind' => 'catalog', 'category' => 'lookup_details', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_GET_DEALER', 'Looked up the contact details of {dealer}'),
+				array('AGENTLOG_S_GET_DEALER_BARE', 'Looked up a sales partner\'s contact details'),
+			)),
+			'cbx_shop_contact_dealer' => array('level' => $m, 'kind' => 'account', 'category' => 'account', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_CONTACT_DEALER', 'Sent {dealer} a message for the customer'),
+				array('AGENTLOG_S_CONTACT_DEALER_BARE', 'Sent a sales partner a message for the customer'),
 			)),
 
 			// --- What the agent told the store (ConfigboxAgentJournalHelper) ------------------------
@@ -777,6 +798,101 @@ class ConfigboxAgentLogHelper {
 			)),
 			'cbx_describe_install' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
 				array('AGENTLOG_S_DESCRIBE_INSTALL', 'Read the state of the installation'),
+			)),
+
+			// --- The back office: finding the way, the documentation ------------------------------
+			'cbx_describe_backoffice' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_DESCRIBE_BACKOFFICE', 'Looked up the screens of the back office'),
+			)),
+			'cbx_backoffice_link' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_BACKOFFICE_LINK', 'Made a link into the back office'),
+			)),
+			'cbx_search_docs' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_SEARCH_DOCS', 'Searched the documentation for “{query}”'),
+				array('AGENTLOG_S_SEARCH_DOCS_BARE', 'Searched the documentation'),
+			)),
+			'cbx_read_doc' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_READ_DOC', 'Read a page of the documentation'),
+			)),
+			'cbx_list_docs' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_LIST_DOCS', 'Looked through the documentation'),
+			)),
+
+			// --- The back office: Commerce ---------------------------------------------------------
+			'cbx_describe_commerce' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_DESCRIBE_COMMERCE', 'Read how quotes, orders and companies are changed'),
+			)),
+			'cbx_list_commerce_records' => array('level' => $e, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_LIST_COMMERCE', 'Looked through quotes, orders or companies'),
+			)),
+			'cbx_get_commerce_record' => array('level' => $e, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_GET_COMMERCE', 'Read a quote, order or company'),
+			)),
+			'cbx_change_commerce_record' => array('level' => $c, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_CHANGE_COMMERCE', 'Changed a quote, order or company'),
+			)),
+			'cbx_get_insights' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_GET_INSIGHTS', 'Read what the conversations showed'),
+			)),
+			'cbx_list_conversations' => array('level' => $e, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_LIST_CONVERSATIONS', 'Looked through the conversations'),
+			)),
+			'cbx_get_conversation' => array('level' => $e, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_GET_CONVERSATION', 'Read a conversation'),
+			)),
+			'cbx_fold_in_conversations' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_FOLD_IN', 'Folded new conversations into the recommendations'),
+			)),
+			'cbx_describe_recommendations' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_DESCRIBE_RECOMMENDATIONS', 'Read how the recommendations are handed out'),
+			)),
+			'cbx_find_people' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_FIND_PEOPLE', 'Looked up people of the back office'),
+			)),
+			'cbx_list_recommendations' => array('level' => $e, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_LIST_RECOMMENDATIONS', 'Looked through the recommendations'),
+			)),
+			'cbx_get_recommendation' => array('level' => $e, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_GET_RECOMMENDATION', 'Read a recommendation'),
+			)),
+			'cbx_change_recommendation' => array('level' => $c, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_CHANGE_RECOMMENDATION', 'Worked on a recommendation'),
+			)),
+			'cbx_outreach_email' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_OUTREACH_EMAIL', 'Wrote or sent an e-mail about the findings'),
+			)),
+			'cbx_get_store_health' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_STORE_HEALTH', 'Checked what the store still needs'),
+			)),
+			'cbx_get_customer_fields' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_GET_CUSTOMER_FIELDS', 'Read which customer fields the forms ask for'),
+			)),
+			'cbx_set_customer_fields' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_SET_CUSTOMER_FIELDS', 'Changed which customer fields the forms ask for'),
+			)),
+			'cbx_list_customer_webhooks' => array('level' => $e, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_LIST_CUSTOMER_WEBHOOKS', 'Looked through the customers\' webhooks'),
+			)),
+			'cbx_change_customer_webhook' => array('level' => $c, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_CHANGE_CUSTOMER_WEBHOOK', 'Paused, resumed or deleted a customer\'s webhook'),
+			)),
+			'cbx_run_part_source' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_RUN_PART_SOURCE', 'Tested or imported a part source'),
+			)),
+			'cbx_fix_store_issue' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_FIX_STORE_ISSUE', 'Acted on a dashboard warning'),
+			)),
+			'cbx_change_setup_step' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_CHANGE_SETUP_STEP', 'Worked on the setup assistant'),
+			)),
+			'cbx_list_agent_activity' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_LIST_AGENT_ACTIVITY', 'Read the agent activity log'),
+			)),
+			'cbx_list_payments' => array('level' => $e, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_LIST_PAYMENTS', 'Looked through the payments'),
+			)),
+			'cbx_change_payment' => array('level' => $c, 'kind' => 'record', 'category' => 'records', 'subject' => '', 'sentences' => array(
+				array('AGENTLOG_S_CHANGE_PAYMENT', 'Settled, failed or noted a payment by hand'),
 			)),
 
 			// --- The back office: maintenance ----------------------------------------------------
@@ -1438,6 +1554,11 @@ class ConfigboxAgentLogHelper {
 
 		if ($tokenId === 0) {
 
+			// The back-office assistant panel: its own connection per administrator.
+			if (ConfigboxMcpHelper::getCaller() === 'admin-assistant') {
+				return self::describeAssistant();
+			}
+
 			// No token: the command line (stdio), or the anonymous catalogue.
 			if (ConfigboxMcpHelper::getCaller() === 'anonymous' || $isStorefrontTool) {
 				return null;
@@ -1454,6 +1575,26 @@ class ConfigboxAgentLogHelper {
 
 		$context = self::describeConnection($tokenId, $userId);
 		$context['surface'] = $isStorefrontTool ? self::SURFACE_STOREFRONT : self::SURFACE_ADMIN;
+
+		return $context;
+	}
+
+	/**
+	 * The back-office assistant panel as a connection: one per administrator (`assistant:user:<id>`),
+	 * named after the panel ("AI Backend Assistant") with the administrator's name beside it, on a surface of its own.
+	 *
+	 * @return array
+	 */
+	protected static function describeAssistant() {
+
+		$userId = (int) ConfigboxMcpBackOfficeHelper::getActingUserId();
+
+		$context = self::describeConnection(0, 0);
+		$context['connection_key'] = 'assistant:user:'.$userId;
+		$context['connection_name'] = KText::_('AI_BACKEND_ASSISTANT_TITLE', 'AI Backend Assistant');
+		$name = $userId ? trim((string) KenedoPlatform::p()->getUserFullName($userId)) : '';
+		$context['user_name'] = ($name !== '') ? $name : null;
+		$context['surface'] = self::SURFACE_ASSISTANT;
 
 		return $context;
 	}
@@ -1860,6 +2001,10 @@ class ConfigboxAgentLogHelper {
 			if (isset($args['decision']) && $args['decision'] === 'decline') {
 				unset($params['order']);
 			}
+			// Approved, and its requester checks it out and pays: no order to name
+			elseif (isset($result['ordered']) && $result['ordered'] === false && !empty($result['approved'])) {
+				$params['sentenceSet'] = 'checkout';
+			}
 		}
 
 		// --- Customers ------------------------------------------------------------------------
@@ -1870,6 +2015,23 @@ class ConfigboxAgentLogHelper {
 		// Which information was looked up: the source's title as the store answered it, not its id.
 		if ($tool === 'cbx_shop_get_product_information' && isset($result['title']) && is_scalar($result['title']) && trim((string) $result['title']) !== '') {
 			$params['document'] = self::cut((string) $result['title'], 80);
+		}
+
+		// The dealer locator: which partner, and near where.
+		if (isset($result['dealer']['name']) && is_scalar($result['dealer']['name']) && in_array($tool, array('cbx_shop_get_dealer', 'cbx_shop_contact_dealer'), true)) {
+			$params['dealer'] = self::cut((string) $result['dealer']['name'], 80);
+		}
+
+		if ($tool === 'cbx_shop_find_dealers') {
+			$place = array();
+			foreach (array('postal_code', 'city', 'country') as $field) {
+				if (isset($args[$field]) && is_scalar($args[$field]) && trim((string) $args[$field]) !== '') {
+					$place[] = trim((string) $args[$field]);
+				}
+			}
+			if ($place) {
+				$params['place'] = self::cut(implode(' ', $place), 80);
+			}
 		}
 
 		if ($tool === 'cbx_shop_apply_as_sales_partner' && isset($args['company_name']) && is_scalar($args['company_name'])) {
@@ -2379,6 +2541,11 @@ class ConfigboxAgentLogHelper {
 
 		$candidates = ($outcome === self::OUTCOME_PARKED && !empty($entry['parked'])) ? $entry['parked'] : $entry['sentences'];
 
+		// A set of its own for one outcome of a tool (collectFacts() names it; never a placeholder - those are lower case)
+		if (!empty($params['sentenceSet']) && $params['sentenceSet'] !== 'sentences' && !empty($entry[$params['sentenceSet']]) && is_array($entry[$params['sentenceSet']])) {
+			$candidates = $entry[$params['sentenceSet']];
+		}
+
 		foreach ($candidates as $candidate) {
 
 			$text = self::fill(KText::_($candidate[0], $candidate[1]), $params);
@@ -2478,7 +2645,7 @@ class ConfigboxAgentLogHelper {
 			$english = array();
 
 			foreach (self::getToolMap() as $entry) {
-				foreach (array_merge($entry['sentences'], isset($entry['parked']) ? $entry['parked'] : array()) as $candidate) {
+				foreach (array_merge($entry['sentences'], isset($entry['parked']) ? $entry['parked'] : array(), isset($entry['checkout']) ? $entry['checkout'] : array()) as $candidate) {
 					$english[$candidate[0]] = $candidate[1];
 				}
 			}
@@ -2747,7 +2914,7 @@ class ConfigboxAgentLogHelper {
 		$out['actor'] = preg_match('/^(u|c):[0-9]+$/', $actor) ? $actor : '';
 
 		$connection = isset($input['connection']) ? (string) $input['connection'] : '';
-		$out['connection'] = preg_match('/^(token:[0-9]+|client:[A-Za-z0-9._~-]{1,64}\|user:[0-9]+)$/', $connection) ? $connection : '';
+		$out['connection'] = preg_match('/^(token:[0-9]+|client:[A-Za-z0-9._~-]{1,64}\|user:[0-9]+|assistant:user:[0-9]+)$/', $connection) ? $connection : '';
 
 		$subject = isset($input['subject']) ? (string) $input['subject'] : '';
 		$out['subject'] = preg_match('/^[a-z_-]{1,24}:[0-9]+$/', $subject) ? $subject : '';
@@ -2818,7 +2985,7 @@ class ConfigboxAgentLogHelper {
 			if (ctype_digit($item)) {
 				$ids[] = (int) $item;
 			}
-			elseif (preg_match('/^(token:[0-9]+|client:[A-Za-z0-9._~-]{1,64}\|user:[0-9]+)$/', $item)) {
+			elseif (preg_match('/^(token:[0-9]+|client:[A-Za-z0-9._~-]{1,64}\|user:[0-9]+|assistant:user:[0-9]+)$/', $item)) {
 				$out[] = $item;
 			}
 		}
@@ -3173,6 +3340,44 @@ class ConfigboxAgentLogHelper {
 	}
 
 	/**
+	 * A second line for the Company filter's choices, so that companies of the same name can be told apart:
+	 * the partner code and the town, or that the company is no longer among the store's companies (the log
+	 * keeps the name of a deleted one).
+	 *
+	 * @param string[] $values The choices' values (c:<id> and u:<id>; only the companies get a line)
+	 * @return string[] value => detail
+	 */
+	public static function getActorDetails(array $values) {
+
+		$ids = array();
+		foreach ($values as $value) {
+			if (preg_match('/^c:([0-9]+)$/', (string) $value, $m)) {
+				$ids[] = (int) $m[1];
+			}
+		}
+		if (!$ids) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `id`, `partner_code`, `city` FROM `#__cbx_company` WHERE `id` IN (:ids)", array('ids' => $ids));
+		$found = array();
+		foreach ((array) $db->loadObjectList() as $row) {
+			$found[(int) $row->id] = implode(' · ', array_filter(array(trim((string) $row->partner_code), trim((string) $row->city)), 'strlen'));
+		}
+
+		$gone = KText::_('AGENTLOG_COMPANY_GONE', 'No longer among your companies');
+		$details = array();
+		foreach ($ids as $id) {
+			$detail = isset($found[$id]) ? $found[$id] : $gone;
+			if ($detail !== '') {
+				$details['c:'.$id] = $detail;
+			}
+		}
+		return $details;
+	}
+
+	/**
 	 * The people and companies that appear in the log, for the back office's "who" filter.
 	 *
 	 * Offers the 200 companies and 300 people most recently active, sorted by name; the one already
@@ -3180,9 +3385,11 @@ class ConfigboxAgentLogHelper {
 	 * filter would silently show "Anybody".
 	 *
 	 * @param string $include `u:<id>` / `c:<id>` that must be offered if the log knows it
+	 * @param bool $companiesOnly Only the companies (the back office's Company filter); a person named by
+	 *                            $include is offered all the same
 	 * @return string[] `u:<id>` / `c:<id>` => name
 	 */
-	public static function getActors($include = '') {
+	public static function getActors($include = '', $companiesOnly = false) {
 
 		$db = KenedoPlatform::getDb();
 		$companies = array();
@@ -3202,7 +3409,14 @@ class ConfigboxAgentLogHelper {
 		}
 
 		$sql = "SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__configbox_agent_log` WHERE `cb_user_id` IS NOT NULL GROUP BY `cb_user_id` ORDER BY MAX(`occurred`) DESC LIMIT 300";
-		if ($includeUser) {
+		if ($companiesOnly) {
+			// The people who acted without a company (a store selling to consumers too), and the included one.
+			$sql = "SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__configbox_agent_log` WHERE `cb_user_id` IS NOT NULL GROUP BY `cb_user_id` HAVING MAX(`company_id`) IS NULL ORDER BY MAX(`occurred`) DESC LIMIT 300";
+			if ($includeUser) {
+				$sql = "(".$sql.") UNION (SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__configbox_agent_log` WHERE `cb_user_id` = ".$includeUser." GROUP BY `cb_user_id`)";
+			}
+		}
+		elseif ($includeUser) {
 			$sql = "(".$sql.") UNION (SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__configbox_agent_log` WHERE `cb_user_id` = ".$includeUser." GROUP BY `cb_user_id`)";
 		}
 		$db->setQuery($sql);
@@ -3495,7 +3709,8 @@ class ConfigboxAgentLogHelper {
 		);
 
 		ob_start();
-		include KenedoPlatform::p()->getComponentDir('com_configbox').'/views/agentactivity/tmpl/entries.php';
+		// A store's override of the part is looked at first; the part reads the locals above
+		include KenedoView::findPartPath('com_configbox', 'agentactivity', 'entries');
 		return ob_get_clean();
 	}
 
@@ -3628,7 +3843,7 @@ class ConfigboxAgentLogHelper {
 	 */
 	protected static function renderCheckMenu(array $menu) {
 		ob_start();
-		include KenedoPlatform::p()->getComponentDir('com_configbox').'/views/agentactivity/tmpl/checkmenu.php';
+		include KenedoView::findPartPath('com_configbox', 'agentactivity', 'checkmenu');
 		return ob_get_clean();
 	}
 

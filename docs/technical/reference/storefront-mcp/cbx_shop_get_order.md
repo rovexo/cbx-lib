@@ -179,7 +179,7 @@ Answer:
                 "partyId": 945,
                 "kind": "person",
                 "name": "Markus Hager",
-                "email": "employee-26@demo-partners.example",
+                "email": "markus.hager@demo-partners.example",
                 "phone": null,
                 "taxId": null
             },
@@ -187,7 +187,7 @@ Answer:
                 "partyId": 946,
                 "kind": "person",
                 "name": "Sabine Eder",
-                "email": "employee-27@demo-partners.example",
+                "email": "sabine.eder@demo-partners.example",
                 "phone": null,
                 "taxId": null
             },
@@ -195,7 +195,7 @@ Answer:
                 "partyId": 946,
                 "kind": "person",
                 "name": "Sabine Eder",
-                "email": "employee-27@demo-partners.example",
+                "email": "sabine.eder@demo-partners.example",
                 "phone": null,
                 "taxId": null
             },

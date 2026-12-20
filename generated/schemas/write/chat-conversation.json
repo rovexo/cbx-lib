@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/chat-conversation.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/chat-conversation.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one chat-conversation record. `required` applies to creation; an update may send any subset.",
@@ -87,7 +87,7 @@
             "x-configbox-references": {
                 "entity": "product",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
             }
         },
         "reference": {
@@ -102,6 +102,31 @@
             "type": "integer",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "number"
+        },
+        "review_attempts": {
+            "default": 0,
+            "description": "Failed review attempts — How often the review of this conversation failed since its last turn. After a few attempts the scheduled analysis no longer tries. Zero once a review is stored.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "review_error": {
+            "description": "Reason of the failed review — cut-off (the answer reached its length limit without a review), empty (the answer held no review), provider (the AI provider refused this request or sent nothing usable) or outage (the provider was down or took no requests; not counted as an attempt).",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "review_error_detail": {
+            "description": "Detail of the failed review — The provider and its answer in short, for example \"Anthropic, HTTP 400\".",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "review_failed_at": {
+            "description": "Last failed review — When the review last failed (UTC). Empty when the last review succeeded or none was tried. A failure from before the last activity no longer counts.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
         },
         "satisfaction": {
             "description": "Satisfaction — Rating the customer left, when they left one.",
@@ -195,7 +220,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/chat-conversation.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-conversation.json",
         "readOnly": [
             "id"
         ]

@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/store.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/store.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one store record. `required` applies to creation; an update may send any subset.",
@@ -11,7 +11,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "id": {
@@ -102,10 +102,10 @@
             "x-configbox-property-type": "string"
         },
         "shopfax": {
-            "description": "Fax — The fax number, printed on documents when set.",
+            "description": "Fax — The fax number, printed on documents when set. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": "string",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "shopiban": {
             "description": "IBAN — The IBAN of the store's bank account, printed on invoices.",
@@ -132,16 +132,16 @@
             "x-configbox-property-type": "string"
         },
         "shopphonesales": {
-            "description": "Phone Sales — The sales phone number shown to customers.",
+            "description": "Phone Sales — The sales phone number shown to customers. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": "string",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "shopphonesupport": {
-            "description": "Phone Support — The support phone number shown to customers.",
+            "description": "Phone Support — The support phone number shown to customers. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
             "type": "string",
             "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "phone"
         },
         "shopuid": {
             "description": "VAT IN — The store's VAT identification number, printed on invoices.",
@@ -168,7 +168,7 @@
             "x-configbox-references": {
                 "entity": "state",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/state.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/state.json"
             }
         },
         "tac": {
@@ -206,10 +206,10 @@
         "entity": "store",
         "kind": "write",
         "notWritable": {
-            "shoplogo": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage"
+            "shoplogo": "image — needs a file upload; a file name sent as the value cannot be stored"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/store.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/store.json",
         "readOnly": [
             "id"
         ]

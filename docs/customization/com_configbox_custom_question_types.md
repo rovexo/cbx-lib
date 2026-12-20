@@ -125,7 +125,8 @@ sub-templates render the parts every question has. The parts that are **contract
   JS finds and dispatches on these;
 - `$this->getViewOutput('question_edit_buttons')`, `'question_heading'`, `'question_decoration'` —
   the quick-edit controls, the title with its description modes, the illustration;
-- `<div class="help-block validation-message-target">` — where validation messages land;
+- `$this->getViewOutput('validation_feedback')` — where validation messages land (the defaults of
+  `configurator.defineQuestionType` fill it and set `aria-invalid` on the fields that point at it);
 - for a choice type, the `.answer` / `#answer-<id>` / `#answer-input-<id>` markup and the
   `answer-price-*` classes the live price update writes into (read the images template's comments).
 
@@ -175,9 +176,7 @@ $labels = array('w' => KText::_('Width'), 'h' => KText::_('Height'));
 			<?php } ?>
 		</div>
 
-		<div class="help-block validation-message-target">
-			<?php echo ($this->hasValidationMessage) ? hsc($this->validationMessage) : '';?>
-		</div>
+		<?php echo $this->getViewOutput('validation_feedback');?>
 
 	</div>
 

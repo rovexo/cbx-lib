@@ -6,3 +6,37 @@
 .cb-content .property-type-taxclassrates .property-body {
 	margin-left:0px;
 }
+
+.cb-content .tax-class-rates th,
+.cb-content .tax-class-rates td {
+	padding: 0.25rem 1rem 0.25rem 0;
+	font-weight: normal;
+	vertical-align: middle;
+}
+
+.cb-content .tax-class-rates label {
+	margin: 0;
+}
+
+/* Room for a full rate with decimals (99.99) at any zoom, the % sign attached */
+.cb-content .tax-class-rates .input-group {
+	width: 8rem;
+	flex-wrap: nowrap;
+}
+
+.cb-content .tax-class-rates .tax-code-input {
+	width: 9rem;
+}
+
+/* A narrow screen: the code goes under the rate */
+@media (max-width: 575.98px) {
+	.cb-content .tax-class-rates tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+	.cb-content .tax-class-rates th {
+		flex-basis: 100%;
+		padding-bottom: 0;
+	}
+}

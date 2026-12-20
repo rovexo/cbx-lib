@@ -67,6 +67,16 @@ class ConfigboxCustomerWebhooks {
 	/** Lines of the delivery log the tab shows. */
 	const LOG_SIZE = 20;
 
+	/**
+	 * How many days a delivery of a customer webhook is kept while it cannot go out (the webhook is paused,
+	 * or still failing): older ones are dropped, status `expired`. A store sets its own number by defining
+	 * the constant CBX_CUSTOMER_WEBHOOK_HOLD_DAYS in a system override (see getHoldDays()).
+	 */
+	const HOLD_DAYS = 3;
+
+	/** The fewest hold days allowed: the retry schedule of a delivery takes about 1.6 days. */
+	const HOLD_DAYS_MIN = 2;
+
 	/** Job F's event (deal stages). Offered to sales partners once the store's event table knows it. */
 	const EVENT_DEAL_STAGE_CHANGED = 'quote.deal_stage_changed';
 
@@ -123,13 +133,13 @@ class ConfigboxCustomerWebhooks {
 				'text'  => KText::_('CWH_EVT_APPROVAL_REQUESTED_TEXT', 'Somebody in your company ordered above their limit.')),
 			ConfigboxWebhookEvents::QUOTE_APPROVAL_DECIDED => array('group' => $approvals, 'partner' => false,
 				'label' => KText::_('CWH_EVT_APPROVAL_DECIDED', 'A colleague approved or declined an order'),
-				'text'  => KText::_('CWH_EVT_APPROVAL_DECIDED_TEXT', 'Approved, it became an order.')),
+				'text'  => KText::_('CWH_EVT_APPROVAL_DECIDED_TEXT', 'Approved, it becomes an order - or, where you pay first, it waits for you in the checkout.')),
 			ConfigboxWebhookEvents::QUOTE_STORE_APPROVAL_REQUESTED => array('group' => $approvals, 'partner' => false,
 				'label' => KText::_('CWH_EVT_STORE_APPROVAL_REQUESTED', 'An AI agent\'s order waits for us'),
 				'text'  => KText::_('CWH_EVT_STORE_APPROVAL_REQUESTED_TEXT', 'We look at orders from AI agents before we accept them.')),
 			ConfigboxWebhookEvents::QUOTE_STORE_APPROVAL_DECIDED => array('group' => $approvals, 'partner' => false,
 				'label' => KText::_('CWH_EVT_STORE_APPROVAL_DECIDED', 'We approved or declined an AI agent\'s order'),
-				'text'  => KText::_('CWH_EVT_STORE_APPROVAL_DECIDED_TEXT', 'Approved, it became an order.')),
+				'text'  => KText::_('CWH_EVT_STORE_APPROVAL_DECIDED_TEXT', 'Approved, it becomes an order - or, where you pay first, it waits for you in the checkout.')),
 
 			ConfigboxWebhookEvents::ORDER_CREATED => array('group' => $orders, 'partner' => false,
 				'label' => KText::_('CWH_EVT_ORDER_CREATED', 'An order was placed'),
@@ -193,6 +203,41 @@ class ConfigboxCustomerWebhooks {
 	public static function isEnabled() {
 		// Customer webhooks are the `ai` add-on (B6).
 		return ConfigboxLicense::has(ConfigboxLicense::ADDON_AI) && ((string) ConfigboxCommerce2Settings::get('customer_webhooks', '1') !== '0');
+	}
+
+	/**
+	 * @return int Days a customer webhook's delivery is kept before it is dropped: HOLD_DAYS, or the
+	 *             store's CBX_CUSTOMER_WEBHOOK_HOLD_DAYS (at least HOLD_DAYS_MIN)
+	 */
+	public static function getHoldDays() {
+		$days = defined('CBX_CUSTOMER_WEBHOOK_HOLD_DAYS') ? (int) constant('CBX_CUSTOMER_WEBHOOK_HOLD_DAYS') : static::HOLD_DAYS;
+		return max(static::HOLD_DAYS_MIN, $days);
+	}
+
+	/**
+	 * Drops the deliveries of customer webhooks that waited longer than getHoldDays() - held while the
+	 * webhook was paused, or retried that long: status `expired`, kept in the log for the owner to see.
+	 *
+	 * @return int How many were dropped
+	 */
+	public static function expireHeld() {
+		try {
+			$db = KenedoPlatform::getDb();
+			$limit = KenedoTimeHelper::getNormalizedTime('-'.static::getHoldDays().' days', 'datetime');
+			$db->setPreparedQuery(
+				"UPDATE `#__configbox_webhook_deliveries` AS `delivery`
+				INNER JOIN `#__configbox_webhooks` AS `webhook` ON `webhook`.`id` = `delivery`.`webhook_id`
+				SET `delivery`.`status` = :expired, `delivery`.`next_attempt_at` = NULL
+				WHERE `webhook`.`owner_cb_user_id` IS NOT NULL AND `delivery`.`status` IN (:pending, :failed) AND `delivery`.`created_at` < :limit",
+				array('expired' => ConfigboxWebhookHelper::STATUS_EXPIRED, 'pending' => ConfigboxWebhookHelper::STATUS_PENDING, 'failed' => ConfigboxWebhookHelper::STATUS_FAILED, 'limit' => $limit)
+			);
+			$db->query();
+			return (int) $db->getAffectedRows();
+		}
+		catch (Throwable $e) {
+			KLog::log('Customer webhooks: dropping held deliveries failed: '.$e->getMessage(), ConfigboxWebhookHelper::LOG_CHANNEL);
+			return 0;
+		}
 	}
 
 	/** @return int How many webhooks one person may have */
@@ -533,7 +578,10 @@ class ConfigboxCustomerWebhooks {
 		$db = KenedoPlatform::getDb();
 
 		if ($active) {
-			// Back on: the run of failures starts again, and so do the deliveries that waited.
+			// What waited too long is not sent (the next delivery pass would drop it too - this keeps the
+			// log right at once).
+			self::expireHeld();
+			// Back on: the run of failures starts again, and the deliveries that waited go, oldest first.
 			$db->setPreparedQuery("UPDATE `#__configbox_webhooks` SET `is_active` = 1, `paused_at` = NULL, `paused_by` = NULL, `consecutive_failures` = 0 WHERE `id` = :id", array('id' => (int) $id));
 		}
 		else {
@@ -663,11 +711,23 @@ class ConfigboxCustomerWebhooks {
 		);
 
 		// A change only where its new value is what the person sees now - a figure that differs is
-		// the store's (the price to a partner, an unreleased price), and stays with the store.
+		// the store's (the price to a partner, an unreleased price), and stays with the store. A field
+		// below the top (`deal.stageId` of the deal events) is looked up along its path, so it goes only
+		// to whom the resource still shows it.
 		if (!empty($data['changes']) && is_array($data['changes'])) {
 			$changes = array();
 			foreach ($data['changes'] as $field => $change) {
-				if (is_array($change) && array_key_exists($field, $resource) && array_key_exists('to', $change) && $change['to'] === $resource[$field]) {
+				if (!is_array($change) || !array_key_exists('to', $change)) {
+					continue;
+				}
+				$seen = $resource;
+				foreach (explode('.', (string) $field) as $step) {
+					if (!is_array($seen) || !array_key_exists($step, $seen)) {
+						continue 2;
+					}
+					$seen = $seen[$step];
+				}
+				if ($change['to'] === $seen) {
 					$changes[$field] = $change;
 				}
 			}
@@ -771,6 +831,9 @@ class ConfigboxCustomerWebhooks {
  */
 class ConfigboxCustomerWebhookMail extends ConfigboxCommerce2PartnerMail {
 
+	/** What onConfigboxCommerceBeforeMail calls these mails ($mail['type']) */
+	const MAIL_TYPE = 'customer_webhook';
+
 	/**
 	 * @param object $subscription A #__configbox_webhooks row with an owner
 	 * @return bool
@@ -791,14 +854,15 @@ class ConfigboxCustomerWebhookMail extends ConfigboxCommerce2PartnerMail {
 			'{name}'      => trim($user->billing_first_name.' '.$user->billing_last_name),
 			'{url}'       => (string) $subscription->url,
 			'{failures}'  => (string) (int) ConfigboxCustomerWebhooks::PAUSE_AFTER_FAILURES,
+			'{hold_days}' => (string) ConfigboxCustomerWebhooks::getHoldDays(),
 			'{page_url}'  => self::pageUrl(),
 			'{shop_name}' => ($shopData && !empty($shopData->shopname)) ? (string) $shopData->shopname : '',
 		);
 
 		$subject = KText::_('CWH_MAIL_PAUSED_SUBJECT', 'We paused one of your webhooks');
-		$body = KText::_('CWH_MAIL_PAUSED_BODY', "Hello {name},\n\nyour webhook to {url} did not take {failures} deliveries in a row, so we have paused it. Nothing more is sent to it until you switch it on again.\n\nOnce your receiver works again, switch the webhook on in your account - the deliveries that waited are sent then: {page_url}\n\nBest regards\n{shop_name}");
+		$body = KText::_('CWH_MAIL_PAUSED_BODY_HELD', "Hello {name},\n\nyour webhook to {url} did not take {failures} deliveries in a row, so we have paused it. Nothing more is sent to it until you switch it on again.\n\nOnce your receiver works again, switch the webhook on in your account - the deliveries that waited are sent then: {page_url}\n\nEvents are kept for {hold_days} days; older ones are not sent.\n\nBest regards\n{shop_name}");
 
-		return self::send((string) $user->billing_email, strtr($subject, $values), strtr($body, $values));
+		return self::send((string) $user->billing_email, strtr($subject, $values), ConfigboxMailHelper::fillPlaceholders($body, $values));
 	}
 
 	/**

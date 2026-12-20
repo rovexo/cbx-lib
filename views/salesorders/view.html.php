@@ -16,7 +16,27 @@ class ConfigboxViewSalesOrders extends KenedoView {
 	}
 
 	function getPageTitle() {
+		if (self::showsAwaitingPayment()) {
+			return KText::_('ORDERS_AWAITING_PAYMENT_TITLE', 'Online payments not gone through');
+		}
 		return self::showsAgentOrders() ? KText::_('AGENT_ORDERS_TITLE', 'Agent orders waiting for approval') : KText::_('COMMERCE2_TITLE_ORDERS');
+	}
+
+	/**
+	 * @var object[] Orders that wait for their online payment (ConfigboxModelSalesOrder::getProvisionalOrders()):
+	 *               not orders yet, shown apart from the list. Filled on the list page for the notice, and for
+	 *               show=awaitingpayment.
+	 */
+	public $provisionalOrders = array();
+
+	/** @var bool The orders that wait for their online payment alone, without the list of orders */
+	public $onlyProvisionalOrders = false;
+
+	public $urlProvisionalOrders = '';
+
+	/** @return bool whether the request asks for the orders that wait for their online payment */
+	public static function showsAwaitingPayment() {
+		return (KRequest::getKeyword('show', '') === 'awaitingpayment');
 	}
 
 	/** @var object[] Orders AI agents placed that wait for the store's approval (parked quotes) */
@@ -43,6 +63,9 @@ class ConfigboxViewSalesOrders extends KenedoView {
 		}
 
 		$this->onlyAgentOrders = self::showsAgentOrders();
+		$this->onlyProvisionalOrders = self::showsAwaitingPayment();
+		$this->provisionalOrders = $this->getDefaultModel()->getProvisionalOrders();
+		$this->urlProvisionalOrders = KLink::getRoute('index.php?option=com_configbox&controller=salesorders&show=awaitingpayment', false);
 		// Empty for a regional sales manager: approving an agent's order is the store's.
 		$this->agentOrders = ConfigboxAgentAccess::getPendingStoreApprovals();
 

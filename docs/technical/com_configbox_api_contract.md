@@ -438,8 +438,8 @@ Two smaller things in the same spirit:
 ### Decisions worth knowing
 
 - **New task names, not converted ones.** `cart::addProductToCart`, `removeCartPosition`,
-  `editCartPosition` and `copyCartPosition` are reached as **plain links from the storefront
-  templates**; their job is to change something and put the customer on the next page. Converting
+  `editCartPosition` and `copyCartPosition` were **plain links from the storefront
+  templates** (buying, removing and copying are POST forms with the form token since 2026-12-17); their job is to change something and put the customer on the next page. Converting
   them means reworking the cart and product templates, which is its own pass. The tasks above do the
   same mutations through the same model methods and answer with data. `setCartPositionQuantity` was
   the exception and was migrated in place: it was already XHR-only with a single caller.

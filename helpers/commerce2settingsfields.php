@@ -54,6 +54,19 @@ class ConfigboxCommerce2SettingsFields {
 			case 'partner_territories_enabled':
 				return ConfigboxCommerce2Territory::isEnabled() ? '1' : '0';
 
+			case 'partner_locator_enabled':
+				return ConfigboxPartnerLocator::isSwitchedOn() ? '1' : '0';
+
+			case 'partner_locator_map':
+				return ((string) ConfigboxCommerce2Settings::get('partner_locator_map', '') === ConfigboxPartnerLocator::MAP_GOOGLE) ? ConfigboxPartnerLocator::MAP_GOOGLE : ConfigboxPartnerLocator::MAP_OWN;
+
+			case 'partner_locator_geocoder':
+				$geocoder = (string) ConfigboxCommerce2Settings::get('partner_locator_geocoder', '');
+				return array_key_exists($geocoder, ConfigboxGeocoder::getServices()) ? $geocoder : ConfigboxGeocoder::SERVICE_OSM;
+
+			case 'partner_locator_contact':
+				return ConfigboxPartnerLocator::contactEnabled() ? '1' : '0';
+
 			// The e-mail lists of before 3.8.162: the addresses of their row of the approval recipients.
 			case 'partner_notify_emails':
 			case 'company_request_notify_emails':
@@ -432,6 +445,39 @@ class ConfigboxCommerce2SettingsFields {
 				self::storeLegacyList($value, $property);
 				return;
 
+			// The dealer locator: its fields hide (and post empty) while it is switched off, and the key
+			// while the built-in map is chosen - what is stored then stays for when they show again.
+			case 'partner_locator_enabled':
+			case 'partner_locator_contact':
+				if ($value === null || (string) $value === '') {
+					return;
+				}
+				$value = ((string) $value === '1') ? '1' : '0';
+				break;
+
+			case 'partner_locator_map':
+				if (!array_key_exists((string) $value, ConfigboxPartnerLocator::getMapChoices())) {
+					return;
+				}
+				break;
+
+			case 'partner_locator_geocoder':
+				if (!array_key_exists((string) $value, ConfigboxGeocoder::getServices())) {
+					return;
+				}
+				break;
+
+			case 'partner_locator_google_key':
+				$value = trim((string) $value);
+				// Hidden (built-in map chosen, or the locator off): posted empty - the key is kept.
+				if ($value === '' && self::submitted($data, 'partner_locator_map') !== ConfigboxPartnerLocator::MAP_GOOGLE) {
+					return;
+				}
+				if ($value !== '' && !preg_match('/^[A-Za-z0-9_-]{20,200}$/', $value)) {
+					throw KenedoValidationException::forProperty($property, KText::_('LOCATOR_SETTINGS_GOOGLE_KEY_INVALID', 'That does not look like a Google API key. Copy the key from the Google Cloud console - letters, digits, dashes and underscores.'));
+				}
+				break;
+
 		}
 
 		// Sign-in security: one of the three policies, or nothing is written (an invisible field arrives empty).
@@ -450,6 +496,11 @@ class ConfigboxCommerce2SettingsFields {
 		// Whether the store works with sales partners decides what the partner lookups answer.
 		if ($key === 'partners_enabled') {
 			ConfigboxCommerce2Partner::flushCache();
+		}
+
+		// The dealer locator switched on or off: its menu items follow (ConfigboxPartnerLocator::syncMenuItems).
+		if ($key === 'partner_locator_enabled') {
+			ConfigboxPartnerLocator::syncMenuItems();
 		}
 
 	}

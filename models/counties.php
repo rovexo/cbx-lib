@@ -181,6 +181,8 @@ class ConfigboxModelCounties extends KenedoModel {
 			'name'=>'tax_start',
 			'type'=>'groupstart',
 			'title'=>KText::_('County Tax'),
+			'notes'=>KText::_('TAX_RULE_MOST_SPECIFIC_NOTE', 'The most specific place wins: a city rate replaces the county, state and country rate for addresses in that city; it is not added. For US sales tax, enter the combined rate (state + county + city) on the most specific place.'),
+			'showNotes'=>true,
 			'toggle'=>true,
 			'defaultState'=>'opened',
 			'positionForm'=>1400,
@@ -190,6 +192,10 @@ class ConfigboxModelCounties extends KenedoModel {
 			'name'=>'tax_class_rates',
 			'type'=>'taxclassrates',
 			'taxclasstype'=>'county',
+			'label'=>KText::_('TAX_RATES_PER_CLASS_LABEL', 'Tax rate per tax class'),
+			'tooltip'=>KText::_('TAX_RATE_TOOLTIP_COUNTY', 'Used for addresses in this county instead of the state and country rate, unless their city has a rate of its own. Enter the full rate that applies here.'),
+			'apiTitle'=>'Tax rates',
+			'apiDescription'=>'This county\'s own rate per tax class, in percent - 0 means no tax is charged there, an empty value that the place has no rate of its own (sent as `tax_rate_tcr_<taxClassId>`, with a tax code as `tax_code_tcr_<taxClassId>`). It replaces the state\'s, the country\'s and the class\'s default rate for addresses in this county unless their city has a rate of its own: the most specific place wins, rates are never added - enter the combined rate.',
 			'positionForm'=>1500,
 		);
 

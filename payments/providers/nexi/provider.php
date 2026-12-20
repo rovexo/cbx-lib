@@ -231,7 +231,6 @@ class ConfigboxPaymentProviderNexi extends ConfigboxPaymentProvider {
 		curl_setopt_array($ch, $options);
 		$body = curl_exec($ch);
 		$code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-		curl_close($ch);
 
 		if ($body === false || $code >= 400) {
 			KLog::log('Nexi API '.$method.' '.$path.' answered '.$code.': '.substr((string) $body, 0, 500), 'error', '', 'payments');

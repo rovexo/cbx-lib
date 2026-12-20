@@ -1,0 +1,142 @@
+/* The order's page of the classic checkout (views/userorder): the order's table beside the addresses and the status.
+ * Tokens and the base components (cb-card, cb-title, cb-btn) are storefront.css'; the table's own rules are
+ * checkout.css', which shows the same one (views/record). */
+
+.cb-content.view-userorder {
+	padding: var(--cb-gap-2xl);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-ground);
+	color: var(--cb-text);
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-base);
+	line-height: 1.5;
+}
+
+.cb-content .page-title-userorder-page {
+	margin: 0 0 var(--cb-gap-xl);
+	font-family: var(--cb-font-display);
+	font-size: calc(2.75 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	line-height: 1.05;
+	letter-spacing: -.01em;
+	color: var(--cb-text);
+	overflow-wrap: break-word;
+}
+
+.cb-content .cb-userorder-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--cb-gap-lg);
+	align-items: start;
+}
+
+@media (min-width: 992px) {
+	.cb-content .cb-userorder-grid {
+		grid-template-columns: minmax(0, 1fr) minmax(calc(17 * var(--cbx-rem, 1rem)), calc(22 * var(--cbx-rem, 1rem)));
+		grid-template-rows: auto 1fr;
+	}
+
+	.cb-content .cb-userorder-grid > .wrapper-order-details {
+		grid-row: 1 / span 2;
+		grid-column: 1;
+	}
+
+	.cb-content .cb-userorder-grid > .wrapper-order-address,
+	.cb-content .cb-userorder-grid > .wrapper-order-status {
+		grid-column: 2;
+	}
+}
+
+.cb-content .cb-userorder-grid .subsection-title {
+	margin-bottom: var(--cb-gap-md);
+}
+
+.cb-content .cb-userorder-grid p {
+	margin: 0;
+}
+
+.cb-content .order-address-blocks {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	overflow-wrap: anywhere;
+}
+
+.cb-content .order-address-block-heading {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .wrapper-order-details .details-button {
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	color: var(--cb-text);
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.cb-content .wrapper-order-details .details-button:hover {
+	color: var(--cb-primary);
+}
+
+.cb-content .wrapper-order-details .dispatch-time-notice {
+	margin-top: var(--cb-gap-md);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content.view-userorder > .buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-sm);
+	margin-top: var(--cb-gap-xl);
+}
+
+.cb-content .order-not-found-notice > p {
+	margin: 0;
+}
+
+/* The "Details" of a line */
+.cb-content.view-userorder .modal-content > .close {
+	top: var(--cb-gap-sm);
+	right: var(--cb-gap-sm);
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--cb-radius-control);
+	background: none;
+	color: var(--cb-text);
+	font-size: 24px;
+	line-height: 1;
+}
+
+.cb-content.view-userorder .modal-content > .close:hover {
+	background: var(--cb-ground);
+}
+
+/* What was ordered comes first, then where it goes */
+@media (max-width: 991.98px) {
+	.cb-content .cb-userorder-grid > .wrapper-order-details {
+		order: -1;
+	}
+}
+
+@media (max-width: 575.98px) {
+	.cb-content.view-userorder,
+	.cb-content.view-userorder .cb-card {
+		padding: var(--cb-gap-lg);
+	}
+
+	.cb-content .page-title-userorder-page {
+		font-size: calc(2 * var(--cbx-rem, 1rem));
+	}
+
+	.cb-content.view-userorder > .buttons > .cb-btn {
+		width: 100%;
+	}
+}

@@ -34,6 +34,9 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxCommerce2PartnerMail {
 
+	/** What onConfigboxCommerceBeforeMail calls these mails ($mail['type']) */
+	const MAIL_TYPE = 'partner';
+
 	/** Every mail of this request, for the test seam: array(to, subject, body, sent). */
 	public static $dispatched = array();
 
@@ -673,33 +676,16 @@ class ConfigboxCommerce2PartnerMail {
 	 * @param string   $body
 	 * @param string[] $cc
 	 * @return bool
+	 * @param array $button The mail's main action: array(url, label) - a button with the address below it; empty: the text as it is
 	 */
-	protected static function send($to, $subject, $body, array $cc = array()) {
+	protected static function send($to, $subject, $body, array $cc = array(), array $button = array()) {
 
-		// Same sender resolution the registration and invoice mails use.
-		$shopData = ConfigboxStoreHelper::getStoreRecord();
+		$html = $button ? ConfigboxMailHelper::frameTextWithButton($body, $button[0], $button[1], isset($button[2]) ? $button[2] : null) : ConfigboxMailHelper::frameText($body);
 
-		$fromEmail = ($shopData && !empty($shopData->shopemailsales)) ? $shopData->shopemailsales : KenedoPlatform::p()->getMailerFromEmail();
-		$fromName = ($shopData && !empty($shopData->shopname)) ? $shopData->shopname : KenedoPlatform::p()->getMailerFromName();
+		// A store changes the recipients, the subject or the text, attaches a file - or sends nothing (send = false)
+		$mail = ConfigboxMailHelper::askStore('onConfigboxCommerceBeforeMail', array('type' => static::MAIL_TYPE, 'kind' => '', 'to' => array($to), 'cc' => $cc, 'subject' => $subject, 'html' => $html, 'text' => $body));
 
-		$sent = false;
-		$html = '';
-
-		if (empty($fromEmail)) {
-			KLog::log('This site has no sender address configured - the sales-partner e-mail "'.$subject.'" was not sent.', 'error');
-		}
-		else {
-			$html = ConfigboxMailHelper::frameText($body);
-			$sent = (bool) KenedoPlatform::p()->sendEmail($fromEmail, $fromName, $to, $subject, $html, true, $cc ? $cc : NULL);
-			if (!$sent) {
-				KLog::log('The mailer did not accept the sales-partner e-mail "'.$subject.'" to '.$to.'.', 'error');
-			}
-		}
-
-		// body: the text as written; html: what was sent
-		self::$dispatched[] = array('to' => $to, 'cc' => $cc, 'subject' => $subject, 'body' => $body, 'html' => $html, 'sent' => $sent);
-
-		return $sent;
+		return $mail ? ConfigboxMailHelper::sendToAll($mail, self::$dispatched) : false;
 	}
 
 	/**

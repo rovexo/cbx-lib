@@ -1270,7 +1270,7 @@ class ConfigboxInvitationHelper {
 				.self::mailParagraph(self::getPurposeText($invitation, $inviter, $storeName));
 
 			if (trim((string) $invitation->note) !== '') {
-				$html .= '<blockquote class="invitation-note" style="margin:0 0 16px 0;padding:8px 12px;border-left:3px solid #cccccc;">'.nl2br(hsc(trim((string) $invitation->note))).'</blockquote>';
+				$html .= '<blockquote class="invitation-note" style="margin:0 0 16px 0;padding:8px 12px;border-left:4px solid '.ConfigboxMailHelper::ACCENT.';">'.nl2br(hsc(trim((string) $invitation->note))).'</blockquote>';
 			}
 
 			// Somebody with an account already (a supervisor's invitation) accepts with it - no new password.
@@ -1319,7 +1319,7 @@ class ConfigboxInvitationHelper {
 				.self::mailParagraph($what);
 
 			if (trim((string) $invitation->note) !== '') {
-				$html .= '<blockquote class="invitation-note" style="margin:0 0 16px 0;padding:8px 12px;border-left:3px solid #cccccc;">'.nl2br(hsc(trim((string) $invitation->note))).'</blockquote>';
+				$html .= '<blockquote class="invitation-note" style="margin:0 0 16px 0;padding:8px 12px;border-left:4px solid '.ConfigboxMailHelper::ACCENT.';">'.nl2br(hsc(trim((string) $invitation->note))).'</blockquote>';
 			}
 
 			$html .= self::mailButton($url, KText::_('INVITATION_ADDED_MAIL_BUTTON', 'Sign in'))
@@ -1347,10 +1347,7 @@ class ConfigboxInvitationHelper {
 	 * @return string
 	 */
 	protected static function mailButton($url, $label) {
-		return '<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0;"><tr>'
-			.'<td class="invitation-button" bgcolor="#1d4ed8" style="border-radius:4px;background:#1d4ed8;">'
-			.'<a href="'.hsc($url).'" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">'.hsc($label).'</a>'
-			.'</td></tr></table>';
+		return ConfigboxMailHelper::button($url, $label);
 	}
 
 	/**
@@ -1364,35 +1361,10 @@ class ConfigboxInvitationHelper {
 	 */
 	protected static function send($to, $subject, $html) {
 
-		$store = ConfigboxStoreHelper::getStoreRecord();
-		$from = ($store && !empty($store->shopemailsales)) ? $store->shopemailsales : KenedoPlatform::p()->getMailerFromEmail();
-		$fromName = ($store && !empty($store->shopname)) ? $store->shopname : KenedoPlatform::p()->getMailerFromName();
-
-		$sent = false;
-		$body = $html;
-
-		try {
-
-			$frame = KenedoView::getView('ConfigboxViewEmailtemplate');
-			$frame->prepareTemplateVars();
-			$frame->emailContent = $html;
-			$body = $frame->getViewOutput('default');
-
-			if (empty($from)) {
-				KLog::log('This site has no sender address configured - the invitation e-mail "'.$subject.'" was not sent.', 'error');
-			}
-			else {
-				$sent = (bool) KenedoPlatform::p()->sendEmail($from, $fromName, $to, $subject, $body, true);
-			}
-		}
-		catch (\Throwable $e) {
-			KLog::log('The invitation e-mail "'.$subject.'" could not be sent: '.$e->getMessage(), 'error');
-		}
+		$mail = ConfigboxMailHelper::askStore('onConfigboxCommerceBeforeMail', array('type' => 'invitation', 'kind' => '', 'to' => array($to), 'subject' => $subject, 'html' => ConfigboxMailHelper::frame($html)));
 
 		// The body holds the link with the token: kept for this request's test seam only, never logged.
-		self::$dispatched[] = array('to' => $to, 'subject' => $subject, 'body' => $body, 'sent' => $sent);
-
-		return $sent;
+		return $mail ? ConfigboxMailHelper::sendToAll($mail, self::$dispatched) : false;
 	}
 
 	// ================================================================================================

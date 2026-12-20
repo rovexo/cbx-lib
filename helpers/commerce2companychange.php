@@ -428,7 +428,7 @@ class ConfigboxCommerce2CompanyChange {
 		if ($value !== '' && isset($fields[$name]) && $fields[$name]['input'] === 'country') {
 			$country = ConfigboxCountryHelper::getCountry((int) ConfigboxCommerce2Company::getCountryIdForCode($value));
 			if ($country && !empty($country->country_name)) {
-				return (string) $country->country_name;
+				return ConfigboxCountryHelper::getLocalizedName($value, (string) $country->country_name);
 			}
 		}
 

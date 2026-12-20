@@ -48,7 +48,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $order_number              Order number — Human-readable reference shown to the customer. Assigned on creation and unique per store.
  * @property int|string      $origin_quote_id           Originating quote — The quote this order was created from, when it came from one.
  * @property float|string    $overage_total             Overage share — The sales partner's share of what it charges its customer above the store's price. Zero while the partner has entered no customer prices.
- * @property bool|string     $paid                      Paid — Whether payment has been settled in full.
+ * @property bool|string     $paid                      Paid — Whether payment has been settled in full. Setting it to true marks the order paid by hand exactly as the order screen's "Mark paid" does: a settled payment record, a pending order moved on to confirmed, order.paid sent.
  * @property string          $paid_on                   Paid on — When the order was settled.
  * @property float|string    $partner_total_gross       Partner's total to its customer, gross — What the sales partner charges its customer, with tax. Empty while the partner has entered no prices.
  * @property float|string    $partner_total_net         Partner's net total to its customer — Net total at the prices the sales partner charges its own customer. Empty while the partner has entered none; the store's totals are never changed by it.

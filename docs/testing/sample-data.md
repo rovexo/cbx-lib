@@ -64,6 +64,12 @@ The second line matters once: documents are found by number and then left alone,
 orders an earlier version wrote directly stay until they are reset. (`--section=history --reset`
 likewise moves the generated history up to today.)
 
+**VAT.** Every seeded document is taxed as the store taxes a customer at its address: the tax class's rate
+there, nothing on an export or an intra-EU delivery with a VAT ID. That holds for the documents written directly
+(the suite layer's, the generated history) since 2026-12-17; before, they all said 19 %. The definition's
+`taxRate` is only used for a product without a tax class. Documents that are there keep their figures until
+`--reset`.
+
 | Option | Meaning |
 |---|---|
 | `--layer=demo\|suite\|all` | Which layer. Default `demo`. |
@@ -111,13 +117,15 @@ A platform that wants the demo store - logo, address, contact, VAT ID, register,
 |---|---|---|---|
 | `logo` | the store's logo alone (Store information > Logo; `store` includes it): the Fjordholm wordmark `sampledata/store/fjordholm-logo.png`, copied into the store's logo folder as `1-demo-<hash>.png` - when the store has no logo or still has an earlier demo logo, and **on a marked site also over a logo the store uploaded** (that file stays in the folder); on a site that is only forced, the store's own logo stays | — | the file name (`<store id>-demo-…`; an upload is named `<id>-<number>`) |
 | `store` | **the demo store, the same on every platform - "Fjordholm"**: the logo (as the `logo` section does, unless that runs too) and fictitious Austrian company details (Store information): Fjordholm, Hafenstraße 12, 4020 Linz, Austria; phone +43 732 000 000; `hello@fjordholm.example`; website `https://www.fjordholm.example`; VAT IN ATU12345675; owner Eva Leitner (the footer's label says the role, in the reader's language); Demo Bank Linz, holder Fjordholm GmbH, IBAN AT47 9999 9000 1234 5678, BIC DEMOATL1XXX (check digits valid, documentation-style numbers, nobody's). Empty fields are filled everywhere; **on a marked site the definition's `identity` fields are written over what they hold** (everything but the website: a console run without a host name falls back to it for mail links and the vendor relay's identity, so a dev site's own address belongs there). The commercial register number and the legal venue an earlier demo wrote ("FN 123456d, Landesgericht Linz", "Linz" - the definition's `retired`) are cleared where a field still holds exactly that value; the venue only together with that register number or in the Fjordholm store | — | the field (empty, or differing from the identity on a marked site) |
-| `settings` | Commerce mode `eval`, sales territories on, commission 10 % / overage 50 % only while both are unset; the configuration code printed on documents (`show_configuration_code`, written on every run); **the currencies** CHF (0.94), USD (1.08) and GBP (0.85) made where the store has no currency of that code (no CAD: the Canadian partner buys in USD) | Commerce mode `eval` | currency code |
+| `settings` | Commerce mode `eval`, sales territories on, commission 10 % / overage 50 % only while both are unset; the configuration code printed on documents (`show_configuration_code`) and product reviews on (`enable_reviews_products`), both written on every run; **the currencies** CHF (0.94), USD (1.08) and GBP (0.85) made where the store has no currency of that code (no CAD: the Canadian partner buys in USD) | Commerce mode `eval` | currency code |
+| `payments` | **the Commerce payment methods**, so the Commerce checkout of every dev site can be paid: "Card (sandbox)" (simulated card fields, test mode), "Pay on invoice", and Stripe in test mode (Payment Element on the page) - Stripe only where `CB_STRIPE_SECRET_KEY` (`sk_test_…`) and `CB_STRIPE_PUBLISHABLE_KEY` (`pk_test_…`) are in the environment of the command; the secret key is stored encrypted. A provider the store has a row of is left exactly as it is; not where the host runs checkout | — | provider key |
 | `groups` | Trade (quantity discounts) · Trade, quote only · Prices on request · Key account (10 % from the first euro) | E2E-Group Visible · Hidden · QuoteOnly | title |
 | `materials` | 22 parts, the kit "Drawer set", the CSV part source "ERP item master (CSV)" | — | part number, kit name, source title |
-| `catalog` | 2 product lists, 18 products (below), each with its picture | 2 products | SKU; a list by its title |
+| `catalog` | 6 product lists - Products, AI Challenge Lab and the four categories Workshop, Office, Home and garden, Industry (lists without a menu item: the tabs of Products, each at its own address) - and 18 products (below), each with its picture. Products features the garden house (CBX-DEMO-0020) and is the cart's continue-shopping list, where the store chose nothing itself | 2 products | SKU; a list by its title |
+| `reviews` | 16 product reviews in English and German by invented people: 12 on the Workbench (4.6 stars), 3 on the Tool cabinet, 1 on the Sign plate (no page of its own); the Conference table has none on purpose. One that is there keeps its date and whether it is approved | — | product and name |
 | `managers` | 4 regional sales managers: DACH, Western Europe, Nordics and Benelux, North America | 1 | e-mail address |
 | `companies` | 11 sales partners with 35 territories (country, state, province, canton or département; Bavaria twice on purpose), their VAT IDs and preferred currencies; 7 companies that buy for themselves (one for every way of taxing: Austria, Germany and France with a VAT ID, Switzerland, the USA); commission rates per product | 2 sales partners with 2 territories, 1 direct company | company name |
-| `people` | 25 employees in every role (admin, approver, buyer with single and monthly limits) and 5 single customers - **each an account of the host** -, 10 partner customers (organisations, no accounts), their addresses with VAT IDs, preferred currencies | 4 employees, 1 partner customer | e-mail address |
+| `people` | 25 employees in every role (admin, approver, buyer with single and monthly limits) and 5 single customers - **each an account of the host**; three of them read in German (`language`: Vera Nord of a sales partner with customers, Lea Aigner of Werkhaus, Nina Hofer of Holzmanufaktur Aschauer - on the ConfigBox account and the host's, and the documents they raise) -, 10 partner customers (organisations, no accounts), their addresses with VAT IDs, preferred currencies | 4 employees, 1 partner customer | e-mail address |
 | `requests` | 2 waiting sales partner applications (accounts of the host as well) | 1 | e-mail address |
 | `history` | 460 orders and 690 quotes of 30 buyers (made-up companies with a contact, address and phone - see below) over two years, generated; **left out where the host runs checkout** (a note says so) | — | batch name |
 | `documents` | 28 quotes and 16 orders over the last three months, **made the way the store makes them** (below): every quote state (draft, requested, sent, accepted, converted, declined, returned, expired), every approval outcome, every order state paid and unpaid, in EUR, CHF, USD and GBP, taxed domestic, intra-EU and export, with the store's own prices, partner prices and discounts | 4 quotes, 2 orders (written directly) | document number |
@@ -205,7 +213,7 @@ Companies that buy for themselves - one for every way a document is taxed: Werkh
 (Austria, VAT; Key account; admin, approver, buyer with limits), Atelier Dubois SARL (France, VAT ID;
 Prices on request), Hansen Ladenbau GmbH (Germany, VAT ID - intra-EU without VAT), Alpbau Innenausbau
 AG (Switzerland - export, CHF), Lakeside Fabrication Inc. (USA - export, USD), Musterbau Direkt GmbH
-and Rasser Direct Test GmbH (the two `accounts.md` companies). Single customers: Austria, Germany,
+and Holzmanufaktur Aschauer GmbH (the two `accounts.md` companies). Single customers: Austria, Germany,
 France, the Czech Republic (EU consumers, VAT) and the United Kingdom (export, GBP). Every VAT ID is
 shaped right for its country and made up. The four companies the shared accounts hang off keep the
 store's default group and percentages on purpose: the suites sign in for them and assert prices. Suite: E2E-Partner Orders GmbH, E2E-Partner QuoteOnly GmbH,
@@ -278,6 +286,11 @@ seeder then hands a quote to the platform's optional `createHostOrderForSeed()` 
 order; a platform without it gets no orders (and no generated history), quotes that became orders
 stay accepted, and the run says so in a note - not as a skip, so the exit code stays 0.
 
+An order the host shop cannot take carries `'notWhereHostChecksOut' => '<why>'` in the definition and is
+left out there with a note naming the reason (`ConfigboxSampleDataHelper::getHostCheckoutSkipReason()`).
+DEMO-O-13 is one: it is in pounds, to show a second currency on Joomla and WordPress, and Magento places
+orders in its base currency only.
+
 ## How it writes
 
 - Through the component's own code wherever that code writes without telling anybody: the customer
@@ -300,6 +313,36 @@ stay accepted, and the run says so in a note - not as a skip, so the exit code s
   earlier package got wrong, only where the stored text still holds them exactly. So a fixed package
   reaches the sites that seeded the old one without overwriting anything a store wrote itself. A
   product made before it had a SKU is adopted by its title and given the SKU.
+- **A language switched on after the catalogue was seeded** gets its texts on the next run of the
+  `catalog` section. Every text of a product, its pages, questions and answers (from a package also
+  its detail panes) is written in each language of the definition that is active in ConfigBox, where
+  the record has no text in it yet (no row, or an empty one). A product list and a currency (the
+  `settings` section) get their names the same way, and so do the items of a seeded media gallery
+  (found by the file name `product-media` gave them). A builder product's or page's URL segment that the
+  builder leaves to the model is made from the title as the model makes it
+  (`ConfigboxUrlSegmentHelper::fromTitle()`; not on Magento). Nothing is overwritten or deleted, and a second
+  run writes nothing. The records are matched by key, not by title: the product by its SKU, a question
+  or an answer by its internal name, a page by its position. A package's tree is walked against the
+  product's own export tree; where neither side has internal names, the walk goes by position, but
+  only when the counts agree. A builder is run once more with an entity API that makes nothing (see
+  below). The title in the first language is a check: a record matched by position whose title
+  differs is left out, together with everything under it, and the run says so. A product or page
+  URL segment that another record already uses in that language is left out too. Each product's line
+  names the languages and how many texts it got. The run ends with one line per language, broken down
+  by string type (`report['textsFilled']`). The product and its pages are then announced as saved
+  (`onAfterStoreRecord`): the search index and WordPress's hidden posts per language follow. A
+  builder text without a German version (`$t('description', $english)`) is written as the German
+  text, as a fresh seed writes it. Frozen documents are never touched: a quote frozen while a
+  language was missing keeps the names it was frozen with.
+- **A builder text that was improved** reaches the sites seeded with the old one. The seeder only fills
+  missing texts, so a changed builder text needs an entry in `sampledata/superseded-texts.php`: `now`
+  (the text the builder writes today) and `was` (the texts the seeder wrote before for that field). On
+  the next `catalog` run a record whose text is still exactly one of the `was` texts gets the `now` one;
+  any other text - one a person edited - stays. Compared without regard to the kind of space, so a site
+  seeded before the no-break spaces matches too; the write is guarded on the very text read, and a second
+  run changes nothing. The run ends with "Texts in <tag> the seeder wrote before brought up to date: N."
+  (`report['textsUpdated']`). Add an entry whenever a builder text that sites already have changes; never
+  remove one while such sites may exist. Pinned by CLI-SEED-18.
 - A package exported from a product without a tax class carries no reference to resolve; the import
   gives it the store's first tax class all the same.
 
@@ -316,10 +359,29 @@ implements none.
 | `sampleDataAfterProduct($productId, $sku, array $entry, $isNew)` | after each product of the catalogue, new or found | a host product mapped to the CBX product, its URL key |
 | `sampleDataAfterCatalog(array $productIdsBySku, array $listIdsByKey, $layer)` | after the catalogue of a layer | list pages, menu items |
 | `sampleDataAfterSeed(array $report)` | after a successful run that wrote | caches, indexers, search index |
-| `createHostOrderForSeed(int $quoteId, string $status, bool $paid, string $date)` | `documents`, per order, only where the host runs checkout (`hostOwnsCheckout()`) | places the host order for a quote the seeder froze (status `accepted`, the customer's addresses, currency and prices); `$status` is `pending`, `confirmed`, `shipped`, `completed` or `cancelled`, `$date` `Y-m-d H:i:s` UTC. Returns the id of the `cbx_order` mirroring the host order, or null when none could be placed; the seeder then gives that order its number, state and dates |
+| `createHostOrderForSeed(int $quoteId, string $status, bool $paid, string $date)` | `documents`, per order, only where the host runs checkout (`hostOwnsCheckout()`) | places the host order for a quote the seeder froze (status `accepted`, the customer's addresses, currency and prices); `$status` is `pending`, `confirmed`, `shipped`, `completed` or `cancelled`, `$date` `Y-m-d H:i:s` UTC. Returns the id of the `cbx_order` mirroring the host order; the seeder then gives that order its number, state and dates. When none can be placed it throws an exception that says why (the seeder prints the message: "the shop placed no order for it: …"), or returns null (the reason only in the platform's log). Called again on the next run for an order still missing, from the same quote - so placing must be all or nothing. Only the platforms whose host runs checkout need it: Joomla and WordPress convert the quote themselves (`Commerce2ConvertService`) |
+| `sampleDataChangeUserEmail($platformUserId, $oldEmail, $newEmail): bool` | before the people sections, per person whose address the definition changed (`formerEmail`, `formerBuyerEmail`) | moves the host account to the new address (and the login, where it was the address); true when the account has it now. Without it the seeder leaves a person with a host account at the old address and says so - moving only ConfigBox's records would make the next run register them twice. Joomla and WordPress have it |
 
-Joomla implements none: its menu items, pages, styling and search stay in the cbx-joomla
-repository's `tools/setup-*.php`, which call the seeder for the data.
+Joomla implements only `sampleDataChangeUserEmail`: its menu items, pages, styling and search stay in
+the cbx-joomla repository's `tools/setup-*.php`, which call the seeder for the data.
+
+## Changing a person's address, or the language of their documents
+
+Records are found by their address, so changing one in the definition alone would make the person a second
+time. Give the entry the new `email` and keep the old one as `formerEmail` (the history's buyers:
+`formerBuyerEmail`, the numbered pattern they had). The next run moves whatever still has the old address to the
+new one - party, addresses, shop account, invitations, the host account (`sampleDataChangeUserEmail`) and the
+addresses frozen into quotes and orders - and a second run finds nothing to move. Never remove a `formerEmail`
+while sites seeded with it may exist. Since 18 Dec 2026 the demo's people, customers and buyers have name-based
+addresses (vera.nord@demo-partners.example; before: employee-1@, customer-gruber@, buyer-2@, person-anna.berger@,
+request-1@). The suite's own customers of the shared partner are at partner-demo.example and are deleted after
+each run (`tools/delete-suite-partner-customers.php` in cbx-joomla).
+
+A document freezes its items' names, questions and answers in the language it is made in: its own `language`,
+else its author's (`language` on a company's person), else the customer's country's. Change that and the next run
+puts the existing document into the new one, text by text, where a text is still the record's text in another
+language (CLI-SEED-20); a text somebody wrote stays. DEMO-Q-29 is English since 18 Dec 2026 (the English demo's
+approvals picture), its company's other documents German.
 
 ## Adding to the set
 
@@ -349,7 +411,13 @@ the entity API. Use one where the point is the code (every question type, a mate
 certain way). A builder may instead return `array('build' => fn, 'complete' => fn)`: `complete` is
 called for a product the builder made earlier (`existingId` in the context) and fills in what it
 lacks, honouring `dryRun`, returning a list of what it filled (`bom-samples` presets the starting
-configuration and draws the image that way).
+configuration and draws the image that way). A product builder should also say `'replaysTexts' => true`
+and keep that promise. Every record goes through `$ctx['create']` and every change through
+`$ctx['update']`. While `$ctx['fill']` is set it writes no file and no row of its own, and it returns
+as soon as its products, pages, questions and answers are made. In that run `create` makes nothing:
+it returns the id of the record the product already has, or 0, and fills in the texts that record
+lacks. `update` does nothing. Without the flag, a product made earlier gets no texts in a language
+switched on later.
 
 **A section:** add it to `ConfigboxSampleDataHelper::getSections()` at the place in the order where
 its dependencies are met, write `seed<Name>()` (count what it does with `count()`, honour
@@ -363,13 +431,13 @@ check in `tests/specs/cli/sample-data-seed.spec.ts` (cbx-joomla).
 |---|---|---|---|
 | Console wrapper | `configbox:sampledata:seed` | `wp configbox sampledata-seed` | `bin/magento configbox:sampledata:seed` |
 | Host accounts first | `tools/setup-shared-accounts.php` | its accounts script | its accounts script |
-| Hooks | none | `sampleDataIsDemoSite`, `sampleDataAfterProduct` / `AfterCatalog` if a product or list needs a page | `sampleDataIsDemoSite`, `sampleDataAfterProduct` (the mapped Magento product, URL key), `sampleDataAfterSeed` (indexers), `createHostOrderForSeed` (the demo's orders) |
+| Hooks | `sampleDataChangeUserEmail` | `sampleDataIsDemoSite`, `sampleDataChangeUserEmail`, `sampleDataAfterProduct` / `AfterCatalog` if a product or list needs a page | `sampleDataIsDemoSite`, `sampleDataAfterProduct` (the mapped Magento product, URL key), `sampleDataAfterSeed` (indexers), `createHostOrderForSeed` (the demo's orders), `sampleDataChangeUserEmail` (to do: the customer's e-mail through the customer repository) |
 | Commerce sections | all | when Commerce is on there | all; orders and the history only through `createHostOrderForSeed` |
 
 ## Not in the set yet
 
 - WordPress's own five demo products (to be exported there and added as packages).
-- Notification templates, product reviews, a webhook, AI conversations and recommendations.
+- Notification templates, a webhook, AI conversations and recommendations.
 - The custom question types of the EFKA and Beta Calco customization sets.
 - Classic (pre-Commerce) orders and payments.
 - Anything of the features that were not on master when this was built (3.8.57, 3.8.58, 3.8.60).

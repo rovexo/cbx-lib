@@ -97,7 +97,8 @@ class ConfigboxOpenApiHelper {
 					.'the notifications it sends. Changing anything here affects every product at once, which is why '
 					.'the MCP server keeps this group read-only.',
 				'entities' => array('currency', 'tax-class', 'shipper', 'shipping-method', 'payment-method',
-					'payment-provider', 'connector', 'notification', 'review', 'example', 'settings', 'store'),
+					'payment-provider', 'connector', 'notification', 'review', 'example', 'settings', 'store',
+					'customer-group'),
 			),
 			'geography' => array(
 				'title' => 'Geography',
@@ -1470,7 +1471,7 @@ class ConfigboxOpenApiHelper {
 		$delivery = array('type' => 'object', 'description' => 'One delivery of the log.', 'properties' => array(
 			'id' => array('type' => 'integer', 'description' => 'The delivery ID (header X-CBX-Delivery).'),
 			'event' => $s('The event key, or webhook.test.'),
-			'status' => array('type' => 'string', 'enum' => array('pending', 'ok', 'failed', 'dead'), 'description' => 'pending: not sent yet; ok: delivered; failed: will be tried again at nextAttemptAt; dead: given up.'),
+			'status' => array('type' => 'string', 'enum' => array('pending', 'ok', 'failed', 'dead', 'expired'), 'description' => 'pending: not sent yet (or kept while the webhook is paused); ok: delivered; failed: will be tried again at nextAttemptAt; dead: given up after the last try; expired: not sent, it waited longer than '.ConfigboxCustomerWebhooks::getHoldDays().' days.'),
 			'attempts' => array('type' => 'integer', 'description' => 'Attempts made.'),
 			'responseStatus' => array('type' => array('integer', 'null'), 'description' => 'The HTTP status the receiver answered last, null when it did not answer.'),
 			'createdAt' => array('type' => array('string', 'null'), 'format' => 'date-time', 'description' => 'When the event happened (UTC).'),
@@ -1482,7 +1483,7 @@ class ConfigboxOpenApiHelper {
 			'name' => $s('A name for people; the host of the address unless one was given.'),
 			'url' => array('type' => 'string', 'format' => 'uri', 'description' => 'Where the deliveries are POSTed: https, on the public internet.'),
 			'events' => array('type' => 'array', 'items' => array('type' => 'string', 'enum' => $eventKeys), 'description' => 'The events it gets.'),
-			'status' => array('type' => 'string', 'enum' => array('active', 'paused'), 'description' => 'Paused: nothing is sent; what happens meanwhile waits and is sent once it is active again.'),
+			'status' => array('type' => 'string', 'enum' => array('active', 'paused'), 'description' => 'Paused: nothing is sent, but its events are kept; once it is active again they go out, oldest first. A delivery that could not go out within '.ConfigboxCustomerWebhooks::getHoldDays().' days is dropped (status expired).'),
 			'pausedBy' => array('type' => array('string', 'null'), 'enum' => array('auto', 'owner', 'store', null), 'description' => 'auto: ten failed attempts in a row; owner: the person; store: the store (only the store can switch it on again).'),
 			'pausedAt' => array('type' => array('string', 'null'), 'format' => 'date-time', 'description' => 'When it was paused (UTC).'),
 			'consecutiveFailures' => array('type' => 'integer', 'description' => 'Failed attempts since the last delivered one; ten pause it.'),
@@ -1494,7 +1495,7 @@ class ConfigboxOpenApiHelper {
 			'createdAt' => array('type' => array('string', 'null'), 'format' => 'date-time', 'description' => 'When it was made (UTC).'),
 			'deliveries' => array('type' => 'array', 'items' => $delivery, 'description' => 'One webhook only: its newest 20 deliveries.'),
 		));
-		$webhookNote = ' Each delivery is a signed POST (X-CBX-Signature: t=<unix>,v1=HMAC-SHA256 hex of "<t>.<raw body>" with the secret) whose `resource` is exactly what GET /v1/my/quotes/{id} or /v1/my/orders/{id} returns for this person.';
+		$webhookNote = ' Each delivery is a signed POST (X-CBX-Signature: t=<unix>,v1=HMAC-SHA256 hex of "<t>.<raw body>" with the secret) whose `resource` is exactly what GET /v1/my/quotes/{id} or /v1/my/orders/{id} returns for this person. Every event, field and header, and what the receiver answers: '.ConfigboxCustomerWebhookDocs::getPageUrl().' (OpenAPI: '.ConfigboxCustomerWebhookDocs::getDocumentUrl().').';
 
 		$paths['/v1/my/webhooks'] = array(
 			'get' => array(
@@ -1551,7 +1552,7 @@ class ConfigboxOpenApiHelper {
 						'status' => array('type' => 'string', 'enum' => array('active', 'paused'), 'description' => 'Pause it, or switch it on again (clears the run of failures).'),
 					),
 				)))),
-				'responses' => array('200' => self::jsonResponse('The webhook.', self::envelope($webhook))) + self::failureResponses(true),
+				'responses' => array('200' => self::jsonResponse('The webhook.', self::envelope($webhook)), '409' => self::problemResponse('PAUSED_BY_STORE: the store paused this webhook; only the store can switch it on again.')) + self::failureResponses(true),
 			),
 			'delete' => array(
 				'tags' => array($tag),
@@ -2081,6 +2082,11 @@ class ConfigboxOpenApiHelper {
 			.'<li><a class="cbx-api-docs-file cbx-api-docs-openapi" href="'.$e($documentUrl).'" target="_blank" rel="noopener">'
 			.'<span class="cbx-api-docs-file-name">OpenAPI description</span>'
 			.'<span class="cbx-api-docs-file-note">openapi.json, for Insomnia, Bruno or a client generator</span></a></li>'
+			.(ConfigboxCustomerWebhooks::isEnabled()
+				? '<li><a class="cbx-api-docs-file cbx-api-docs-webhooks" href="'.$e(ConfigboxCustomerWebhookDocs::getPageUrl()).'" target="_blank" rel="noopener">'
+				.'<span class="cbx-api-docs-file-name">Webhooks for customers and sales partners</span>'
+				.'<span class="cbx-api-docs-file-note">What each delivery holds and what the receiver answers</span></a></li>'
+				: '')
 			.'</ul>'
 			.'</section>'
 

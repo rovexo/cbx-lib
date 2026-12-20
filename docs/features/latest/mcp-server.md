@@ -17,6 +17,10 @@ stdio *and* over HTTP, where a [scoped token](http-api.md) decides what it may r
 
 ← [Back to Latest features](README.md)
 
+> **The same tools, in the back office.** The [AI Backend Assistant](ai-back-office.md) is a chat
+> panel on every CBX screen that uses exactly these tools, with a reach setting instead of a key, a
+> safety copy before every change to an existing product, and the back office following along.
+
 ## At a glance
 
 **Value:** Let an AI assistant do the catalog work — build products, write rules and price
@@ -37,8 +41,10 @@ reach the store through real tools rather than guessing through a web page.
 - Products can be checked, exported and imported between installs by the assistant.
 
 **Proof points:**
-- **33 back-office tools** (24 catalog and entity tools plus 9 admin operations), counted in
-  `helpers/mcp.php` and `helpers/mcpadmin.php`. → [The MCP server](../../technical/com_configbox_mcp_server.md)
+- **70 back-office tools** — catalog and entity work, install operations, the back-office map and
+  docs, Commerce, insights, store setup, payments and agent activity — every one listed with its
+  arguments and answer in the [generated reference](../../technical/reference/mcp/README.md).
+  → [The MCP server](../../technical/com_configbox_mcp_server.md)
 - **Two transports**: stdio (with `--read-only`) and HTTP at `/cbx-api/mcp` with scoped API keys.
 - **Rules in a form a model can write reliably** — nested `all` / `any` instead of the editor's token
   stream, translated both ways.
@@ -54,8 +60,6 @@ reach the store through real tools rather than guessing through a web page.
 verified live · Magento 2: ships (per-host invocation documented), not verified live.
 
 **Visuals:**
-- Visual wanted: an assistant (for example Claude Code) building a product through the tools, next to
-  the resulting product in the admin.
 
 > **Two MCP surfaces, two audiences.** This article is the **back-office** server: tools for the
 > people who build and run the store. The tools a *customer's* assistant gets — browsing, configuring,

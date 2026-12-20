@@ -17,3 +17,17 @@
 body.modal-open #adminmenuwrap {
 	z-index:1000;
 }
+
+/* wp-admin has a .card of its own (common.css: 520px at most, padding, a gap above), which squeezed every
+ * Bootstrap card. :where() keeps the specificity of one class. */
+:where(.cb-content, .kenedo-view) .card {
+	min-width:0;
+	max-width:none;
+	margin-top:0;
+	padding:0;
+}
+
+/* `.wp-core-ui select` leaves 24px for its own arrow; Bootstrap's is wider and lay on the text. */
+.cb-content select.form-select {
+	padding-right:2.25rem;
+}

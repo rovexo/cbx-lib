@@ -1,0 +1,33 @@
+// A receiver for the shop's webhooks with Node.js 18 or later, no packages needed.
+// The signing secret (whsec_...) was shown once when the webhook was set up. Keep it out of your code.
+import { createServer } from 'node:http';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const secret = process.env.CBX_WEBHOOK_SECRET ?? '';
+
+const isFromTheShop = (rawBody, header) => {
+  // t=<unix time>,v1=<hex>
+  const signature = Object.fromEntries(String(header ?? '').split(',').map((part) => part.trim().split('=')));
+  const time = Number(signature.t);
+  const expected = createHmac('sha256', secret).update(`${signature.t}.`).update(rawBody).digest('hex');
+  const given = Buffer.from(String(signature.v1 ?? ''));
+  return Number.isInteger(time) && Math.abs(Date.now() / 1000 - time) <= 300
+    && given.length === expected.length && timingSafeEqual(given, Buffer.from(expected));
+};
+
+createServer((request, response) => {
+  const chunks = [];
+  request.on('data', (chunk) => chunks.push(chunk));
+  request.on('end', () => {
+    const rawBody = Buffer.concat(chunks); // the raw body, byte for byte: check it before parsing
+    if (!isFromTheShop(rawBody, request.headers['x-cbx-signature'])) {
+      response.writeHead(401).end(); // not from the shop, or older than 5 minutes: refuse it
+      return;
+    }
+    const event = JSON.parse(rawBody.toString('utf8'));
+    // The same delivery can come again (a retry): handle each event.id only once.
+    // Answer within 5 seconds: store the event, answer, then do the slow work.
+    response.writeHead(204).end();
+    console.log(event.event, event.id);
+  });
+}).listen(Number(process.env.PORT ?? 3000));

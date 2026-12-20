@@ -244,27 +244,30 @@ class ConfigboxControllerAdminorders extends KenedoController {
 
 		$orderId = KRequest::getInt('order_id');
 
+		// Sent before the page's script was ready: the answer is the order again, with what happened.
+		$page = KLink::getRoute('index.php?option=com_configbox&controller=adminorders'.($orderId ? '&task=edit&id='.$orderId : ''), false);
+
 		if (!$orderId) {
-			ConfigboxApiResponse::badRequest('NO_ORDER_SELECTED', KText::_('Please select an order'))->send();
+			ConfigboxApiResponse::badRequest('NO_ORDER_SELECTED', KText::_('Please select an order'))->sendOrRedirect($page, $page);
 			return;
 		}
 
 		if (!CbSettings::getInstance()->get('enable_invoicing') || CbSettings::getInstance()->get('invoice_generation') != 2) {
-			ConfigboxApiResponse::conflict('INVOICE_UPLOAD_OFF', KText::_('Uploading invoices is not switched on for this store.'))->send();
+			ConfigboxApiResponse::conflict('INVOICE_UPLOAD_OFF', KText::_('Uploading invoices is not switched on for this store.'))->sendOrRedirect($page, $page);
 			return;
 		}
 
 		$file = KRequest::getFile('invoice_file');
 
 		if (empty($file['tmp_name'])) {
-			ConfigboxApiResponse::badRequest('NO_INVOICE_FILE', KText::_('No invoice file uploaded.'))->send();
+			ConfigboxApiResponse::badRequest('NO_INVOICE_FILE', KText::_('No invoice file uploaded.'))->sendOrRedirect($page, $page);
 			return;
 		}
 
 		$customInvoicePath = KenedoPlatform::p()->getTmpPath().'/'.$file['name'];
 
 		if (!move_uploaded_file($file['tmp_name'], $customInvoicePath)) {
-			ConfigboxApiResponse::serverError('INVOICE_UPLOAD_FAILED', KText::_('Could not upload invoice file. Check folder permissions for tmp folder.'))->send();
+			ConfigboxApiResponse::serverError('INVOICE_UPLOAD_FAILED', KText::_('Could not upload invoice file. Check folder permissions for tmp folder.'))->sendOrRedirect($page, $page);
 			return;
 		}
 
@@ -283,13 +286,13 @@ class ConfigboxControllerAdminorders extends KenedoController {
 
 			// A missing invoice number is the operator's to supply, and the field it belongs to travels
 			// with it - it used to arrive as an untargeted sentence next to a form with two inputs.
-			$this->addRefusalDetail(ConfigboxApiResponse::conflict('INVOICE_INSERT_FAILED', $e->getMessage()), $e, 'INVOICE_INSERT_FAILED')->send();
+			$this->addRefusalDetail(ConfigboxApiResponse::conflict('INVOICE_INSERT_FAILED', $e->getMessage()), $e, 'INVOICE_INSERT_FAILED')->sendOrRedirect($page, $page);
 
 			return;
 		}
 		catch (KenedoSystemException $e) {
 
-			$this->sendSystemFailure($e, 'INVOICE_INSERT_FAILED', KText::_('The invoice could not be stored.'));
+			$this->sendSystemFailure($e, 'INVOICE_INSERT_FAILED', KText::_('The invoice could not be stored.'), $page);
 
 			return;
 		}
@@ -298,7 +301,7 @@ class ConfigboxControllerAdminorders extends KenedoController {
 
 		ConfigboxApiResponse::ok(array('orderId' => $orderId, 'invoiceReleased' => true))
 			->addMeta('feedback', KText::_('Invoice was inserted and released.'))
-			->send();
+			->sendOrRedirect($page, $page);
 
 	}
 
@@ -317,7 +320,7 @@ class ConfigboxControllerAdminorders extends KenedoController {
 	}
 
 	/**
-	 * Sets an order's status.
+	 * Sets an order's status. The same status again changes nothing and sends nothing (answer `changed: false`).
 	 *
 	 * Answers with data, and now reports a failure as one: it used to queue a system message and
 	 * redirect either way, so a rejected status change looked exactly like an accepted one.
@@ -328,14 +331,29 @@ class ConfigboxControllerAdminorders extends KenedoController {
 
 		$orderId = KRequest::getInt('order_id');
 
+		// Sent before the page's script was ready: the answer is the order again, with what happened.
+		$page = KLink::getRoute('index.php?option=com_configbox&controller=adminorders'.($orderId ? '&task=edit&id='.$orderId : ''), false);
+
 		if (!$orderId) {
-			ConfigboxApiResponse::badRequest('NO_ORDER_SELECTED', KText::_('Please select an order'))->send();
+			ConfigboxApiResponse::badRequest('NO_ORDER_SELECTED', KText::_('Please select an order'))->sendOrRedirect($page, $page);
 			return;
 		}
 
 		$status = KRequest::getInt('status');
 
 		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
+
+		// Update without a change of status: nothing happens - no e-mail, no webhook, no status plugin.
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `status` FROM `#__cbcheckout_order_records` WHERE `id` = :id", array('id' => $orderId));
+		$current = $db->loadResult();
+
+		if ($current !== null && (int) $current === $status) {
+			ConfigboxApiResponse::ok(array('orderId' => $orderId, 'status' => $status, 'changed' => false))
+				->addMeta('feedback', KText::_('ORDER_STATUS_UNCHANGED', 'The order already has this status. Nothing was sent.'))
+				->sendOrRedirect($page, $page);
+			return;
+		}
 
 		try {
 			$orderModel->setStatus($status, $orderId);
@@ -344,20 +362,20 @@ class ConfigboxControllerAdminorders extends KenedoController {
 
 			ConfigboxApiResponse::conflict('STATUS_UPDATE_FAILED', $e->getMessage())
 				->addErrorsFromMessages('STATUS_UPDATE_FAILED', array_slice($e->getMessages(), 1))
-				->send();
+				->sendOrRedirect($page, $page);
 
 			return;
 		}
 		catch (KenedoSystemException $e) {
 
-			$this->sendSystemFailure($e, 'STATUS_UPDATE_FAILED', KText::_('The order status could not be changed.'));
+			$this->sendSystemFailure($e, 'STATUS_UPDATE_FAILED', KText::_('The order status could not be changed.'), $page);
 
 			return;
 		}
 
-		ConfigboxApiResponse::ok(array('orderId' => $orderId, 'status' => $status))
+		ConfigboxApiResponse::ok(array('orderId' => $orderId, 'status' => $status, 'changed' => true))
 			->addMeta('feedback', KText::_('Order Status updated.'))
-			->send();
+			->sendOrRedirect($page, $page);
 
 	}
 	

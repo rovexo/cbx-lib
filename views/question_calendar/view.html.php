@@ -3,8 +3,17 @@ defined('CB_VALID_ENTRY') or die();
 
 class ConfigboxViewQuestion_Calendar extends ConfigboxViewQuestion {
 
+	/**
+	 * @var string The earliest date that can be chosen, formatted, when a number of days sets it
+	 */
+	public $earliestDate = '';
+
 	function prepareTemplateVars() {
 		parent::prepareTemplateVars();
+
+		if ($this->question && $this->question->calendar_validation_type_min == 'days') {
+			$this->earliestDate = $this->question->getOutputValue(date('Y-m-d', strtotime('+'.intval($this->question->calendar_days_min).' days')));
+		}
 
 		// Add the locale info to the calendar (will be used in question type JS)
 		$locale = [

@@ -36,8 +36,8 @@ form and comes out only as an order e-mail. Every integration then needs a custo
 **Proof points:**
 - **OpenAPI 3.1** document served by the store itself, plus JSON Schemas per entity; exportable as a
   **Postman collection** and a browsable HTML reference (`configbox:api:export`).
-- **Scoped API keys**: nine areas (catalog, store, customers, orders, conversations, code, system,
-  materials, storefront) × read/write; expiry, revocation, last-used stamp.
+- **Scoped API keys**: twelve areas (catalog, store, customers, orders, conversations, code, system,
+  access, materials; storefront, account and partner for a customer's own agent) × read/write; expiry, revocation, last-used stamp.
 - **Keys are stored only as a SHA-256 hash** and carry a `cbx_` prefix so secret scanners recognise a
   leaked one. → [API tokens and scopes](../../technical/com_configbox_api_tokens_and_scopes.md)
 - **Standards:** bearer tokens (RFC 6750), problem details for errors (RFC 9457).
@@ -55,10 +55,6 @@ form and comes out only as an order e-mail. Every integration then needs a custo
 verified · Magento 2: ships (same application), not separately verified.
 
 **Visuals:**
-- Visual wanted: the **Automation › API Keys** screen with a key's scopes (the Admin Guide article
-  [manage API keys](../../admin-guide/settings/manage-api-tokens.md) has no screenshot yet).
-- Visual wanted: the generated HTML API reference open in a browser, and the Postman collection
-  imported into Postman.
 
 ---
 
@@ -122,9 +118,9 @@ would have seen.
 ## Tokens with scopes, and a format built to be caught
 
 Bearer tokens (RFC 6750), minted from the [admin screen](admin-experience.md) or
-`configbox:token:mint`. A scope is **`<area>:<level>`** — `catalog:write`, `orders:read`: nine areas
-say *what* a token may touch (catalog, store, customers, orders, conversations, code, system,
-materials and storefront), the levels read and write say *how*. Write covers read inside an area,
+`configbox:token:mint`. A scope is **`<area>:<level>`** — `catalog:write`, `orders:read`: twelve areas
+say *what* a token may touch (catalog, store, customers, orders, conversations, code, system, access,
+materials; and storefront, account and partner for a customer's own agent), the levels read and write say *how*. Write covers read inside an area,
 nothing carries across areas, and permission to run PHP (`code:write`) is never part of any preset.
 The `storefront` area is the one for a token that shops *as one customer*; it alone has a third level,
 `order`, for committing to a purchase — see [agentic procurement](agentic-procurement.md). Optional expiry,

@@ -24,7 +24,7 @@ if (!$this->partner) { ?>
 	     data-url-set-partner-role="<?php echo hsc($this->urlSetPartnerRole);?>"
 	     data-url-summary="<?php echo hsc($this->urlSummary);?>"
 	     data-texts="<?php echo hsc(json_encode($this->summaryTexts, JSON_UNESCAPED_UNICODE));?>">
-		<?php require(__DIR__.'/summary.php');?>
+		<?php $this->renderView('summary');?>
 	</div>
 
 <?php }

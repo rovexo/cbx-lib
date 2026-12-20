@@ -1,11 +1,11 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/tax-class.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/tax-class.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one tax-class record. `required` applies to creation; an update may send any subset.",
     "properties": {
         "default_tax_rate": {
-            "description": "Default rate — Rate applied where no zone-specific rate matches, as a percentage.",
+            "description": "Default rate — The class's rate in percent, for addresses whose country, state, county and city have no rate of their own for it. The most specific place with a rate wins; rates are never added.",
             "type": "number",
             "x-configbox-logical-type": "number",
             "x-configbox-property-type": "number"
@@ -42,7 +42,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/tax-class.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/tax-class.json",
         "readOnly": [
             "id"
         ]

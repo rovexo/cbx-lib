@@ -41,7 +41,7 @@ $db->query();
 $query = "
 	INSERT INTO `#__configbox_config` SET
 	`id` = 1,
-	`defaultprodimage` = 'default_prod_image.jpg',
+	`defaultprodimage` = 'default_prod_image.png',
 	`default_customer_group_id` = 1,
 	`license_manager_satellites` = 'licenses.configbox.at',
 	`page_nav_show_tabs` = '1',

@@ -26,7 +26,7 @@ Events that carry it:
 | `billing_email` | string | yes | Billing email — Contact email for invoicing. default `` |
 | `billing_first_name` | string | yes | Billing first name — First name on the invoice. default `` |
 | `billing_last_name` | string | yes | Billing last name — Last name on the invoice. default `` |
-| `billing_phone` | string | yes | Billing phone — Contact phone for invoicing. default `` |
+| `billing_phone` | string | yes | Billing phone — Contact phone for invoicing. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. default `` |
 | `billing_postal_code` | string | yes | Billing postal code — Postal code for the invoice. default `` |
 | `billing_salutation_id` | integer or null | yes | Billing salutation — Form of address on the invoice. |
 | `billing_salutation_id_display_value` | string or null | yes | Display name of the salutation record that `billing_salutation_id` points at. Read-only and joined; NULL when the reference is unset. Write `billing_salutation_id` (the id), never this. |
@@ -37,7 +37,7 @@ Events that carry it:
 | `custom_3` | string or null | yes | Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox. default `` |
 | `custom_4` | string or null | yes | Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox. default `` |
 | `group_id` | integer or null | yes | Customer group — Group deciding which price overrides and payment methods apply to this customer. |
-| `group_id_display_value` | string or null | yes | Display name of the referenced record that `group_id` points at. Read-only and joined; NULL when the reference is unset. Write `group_id` (the id), never this. |
+| `group_id_display_value` | string or null | yes | Display name of the customer-group record that `group_id` points at. Read-only and joined; NULL when the reference is unset. Write `group_id` (the id), never this. |
 | `id` | integer | yes | ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. default `0` |
 | `is_temporary` | integer | yes | Temporary record — Whether this customer was created by a guest checkout rather than a registration. Temporary customers are removed by the cleanup task once their carts expire. default `0` |
 | `language_tag` | string | yes | Preferred Language — The language the customer gets e-mails and documents in, as a tag such as en-GB. One of the store's active languages. |
@@ -55,7 +55,7 @@ Events that carry it:
 | `shipping_email` | string | yes | Delivery email — Contact email for the delivery. default `` |
 | `shipping_first_name` | string | yes | Delivery first name — Recipient's first name for delivery. default `` |
 | `shipping_last_name` | string | yes | Delivery last name — Recipient's last name for delivery. default `` |
-| `shipping_phone` | string | yes | Delivery phone — Contact phone for the delivery. default `` |
+| `shipping_phone` | string | yes | Delivery phone — Contact phone for the delivery. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known. default `` |
 | `shipping_postal_code` | string | yes | Delivery postal code — Postal code for delivery. default `` |
 | `shipping_salutation_id` | integer or null | yes | Delivery salutation — Form of address for the delivery recipient. |
 | `shipping_salutation_id_display_value` | string or null | yes | Display name of the salutation record that `shipping_salutation_id` points at. Read-only and joined; NULL when the reference is unset. Write `shipping_salutation_id` (the id), never this. |

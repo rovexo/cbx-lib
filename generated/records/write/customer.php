@@ -32,7 +32,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $billing_email            Billing email — Contact email for invoicing.
  * @property string          $billing_first_name       Billing first name — First name on the invoice.
  * @property string          $billing_last_name        Billing last name — Last name on the invoice.
- * @property string          $billing_phone            Billing phone — Contact phone for invoicing.
+ * @property string          $billing_phone            Billing phone — Contact phone for invoicing. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.
  * @property string          $billing_postal_code      Billing postal code — Postal code for the invoice.
  * @property int|string|null $billing_salutation_id    Billing salutation — Form of address on the invoice.
  * @property int|string|null $billing_state_id         Billing State — The state or province of the billing address (a `state` id). Empty where the country has none.
@@ -58,7 +58,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $shipping_email           Delivery email — Contact email for the delivery.
  * @property string          $shipping_first_name      Delivery first name — Recipient's first name for delivery.
  * @property string          $shipping_last_name       Delivery last name — Recipient's last name for delivery.
- * @property string          $shipping_phone           Delivery phone — Contact phone for the delivery.
+ * @property string          $shipping_phone           Delivery phone — Contact phone for the delivery. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.
  * @property string          $shipping_postal_code     Delivery postal code — Postal code for delivery.
  * @property int|string|null $shipping_salutation_id   Delivery salutation — Form of address for the delivery recipient.
  * @property bool|string     $shipping_same_as_billing Billing same as delivery — Whether the billing fields mirror the delivery fields. When set, the `billing_*` fields are not maintained separately and should be read from their `shipping_*` counterparts.

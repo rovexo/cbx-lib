@@ -28,8 +28,9 @@ defined('CB_VALID_ENTRY') or die();
  * country list has those wrong for several countries (Germany outside, Switzerland inside ...).
  *
  * A store outside the EU, or one without a company country, keeps the rules it had before 3.8.180,
- * which read those two flags (kind 'exempt' or 'standard'). Classic orders placed before 3.8.180 keep
- * the treatment they were placed with (cbcheckout_order_records.tax_treatment is NULL for them).
+ * which read those two flags (kind 'exempt' or 'standard') - but a VAT ID never exempts a delivery in the
+ * store's own country (isVatFreeByFlags()). Classic orders placed before 3.8.180 keep the treatment they
+ * were placed with (cbcheckout_order_records.tax_treatment is NULL for them).
  *
  * The VAT ID is checked for its country prefix and its shape here, never against VIES: this runs on
  * every price. The VIES check runs when a customer saves the VAT ID (ConfigboxUserHelper::checkVatIn()).
@@ -91,7 +92,7 @@ class ConfigboxTaxTreatment {
 		$storeCode = self::countryCode(self::country($store ? (int) $store->country_id : 0, null), $store ? (string) $store->shopzipcode : '');
 
 		if (!self::isEuCountry($storeCode)) {
-			$kind = self::legacyIsVatFree($userRecord, $orderId) ? self::EXEMPT : self::STANDARD;
+			$kind = self::isVatFreeByFlags($userRecord, $store, $orderId) ? self::EXEMPT : self::STANDARD;
 			return self::build($kind, $vatId, $store, $deliveryCode, $storeCode);
 		}
 
@@ -159,7 +160,10 @@ class ConfigboxTaxTreatment {
 
 	/**
 	 * Decides a classic order's treatment from its address and records it (called whenever the order's
-	 * address is stored - at checkout, and when the store corrects an address).
+	 * address is stored - at checkout, and when a customer signs in with an order in the session).
+	 *
+	 * An order that has left the checkout as 'exempt' keeps the rule it was placed with, so storing its
+	 * address again does not change its total.
 	 *
 	 * @param int    $orderId
 	 * @param object $orderAddress
@@ -167,9 +171,16 @@ class ConfigboxTaxTreatment {
 	 */
 	public static function recordForOrder($orderId, $orderAddress) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `store_id` FROM `#__cbcheckout_order_records` WHERE `id` = :id", array('id' => (int) $orderId));
-		$storeId = $db->loadResult();
-		$treatment = self::forCustomer($orderAddress, $storeId ? (int) $storeId : null, (int) $orderId);
+		$db->setPreparedQuery("SELECT `store_id`, `status`, `tax_treatment` FROM `#__cbcheckout_order_records` WHERE `id` = :id", array('id' => (int) $orderId));
+		$row = $db->loadObject();
+		$treatment = self::forCustomer($orderAddress, ($row && $row->store_id) ? (int) $row->store_id : null, (int) $orderId);
+
+		// 'exempt' is only ever recorded for a store outside the EU
+		if ($row && $row->tax_treatment === self::EXEMPT && !$treatment->euRules && !$treatment->exempt
+			&& !self::isOpenCheckout($row->status) && self::legacyIsVatFree($orderAddress, (int) $orderId)) {
+			return self::forOrder($orderId);
+		}
+
 		$db->setPreparedQuery("UPDATE `#__cbcheckout_order_records` SET `tax_treatment` = :kind WHERE `id` = :id",
 			array('kind' => $treatment->kind, 'id' => (int) $orderId));
 		$db->query();
@@ -406,10 +417,41 @@ class ConfigboxTaxTreatment {
 		return $store ?: null;
 	}
 
+	/** Whether an order record of this status is still in the classic checkout, not placed yet. */
+	protected static function isOpenCheckout($status) {
+		$openStatus = KenedoObserver::triggerEvent('onConfigBoxGetStatusCodeForType', array('checked out'), true);
+		return ($openStatus !== null && (int) $status === (int) $openStatus);
+	}
+
 	/**
-	 * The order rule before 3.8.180, verbatim - for stores outside the EU and for older classic orders.
-	 * It exempted any customer with a VAT ID in the countries flagged as EU VAT area, the store's own
-	 * country included - the bug 3.8.180 fixed for EU stores.
+	 * The rule for a store outside the EU: the countries' flags, as before 3.8.180 - except that a VAT ID
+	 * exempts nobody whose goods are delivered in the store's own country. The price rule
+	 * (legacyPriceIsVatFree()) always said so, the order rule did not: a customer saw the price with tax
+	 * and got the order without. A store country flagged "VAT free" itself stays VAT-free.
+	 *
+	 * @param object      $userRecord as forCustomer()
+	 * @param object|null $store
+	 * @param int|null    $orderId
+	 * @return bool
+	 */
+	protected static function isVatFreeByFlags($userRecord, $store, $orderId = null) {
+
+		$deliveryCountryId = !empty($userRecord->shipping_country_id) ? (int) $userRecord->shipping_country_id : (int) $userRecord->billing_country_id;
+
+		if ($store && (int) $store->country_id !== 0 && $deliveryCountryId === (int) $store->country_id) {
+			$country = self::country($deliveryCountryId, $orderId);
+			if ($country && !$country->vat_free) {
+				return false;
+			}
+		}
+
+		return self::legacyIsVatFree($userRecord, $orderId);
+	}
+
+	/**
+	 * The order rule before 3.8.180, verbatim - for older classic orders, and what isVatFreeByFlags() asks for
+	 * a store outside the EU. It exempts any customer with a VAT ID in the countries flagged as EU VAT area,
+	 * the store's own country included - the bug 3.8.180 fixed for EU stores.
 	 */
 	public static function legacyIsVatFree($userRecord, $orderId = null) {
 

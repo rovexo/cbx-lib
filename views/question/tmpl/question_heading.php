@@ -1,35 +1,28 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewQuestion */
+/**
+ * The question's title - a heading, or the label of its field, per title_display - with the button
+ * for a description shown in a popover or a dialog, and a description shown inline under it.
+ *
+ * @var $this ConfigboxViewQuestion
+ */
+$titleId = 'question-title-'.intval($this->question->id);
 ?>
-
-<?php if ($this->showHeading) { ?>
-
+<?php if ($this->showHeading || $this->showLabel) { ?>
 	<div class="question-heading">
-
-		<?php if (!empty($this->description) && $this->question->desc_display_method == 2) { ?>
-			<a class="pull-right fa fa-info-circle cb-popover"
-			   aria-label="<?php echo KText::_('Details');?>"
-			   role="button"
-			   tabindex="0"
-			   data-toggle="popover"
-               data-trigger="focus"
-			   data-placement="top"
-			   data-html="true"
-			   data-content="<?php echo hsc($this->description);?>"></a>
+		<?php if ($this->showHeading) { ?>
+			<h2 class="question-title" id="<?php echo $titleId;?>"><?php echo hsc($this->question->title);?></h2>
+		<?php } elseif ($this->labelFor) { ?>
+			<label class="cb-label question-title" id="<?php echo $titleId;?>" for="<?php echo hsc($this->labelFor);?>"><?php echo hsc($this->question->title);?></label>
+		<?php } else { ?>
+			<span class="cb-label question-title" id="<?php echo $titleId;?>"><?php echo hsc($this->question->title);?></span>
 		<?php } ?>
-
-		<?php if (!empty($this->description) && $this->question->desc_display_method == 3) { ?>
-			<span class="pull-right fa fa-info-circle question-modal-icon" aria-label="<?php echo KText::_('Details');?>" role="button" data-bs-toggle="modal" data-bs-target="#question-description-<?php echo intval($this->question->id);?>"></span>
-			<?php echo $this->getViewOutput('question_desc_modal');?>
+		<?php if ($this->describe('question')) { ?>
+			<?php echo $this->getViewOutput('description_button');?>
+			<?php echo $this->getViewOutput('description_dialog');?>
 		<?php } ?>
-
-		<h2 class="question-title"><?php echo hsc($this->question->title);?></h2>
-
 	</div>
-
 <?php } ?>
-
 <?php if (!empty($this->description) && $this->question->desc_display_method == 1) { ?>
 	<div class="question-description"><?php echo $this->description;?></div>
 <?php } ?>

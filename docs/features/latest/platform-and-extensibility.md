@@ -48,9 +48,6 @@ shape unannounced.
 plugin · Magento 2: ships.
 
 **Visuals:**
-- Visual wanted: a diagram of one application core with the three hosts around it and the
-  customization layer beside it (the technical docs ship an API wiring diagram,
-  `technical/com_configbox_api_wiring.html`, which could be the starting point).
 
 ---
 

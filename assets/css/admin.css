@@ -317,8 +317,8 @@
  *     border to the strong input-border grey (light #ccc / dark #5c636a).
  *   - Text: the stock #6c757d is also Bootstrap's own --bs-btn-disabled-color for this variant, i.e.
  *     enabled and disabled were painted the SAME colour - on the dark panel (#212529) that is 3.3:1,
- *     so every task button, filter and editor button looked disabled. --cb-text-muted is #6c757d in
- *     light (identical to stock, so light mode is untouched) and #adb5bd on dark (7.4:1), matching
+ *     so every task button, filter and editor button looked disabled. --cb-text-muted is #5c636a in
+ *     light (5.5:1 on the page ground, where the stock grey stops at 4.25) and #adb5bd on dark (7.4:1), matching
  *     Bootstrap 5.3's own dark secondary text and clearly reads as enabled. One scheme-agnostic token
  *     rather than a [data-bs-theme="dark"] block, which would have to be repeated for the
  *     prefers-color-scheme fallback too (see admin-theme.css).
@@ -329,6 +329,45 @@
 .cb-content .btn-outline-secondary {
 	--bs-btn-border-color: var(--cb-border-strong);
 	--bs-btn-color: var(--cb-text-muted);
+}
+
+/* The two outline variants for a step back (Return for changes) and an end (Decline): Bootstrap writes
+ * them in its lemon (1.6:1 on white) and its red (4:1 on the dark panel). Their text tokens read on
+ * both schemes; hovered they fill with the badge colours. */
+.cb-content .btn-outline-warning {
+	--bs-btn-color: var(--cb-warning-text);
+	--bs-btn-border-color: var(--cb-warning);
+	--bs-btn-hover-bg: var(--bs-warning);
+	--bs-btn-hover-border-color: var(--bs-warning);
+	--bs-btn-active-bg: var(--bs-warning);
+	--bs-btn-active-border-color: var(--bs-warning);
+}
+
+.cb-content .btn-outline-danger {
+	--bs-btn-color: var(--cb-danger-text);
+	--bs-btn-border-color: var(--cb-danger-text);
+	--bs-btn-hover-bg: rgb(var(--cb-badge-danger-rgb));
+	--bs-btn-hover-border-color: rgb(var(--cb-badge-danger-rgb));
+	--bs-btn-active-bg: rgb(var(--cb-badge-danger-rgb));
+	--bs-btn-active-border-color: rgb(var(--cb-badge-danger-rgb));
+}
+
+.cb-content .btn-outline-primary {
+	--bs-btn-color: var(--cb-link);
+	--bs-btn-border-color: var(--cb-link);
+	--bs-btn-hover-color: var(--cb-primary-contrast);
+	--bs-btn-hover-bg: var(--cb-primary);
+	--bs-btn-hover-border-color: var(--cb-primary);
+	--bs-btn-active-color: var(--cb-primary-contrast);
+	--bs-btn-active-bg: var(--cb-primary);
+	--bs-btn-active-border-color: var(--cb-primary);
+}
+
+/* Solid badges take their fills from the tokens (admin-theme.css) through Bootstrap's own variables. */
+.cb-content .badge {
+	--bs-success-rgb: var(--cb-badge-success-rgb);
+	--bs-danger-rgb: var(--cb-badge-danger-rgb);
+	--bs-secondary-rgb: var(--cb-badge-secondary-rgb);
 }
 
 
@@ -380,8 +419,8 @@
 
 .cb-content .cb-toolbar>.cb-title,
 .cb-content .cb-toolbar>.cb-toolbar-text {
-	flex:1 1 16rem;
-	min-width:min(16rem, 100%);
+	flex:1 1 calc(16 * var(--cbx-rem, 1rem));
+	min-width:min(calc(16 * var(--cbx-rem, 1rem)), 100%);
 }
 
 .cb-content .cb-toolbar>.cb-task-buttons {
@@ -390,7 +429,7 @@
 }
 
 .cb-content .cb-toolbar-text {
-	font-size:.875rem;
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
 	line-height:1.5;
 	color:var(--cb-text-muted);
 }
@@ -406,6 +445,43 @@
 	align-items:center;
 	justify-content:flex-end;
 	margin:calc(.75 * var(--cbx-rem, 1rem)) 0;
+}
+
+/* Labelled fields that share one Filter button (the classic orders list): one .cb-filter, laid out as a
+ * row of fields with the buttons at its end. */
+.cb-content .cb-filter.cb-filter--fields {
+	display:flex;
+	flex:1 1 100%;
+	flex-wrap:wrap;
+	align-items:flex-end;
+	gap:calc(.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-filter--fields .cb-filter-field {
+	flex:1 1 calc(11 * var(--cbx-rem, 1rem));
+	min-width:0;
+}
+
+.cb-content .cb-filter--fields .form-label {
+	margin-bottom:calc(.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-filter--fields .cb-filter-buttons {
+	display:flex;
+	gap:calc(.5 * var(--cbx-rem, 1rem));
+	margin-left:auto;
+}
+
+/* Narrow: the fields keep one row, the buttons go below. */
+@media (max-width:1300px) {
+	.cb-content .cb-filter--fields .cb-filter-field {
+		flex-basis:calc(8.5 * var(--cbx-rem, 1rem));
+	}
+
+	.cb-content .cb-filter--fields .cb-filter-buttons {
+		flex:1 1 100%;
+		justify-content:flex-end;
+	}
 }
 
 /* Each filter is one control: a text filter is input + Filter button in an input-group, a dropdown
@@ -433,20 +509,20 @@
 
 /* The Filter button borrows the input border so the group reads as one control (its resting
  * button border would otherwise be darker than the input's) */
-.cb-content .cb-filter .cb-list-filter-btn {
+.cb-content .cb-filter:not(.cb-filter--fields) .cb-list-filter-btn {
 	--bs-btn-border-color: var(--bs-border-color);
 }
 
 /* One focus ring around the whole group - the stock per-control ring stopped at the input edge
  * and never wrapped the appended button */
-.cb-content .cb-filter:focus-within {
+.cb-content .cb-filter:not(.cb-filter--fields):focus-within {
 	border-radius:var(--bs-border-radius);
 	box-shadow:0 0 0 var(--bs-focus-ring-width) var(--bs-focus-ring-color);
 }
 
-.cb-content .cb-filter .form-control:focus,
-.cb-content .cb-filter .cb-list-filter-btn:focus,
-.cb-content .cb-filter .ts-wrapper.focus .ts-control {
+.cb-content .cb-filter:not(.cb-filter--fields) .form-control:focus,
+.cb-content .cb-filter:not(.cb-filter--fields) .cb-list-filter-btn:focus,
+.cb-content .cb-filter:not(.cb-filter--fields) .ts-wrapper.focus .ts-control {
 	box-shadow:none;
 }
 
@@ -555,22 +631,22 @@
 .view-admin .configbox-modals .cb-invite-modal .modal-header,
 .view-admin .configbox-modals .cb-welcome-modal .modal-header,
 .view-admin .configbox-modals .cb-punchout-modal .modal-header {
-	padding:0 0 .75rem;
+	padding:0 0 calc(.75 * var(--cbx-rem, 1rem));
 }
 
 .view-admin .configbox-modals .cb-account-picker-modal .modal-body,
 .view-admin .configbox-modals .cb-invite-modal .modal-body,
 .view-admin .configbox-modals .cb-welcome-modal .modal-body,
 .view-admin .configbox-modals .cb-punchout-modal .modal-body {
-	padding:1rem 0;
+	padding:var(--cbx-rem, 1rem) 0;
 }
 
 .view-admin .configbox-modals .cb-account-picker-modal .modal-footer,
 .view-admin .configbox-modals .cb-invite-modal .modal-footer,
 .view-admin .configbox-modals .cb-welcome-modal .modal-footer,
 .view-admin .configbox-modals .cb-punchout-modal .modal-footer {
-	padding:.75rem 0 0;
-	gap:.5rem;
+	padding:calc(.75 * var(--cbx-rem, 1rem)) 0 0;
+	gap:calc(.5 * var(--cbx-rem, 1rem));
 }
 
 /* The invitation dialog's header, body and footer sit in its form: the form takes no box of its
@@ -585,7 +661,7 @@
 }
 
 .view-admin .cb-account-picker-modal .cb-account-list {
-	max-height:22rem;
+	max-height:calc(22 * var(--cbx-rem, 1rem));
 	overflow-y:auto;
 }
 
@@ -595,8 +671,8 @@
 	/* What the window leaves after the dialog's other fields (about 36rem of them, margins included),
 	   so the dialog shows whole on a laptop screen - no scrollbar in the dialog or on the page. A
 	   longer text scrolls inside the field, which can still be dragged taller. */
-	height:clamp(7rem, calc(100vh - 37.5rem), 19rem);
-	min-height:7rem;
+	height:clamp(calc(7 * var(--cbx-rem, 1rem)), calc(100vh - calc(37.5 * var(--cbx-rem, 1rem))), calc(19 * var(--cbx-rem, 1rem)));
+	min-height:calc(7 * var(--cbx-rem, 1rem));
 }
 
 /* A payment provider's own fields sit inside the form's settings field: full width of that field. */
@@ -625,8 +701,10 @@
 
 /* The title beside the floated buttons needs room for a few words. Without a minimum, a narrow
  * column (a tablet beside the sidebar, a phone) squeezed it to nothing and its words ran over the
- * Save buttons; with it, a title that does not fit beside them goes below them. */
+ * Save buttons; with it, a title that does not fit beside them goes below them. flow-root: only a box of
+ * its own keeps clear of a float; a plain block stays beside it and breaks its words (WordPress's look). */
 .cb-content .cb-form>.cb-title {
+	display:flow-root;
 	min-width:min(calc(16 * var(--cbx-rem, 1rem)), 100%);
 }
 
@@ -639,8 +717,8 @@
 /* ...except where the group asks for it (groupstart 'showNotes'): plain lead-in text, no callout box. */
 .cb-content .cb-form .help-text.help-text--shown {
 	display:block;
-	max-width:60rem;
-	margin:0 0 1rem;
+	max-width:calc(60 * var(--cbx-rem, 1rem));
+	margin:0 0 var(--cbx-rem, 1rem);
 	padding:0;
 	border:0;
 	background:none;
@@ -661,10 +739,24 @@
 
 .cb-content .cb-list-table-scroll {
 	overflow-x:auto;
+	/* A scroll hint: a shadow on the side where more columns are. The two covers scroll with the
+	 * table (local) and hide the shadows (scroll) at the ends; the cells are transparent so the
+	 * shadows show through. Rows keep their stripes and hover, which Bootstrap draws as an inset. */
+	--cb-list-scroll-cover:var(--bs-card-bg, var(--bs-body-bg));
+	--cb-list-scroll-shadow:rgba(var(--bs-emphasis-color-rgb, 0, 0, 0), .25);
+	background:
+		linear-gradient(to right, var(--cb-list-scroll-cover) 30%, transparent) left center / 40px 100% no-repeat local,
+		linear-gradient(to left, var(--cb-list-scroll-cover) 30%, transparent) right center / 40px 100% no-repeat local,
+		linear-gradient(to right, var(--cb-list-scroll-shadow), transparent) left center / 14px 100% no-repeat scroll,
+		linear-gradient(to left, var(--cb-list-scroll-shadow), transparent) right center / 14px 100% no-repeat scroll;
 	/* A query container: the list's own width decides which columns show (listHideBelow, below).
 	 * It also keeps a wide table from widening its column's flex/grid ancestors through its
 	 * min-content - the table scrolls in here instead. */
 	container-type:inline-size;
+}
+
+.cb-content .cb-list-table-scroll > .cb-list-table {
+	--bs-table-bg:transparent;
 }
 
 /* The id column shows its number only where the number is the edit link; otherwise only the row
@@ -701,6 +793,11 @@
 
 .cb-content .cb-list-table th {
 	vertical-align:bottom;
+}
+
+/* A web address has no spaces: it breaks anywhere instead of making the list wider than its card */
+.cb-content .cb-list-table td.cb-cell-url {
+	overflow-wrap:anywhere;
 }
 
 .cb-content .cb-list-table .cb-sort-handle {
@@ -820,6 +917,9 @@
 .cb-content .cb-list-table .cb-cell-weight,
 .cb-content .cb-list-table .cb-cell-price_recurring,
 .cb-content .cb-list-table .cb-cell-price,
+.cb-content .cb-list-table .cb-cell-amount,
+.cb-content .cb-list-table .cb-cell-total_net,
+.cb-content .cb-list-table .cb-cell-total_gross,
 .cb-content .cb-list-table .cb-cell-amount_minor {
 	text-align:right;
 	white-space:nowrap;
@@ -836,8 +936,10 @@
 	overflow-wrap:anywhere;
 }
 
-/* An article number is one token, not prose: wrapped, "CBX-DEMO-0001" becomes two lines and every
- * row in the products list grows to match. */
+/* An article or document number is one token, not prose: wrapped, "CBX-DEMO-0001" becomes two lines and
+ * every row in the products list grows to match. */
+.cb-content .cb-list-table .cb-cell-quote_number,
+.cb-content .cb-list-table .cb-cell-order_number,
 .cb-content .cb-list-table .cb-cell-sku {
 	white-space:nowrap;
 }
@@ -845,9 +947,51 @@
 /* Timestamps read as one line or not at all — wrapped, "2026-08-14 22:01:28" doubles every row's
  * height for nothing. */
 .cb-content .cb-list-table .cb-cell-created,
+.cb-content .cb-list-table .cb-cell-created_at,
 .cb-content .cb-list-table .cb-cell-settled_at {
 	white-space:nowrap;
 	font-variant-numeric:tabular-nums;
+}
+
+/* The second, quieter line of a cell (the time below a document's day). */
+.cb-content .cb-list-table .cb-list-subline {
+	display:block;
+	font-size:.875em;
+	color:var(--cb-text-muted);
+}
+
+/* Quotes and orders: eight, nine columns with names, badges and amounts. Set a little tighter, they
+ * fit a laptop's content column without a sideways scroll. */
+.cb-content .cb-list:is([data-view="quotes"], [data-view="salesorders"]) .cb-list-table {
+	font-size:calc(.9 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-list:is([data-view="quotes"], [data-view="salesorders"]) .cb-list-table th,
+.cb-content .cb-list:is([data-view="quotes"], [data-view="salesorders"]) .cb-list-table td {
+	padding-inline:calc(.4 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-list:is([data-view="quotes"], [data-view="salesorders"]) .cb-list-table th {
+	font-size:inherit;
+}
+
+.cb-content .cb-list[data-view="quotes"] .cb-list-table td.cb-cell-requested_at {
+	font-size:calc(.8125 * var(--cbx-rem, 1rem));
+}
+
+/* A list without rows says so in their place (KenedoViewHelper::getEmptyListHtml()). */
+.cb-content .cb-list-empty {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	justify-content:center;
+	gap:calc(.5 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	padding:calc(1.5 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	color:var(--cb-text-muted);
+}
+
+.cb-content .cb-list-empty-text {
+	margin:0;
 }
 
 /* Pagination: Bootstrap .pagination for the page list, a small flex bar for the limit selector. */
@@ -1047,6 +1191,14 @@ admin.css loads after tom-select.bootstrap5.css, so equal specificity is enough 
 .cb-content .ts-dropdown {
 	font-size: var(--bs-body-font-size);
 	line-height: var(--bs-body-line-height);
+}
+
+/* An entry's second line (data-detail, configbox/tomselect): a company's partner code and town, for example. */
+.cb-content .ts-dropdown .ts-dropdown-detail {
+	display: block;
+	color: var(--bs-secondary-color);
+	font-size: 0.875em;
+	overflow-wrap: anywhere;
 }
 
 .cb-content .cb-field select {
@@ -1326,17 +1478,6 @@ body>#footer {
 .view-admin .configbox-heading .right-part div {
 	line-height:16px;
 }
-/* Property-specific CSS for 'shapedivermodel' / 'shapedivergeometry' / 'shapediverparameter' moved to
-   assets/css/properties/shapediver*.css. The property-NAME-specific rule below stays (it targets a field by name). */
-
-.cb-content .cb-field.property-name-shapediver_parameter_id {
-	width:100%;
-}
-
-.cb-content .cb-field.property-name-shapediver_parameter_id select,
-.cb-content .cb-field.property-name-shapediver_parameter_id .ts-wrapper {
-	width:calc(50% - 13px)!important;
-}
 
 
 
@@ -1563,99 +1704,11 @@ body>#footer {
 
 /* Property-specific CSS for 'taxclassrates' moved to assets/css/properties/taxclassrates.css. */
 
-.cb-content .view-adminorder .cb-order-meta {
-	margin-top:10px;
-	margin-bottom:10px;
-}
-
-.cb-content .view-adminorders .cb-date-input {
-	width:auto;
-}
-
-.cb-content .view-adminorders .cb-title {
-	margin-top:0px;
-	float:left;
-}
-
 .cb-content .view-adminorders .cb-list-table th.cb-cell-id,
 .cb-content .view-adminorders .cb-list-table td.cb-cell-id {
 	width:auto;
 	min-width:50px;
 	padding-right:10px;
-}
-
-.cb-content .view-adminorder .order-overview-table {
-	width:100%;
-}
-
-.cb-content .view-adminorder fieldset {
-	padding:10px;
-}
-
-.cb-content .view-adminorder .cb-order-custom-values .key {
-	font-weight:bold;
-	margin-top:5px;
-}
-
-.cb-content .view-adminorder .cb-order-overview td {
-	vertical-align:top;
-}
-
-.cb-content .view-adminorder .cb-order-overview ul {
-	margin:0px;
-	padding:0px;
-}
-
-.cb-content .view-adminorder .cb-order-overview li {
-	margin:0px;
-	padding:0px;
-	list-style:none;
-}
-
-.cb-content .view-adminorder .cb-order-status {
-	padding-bottom: 7px;
-}
-
-.cb-content .view-adminorder .cb-order-status .ts-wrapper {
-	width:300px!important;
-}
-
-.cb-content .view-adminorder .cb-order-invoice {
-	padding-bottom: 7px;
-}
-
-.cb-content .view-adminorder .cb-order-invoice .form-item {
-	margin:5px 0px;
-}
-
-.cb-content .view-adminorder .cb-order-invoice label {
-	display:inline-block;
-	min-width:150px;
-	margin-right:10px;
-}
-
-.cb-content .view-adminorder .cb-order-invoice input[type=text] {
-	width:90px;
-	padding-top:2px;
-	padding-bottom:2px;
-}
-
-.cb-content .view-adminorder .cb-order-status select {
-	clear:none;
-	float:left;
-	margin-right:5px;
-	line-height:25px;
-	height:25px;
-}
-
-.cb-content .view-adminorder .cb-order-address h4 {
-	margin-top:10px;
-	margin-bottom:10px;
-}
-
-.cb-content .view-adminorder .cb-order-info th,
-.cb-content .view-adminorder .cb-order-info td {
-	padding:1px 10px 1px 0;
 }
 
 .view-adminuser .cb-field-group-billing_start {
@@ -2316,8 +2369,8 @@ body>#footer {
 
 .cb-product-delete-modal .cb-delete-items,
 .cb-product-delete-modal .cb-delete-blockers {
-	margin:0 0 1rem;
-	padding:0.75rem 1rem 0.75rem 2rem;
+	margin:0 0 var(--cbx-rem, 1rem);
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem) calc(0.75 * var(--cbx-rem, 1rem)) calc(2 * var(--cbx-rem, 1rem));
 	border-radius:4px;
 }
 
@@ -2342,20 +2395,20 @@ body>#footer {
 
 .cb-product-delete-modal .cb-delete-prompt {
 	display:block;
-	margin:1rem 0 0;
+	margin:var(--cbx-rem, 1rem) 0 0;
 	color:var(--cb-text);
 }
 
 .cb-product-delete-modal .cb-delete-confirmation {
-	margin-top:0.35rem;
+	margin-top:calc(0.35 * var(--cbx-rem, 1rem));
 	/* Retyping a word is the whole safeguard, so the field must not autocorrect or capitalise it. */
 	text-transform:none;
 }
 
 /* A read-only record (a log row): values where a form would have inputs. @see KenedoModel::isRecordReadOnly */
 .cb-content .cb-form-readonly .cb-field-readonly .cb-readonly-value {
-	padding: 0.375rem 0;
-	min-height: 2.25rem;
+	padding: calc(0.375 * var(--cbx-rem, 1rem)) 0;
+	min-height: calc(2.25 * var(--cbx-rem, 1rem));
 	white-space: pre-wrap;
 	word-break: break-word;
 	color: var(--cb-text);
@@ -2384,7 +2437,7 @@ body>#footer {
 }
 
 .cb-content .cb-field-locked .cb-locked-value {
-	padding: 0.375rem 0 0;
+	padding: calc(0.375 * var(--cbx-rem, 1rem)) 0 0;
 	word-break: break-word;
 	color: var(--cb-text);
 }
@@ -2394,7 +2447,7 @@ body>#footer {
 }
 
 .cb-content .cb-field-locked .cb-locked-hint {
-	margin-top: 0.125rem;
+	margin-top: calc(0.125 * var(--cbx-rem, 1rem));
 }
 
 /* What applies while a field leaves it to the level above (KenedoProperty::getInheritedHintHtml()).
@@ -2402,18 +2455,18 @@ body>#footer {
 .cb-content .cb-field .property-inherited-hint,
 .cb-content .cb-field .property-inherited-warning {
 	flex: 0 0 100%;
-	margin-top: 0.25rem;
+	margin-top: calc(0.25 * var(--cbx-rem, 1rem));
 }
 
 /* A field that is one level of a cascade: the chain of levels, the deciding one marked. */
 .cb-content .property-inherited-cascade .property-cascade-title {
 	font-weight: 600;
-	margin-bottom: 0.15rem;
+	margin-bottom: calc(0.15 * var(--cbx-rem, 1rem));
 }
 
 .cb-content .property-inherited-cascade .property-cascade {
-	margin: 0 0 0.25rem;
-	padding-left: 1.4rem;
+	margin: 0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	padding-left: calc(1.4 * var(--cbx-rem, 1rem));
 }
 
 .cb-content .property-inherited-cascade .property-cascade-step {
@@ -2448,11 +2501,11 @@ body>#footer {
 
 .cb-content .cb-json-value {
 	font-size: 0.85em;
-	max-height: 32rem;
+	max-height: calc(32 * var(--cbx-rem, 1rem));
 	overflow: auto;
-	padding: 0.5rem 0.75rem;
+	padding: calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
 	border: 1px solid var(--cb-border);
-	border-radius: 0.375rem;
+	border-radius: calc(0.375 * var(--cbx-rem, 1rem));
 	background: var(--cb-surface);
 	color: var(--cb-text);
 }
@@ -2469,7 +2522,7 @@ body>#footer {
 .cb-sales-partner-summary .form-select,
 .cb-sales-partner-summary .cb-territory-chip,
 .cb-sales-partner-summary .alert {
-	font-size: .9375rem;
+	font-size: calc(.9375 * var(--cbx-rem, 1rem));
 }
 
 .cb-sales-partner-summary .card-body {
@@ -2482,7 +2535,7 @@ body>#footer {
 }
 
 .cb-sales-partner-summary .cb-sales-partner-company {
-	font-size: 1.35rem;
+	font-size: calc(1.35 * var(--cbx-rem, 1rem));
 }
 
 /* A record opened from another record: its dialog lies over whichever dialog is open already. */
@@ -2574,13 +2627,119 @@ body>#footer {
 }
 
 .view-admin .cb-approval-card .card-body {
-	padding:1.25rem 1.5rem;
-	font-size:1rem;
+	padding:calc(1.25 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+	font-size:var(--cbx-rem, 1rem);
 	line-height:1.5;
 }
 
+/* A request card (views/companies/tmpl/*request.php): the head says the kind, who and when; the body has
+ * two sections - what they told you, your decision - side by side where there is room, stacked below. */
+.view-admin .cb-approval-card > .cb-approval-head {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:baseline;
+	gap:calc(.25 * var(--cbx-rem, 1rem)) calc(.6 * var(--cbx-rem, 1rem));
+	padding:calc(.75 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+	font-weight:400;
+}
+
+.view-admin .cb-approval-head .cb-approval-asked {
+	margin-left:auto;
+	font-size:.875em;
+}
+
+.view-admin .cb-approval-card > .cb-approval-body {
+	display:grid;
+	grid-template-columns:minmax(0, 1fr);
+	gap:calc(1.25 * var(--cbx-rem, 1rem)) calc(2 * var(--cbx-rem, 1rem));
+}
+
+@media (min-width:1200px) {
+	.view-admin .cb-approval-card > .cb-approval-body {
+		grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.view-admin .cb-approval-body > .cb-approval-decide {
+		padding-left:calc(2 * var(--cbx-rem, 1rem));
+		border-left:1px solid var(--bs-border-color);
+	}
+}
+
+.view-admin .cb-approval-section-title {
+	margin:0 0 calc(.6 * var(--cbx-rem, 1rem));
+	font-size:.75em;
+	font-weight:700;
+	letter-spacing:.04em;
+	text-transform:uppercase;
+	color:var(--bs-secondary-color);
+}
+
+.view-admin .cb-approval-facts {
+	display:grid;
+	grid-template-columns:fit-content(45%) minmax(0, 1fr);
+	gap:calc(.2 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	margin:calc(.6 * var(--cbx-rem, 1rem)) 0;
+}
+
+.view-admin .cb-approval-facts:empty {
+	display:none;
+}
+
+.view-admin .cb-approval-fact {
+	display:contents;
+}
+
+.view-admin .cb-approval-fact > dt {
+	font-weight:400;
+	color:var(--bs-secondary-color);
+}
+
+.view-admin .cb-approval-fact > dd {
+	margin:0;
+	overflow-wrap:anywhere;
+}
+
+.view-admin .cb-approval-quote-label {
+	margin-top:calc(.75 * var(--cbx-rem, 1rem));
+	color:var(--bs-secondary-color);
+}
+
+.view-admin .cb-approval-quote {
+	margin:calc(.35 * var(--cbx-rem, 1rem)) 0 0;
+	padding:calc(.5 * var(--cbx-rem, 1rem)) calc(.85 * var(--cbx-rem, 1rem));
+	border-left:3px solid var(--bs-border-color);
+	border-radius:0 var(--bs-border-radius) var(--bs-border-radius) 0;
+	background:var(--bs-tertiary-bg);
+	font-style:italic;
+}
+
+.view-admin .cb-approval-create > .card-header {
+	font-size:.95em;
+}
+
+.view-admin .cb-approval-actions {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.view-admin .cb-approval-actions > .text-body-secondary {
+	margin-left:auto;
+}
+
 .view-admin .cb-sales-partner-approvals .cb-requests-intro {
-	font-size:1rem;
+	font-size:var(--cbx-rem, 1rem);
+}
+
+/* The kinds of request: as many rows as a phone needs, or the last tabs stand beside the page */
+.view-admin .cb-requests-type-filter {
+	flex-wrap: wrap;
+	row-gap: calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.view-admin .cb-requests-type-filter > .btn {
+	flex: 0 1 auto;
 }
 
 /* An intra-list that is not inside a group gets a group's heading: its label toggles the list open
@@ -2615,8 +2774,8 @@ body>#footer {
 	.view-admin .configbox-modals .join-link-modal.cb-modal--editor>.modal-dialog {
 		width:auto;
 		max-width:none;
-		height:calc(100% - 3rem);
-		margin:1.5rem;
+		height:calc(100% - calc(3 * var(--cbx-rem, 1rem)));
+		margin:calc(1.5 * var(--cbx-rem, 1rem));
 	}
 
 	.view-admin .configbox-modals .rule-editor-modal>.modal-dialog>.modal-content,
@@ -2634,13 +2793,13 @@ body>#footer {
 	display:inline-flex;
 	align-items:center;
 	gap:.35em;
-	margin-left:.5rem;
-	padding:.1rem .55rem;
-	font-size:.8125rem;
+	margin-top:calc(.25 * var(--cbx-rem, 1rem));
+	padding:calc(.1 * var(--cbx-rem, 1rem)) calc(.55 * var(--cbx-rem, 1rem));
+	font-size:calc(.8125 * var(--cbx-rem, 1rem));
 	line-height:1.5;
 	color:var(--cb-link, var(--bs-link-color));
 	border:var(--bs-border-width) solid var(--cb-border-strong);
-	border-radius:var(--bs-border-radius, .25rem);
+	border-radius:var(--bs-border-radius, calc(.25 * var(--cbx-rem, 1rem)));
 	text-decoration:none;
 	white-space:nowrap;
 	cursor:pointer;
@@ -2659,27 +2818,27 @@ body>#footer {
 }
 
 .view-adminorder .position-modals .modal-dialog {
-	max-width:min(960px, calc(100% - 2rem));
+	max-width:min(960px, calc(100% - calc(2 * var(--cbx-rem, 1rem))));
 }
 
 .view-adminorder .position-modals .modal-content {
 	position:relative;
-	padding:1.75rem;
-	border-radius:.5rem;
+	padding:calc(1.75 * var(--cbx-rem, 1rem));
+	border-radius:calc(.5 * var(--cbx-rem, 1rem));
 }
 
 .view-adminorder .position-modals .modal-content>.close {
 	position:absolute;
-	top:.75rem;
-	right:.75rem;
-	width:2rem;
-	height:2rem;
+	top:calc(.75 * var(--cbx-rem, 1rem));
+	right:calc(.75 * var(--cbx-rem, 1rem));
+	width:calc(2 * var(--cbx-rem, 1rem));
+	height:calc(2 * var(--cbx-rem, 1rem));
 	padding:0;
 	border:0;
 	border-radius:50%;
 	background:none;
 	color:inherit;
-	font-size:1.5rem;
+	font-size:calc(1.5 * var(--cbx-rem, 1rem));
 	line-height:1;
 	opacity:.6;
 	cursor:pointer;
@@ -2695,8 +2854,8 @@ body>#footer {
 }
 
 .view-adminorder .position-details .position-product-title {
-	margin:0 2.5rem .25rem 0;
-	font-size:1.375rem;
+	margin:0 calc(2.5 * var(--cbx-rem, 1rem)) calc(.25 * var(--cbx-rem, 1rem)) 0;
+	font-size:calc(1.375 * var(--cbx-rem, 1rem));
 	font-weight:600;
 	line-height:1.3;
 }
@@ -2705,17 +2864,17 @@ body>#footer {
 .view-adminorder .position-details .position-tax-code-regular,
 .view-adminorder .position-details .position-tax-code-recurring {
 	color:var(--cb-text-muted);
-	font-size:.875rem;
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
 }
 
 .view-adminorder .position-details .position-selection-table {
-	margin-top:1.25rem;
+	margin-top:calc(1.25 * var(--cbx-rem, 1rem));
 }
 
 .view-adminorder .position-details--with-image .position-record {
 	display:grid;
 	grid-template-columns:minmax(0, 300px) minmax(0, 1fr);
-	column-gap:2rem;
+	column-gap:calc(2 * var(--cbx-rem, 1rem));
 	align-items:start;
 }
 
@@ -2727,9 +2886,9 @@ body>#footer {
 	grid-column:1;
 	grid-row:1 / span 12;
 	margin:0;
-	padding:.75rem;
+	padding:calc(.75 * var(--cbx-rem, 1rem));
 	border:var(--bs-border-width) solid var(--cb-border-subtle);
-	border-radius:.5rem;
+	border-radius:calc(.5 * var(--cbx-rem, 1rem));
 	background:#fff;
 	text-align:center;
 }
@@ -2745,7 +2904,7 @@ body>#footer {
 	}
 
 	.view-adminorder .position-details--with-image .position-record>.position-image {
-		margin:1rem 0;
+		margin:var(--cbx-rem, 1rem) 0;
 	}
 }
 
@@ -2764,7 +2923,7 @@ body>#footer {
 }
 
 .cb-filters-toggle .fa {
-	margin-right:.35rem;
+	margin-right:calc(.35 * var(--cbx-rem, 1rem));
 	font-size:.85em;
 }
 
@@ -2783,7 +2942,7 @@ body>#footer {
 .cb-content .kenedo-popup-trigger-content:focus-visible {
 	outline:2px solid var(--cb-focus-ring, var(--cb-link, #2a69b8));
 	outline-offset:2px;
-	border-radius:.25rem;
+	border-radius:calc(.25 * var(--cbx-rem, 1rem));
 }
 
 /* An embedded list whose property sets titleInListToolbar names itself at the left of its toolbar
@@ -2794,7 +2953,7 @@ body>#footer {
 	margin:0;
 	line-height:1.4;
 	visibility:visible;
-	font-size:1.125rem;
+	font-size:calc(1.125 * var(--cbx-rem, 1rem));
 	font-weight:500;
 	align-self:center;
 }
@@ -2825,7 +2984,7 @@ body>#footer {
 /* Native selects draw their caret in the muted tone tom-select uses for its dropdowns, so every
  * dropdown on a screen has the same caret (Bootstrap's default is near-black / near-white). */
 .cb-content select.form-select {
-	--bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236c757d' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+	--bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%235c636a' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
 }
 
 [data-color-scheme="dark"] .cb-content select.form-select,
@@ -2840,7 +2999,7 @@ body>#footer {
 	display:flex;
 	flex-wrap:wrap;
 	justify-content:flex-end;
-	gap:.5rem;
+	gap:calc(.5 * var(--cbx-rem, 1rem));
 }
 
 /* An embedded list ends at its last row: the table's own bottom margin doubled the box's padding. */
@@ -2856,7 +3015,7 @@ body>#footer {
 
 /* A count beside a screen's title is a marker, not a second title. */
 .view-admin .cb-title .badge {
-	font-size:.8125rem;
+	font-size:calc(.8125 * var(--cbx-rem, 1rem));
 	font-weight:600;
 }
 
@@ -2864,17 +3023,17 @@ body>#footer {
 .cb-product-shop-links {
 	display: flex;
 	flex-wrap: wrap;
-	gap: .5rem;
+	gap: calc(.5 * var(--cbx-rem, 1rem));
 	align-items: center;
-	margin: .25rem 0 1rem;
+	margin: calc(.25 * var(--cbx-rem, 1rem)) 0 var(--cbx-rem, 1rem);
 }
 
 .cb-product-shop-links-note {
-	font-size: .875rem;
+	font-size: calc(.875 * var(--cbx-rem, 1rem));
 }
 
 .cb-product-shortcode {
-	margin-bottom: 1rem;
+	margin-bottom: var(--cbx-rem, 1rem);
 }
 
 /* A sales partner's change request above the company form (views/company/tmpl/changerequest.php):
@@ -2891,35 +3050,47 @@ body>#footer {
 	border-color: var(--bs-border-color) !important;
 }
 
-/* "How to use the API" on the API keys screens (views/adminapitokens/tmpl/usage.php): the header reads as
-   something to open - a chevron and the link colour, on both colour schemes - not as a plain card title. */
-.cb-api-usage > .cb-api-usage-summary {
+/* A card that folds (details.cb-fold: "How to use the API", the quotes' filters): the header reads as
+   something to open - a chevron and the link colour, on both colour schemes - not as a plain card title.
+   admin.js keeps its aria-expanded in step. */
+.cb-content .cb-fold.card {
+	padding: 0;
+}
+.cb-content .cb-fold > .card-body {
+	padding: var(--cbx-rem, 1rem) calc(1.25 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+}
+.cb-content .cb-fold > .cb-fold-summary {
 	display: flex;
 	align-items: center;
-	gap: .5rem;
+	gap: calc(.5 * var(--cbx-rem, 1rem));
 	list-style: none;
 	cursor: pointer;
-	color: var(--bs-link-color);
+	/* The host's link colour: Bootstrap's own blue reaches only 4.3:1 on the tinted header */
+	color: var(--cb-link, var(--bs-link-color));
 	background-color: var(--bs-tertiary-bg);
 }
-.cb-api-usage > .cb-api-usage-summary::-webkit-details-marker {
+.cb-content .cb-fold:not([open]) > .cb-fold-summary {
+	border-bottom: 0;
+	border-radius: inherit;
+}
+.cb-content .cb-fold > .cb-fold-summary::-webkit-details-marker {
 	display: none;
 }
-.cb-api-usage > .cb-api-usage-summary:hover,
-.cb-api-usage > .cb-api-usage-summary:focus-visible {
+.cb-content .cb-fold > .cb-fold-summary:hover,
+.cb-content .cb-fold > .cb-fold-summary:focus-visible {
 	color: var(--bs-link-hover-color);
 	text-decoration: underline;
 }
-.cb-api-usage-chevron {
+.cb-fold-chevron {
 	flex: none;
-	width: .55rem;
-	height: .55rem;
+	width: calc(.55 * var(--cbx-rem, 1rem));
+	height: calc(.55 * var(--cbx-rem, 1rem));
 	border-right: 2px solid currentColor;
 	border-bottom: 2px solid currentColor;
 	transform: rotate(-45deg);
 	transition: transform .15s ease-in-out;
 }
-.cb-api-usage[open] .cb-api-usage-chevron {
+.cb-fold[open] > .cb-fold-summary > .cb-fold-chevron {
 	transform: rotate(45deg);
 }
 /* The API keys overview: many columns - kind and owner given room, status and action kept on one line. */
@@ -2963,13 +3134,13 @@ body>#footer {
  * noteText) is one line of explanation without the box a field has.
  * ------------------------------------------------------------------------------------------------- */
 .cb-content .cb-form .cb-form-section-head {
-	margin:2rem 0 .5rem;
-	padding:0 .25rem;
+	margin:calc(2 * var(--cbx-rem, 1rem)) 0 calc(.5 * var(--cbx-rem, 1rem));
+	padding:0 calc(.25 * var(--cbx-rem, 1rem));
 }
 
 .cb-content .cb-form .cb-form-section-title {
-	margin:0 0 .2rem;
-	font-size:1.25rem;
+	margin:0 0 calc(.2 * var(--cbx-rem, 1rem));
+	font-size:calc(1.25 * var(--cbx-rem, 1rem));
 	font-weight:600;
 	line-height:1.3;
 	color:var(--cb-text-strong);
@@ -2977,14 +3148,14 @@ body>#footer {
 
 .cb-content .cb-form .cb-form-section-intro {
 	margin:0;
-	font-size:.875rem;
+	font-size:calc(.875 * var(--cbx-rem, 1rem));
 	color:var(--cb-text-muted);
-	max-width:48rem;
+	max-width:calc(48 * var(--cbx-rem, 1rem));
 }
 
 .cb-content .cb-form .cb-form-section-note {
-	max-width:48rem;
-	margin:.5rem 0 0;
+	max-width:calc(48 * var(--cbx-rem, 1rem));
+	margin:calc(.5 * var(--cbx-rem, 1rem)) 0 0;
 }
 
 .cb-content .cb-form .cb-field-group--plain.cb-field-group--plain.cb-field-group--open.cb-field-group {
@@ -3007,6 +3178,429 @@ body>#footer {
 
 .cb-content .cb-form .cb-field--note .cb-field-note-link,
 .cb-content .cb-form .cb-form-section-note-link {
-	margin-left:.25rem;
+	margin-left:calc(.25 * var(--cbx-rem, 1rem));
 	white-space:nowrap;
+}
+
+/* ---- Check key (secret fields with `keyCheck`): idle and busy labels, the answer beside it ---- */
+
+.cb-secret-check .btn .cb-busy-label {
+	display: none;
+}
+
+.cb-secret-check .btn.cb-busy .cb-idle {
+	display: none;
+}
+
+.cb-secret-check .btn.cb-busy .cb-busy-label {
+	display: inline;
+}
+
+.cb-secret-check-result {
+	align-self: center;
+}
+
+/* A field a link points at (&focus=, kenedo.showRequestedField()) - the back-office assistant's links
+   and show_screen. Marked for a few seconds, then the class goes and the mark fades. Tokens only, so it
+   reads in both colour schemes. */
+.cb-content .cb-field {
+	transition:background-color .6s ease, box-shadow .6s ease;
+}
+
+.cb-content .cb-field.cb-field--pointed-at {
+	background-color:var(--cb-info-bg);
+	box-shadow:0 0 0 2px var(--cb-brand);
+	border-radius:var(--cb-radius, calc(.375 * var(--cbx-rem, 1rem)));
+}
+
+/* ---- A document's summary: the quote's card, the order's cards, the classic order -----------------------
+ * Boxes of facts, the prices in a panel of their own with their button at its foot, amounts as rows with the
+ * figures right-aligned. */
+.cb-content .cb-quote-summary,
+.cb-content .cb-doc-card {
+	font-size: calc(.9375 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-doc-box {
+	padding: calc(.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	border: 1px solid var(--bs-border-color);
+	border-radius: var(--bs-border-radius);
+}
+
+.cb-content .cb-doc-boxes {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(calc(17 * var(--cbx-rem, 1rem)), 100%), 1fr));
+	gap: var(--cbx-rem, 1rem);
+}
+
+.cb-content .cb-doc-box-stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cbx-rem, 1rem);
+}
+
+.cb-content .cb-doc-box-stack > .cb-doc-box:last-child {
+	flex: 1 0 auto;
+}
+
+/* In a narrow card the dates and the partner's deal go side by side below the other two boxes. */
+.cb-content .cb-quote-summary > .card-body,
+.cb-content .cb-order-summary > .card-body {
+	container-type: inline-size;
+}
+
+/* px: a query's rem is the page's own, which Magento's admin sets to 10px. */
+@container (max-width: 864px) {
+
+	.cb-content .cb-doc-box-stack {
+		grid-column: 1 / -1;
+		flex-flow: row wrap;
+	}
+
+	.cb-content .cb-doc-box-stack > .cb-doc-box,
+	.cb-content .cb-doc-box-stack > .cb-doc-box:last-child {
+		flex: 1 1 calc(17 * var(--cbx-rem, 1rem));
+	}
+
+}
+
+.cb-content .cb-doc-heading {
+	margin: 0 0 calc(.5 * var(--cbx-rem, 1rem));
+	font-size: var(--cbx-rem, 1rem);
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.cb-content .cb-doc-heading label {
+	margin: 0;
+	font: inherit;
+}
+
+.cb-content .cb-facts {
+	display: grid;
+	grid-template-columns: minmax(calc(5.5 * var(--cbx-rem, 1rem)), 2fr) minmax(0, 3fr);
+	gap: calc(.2 * var(--cbx-rem, 1rem)) calc(.75 * var(--cbx-rem, 1rem));
+	margin: 0;
+}
+
+/* Alone in a card of full width: label and value stay together. */
+.cb-content .cb-order-by-agent .cb-facts,
+.cb-content .cb-order-payment .cb-facts {
+	max-width:calc(32 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-facts dt {
+	font-weight: 400;
+	color: var(--cb-text-muted);
+	/* A long label in a narrow box ("Vertriebspartner") is hyphenated by the page's language, not cut anywhere */
+	hyphens: auto;
+}
+
+.cb-content .cb-facts dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* An e-mail address breaks only where ConfigboxCommerceHelper::getBreakableTextHtml() put a <wbr>: before its @ and its dots. */
+.cb-content .cb-email > span {
+	white-space: nowrap;
+}
+
+/* A Commerce order's address: lines as on an envelope. */
+.cb-content .cb-doc-address {
+	margin: 0;
+	font-style: normal;
+	white-space: pre-line;
+}
+
+/* A Commerce order's payment: its facts beside the attempts. */
+.cb-content .cb-order-payment-body {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(calc(20 * var(--cbx-rem, 1rem)), 100%), 1fr));
+	gap: var(--cbx-rem, 1rem) calc(2 * var(--cbx-rem, 1rem));
+	align-items: start;
+}
+
+.cb-content .cb-order-payment-attempts caption {
+	color: var(--cb-text-muted);
+}
+
+/* The prices and the button that puts them out: one panel, apart from the record form's Save. */
+.cb-content .cb-doc-prices {
+	border: 1px solid var(--bs-border-color);
+	border-radius: var(--bs-border-radius);
+	overflow: hidden;
+}
+
+.cb-content .cb-doc-prices .alert {
+	margin: var(--cbx-rem, 1rem);
+}
+
+.cb-content .cb-doc-prices .table th,
+.cb-content .cb-doc-prices .table td {
+	padding: calc(.6 * var(--cbx-rem, 1rem)) calc(.75 * var(--cbx-rem, 1rem));
+	vertical-align: top;
+}
+
+.cb-content .cb-doc-prices .table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.cb-content .cb-doc-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: calc(.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	padding: calc(.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem) var(--cbx-rem, 1rem);
+	border-top: 1px solid var(--bs-border-color);
+	background: var(--bs-tertiary-bg);
+}
+
+.cb-content .cb-doc-hint {
+	flex: 1 1 calc(18 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-doc-section {
+	margin-top: var(--cbx-rem, 1rem);
+	padding-top: var(--cbx-rem, 1rem);
+	border-top: 1px solid var(--bs-border-color);
+}
+
+.cb-content .cb-doc-required {
+	margin-left: .15em;
+	color: var(--cb-danger-text);
+}
+
+.cb-content .cb-doc-amounts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: flex-end;
+	gap: var(--cbx-rem, 1rem) calc(4 * var(--cbx-rem, 1rem));
+	margin-top: var(--cbx-rem, 1rem);
+}
+
+/* On a card of their own the amounts take its width. */
+.cb-content .cb-doc-summary .cb-amounts {
+	width: 100%;
+}
+
+.cb-content .cb-amounts {
+	margin-left: auto;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .cb-amounts th {
+	padding: calc(.15 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem)) calc(.15 * var(--cbx-rem, 1rem)) 0;
+	font-weight: 400;
+	text-align: left;
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-amounts td {
+	padding: calc(.15 * var(--cbx-rem, 1rem)) 0;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.cb-content .cb-amounts .cb-amounts-sum th,
+.cb-content .cb-amounts .cb-amounts-sum td {
+	padding-top: calc(.35 * var(--cbx-rem, 1rem));
+	border-top: 1px solid var(--bs-border-color);
+	font-weight: 600;
+	color: var(--bs-body-color);
+}
+
+.cb-content .cb-amounts .cb-amounts-aside th,
+.cb-content .cb-amounts .cb-amounts-aside td {
+	padding-top: calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-quote-lines .cb-quote-unit-price {
+	width: calc(8 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-quote-lines .cb-quote-col-qty {
+	width: calc(4 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-quote-lines .cb-quote-col-amount {
+	width: calc(8 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-quote-lines .cb-quote-col-unit {
+	width: calc(9 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-quote-lines .cb-quote-col-unit--edit {
+	width: calc(13 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-doc-prices .cb-quote-discount-pct {
+	max-width: calc(7 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-quote-lines .small {
+	line-height: 1.5;
+}
+
+.cb-content .cb-quote-lines .cb-selections-toggle {
+	padding-left: 0;
+	text-align: left;
+}
+
+/* The classic order: the status picker with its button, and the order's table as the shared record view
+ * renders it (views/record). */
+.cb-content .cb-order-status-form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-order-status-field {
+	flex: 1 1 calc(8 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-order-messages.alert {
+	margin: calc(.75 * var(--cbx-rem, 1rem)) 0 0;
+	padding: calc(.5 * var(--cbx-rem, 1rem)) calc(.75 * var(--cbx-rem, 1rem));
+}
+
+.view-adminorder .order-overview .order-overview-table {
+	margin: 0;
+}
+
+.view-adminorder .order-overview-table td,
+.view-adminorder .order-overview-table th {
+	padding-inline: 0;
+}
+
+.view-adminorder .order-overview-table .position-title,
+.view-adminorder .order-overview-table .grand-total td {
+	font-weight: 600;
+}
+
+.view-adminorder .order-overview-table .position-unit-price,
+.view-adminorder .order-overview-table .position-tax-rate,
+.view-adminorder .order-overview-table .position-configuration-code,
+.view-adminorder .order-overview-table .delivery-tax,
+.view-adminorder .order-overview-table .payment-tax {
+	font-size: .875em;
+	color: var(--cb-text-muted);
+}
+
+.view-adminorder .order-overview-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+/* The phone field (general.css) as high as the admin's other fields */
+.cb-content .cb-phone.cb-phone-admin {
+	min-height: 38px;
+}
+
+.cb-content .cb-phone.cb-phone-admin:not(:hover, :focus-within, :has([aria-invalid="true"], .is-invalid)) {
+	border-color: var(--bs-border-color, var(--cb-border-strong));
+}
+
+.cb-content .cb-phone.cb-phone-admin:focus-within {
+	outline-width: 2px;
+	outline-offset: 0;
+}
+
+.cb-content .cb-phone.cb-phone-admin .ts-dropdown .option {
+	min-height: 34px;
+}
+
+/* The customer screen's cards (company, sign-in security, AI agents): as wide as the customer's fields above them
+ * (customerform.css) - one width on the whole screen */
+.cb-content :is(.cb-customer-company, .cb-customer-signin-security, .cb-customer-agents) {
+	max-width: var(--cb-customerform-field-width, calc(28 * var(--cbx-rem, 1rem)));
+}
+
+/* The reviews list: the rating as stars */
+.cb-content .cb-review-rating {
+	color: var(--cb-warning);
+	white-space: nowrap;
+	letter-spacing: 1px;
+}
+
+/* Inline code in the back office's cards (the API's address, a header) */
+.cb-content .card-body code {
+	color: var(--cb-code-color, var(--bs-code-color));
+}
+
+/* The customer screen's "create a company" field: as wide as the form's fields */
+.cb-content .cb-create-company-form {
+	max-width: var(--cb-customerform-field-width, calc(28 * var(--cbx-rem, 1rem)));
+}
+
+/* A Commerce line's selections on the back office's quote and order pages (views/selectionlist, template
+ * line - the same as the customer's pages): the answers comma after comma, then "Your Selections", a
+ * disclosure (general.css draws its chevron) that opens every question and answer by the product's pages. */
+.cb-content :is(.cb-quote-line-selections, .cb-order-line-selections) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.cb-content :is(.cb-quote-line-selections, .cb-order-line-selections) > :is(.cb-selection, .cb-selection-more) {
+	display: inline;
+	margin: 0;
+}
+.cb-content :is(.cb-quote-line-selections, .cb-order-line-selections) > .cb-selection:not(:last-child)::after {
+	content: ",";
+}
+.cb-content .cb-disclosure.cb-line-selections-toggle {
+	width: auto;
+	margin-top: var(--cb-gap-2xs);
+	padding: var(--cb-gap-2xs) var(--cb-gap-xs) var(--cb-gap-2xs) 0;
+	color: var(--cb-text);
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+}
+.cb-content .cb-disclosure.cb-line-selections-toggle:hover {
+	background: none;
+	color: var(--cb-link, var(--bs-link-color));
+}
+.cb-content .cb-line-selections-panel {
+	margin-top: var(--cb-gap-xs);
+	padding: var(--cb-gap-xs) var(--cb-gap-md);
+	border-radius: var(--bs-border-radius);
+	background: var(--bs-tertiary-bg);
+}
+.cb-content .cb-line-selections-table {
+	width: 100%;
+	font-size: var(--cb-text-sm);
+}
+.cb-content .cb-line-selections-table :is(th, td) {
+	padding: var(--cb-gap-2xs) var(--cb-gap-sm) var(--cb-gap-2xs) 0;
+	vertical-align: top;
+}
+.cb-content .cb-line-selections-table .cb-line-selection-question {
+	width: 40%;
+	color: var(--cb-text-muted);
+	font-weight: 400;
+}
+.cb-content .cb-line-selections-table .cb-line-selection-price {
+	text-align: end;
+	white-space: nowrap;
+}
+.cb-content .cb-line-selections-table .cb-line-selections-page > th {
+	padding-top: var(--cb-gap-md);
+	color: var(--cb-text-muted);
+	font-size: calc(0.75 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+}
+.cb-content .cb-line-selections-table > tbody:first-child > .cb-line-selections-page > th {
+	padding-top: var(--cb-gap-2xs);
+}
+.cb-content .cb-line-selections-table tfoot :is(th, td) {
+	border-top: var(--cb-line-width, 1px) solid var(--cb-border);
+	font-weight: 400;
+}
+.cb-content .cb-line-selections-table tfoot td {
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
 }

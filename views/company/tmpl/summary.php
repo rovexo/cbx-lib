@@ -15,7 +15,7 @@ $statusClass = array('approved' => 'text-bg-success', 'suspended' => 'text-bg-se
 	$partnerId = (int) $this->partner->id;
 	$isPartner = ($this->partner->company_type === ConfigboxCommerce2Company::TYPE_SALES_PARTNER);
 	$typeLabels = ConfigboxCommerce2Company::getTypes();
-	$percent = function($value) { return rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.').' %'; };
+	$percent = function($value) { return ConfigboxCommerceHelper::getFormattedPercent($value); };
 	?>
 	<div class="card mb-3 cb-sales-partner-summary">
 		<div class="card-body">

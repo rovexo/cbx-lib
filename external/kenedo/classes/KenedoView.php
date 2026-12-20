@@ -74,6 +74,13 @@ class KenedoView {
 	public $filterInputs;
 
 	/**
+	 * @var string For a listing narrowed by controls of its own (the quotes' filter panel): the address
+	 *             that lifts them, while one of them is set. An empty list then says that nothing
+	 *             matches and offers it. '' = only the filters in $filterInputs count.
+	 */
+	public $listFilterResetUrl = '';
+
+	/**
 	 * @var array $instances Holds all instances of KenedoView subclasses (think singleton)
 	 * @see KenedoView::getView()
 	 */
@@ -89,6 +96,25 @@ class KenedoView {
 	 * @var string Can be set in prepareTemplateVars. Allows HTML, will show beneath the page title
 	 */
 	public $contentAfterTitle = '';
+
+	/**
+	 * @var string A list's own filter panel (HTML), for filters that are not properties' (the quotes list's).
+	 * default-table.php puts it under the title, folded behind the toolbar's Filters button with the
+	 * properties' filters - one button for both. Set in prepareTemplateVarsList(); '' for none.
+	 */
+	public $listFiltersHtml = '';
+
+	/**
+	 * @var bool Whether a filter of $listFiltersHtml is in use: the panel then shows, and the Filters button
+	 * says so, like a property's filter in use.
+	 */
+	public $listFiltersInUse = false;
+
+	/**
+	 * @var string Record form (KPATH_DETAILS_TMPL): when set, the fields are folded under a disclosure with this
+	 * text (closed to begin with); title, buttons and messages stay outside. '' shows them as always.
+	 */
+	public $fieldsFoldLabel = '';
 
 	/**
 	 * @var object[] $records Used in listings. Holds an array of objects with data used in a kenedo listing
@@ -232,8 +258,10 @@ class KenedoView {
 
 		}
 
-		// Load the file
-		require_once($path);
+		// Load the file, unless the class is there (a store's system_overrides/ may have defined the class at boot: loading core's as well would be fatal)
+		if (class_exists($className, false) == false) {
+			require_once($path);
+		}
 
 		// Abort if the view class is not found in the file
 		if (class_exists($className) == false) {
@@ -289,13 +317,42 @@ class KenedoView {
 	}
 
 	function getHtml() {
+		$level = ob_get_level();
 		ob_start();
-		$this->display();
+		try {
+			$this->display();
+		}
+		catch (Throwable $e) {
+			self::discardBuffersAbove($level);
+			throw $e;
+		}
 		return ob_get_clean();
+	}
+
+	/**
+	 * @var bool Whether display() puts getDocumentTitleText() into the browser's title (storefront pages: the cart
+	 * exit, the order and quote pages, the areas, the account pages, the dealer locator). A view shown inside
+	 * another one (getViewOutput()) never sets it.
+	 */
+	public $setsDocumentTitle = false;
+
+	/**
+	 * The browser's title for this page, when $setsDocumentTitle is on. Override it for a title that differs
+	 * from the page's heading (getPageTitle()).
+	 * @return string '' to leave the host's title
+	 */
+	function getDocumentTitleText() {
+		return (string) $this->getPageTitle();
 	}
 
 	function display() {
 		$this->prepareTemplateVars();
+		if ($this->setsDocumentTitle && !KenedoPlatform::p()->isAdminArea()) {
+			$title = $this->getDocumentTitleText();
+			if ($title !== '') {
+				KenedoPlatform::p()->setDocumentTitle($title);
+			}
+		}
 		$this->renderView();
 	}
 
@@ -504,18 +561,40 @@ class KenedoView {
 	}
 
 	function getViewOutput($template = NULL) {
+		$level = ob_get_level();
 		ob_start();
-		$this->renderView($template);
+		try {
+			$this->renderView($template);
+		}
+		catch (Throwable $e) {
+			self::discardBuffersAbove($level);
+			throw $e;
+		}
 		$content = ob_get_clean();
 		return $content;
 	}
 
 	/**
-	 * Adds stylesheets and requireJS AMD loader (via platform methods)
+	 * Closes the output buffers opened above $level and drops what they hold. A template that throws must not leave
+	 * its buffer open: PHP would flush it at the end of the request, and the half-rendered HTML would land in the
+	 * response - after the JSON of a task, for instance, when the order e-mails render at shutdown.
+	 *
+	 * @param int $level ob_get_level() before the buffer was opened
+	 */
+	protected static function discardBuffersAbove($level) {
+		while (ob_get_level() > $level) {
+			ob_end_clean();
+		}
+	}
+
+	/**
+	 * Adds stylesheets, the requireJS AMD loader and the generator tag (via platform methods). The tag is added here and
+	 * not in renderView(), because product lists, products, questions and configurator pages render without the base method.
 	 */
 	function addAssets() {
 		$this->includeStylesheets();
 		$this->addAmdLoader();
+		ConfigboxViewHelper::addGeneratorTag();
 	}
 
 	/**
@@ -586,8 +665,15 @@ class KenedoView {
 
 			foreach ($templatePaths as $templatePath) {
 				if (is_file($templatePath)) {
+					$level = ob_get_level();
 					ob_start();
-					include($templatePath);
+					try {
+						include($templatePath);
+					}
+					catch (Throwable $e) {
+						self::discardBuffersAbove($level);
+						throw $e;
+					}
 					$output = ob_get_clean();
 					break 2;
 				}
@@ -602,6 +688,59 @@ class KenedoView {
 
 		echo $output;
 
+	}
+
+	/**
+	 * Renders a part that lives with ANOTHER view, with this view's variables - for a part two views share (the
+	 * currency card of the customer area and the partner area): it has one home, so a store overrides it once.
+	 * The part is looked up like renderView() looks up a view's own (the platform's template override, then
+	 * data/customization/templates/<view>/<part>.php, then core's views/<view>/tmpl/<part>.php); `$this` in it is
+	 * the calling view, so it reads what the caller put there.
+	 *
+	 * @param string $viewName The view the part belongs to, its folder name (commerce2customer)
+	 * @param string $template The part's name (currency_card)
+	 * @throws Exception When there is no such part
+	 */
+	function renderPartOf($viewName, $template) {
+
+		$templatePath = self::findPartPath($this->component, $viewName, $template);
+
+		if ($templatePath === '') {
+			KLog::log('Template "'.$template.'" of view "'.$viewName.'" not found (rendered by "'.get_class($this).'").', 'debug');
+			throw new Exception('View template not found.');
+		}
+
+		include($templatePath);
+	}
+
+	/**
+	 * Where a view's part is: the platform's template override, then the store's
+	 * data/customization/templates/<view>/<part>.php, then core's views/<view>/tmpl/<part>.php - the order renderView()
+	 * looks in. For code outside a view that prints a part (a helper's markup), so a store can override it too.
+	 *
+	 * @param string $component com_configbox
+	 * @param string $viewName  The view's folder name (commerce2partner)
+	 * @param string $template  The part's name (tabs)
+	 * @return string The file's path, or '' where there is none
+	 */
+	static function findPartPath($component, $viewName, $template) {
+
+		$viewName = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $viewName));
+		$template = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $template));
+
+		$templatePaths = array(
+			KenedoPlatform::p()->getTemplateOverridePath($component, $viewName, $template),
+			KenedoPlatform::p()->getDirCustomization().'/templates/'.$viewName.'/'.$template.'.php',
+			KenedoPlatform::p()->getComponentDir($component).'/views/'.$viewName.'/tmpl/'.$template.'.php',
+		);
+
+		foreach ($templatePaths as $templatePath) {
+			if ($templatePath && is_file($templatePath)) {
+				return $templatePath;
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -719,7 +858,7 @@ class KenedoView {
 			return NULL;
 		}
 
-		$definitions = $model->getPropertyDefinitions();
+		$definitions = $model->getEffectivePropertyDefinitions();
 		$definition = isset($definitions[$propertyName]) ? $definitions[$propertyName] : NULL;
 
 		if (!$definition || $definition['type'] !== 'childentries') {
@@ -1180,6 +1319,14 @@ class KenedoView {
 			}
 		}
 
+		// The store's colour scheme, for every view drawn in the storefront design
+		if (KenedoPlatform::p()->isAdminArea() == false && strpos($this->view, 'admin') !== 0) {
+			$schemeClass = ConfigboxStorefrontSchemeHelper::getCssClass();
+			if ($schemeClass !== '' && ConfigboxStorefrontSchemeHelper::isStorefrontDesign($this->getStyleSheetUrls())) {
+				$classes[] = $schemeClass;
+			}
+		}
+
 		return $classes;
 
 	}
@@ -1187,6 +1334,32 @@ class KenedoView {
 	/**
 	 * @return string Gives you all HTML attributes for the view's wrapping div (incl. class)
 	 */
+	/**
+	 * For a view's content that another view embeds (the AI agents and Account security tabs inside the customer
+	 * and the partner area): the attributes that make configbox/main run the view's own init calls on that content,
+	 * without the wrapper's classes and its look. Print them on the content's root element together with the class
+	 * `kenedo-embedded-view` - main.js looks for it next to .cb-content. The view-ready event (cbx:view-ready) fires
+	 * for it too, with the embedded view's name.
+	 *
+	 * @return string The attributes, HTML-escaped
+	 */
+	function getEmbeddedViewAttributes() {
+
+		$attributes = array(
+			'data-view-id' => $this->view,
+			'data-stylesheets' => '[]',
+			'data-init-calls-once' => json_encode(array_merge($this->getJsInitCallsOnce(), $this->getPropertyInitCalls('getJsInitCallsOnce')), JSON_UNESCAPED_SLASHES),
+			'data-init-calls-each' => json_encode(array_merge($this->getJsInitCallsEach(), $this->getPropertyInitCalls('getJsInitCallsEach')), JSON_UNESCAPED_SLASHES),
+		);
+
+		$attributePairs = array();
+		foreach ($attributes as $key => $value) {
+			$attributePairs[] = $key.'="'.hsc($value).'"';
+		}
+
+		return implode(' ', $attributePairs);
+	}
+
 	function getViewAttributes() {
 
 		$attributes = array();

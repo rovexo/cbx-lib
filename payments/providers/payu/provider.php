@@ -88,7 +88,6 @@ class ConfigboxPaymentProviderPayu extends ConfigboxPaymentProvider {
 			)),
 		));
 		$body = curl_exec($ch);
-		curl_close($ch);
 
 		$decoded = json_decode((string) $body, true);
 		return (is_array($decoded) && !empty($decoded['access_token'])) ? (string) $decoded['access_token'] : '';
@@ -264,7 +263,6 @@ class ConfigboxPaymentProviderPayu extends ConfigboxPaymentProvider {
 		curl_setopt_array($ch, $options);
 		$body = curl_exec($ch);
 		$code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-		curl_close($ch);
 
 		// 302 IS the success shape for order creation (see above) — only 4xx/5xx are failures.
 		if ($body === false || $code >= 400) {

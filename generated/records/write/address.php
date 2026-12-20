@@ -31,7 +31,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $line2            Address line 2 — Additional address line.
  * @property string          $organization     Company — Company name on the address, when delivering to a business.
  * @property int|string|null $party_id         Party — The party this address belongs to.
- * @property string          $phone            Phone — Contact number for this delivery.
+ * @property string          $phone            Phone — Contact number for this delivery. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.
  * @property string          $postal_code      Postal code — Postal or ZIP code.
  * @property string          $recipient_name   Recipient — Name the delivery is addressed to.
  * @property string          $subdivision_code State / Province / Region — ISO 3166-2 subdivision code (e.g. US-CA, DE-BY). Required for US and Canadian tax.

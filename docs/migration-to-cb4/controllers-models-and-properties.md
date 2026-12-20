@@ -323,9 +323,11 @@ grep -rnE -e "->(cssId|cssClasses|isSelected|disableControl|pickerImageSrc|picke
 - A configurator-page template that re-runs `prepareTemplateVars()` (to swap in another product) must
   reset `$this->questions` and the new `$this->questionsData` next to `questionsHtml`, or
   `#configurator-data` carries both products' questions.
-- **Customer form overrides:** the field shell is `.form-field.form-floating` with the label *after*
-  the input and `.invalid-feedback` in place of `.validation-tooltip`. `customerform.js` writes
-  messages into `.invalid-feedback` only — an un-rebased override validates and shows no text.
+- **Customer form overrides:** the field shell is `.customer-field > .form-field` with the label
+  *before* the input and the message's element after it, `.invalid-feedback.cb-error-text` with the id
+  `<field>_error` (CB3: `.validation-tooltip`). Build your fields with the view's `getTextFieldHtml()`
+  and `getFieldHtml()` and all of it is right. `customerform.js` writes a message into `<field>_error`,
+  else into the field's `.invalid-feedback` — an override with neither validates and shows no text.
 - **Language overrides** under a renamed core key are never read. General check: keys your
   `language_overrides` define that the new core's `.ini` files no longer contain.
 

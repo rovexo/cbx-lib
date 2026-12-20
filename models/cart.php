@@ -49,8 +49,80 @@ class ConfigboxModelCart extends KenedoModel {
 		KSession::set('cart_id', $id, 'com_configbox');
 	}
 
+	/**
+	 * The cart the session works with. Never a cart that became a quote or an order
+	 * (Commerce2FreezeService::markCartClosed(), `cbx_closed_at`): its lines are that document's, so a
+	 * session still pointing at it is let go of and starts a new cart (0 here - every caller creates one
+	 * for 0). Until 4.0.x the pointer outlived a Commerce checkout: whatever was added next went into the
+	 * ordered cart, and the next checkout ordered the first order's lines again - whatever the first
+	 * order's payment state (invoice, card, PayPal, a provider's callback all froze the cart the same way).
+	 *
+	 * The classic checkout is not affected by this: its carts are not closed this way, and a cart
+	 * abandoned at a payment provider is given back by releaseAbandonedCheckout() as before.
+	 *
+	 * @return int
+	 */
 	function getSessionCartId() {
-		return KSession::get('cart_id',0,'com_configbox');
+
+		$cartId = (int) KSession::get('cart_id', 0, 'com_configbox');
+
+		if ($cartId && self::isClosedCart($cartId)) {
+			KLog::log('The session cart '.$cartId.' became a quote or an order - starting a new one.', 'debug');
+			$this->setSessionCartId(0);
+			$this->forgetMemoizedData();
+			return 0;
+		}
+
+		return $cartId;
+	}
+
+	/** @var bool[] Memo of isClosedCart(), by cart id - a cart is closed once and stays closed */
+	protected static $closedCarts = array();
+
+	/** @var bool Memo of hasClosedAtColumn() once it said yes - the column is only ever added */
+	protected static $closedAtColumnExists = false;
+
+	/**
+	 * Whether the carts table has cbx_closed_at yet (migration 3.8.63). Asking INFORMATION_SCHEMA costs
+	 * a few milliseconds each time, and the configurator asked it three times per page.
+	 *
+	 * @return bool
+	 */
+	public static function hasClosedAtColumn() {
+		if (self::$closedAtColumnExists == false) {
+			self::$closedAtColumnExists = ConfigboxUpdateHelper::tableFieldExists('#__configbox_carts', 'cbx_closed_at');
+		}
+		return self::$closedAtColumnExists;
+	}
+
+	/**
+	 * Whether a cart became a quote or an order (cbx_closed_at, migration 3.8.63). False where the column
+	 * is not there yet.
+	 *
+	 * @param int $cartId
+	 * @return bool
+	 */
+	public static function isClosedCart($cartId) {
+
+		$cartId = (int) $cartId;
+
+		if (!empty(self::$closedCarts[$cartId])) {
+			return true;
+		}
+
+		if (self::hasClosedAtColumn() == false) {
+			return false;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `cbx_closed_at` FROM `#__configbox_carts` WHERE `id` = :id", array('id' => $cartId));
+		$closed = ((string) $db->loadResult() !== '');
+
+		if ($closed) {
+			self::$closedCarts[$cartId] = true;
+		}
+
+		return $closed;
 	}
 
 	/**
@@ -199,6 +271,7 @@ class ConfigboxModelCart extends KenedoModel {
 
 			$adminOrderModel->delete(array((int) $record->id));
 			$orderModel->unsetOrderRecord((int) $record->id);
+			$orderModel->forgetSessionOrder((int) $record->id);
 
 			$dropped[] = (int) $record->id;
 
@@ -511,25 +584,23 @@ class ConfigboxModelCart extends KenedoModel {
 
 
 			// The position's share of the regular and the recurring discount (negative values)
-			$position->baseTotalDiscountNet = isset($shares[$positionKey]) ? $shares[$positionKey] : 0;
+			if (isset($shares[$positionKey])) {
+				$position->baseTotalDiscountNet = $shares[$positionKey]['net'];
+				$position->baseTotalDiscountTax = $shares[$positionKey]['tax'];
+			}
 
 			// Made from the host shop's cart, where the discount is worked out already (setHostLines())
 			if (isset($position->hostDiscountNet)) {
 				$position->baseTotalDiscountNet = $position->hostDiscountNet;
+				$position->baseTotalDiscountTax = ($position->baseTotalUnreducedNet != 0) ? $position->baseTotalUnreducedTax * $position->baseTotalDiscountNet / $position->baseTotalUnreducedNet : 0;
 			}
-			$position->baseTotalDiscountRecurringNet = isset($sharesRecurring[$positionKey]) ? $sharesRecurring[$positionKey] : 0;
+			$position->baseTotalDiscountGross = $position->baseTotalDiscountNet + $position->baseTotalDiscountTax;
 
-			// Add discount tax and gross - regular
-			if ($position->baseTotalUnreducedNet != 0) {
-				$position->baseTotalDiscountTax 	= $position->baseTotalUnreducedTax * $position->baseTotalDiscountNet / $position->baseTotalUnreducedNet;
-				$position->baseTotalDiscountGross 	= $position->baseTotalUnreducedGross * $position->baseTotalDiscountNet / $position->baseTotalUnreducedNet;
+			if (isset($sharesRecurring[$positionKey])) {
+				$position->baseTotalDiscountRecurringNet = $sharesRecurring[$positionKey]['net'];
+				$position->baseTotalDiscountRecurringTax = $sharesRecurring[$positionKey]['tax'];
 			}
-
-			// Add discount tax and gross - recurring
-			if ($position->baseTotalUnreducedRecurringNet != 0) {
-				$position->baseTotalDiscountRecurringTax 	= $position->baseTotalUnreducedRecurringTax 	* $position->baseTotalDiscountRecurringNet / $position->baseTotalUnreducedRecurringNet;
-				$position->baseTotalDiscountRecurringGross 	= $position->baseTotalUnreducedRecurringGross 	* $position->baseTotalDiscountRecurringNet / $position->baseTotalUnreducedRecurringNet;
-			}
+			$position->baseTotalDiscountRecurringGross = $position->baseTotalDiscountRecurringNet + $position->baseTotalDiscountRecurringTax;
 
 			// Add reduced totals to position - regular
 			$position->baseTotalReducedNet 		= $position->baseTotalUnreducedNet 		+ $position->baseTotalDiscountNet;
@@ -549,16 +620,15 @@ class ConfigboxModelCart extends KenedoModel {
 	}
 
 	/**
-	 * Each position's share of the cart's discount (negative amounts): the discount is split over the
-	 * tax rates by each rate's share of the net total, then each rate's part over its positions by their
-	 * net. Both steps round to the cent and put the remainder on the largest share, so the shares add
-	 * up to the discount exactly - an amount discount of 40 is 40.00, not 39.99 or 40.01.
+	 * Each position's share of the cart's discount, net and tax (negative amounts; ConfigboxDiscountSplit::
+	 * overLines()): the shares are cents and add up to the discount exactly - an amount discount of 40 is 40.00, not
+	 * 39.99 or 40.01 - and the tax of each rate is the tax of its reduced net.
 	 *
 	 * @param ConfigboxCartData $cartDetails
 	 * @param object            $discount  ConfigboxCustomerGroupHelper::getDiscount() (or ...Recurring())
 	 * @param string            $netField  baseTotalUnreducedNet | baseTotalUnreducedRecurringNet
 	 * @param bool              $recurring
-	 * @return float[] position key => share; empty when there is no discount
+	 * @return array[] position key => [net, tax]; empty when there is no discount
 	 */
 	protected function getDiscountShares($cartDetails, $discount, $netField, $recurring) {
 
@@ -566,45 +636,26 @@ class ConfigboxModelCart extends KenedoModel {
 			return array();
 		}
 
+		$taxField = $recurring ? 'baseTotalUnreducedRecurringTax' : 'baseTotalUnreducedTax';
+
 		// The discount on the whole cart, at full precision (a percentage of each position adds up to
 		// the percentage of the total).
 		$total = 0.0;
-		$netByRate = array();
-		$netByPosition = array();
+		$lines = array();
 
 		foreach ($cartDetails->positions as $positionKey => $position) {
-
 			$net = (float) $position->$netField;
-			if ($net == 0.0) {
-				continue;
-			}
-
-			$rateKey = $this->getPositionRateKey($position, $recurring);
-			$netByRate[$rateKey] = (isset($netByRate[$rateKey]) ? $netByRate[$rateKey] : 0.0) + $net;
-			$netByPosition[$rateKey][$positionKey] = $net;
-
+			$lines[$positionKey] = array('net' => $net, 'tax' => (float) $position->$taxField, 'rate' => $this->getPositionRateKey($position, $recurring));
 			if ($discount->type != 'amount') {
 				$total += $net / 100 * $discount->percentage;
 			}
-		}
-
-		if (!$netByRate) {
-			return array();
 		}
 
 		if ($discount->type == 'amount') {
 			$total = (float) $discount->amount;
 		}
 
-		$shares = array();
-
-		foreach (ConfigboxDiscountSplit::allocate($total, $netByRate) as $rateKey => $rateShare) {
-			foreach (ConfigboxDiscountSplit::allocate($rateShare, $netByPosition[$rateKey]) as $positionKey => $share) {
-				$shares[$positionKey] = $share;
-			}
-		}
-
-		return $shares;
+		return ConfigboxDiscountSplit::overLines($total, $lines);
 	}
 
 	/**
@@ -860,9 +911,10 @@ class ConfigboxModelCart extends KenedoModel {
 		foreach ($cartDetails->positions as $position) {
 
 			// Tax rate for one-time pricing
-			$taxRate = number_format($position->productData->taxRate, 2, '.', '');
+			$taxRate = number_format((float) $position->productData->taxRate, 2, '.', '');
 
-			if ($taxRate) {
+			// (float): the string "0.00" is true in PHP
+			if ((float) $taxRate) {
 				// Prime if not there
 				if (!isset($taxes[$taxRate]['regular'])) {
 					$taxes[$taxRate]['regular'] = 0;
@@ -871,10 +923,11 @@ class ConfigboxModelCart extends KenedoModel {
 				$taxes[$taxRate]['regular'] += $position->totalReducedTax;
 			}
 
-			// Tax rate for recurring pricing
-			$taxRateRecurring = strval($position->productData->taxRateRecurring);
+			// Tax rate for recurring pricing - keyed like the one-time rate: strval() made "19" next to
+			// number_format()'s "19.00", and the cart showed "Plus 19% tax" twice, the second at 0.00
+			$taxRateRecurring = number_format((float) $position->productData->taxRateRecurring, 2, '.', '');
 
-			if ($taxRateRecurring) {
+			if ((float) $taxRateRecurring) {
 				// Prime if not there
 				if (!isset($taxes[$taxRateRecurring]['recurring'])) {
 					$taxes[$taxRateRecurring]['recurring'] = 0;

@@ -86,9 +86,9 @@ Controls the configurator page behavior and back-office display aids.
   navigation.
 - **Cart button on last page only** — show the add-to-cart button only on the final configurator
   page. Affects where customers can complete the configuration.
-- **Display conversion table** — show a unit conversion helper. Affects an optional aid on the
-  configurator.
-- **Default Product Image** — fallback image used when a product has none. Affects listings/detail
+- **Display conversion table** — show a currency conversion table (the exchange rates of the
+  other currencies) under the currency switcher. Affects the currency block.
+- **Default Product Image** — fallback image used when a product has none (shipped: a neutral box, `assets/images/default_prod_image.png`, copied to the data store at installation; an update never replaces a store's own picture). Affects listings/detail
   pages for image-less products.
 - **Show internal question names in backend** / **Show internal answer names in backend** — display
   the admin-only internal names (instead of customer-facing titles) when building configurators.
@@ -111,17 +111,31 @@ Shared:
 
 Per pricing type (**Regular** and **Recurring**), the same set of switches:
 - **Show overview** — master switch for that overview.
-- **Show Prices** — show prices at all (vs. just selections).
+- **Show Prices** — show prices at all (vs. just selections). Not only in the overview: switched off, the
+  store names no price of the product anywhere - answers, price bar, product list and product page, cart,
+  the pages' own data, the API and the assistants - and a cart with such a product shows no total.
 - **Show Configurator Pages** — group the overview by configurator page.
 - **Show questions** — list individual questions.
-- **Show question prices** — show the price contribution of each question.
+- **Show question prices** — show the price contribution of each question. Switched off, the answers in the
+  configurator and the selections in the cart name no price either; the total stays. Prices per question
+  need **Show Prices**, too.
 - **Expand Configurator Pages** — how page groups are expanded: **All**, **No Page**, or **Active page
   only**. Affects the default expand/collapse state.
 - **Show taxes** — show tax lines in the overview.
-- **Show cart button** — show an add-to-cart button within the overview block.
+
+The recurring pair does the same for recurring prices alone. Each product can decide otherwise on its own
+form. A price that is switched off is left out of what the store sends, not only of what it shows.
 
 Together these let an admin tune how detailed the live cost breakdown is for regular vs. recurring
 pricing.
+
+### 1.4a Storefront pages
+- **Colour scheme of the storefront** — *Same as the website* (default: an explicit light or dark mode of
+  the website, light without one), *Light*, *Dark* (both win over the website) or *Same as the visitor's
+  device*. Affects every page in the storefront design: configurator, product list, product page, cart,
+  checkout, order page and their dialogs.
+- **Products per page in product lists** — how many cards a product list shows at first and adds with each
+  "Show more" (default 12, 4 to 96). Not on Magento.
 
 ### 1.5 Quotes *(only while Commerce is switched on)*
 The store-wide rules for Commerce's quotes. Kept in the Commerce settings store
@@ -129,17 +143,17 @@ The store-wide rules for Commerce's quotes. Kept in the Commerce settings store
 - **Pricing of new quotes** — **Automatic pricing** (the customer sees the calculated
   prices at once) or **Manual pricing** (the quote arrives as a price request, without prices for the
   customer, until staff set and release them on the quote). Customers who may not see prices always get quotes the second
-  way; a sales partner company can be set differently on its own record. With **Released by
-  staff** the storefront shows those customers (and, by the store's setting, guests) no prices at
-  all - lists, product pages, configurator, cart - and says "Prices on request" instead; they order
-  through a quote only. See the admin guide, *Quotations and saved carts*.
+  way; a sales partner company can be set differently on its own record. With **Manual
+  pricing** the storefront shows those customers no prices at all - lists, product pages,
+  configurator, cart - and says "Prices on request" instead; they order through a quote only.
+  Guests belong to no sales partner, so the store's choice applies to them. See the admin guide, *Quotations and saved carts*.
 - **A quote is valid for** — the number of days (1 to 3650) a newly issued quote can be accepted.
   Affects the validity date printed on the quote; existing quotes keep theirs.
 
 ### 1.6 Sales partners *(only while Commerce is switched on)*
 How the store works with sales partners - companies that raise quotes and orders for customers of
 their own. Kept in the Commerce settings store as well.
-- **This store works with sales partners** — the master switch. Off: nobody can apply, the sales
+- **Turn on sales partners** — the master switch. Off: nobody can apply, the sales
   partner screens, the map and the assistant's partner tools are withheld, and the group shows
   nothing but this switch. What is stored about partners, and the settings below, are kept.
 - **Commission** / **Share of the overage** — the store-wide percentages a partner earns: on the
@@ -182,7 +196,9 @@ flowchart LR
 
 ### 1.8 Classic checkout
 The options of the classic checkout - the one a store uses while Commerce is switched off. With
-Commerce on, its quotes and orders take the place of that flow and these have no effect.
+Commerce on, its quotes and orders take the place of that flow and these have no effect. While Commerce is
+being evaluated both can be used; once it is **live** the classic checkout no longer starts, also not
+by its address. An order placed before can still be paid.
 - **Show SKU in checkout record** — includes option SKUs in the order's line items. Affects what the
   customer/admin sees in the order/cart record.
 - **Preselect newsletter opt-in** — whether the newsletter checkbox is checked by default at

@@ -5,7 +5,7 @@
 > (`setStorePrices()`), `models/cleanup.php` · **Specs:** `tests/specs/api/quote-validity.spec.ts` (QV-01..09),
 > `tests/specs/api/quote-line-prices.spec.ts` (LP-10)
 
-Martin's rule (2026-12-13): "Quotes have an expiry date and the quoted prices are honored until then. If
+The rule: "Quotes have an expiry date and the quoted prices are honored until then. If
 acceptance happened before expiry, the price won't get recalculated. If the quote expired, it cannot be
 accepted anymore, but must be copied and that recalculates prices and drops any approver's pricing. Pricing
 must be requested fresh and the process starts again."
@@ -97,7 +97,7 @@ documents from before; the page note "Our price was raised above yours" is gone.
 
 - `valid_until` stays editable on the back-office quote record: staff can move the date of an expired
   quote forward; the status stays `expired` (and the badge then names the new date). Whether extending an
-  offer after its expiry should reopen it is Martin's call.
+  offer after its expiry should reopen it is not decided.
 - An ACP/UCP client gets the MCP sentence "Next: cbx_shop_revise_quote ..." in the refusal text (the
   protocols finish through `cbx_shop_accept_quote`).
 - The expiry sweep writes on reads (lists, pages, REST GET) and touches `updated_at`.

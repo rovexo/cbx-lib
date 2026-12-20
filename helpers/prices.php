@@ -152,36 +152,51 @@ class ConfigboxPrices {
 			return 0;
 		}
 
+		return (float) self::findRateForPlace($taxClassId, $countryId, $stateId, $countyId, $cityId);
+
+	}
+
+	/**
+	 * The rate set for a tax class at a place, before anybody asks whether the customer pays tax at all.
+	 *
+	 * The most specific place with a rate of its own wins: city, county, state, country, then the class's
+	 * default rate (admin guide, commerce/set-up-taxes.md). Rates are never added - a US store enters the
+	 * combined rate (state + county + city) on the most specific place. 0 is a rate: a tax-free city in a
+	 * taxed state. A place whose field is empty has no rate and is passed over.
+	 *
+	 * Every live price asks here: products and the cart (getTaxRateForPlace()), Commerce quotes and orders
+	 * (Commerce2FreezeService), delivery and payment fees (ConfigboxUserHelper::getTaxRate()). A classic
+	 * order reads its own frozen rates by the same rule (ConfigboxModelOrderrecord::getOrderRecordTaxRate()).
+	 *
+	 * @param int $taxClassId
+	 * @param int $countryId
+	 * @param int $stateId
+	 * @param int $countyId
+	 * @param int $cityId
+	 *
+	 * @return float|null NULL when there is no such tax class
+	 */
+	public static function findRateForPlace($taxClassId, $countryId, $stateId, $countyId, $cityId) {
+
 		$taxRates = ConfigboxCacheHelper::getTaxRates();
 
-		$taxRate = 0;
-
-		// Take the default rate
-		if (!empty($taxRates[$taxClassId]['tax_rate'])) {
-			$taxRate = $taxRates[$taxClassId]['tax_rate'];
+		if (!isset($taxRates[$taxClassId]['tax_rate'])) {
+			return null;
 		}
 
-		// Override with country overrite rate
-		if (!empty($taxRates[$taxClassId]['country_override'][$countryId]['tax_rate'])) {
-			$taxRate = $taxRates[$taxClassId]['country_override'][$countryId]['tax_rate'];
+		$class = $taxRates[$taxClassId];
+		$country = isset($class['country_override'][$countryId]) ? $class['country_override'][$countryId] : array();
+		$state = isset($country['state_override'][$stateId]) ? $country['state_override'][$stateId] : array();
+		$county = isset($state['county_tax_rate'][$countyId]) ? $state['county_tax_rate'][$countyId] : array();
+		$city = isset($county['city_tax_rate'][$cityId]) ? $county['city_tax_rate'][$cityId] : array();
+
+		foreach (array($city, $county, $state, $country) as $place) {
+			if (isset($place['tax_rate'])) {
+				return (float) $place['tax_rate'];
+			}
 		}
 
-		// Override with state overrite rate
-		if (!empty($taxRates[$taxClassId][$countryId]['state_override'][$stateId]['tax_rate'])) {
-			$taxRate = $taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['tax_rate'];
-		}
-
-		// Add county tax rate
-		if (!empty($taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['tax_rate'])) {
-			$taxRate .= $taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['tax_rate'];
-		}
-
-		// Add city tax rate
-		if (!empty($taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['city_tax_rate'][$cityId]['tax_rate'])) {
-			$taxRate .= $taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['city_tax_rate'][$cityId]['tax_rate'];
-		}
-
-		return $taxRate;
+		return (float) $class['tax_rate'];
 
 	}
 
@@ -431,7 +446,7 @@ class ConfigboxPrices {
 		$taxClassId = $cacheData['taxClassIdByProduct'][$productId];
 
 		$taxRate = self::getTaxRate($taxClassId);
-		$taxAmount = round($baseTotalNet / 100 * $taxRate, 2);
+		$taxAmount = ConfigboxDiscountSplit::lineTax($baseTotalNet, $taxRate);
 		$grossOrderPrice = $baseTotalNet + $taxAmount;
 		return $grossOrderPrice;
 
@@ -453,7 +468,7 @@ class ConfigboxPrices {
 		$taxClassId = $cacheData['taxClassIdByProductRecurring'][$productId];
 
 		$taxRate = self::getTaxRate($taxClassId);
-		$grossOrderPrice = $baseTotalNet + round($baseTotalNet / 100 * $taxRate, 2);
+		$grossOrderPrice = $baseTotalNet + ConfigboxDiscountSplit::lineTax($baseTotalNet, $taxRate);
 		return $grossOrderPrice;
 
 	}

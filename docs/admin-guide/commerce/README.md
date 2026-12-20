@@ -57,6 +57,9 @@ group/country → payment methods). Each has its own screen; this page explains 
    every access, end one.
 17. **[Deal stages](set-up-deal-stages.md)** — the stages your sales partners move the deals on
    their quotes through, their win probability, and where you see a partner's deal.
+18. **[Set up the dealer locator](set-up-the-dealer-locator.md)** — a public page with your sales
+   partners on a map, search by postal code or location, partner logos and a contact form; its
+   tracking hooks for conversion measurement.
 
 > **Where the lists are:** payment methods, shipping (shippers, zones, methods) and countries
 > (with states, counties and cities) are set up once and rarely touched, so they live inside
@@ -93,7 +96,8 @@ every price in; other currencies convert via their
 **Tax Classes** (also in **Currencies, Taxes and Salutations**) hold a name and a **default
 rate**; products, shipping and payment surcharges reference a class. The lists in the Settings
 section **Countries and regions** (Countries, States, Counties, Cities) can override any class's rate per
-place — the most specific place wins. Countries also
+place — the most specific place wins (a city's rate replaces the county's, state's and country's; rates
+are not added). Countries also
 carry the **VAT free** and **EU VAT area** flags that drive B2B reverse-charge handling for valid
 VAT IDs.
 
@@ -125,7 +129,7 @@ not an entry of the **Commerce** menu.
 
 1. The customer's **group** sets pricing mode, permissions and discounts.
 2. Their **currency** converts all amounts.
-3. Each line's **tax class** rate resolves by their place (city → county → state → country →
+3. Each line's **tax class** rate resolves by their place, the most specific one with a rate winning (city → county → state → country →
    default), with VAT-free/EU rules applied.
 4. Their **country → zone** plus cart **weight** select the shipping options.
 5. Their **group + country** select the payment options; the chosen one adds its surcharge.

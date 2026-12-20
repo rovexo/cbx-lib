@@ -19,6 +19,10 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 	public $partyId;
 	/** @var object the frozen order */
 	public $order;
+	/** @var object[] the order's lines; none where the reader must not see the store's prices per line */
+	public $lines = array();
+	/** @var array[] the order's tax per rate, see $lines */
+	public $taxesByRate = array();
 	/** @var object the enabled provider row */
 	public $providerRow;
 	/** @var Commerce2PaymentProvider */
@@ -27,16 +31,37 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 	public $clientAssets = array();
 	/** @var array|null the latest attempt's client payload (client_secret, next-action, …) */
 	public $clientPayload;
+	/**
+	 * @var string What the page's script does: element (the client confirms) | tokenize (a token goes to the server) |
+	 *             stripe (Payment Element) | poll or anything else (no card, wait for the provider)
+	 */
+	public $flow = '';
+	/** @var bool A card is entered on this page */
+	public $showCardForm = false;
+	/** @var bool The card fields are the provider's own, so the card's data never passes through this page */
+	public $providerDrawsFields = false;
+	/** @var bool Payments are simulated with the provider's settings: the page tells the test card numbers */
+	public $isTestMode = false;
 	/** @var int */
 	public $orderId;
 	/** @var string */
 	public $returnUrl;
-	/** @var string */
+	/** @var string Back to where the customer came from: the checkout for an order that waits for this payment, else the order */
 	public $cancelUrl;
+	/** @var string The heading of what is paid: "Your order" while the order waits for its payment (it has no number yet), else "Order O-000123" */
+	public $orderTitle = '';
+	/** @var string The words of the way back: "Back to checkout" while the order waits for this payment, else "Back to your order" */
+	public $cancelLabel = '';
 	/** @var string AJAX confirm endpoint (client posts token/intent id) */
 	public $urlConfirm;
 	/** @var string AJAX status-poll endpoint */
 	public $urlStatus;
+	/**
+	 * @var array The order's billing address as payment providers name it ({name, email, phone, address: {line1, line2,
+	 *            city, postal_code, state, country}}), for the provider's fields to start with - Stripe would guess the
+	 *            country from the IP address. Empty values are left out. @see getBillingDetails()
+	 */
+	public $billingDetails = array();
 
 	function getDefaultModel() {
 		return NULL;
@@ -48,7 +73,10 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
+		// The grid and the order's summary are the checkout's
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-checkout.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/payment.css';
 		return $urls;
 	}
 
@@ -61,7 +89,6 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 	function getViewCssClasses() {
 		$classes = parent::getViewCssClasses();
 		$classes[] = 'commerce2-payment-bridge-view';
-		$classes[] = 'commerce2-checkout-view'; // reuse the checkout palette/components
 		return $classes;
 	}
 
@@ -74,13 +101,23 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 			throw new Exception(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'));
 		}
 
-		$this->partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		KenedoPlatform::p()->setDocumentTitle($this->getPageTitle());
+		ConfigboxStepAddresses::describePage($this->getPageTitle());
+
+		$this->partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
 
 		$orderId = KRequest::getInt('order_id');
 		$orderModel = KenedoModel::getModel('ConfigboxModelSalesOrder');
-		$this->order = $orderModel->getOrderForParty($orderId, $this->partyId);
+		// One's own order that waits for this payment included (ConfigboxCommerce2Provisional)
+		$this->order = $orderModel->getPayableOrderForParty($orderId, $this->partyId);
 		if (!$this->order) {
 			throw new Exception(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'));
+		}
+
+		// The customer of a sales partner pays this amount but does not see the store's prices to the partner
+		if (ConfigboxLinePrices::viewerOf($this->order, $this->partyId) !== ConfigboxLinePrices::VIEWER_PARTNER_CUSTOMER) {
+			$this->lines = $orderModel->getOrderLines($orderId);
+			$this->taxesByRate = Commerce2QuoteService::getTaxesByRate('order', (int) $orderId);
 		}
 
 		$this->provider = Commerce2PaymentProviderRegistry::getProvider($this->order->payment_provider_key);
@@ -97,6 +134,8 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 		if (!is_array($this->clientAssets)) {
 			$this->clientAssets = array();
 		}
+		// Asked for, because a store's own provider may implement the interface without the base class
+		$this->isTestMode = method_exists($this->provider, 'isTestMode') && $this->provider->isTestMode($settings);
 
 		// The latest attempt's client payload was stashed on the ledger row's raw_response at start (providers
 		// that need a bridge write it there); read it back for the client to mount.
@@ -106,11 +145,60 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 		$decoded = $raw ? json_decode((string) $raw, true) : null;
 		$this->clientPayload = (is_array($decoded) && isset($decoded['clientPayload'])) ? $decoded['clientPayload'] : null;
 
+		// From the provider's config, else from the attempt; a Stripe client secret speaks for itself
+		$this->flow = (string) (($this->clientAssets['config']['flow'] ?? '') ?: ($this->clientPayload['flow'] ?? '') ?: (isset($this->clientPayload['clientSecret']) ? 'stripe' : ''));
+		$this->showCardForm = in_array($this->flow, array('element', 'tokenize', 'stripe'), true);
+		$this->providerDrawsFields = ($this->flow === 'stripe');
+
+		$this->billingDetails = $this->getBillingDetails();
+
 		$this->orderId = (int) $orderId;
 		$this->returnUrl = KLink::getRoute('index.php?option=com_configbox&controller=commerce2payment&task=handleReturn&order_id='.(int) $orderId, false);
-		$this->cancelUrl = KLink::getRoute('index.php?option=com_configbox&controller=commerce2order&task=showOrder&order_id='.(int) $orderId, false);
+		$provisional = ConfigboxCommerce2Provisional::isProvisional($this->order);
+		$this->cancelUrl = $provisional
+			? KLink::getRoute(ConfigboxCommerce2Provisional::cancelLink($this->order), false)
+			: KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', (int) $orderId), false);
+		$this->cancelLabel = $provisional ? KText::_('COMMERCE2_PAYMENT_BACK_TO_CHECKOUT', 'Back to checkout') : KText::_('COMMERCE2_PAYMENT_BRIDGE_CANCEL');
+		$this->orderTitle = $provisional ? KText::_('COMMERCE2_PAYMENT_YOUR_ORDER', 'Your order') : KText::sprintf('COMMERCE2_PAYMENT_STRIPE_LINE_NAME', $this->order->order_number);
 		$this->urlConfirm = KLink::getRoute('index.php?option=com_configbox&controller=commerce2payment&task=confirm&order_id='.(int) $orderId.'&output_mode=view_only', false);
 		$this->urlStatus  = KLink::getRoute('index.php?option=com_configbox&controller=commerce2payment&task=status&order_id='.(int) $orderId.'&output_mode=view_only', false);
+	}
+
+	/**
+	 * The order's frozen billing address as payment providers name it. A store changes it with the observer event
+	 * onCbxPaymentBillingDetails(&$details, $order), or in the browser with the `cbx:stripe-options` event.
+	 *
+	 * @return array
+	 */
+	protected function getBillingDetails() {
+
+		$snapshot = json_decode((string) ($this->order->billing_address_snapshot ?? ''), true);
+		if (!is_array($snapshot)) {
+			return array();
+		}
+
+		$subdivision = (string) ($snapshot['subdivision_code'] ?? '');
+		$address = array_filter(array(
+			'line1'       => (string) ($snapshot['line1'] ?? ''),
+			'line2'       => (string) ($snapshot['line2'] ?? ''),
+			'city'        => (string) ($snapshot['city'] ?? ''),
+			'postal_code' => (string) ($snapshot['postal_code'] ?? ''),
+			// ISO 3166-2 (US-CA): the providers want the part after the country
+			'state'       => (strpos($subdivision, '-') !== false) ? substr($subdivision, strpos($subdivision, '-') + 1) : $subdivision,
+			'country'     => strtoupper((string) ($snapshot['country_code'] ?? '')),
+		), 'strlen');
+
+		$details = array_filter(array(
+			'name'    => (string) ($snapshot['recipient_name'] ?? ''),
+			'email'   => (string) ($snapshot['email'] ?? ''),
+			'phone'   => (string) ($snapshot['phone'] ?? ''),
+			'address' => $address,
+		));
+
+		// A store changes or empties what the provider's fields start with
+		KenedoObserver::triggerEvent('onCbxPaymentBillingDetails', array(&$details, $this->order));
+
+		return $details;
 	}
 
 }

@@ -167,6 +167,43 @@ class ConfigboxCurrencyHelper {
 	}
 
 	/**
+	 * A number with decimals as the reader writes it: the language's decimal mark and digit grouping, no trailing
+	 * zeros - "197,46" in German, "197.46" in English. For reading only, never for a field or a file a machine reads.
+	 *
+	 * @param float|string $number
+	 * @param int          $maxDecimals
+	 * @param bool         $trimZeros false: always $maxDecimals decimals ("2.0")
+	 * @return string
+	 */
+	static function getFormattedDecimal($number, $maxDecimals = 4, $trimZeros = true) {
+		$marks = self::getNumberMarks();
+		$text = number_format((float) $number, (int) $maxDecimals, '.', '');
+		if ($trimZeros && strpos($text, '.') !== false) {
+			$text = rtrim(rtrim($text, '0'), '.');
+		}
+		if ($text === '' || $text === '-0') {
+			$text = '0';
+		}
+		$parts = explode('.', $text);
+		$whole = number_format((float) $parts[0], 0, '', $marks[1]);
+		if ($parts[0] === '-0') {
+			$whole = '-0';
+		}
+		return $whole.(isset($parts[1]) ? $marks[0].$parts[1] : '');
+	}
+
+	/**
+	 * A whole number (a quantity) in the current language's digit grouping.
+	 *
+	 * @param int $number
+	 * @return string e.g. "99,999" or "99.999"
+	 */
+	static function getFormattedInteger($number) {
+		$marks = self::getNumberMarks();
+		return number_format((int) $number, 0, $marks[0], $marks[1]);
+	}
+
+	/**
 	 * @param float $taxRate
 	 * @param bool $symbol If you want a % sign or not
 	 * @return string

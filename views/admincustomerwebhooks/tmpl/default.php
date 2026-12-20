@@ -20,6 +20,7 @@ defined('CB_VALID_ENTRY') or die();
 				: KText::_('CWH_ADMIN_SETTING_OFF', 'Customers may not set up webhooks at the moment - the ones below get no deliveries.');?>
 			<a href="<?php echo hsc($this->urlSettings);?>"><?php echo KText::_('CWH_ADMIN_SETTING_LINK', 'Change it in the settings');?></a>
 			· <a href="<?php echo hsc($this->urlStoreWebhooks);?>"><?php echo KText::_('CWH_ADMIN_STORE_LINK', 'Your own webhooks');?></a>
+			· <a class="cb-customer-webhooks-data-shapes" href="<?php echo hsc(ConfigboxCustomerWebhookDocs::getPageUrl());?>" target="_blank" rel="noopener"><?php echo KText::_('CWH_ADMIN_REFERENCE_LINK', 'Data shapes of what they receive');?></a>
 		</p>
 
 		<div class="alert alert-danger cb-customer-webhooks-error" role="alert" hidden></div>

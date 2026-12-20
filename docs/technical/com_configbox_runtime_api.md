@@ -331,6 +331,7 @@ Quotes and orders (storefront MCP `get_quote` / `get_order`) carry the same in `
 | 422 | `UNKNOWN_ANSWER`, `QUESTION_NOT_IN_PRODUCT`, `ANSWER_NOT_SELECTABLE`, `VALUE_OUT_OF_BOUNDS`, `VALUE_NOT_A_NUMBER`, `SELECTION_REJECTED`, `INVALID_QUANTITY`, `VALIDATION_FAILED` (login without e-mail or password) | well-formed, but the value is not acceptable |
 | 500 | `EXPLAIN_FAILED`, `PREVIEW_FAILED`, `DEPENDENCIES_FAILED` | a discovery read broke; the detail is logged |
 | 403 | `CART_NOT_YOURS` | `getCart` with an explicit `cart_id` naming another customer's cart |
+| 403 | `PRICE_HIDDEN` | `getCalculationResult` for a calculation that gives away a price this customer may not see of the product (`ConfigboxCalculationPrices`) |
 | 500 | `START_FAILED`, `SELECTION_FAILED`, `CART_READ_FAILED`, … | we broke; the detail is logged |
 
 `SELECTION_REJECTED` is narrower than it looks: it covers only what the **engine** rejects
@@ -381,7 +382,8 @@ schema does not name** — so a key added to a projection without its documentat
 the cart. Addresses, delivery, payment methods and the PSP bridge all come with it.
 
 **The storefront's link tasks.** `cart/addProductToCart`, `removeCartPosition`, `editCartPosition`
-and `copyCartPosition` are `<a href>`s in the templates and still redirect. Use the tasks above
+and `copyCartPosition` belong to the shop's pages: forms with the form token (Change is a link). An API
+client without the token is refused (403 `FORM_TOKEN_INVALID`; 405 for a GET). Use the tasks above
 instead; they do the same work through the same models — and, since 3.8.11, behind the same two
 guards: the position must be the caller's, and the cart's order status must still allow editing.
 

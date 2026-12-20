@@ -4,6 +4,8 @@ defined('CB_VALID_ENTRY') or die();
  * @var ConfigboxOrderData $orderRecord
  * @see ConfigboxModelOrderrecord::getOrderRecord
  */
+// The customer's mail about a cart whose price the store has not named yet shows none (the store's own mail does)
+$withoutPrices = (isset($recipientData['recipientType']) && $recipientData['recipientType'] == 'customer' && ConfigboxConfiguratorApiHelper::mayShowRecordPrices($orderRecord) == false);
 ?>
 <style>
 
@@ -106,10 +108,12 @@ li {
 	$recordView->showIn = 'emailNotification';
 	$recordView->showChangeLinks = false;
 	$recordView->showProductDetails = false;
-	$recordView->renderView('default');
+	$recordView->renderView($withoutPrices ? 'withoutprices' : 'default');
 	?>
 
 </div>
+
+<?php if ($withoutPrices) { return; } ?>
 
 <div class="products-overview">
 	<h3><?php echo KText::_('Configured Products');?></h3>

@@ -186,8 +186,6 @@ class ConfigboxModelAnswers extends KenedoModel {
 
 			'joinAdditionalProps'=>array(
 				array('propertyName'=>'question_type', 				'selectAliasOverride'=>'question_type'),
-				array('propertyName'=>'is_shapediver_control', 		'selectAliasOverride'=>'is_shapediver_control'),
-				array('propertyName'=>'shapediver_parameter_id', 	'selectAliasOverride'=>'shapediver_parameter_id'),
 			),
 
 			'parent'=>1,
@@ -765,7 +763,7 @@ class ConfigboxModelAnswers extends KenedoModel {
 			'defaultState'=>'closed',
 			'positionForm'=>140000,
 			'appliesWhen'=>array(
-				'joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type'=>array('shapediver', 'composite'),
+				'joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type'=>'composite',
 			),
 		);
 
@@ -803,23 +801,6 @@ class ConfigboxModelAnswers extends KenedoModel {
 			),
 			'apiTitle'=>'Image layer',
 			'apiDescription'=>'Z-order of this answer\'s image in a layered product visualisation. Higher numbers draw on top.',
-		);
-
-		$propDefs['shapediver_choice_value'] = array(
-			'name'=>'shapediver_choice_value',
-			'label'=>KText::_('Shapediver choice value'),
-			'tooltip' => KText::_('If the question is used for controlling a ShapeDiver parameter, enter the choice value for this answer.'),
-			'type'=>'shapediverparametervalue',
-
-			'required'=>0,
-
-			'positionForm'=>180500,
-
-			'appliesWhen'=>array(
-				'joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type'=>'shapediver',
-				'is_shapediver_control'=>'1'
-			),
-
 		);
 
 		$propDefs['visualization_end'] = array(

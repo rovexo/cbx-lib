@@ -6,17 +6,14 @@ with links into the documentation that describes it in full. If a claim here has
 as a bug in this track.
 
 **Audience:** people evaluating CBX — shop owners, agencies, integrators scoping a project —
-anyone who needs the "why", not yet the "how", **and whoever writes CBX's marketing material** (people
-or tools such as Claude Design). For the how: the [Admin Guide](../admin-guide/README.md)
+anyone who needs the "why", not yet the "how". For the how: the [Admin Guide](../admin-guide/README.md)
 (running a store), [functional/](../functional/com_configbox_evaluation.md) (exhaustive behavior),
 [technical/](../technical/README.md) (the code), and
 [customization/](../customization/README.md) (extending it).
 
-> **Writing marketing material? Start with these two pages.**
+> **New here? Start with this page.**
 > **→ [Overview](overview.md)** — the product story, every feature grouped and in one line, and a
 > glossary of CBX terms in customer language.
-> **→ [Marketing brief](marketing-brief.md)** — audiences, positioning, tone, the core messages, hero
-> and supporting features, the claims that must not be made, and where the screenshots are.
 > Every feature page opens with an **At a glance** section in one fixed format (see
 > [How a feature page is written](#how-a-feature-page-is-written) below), so the pages can be read
 > side by side.
@@ -51,7 +48,7 @@ or tools such as Claude Design). For the how: the [Admin Guide](../admin-guide/R
 
 Customers compose products step by step — pages, questions, answers — with a **live price** at every
 click, conditional show/hide logic, quantity and text inputs, image uploads, and optional **2D/3D
-visualization** (including ShapeDiver-backed parametric 3D). Configurations are first-class objects:
+visualization** (2D layered images). Configurations are first-class objects:
 they can be saved, re-edited from the cart, and they freeze into the order exactly as configured.
 
 - [Building a product: Product → Pages → Questions → Answers](../functional/com_configbox_configurator_building.md)
@@ -282,8 +279,6 @@ not verified*, *not available*, or a short note (for example "Magento owns the c
 **Visuals:**
 - [What the picture shows](relative/path/to/image.jpeg) — light version; say "dark version too"
   when a `-dark` twin exists.
-- Visual wanted: what a missing picture should show, and on which screen. Never point at a picture
-  that does not exist.
 ```
 
 ### 2. The rest of the page is the factual body

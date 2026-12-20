@@ -40,6 +40,60 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 		return array();
 	}
 	
+	/**
+	 * Refuses what is no tax rate. A text like "none" must not pass: it would be read as 0, and 0 is a rate -
+	 * the place would become tax-free.
+	 *
+	 * @param object $data
+	 * @return true
+	 * @throws KenedoValidationException
+	 */
+	function check($data) {
+
+		parent::check($data);
+
+		foreach (ConfigboxPrices::getTaxClasses() as $taxClass) {
+
+			$key = 'tax_rate_tcr_'.$taxClass['id'];
+			$entered = isset($data->$key) ? trim((string) $data->$key) : '';
+
+			if ($entered === '') {
+				continue;
+			}
+
+			$rate = self::readRate($data, $taxClass['id']);
+
+			// decimal(4,2) unsigned is what the rate is stored in
+			if (!preg_match('/\d/', $entered) || $rate < 0 || $rate > 99.99) {
+				throw KenedoValidationException::forProperty($this, sprintf(KText::_('TAX_RATE_NOT_A_RATE', 'The tax rate for %s has to be a number from 0 to 99.99. Leave it empty if this place has no rate of its own.'), $taxClass['title']));
+			}
+
+		}
+
+		return true;
+
+	}
+
+	/**
+	 * A tax class's rate as it was entered for the place.
+	 *
+	 * @param object $data
+	 * @param int $taxClassId
+	 * @return float|null NULL when there is none - the field was left empty or not sent at all
+	 */
+	protected static function readRate($data, $taxClassId) {
+
+		$key = 'tax_rate_tcr_'.$taxClassId;
+
+		if (!isset($data->$key) || trim((string) $data->$key) === '') {
+			return null;
+		}
+
+		// In the admin's notation, every language (this used to know German only).
+		return KenedoPropertyNumber::readLocalizedNumber($data->$key, KText::_('DECIMAL_MARK', '.'));
+
+	}
+
 	function store(&$data) {
 		
 		$db = KenedoPlatform::getDb();
@@ -79,34 +133,26 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 		$tax_classes = ConfigboxPrices::getTaxClasses();
 		
 		foreach ($tax_classes AS $tax_class) {
-			$fieldName = 'tax_rate_tcr_'.$tax_class['id'];
-			$value = $data->$fieldName;
-			
+
+			$rate = self::readRate($data, $tax_class['id']);
+
 			$codeFieldName = 'tax_code_tcr_'.$tax_class['id'];
-			$codeValue = $data->$codeFieldName;
+			$code = isset($data->$codeFieldName) ? trim((string) $data->$codeFieldName) : '';
 
-			if ($value !== '' || $codeValue !== '') {
-				// In the admin's notation, every language (this used to know German only).
-				if ($value !== '') {
-					$value = (string) KenedoPropertyNumber::readLocalizedNumber($value, KText::_('DECIMAL_MARK', '.'));
-				}
-	
-				$city_id = $this->getPropertyDefinition('taxclasstype') == 'city' ? intval($data->id) : 'NULL';
-				$county_id = $this->getPropertyDefinition('taxclasstype') == 'county' ? intval($data->id) : 'NULL';
-				$state_id = $this->getPropertyDefinition('taxclasstype') == 'state' ? intval($data->id) : 'NULL';
-				$country_id = $this->getPropertyDefinition('taxclasstype') == 'country' ? intval($data->id) : 'NULL';
-
-				// Sanitation is done above already
-				$query = "
-				INSERT INTO `#__configbox_tax_class_rates` (tax_class_id, city_id, county_id, state_id, country_id, tax_rate, tax_code) 
-				VALUES (".intval($tax_class['id']).", ".$city_id.", ".$county_id.", ".$state_id.", ".$country_id.", ".floatval($value).", '".$db->getEscaped($codeValue)."')";
-				$db->setQuery($query);
-				$succ = $db->query();
-				if ($succ === false) {
-					throw KenedoSystemException::logged('Could not store tax class rate for property '.get_class($this->model).'\\'.$this->propertyName.' because of a DB error ("'.$db->getErrorMsg().'")');
-				}
+			// Nothing entered for this tax class: no row, the broader place's rate applies here
+			if ($rate === null && $code === '') {
+				continue;
 			}
-			
+
+			$row = new stdClass();
+			$row->tax_class_id = (int) $tax_class['id'];
+			$row->{$this->getPropertyDefinition('taxclasstype').'_id'} = (int) $data->id;
+			// NULL is "a code, but no rate of its own" - 0 is a rate
+			$row->tax_rate = $rate;
+			$row->tax_code = $code;
+
+			$db->insertObject('#__configbox_tax_class_rates', $row);
+
 		}
 
 		return true;
@@ -167,8 +213,12 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 
 	}
 	
+	/**
+	 * Shown when the definition names a label: the four geography forms do, so the field's tooltip -
+	 * which rate applies where (the most specific place wins) - sits next to the grid.
+	 */
 	function doesShowAdminLabel() {
-		return false;
+		return ((string) $this->getPropertyDefinition('label', '') !== '');
 	}
 	
 

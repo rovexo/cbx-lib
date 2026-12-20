@@ -20,9 +20,9 @@ class KenedoFileHelper {
 			return $files;
 		}
 
-		$handle = opendir($dir);
-
-		while (($file = readdir($handle)) !== false) {
+		// Sorted (scandir does): the disk's own order differs from computer to computer, and what is read here ends up in
+		// dropdowns and in generated files
+		foreach (scandir($dir) ?: array() as $file) {
 			if (($file == '.') || ($file == '..') || (in_array($file, $ignore))) {
 				continue;
 			}
@@ -40,7 +40,6 @@ class KenedoFileHelper {
 			}
 
 		}
-		closedir($handle);
 		return $files;
 
 	}
@@ -57,9 +56,9 @@ class KenedoFileHelper {
 			return $files;
 		}
 
-		$handle = opendir($dir);
-
-		while (($file = readdir($handle)) !== false) {
+		// Sorted (scandir does): the disk's own order differs from computer to computer, and what is read here ends up in
+		// dropdowns and in generated files
+		foreach (scandir($dir) ?: array() as $file) {
 
 			if (!is_dir($dir.'/'.$file) || ($file == '.') || ($file == '..') || (in_array($file, $ignore))) {
 				continue;
@@ -77,7 +76,6 @@ class KenedoFileHelper {
 			}
 
 		}
-		closedir($handle);
 
 		return $files;
 

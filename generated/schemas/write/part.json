@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/part.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/part.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one part record. `required` applies to creation; an update may send any subset.",
@@ -66,7 +66,7 @@
             "x-configbox-references": {
                 "entity": "part-source",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/part-source.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/part-source.json"
             }
         },
         "status": {
@@ -127,7 +127,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/part.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/part.json",
         "readOnly": [
             "id"
         ]

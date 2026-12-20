@@ -1,30 +1,56 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewQuestion */
 /**
- * UNREFERENCED. Nothing calls getViewOutput('answer_pricing') — each question type's default.php
- * inlines this markup instead. Kept in step with the presentation split so it is not stale, but
- * mind that it needs $answer and $answerPresentation from the CALLING template's scope, and
- * getViewOutput() includes a template with the VIEW's scope, not the caller's. Wiring it up as-is
- * would hand it undefined variables — pass what it needs explicitly, or inline it like the others.
+ * An answer's price, its reduced price (the old one struck through) and its recurring price, each
+ * with its label, then its availability. Where the store shows answer prices as surcharges, the
+ * surcharge texts in their place ($this->showSurcharges). configurator.js (updateAnswerPrices) rewrites the figures
+ * by their classes and hides a price that becomes 0. Reads $this->currentAnswer.
+ *
+ * @var $this ConfigboxViewQuestion
  */
+$answerPresentation = $this->currentAnswer;
+$answerId = intval($answerPresentation->answer->id);
 ?>
-<span class="answer-price-display">
-
-	<span class="answer-price-wrapper" <?php echo ($answerPresentation->price == 0) ? 'style="display:none"':'';?>>
-		<?php if ($answerPresentation->wasPrice != 0) { ?>
-			<span class="answer-was-price answer-was-price-<?php echo intval($answer->id);?>"> <?php echo cbprice($answerPresentation->wasPrice);?></span>
+<?php if ($this->showPricing && $this->showSurcharges) {
+	// Answer prices as surcharges (ConfigboxAnswerSurchargeHelper): what it costs more or less than the answer
+	// chosen now, read out as a sentence; configurator.js (updateAnswerPrices) rewrites every text of the
+	// question after each selection. No struck-through old price: it would compare with another amount.
+	$surcharge = $answerPresentation->surcharge; ?>
+	<span class="cb-tile-aside answer-price-display answer-surcharge" id="answer-price-display-<?php echo $answerId;?>">
+		<?php if ($this->surchargeLongest !== '') { ?>
+			<span class="answer-surcharge-sizer" aria-hidden="true"><?php echo hsc($this->surchargeLongest);?></span>
 		<?php } ?>
-		<span class="answer-price answer-price-<?php echo intval($answer->id);?>"> <?php echo cbprice($answerPresentation->price);?></span>
-		<span class="answer-price-label answer-price-label-<?php echo intval($answer->id);?>"><?php echo hsc($this->priceLabel);?></span>
+		<span class="answer-price-wrapper"<?php echo ($surcharge['priceSurchargeText'] === '') ? ' hidden' : '';?>>
+			<span class="answer-price answer-surcharge-text answer-price-<?php echo $answerId;?>" aria-hidden="true"><?php echo hsc($surcharge['priceSurchargeText']);?></span>
+			<span class="answer-surcharge-spoken answer-surcharge-spoken-<?php echo $answerId;?>"><?php echo hsc($surcharge['priceSurchargeSpoken']);?></span>
+		</span>
+		<span class="answer-price-recurring-wrapper"<?php echo ($surcharge['priceRecurringSurchargeText'] === '') ? ' hidden' : '';?>>
+			<span class="answer-price-recurring answer-surcharge-text answer-price-recurring-<?php echo $answerId;?>" aria-hidden="true"><?php echo hsc($surcharge['priceRecurringSurchargeText']);?></span>
+			<span class="answer-surcharge-spoken answer-surcharge-spoken-recurring-<?php echo $answerId;?>"><?php echo hsc($surcharge['priceRecurringSurchargeSpoken']);?></span>
+		</span>
 	</span>
-
-	<span class="answer-price-recurring-wrapper" <?php echo ($answerPresentation->priceRecurring == 0) ? 'style="display:none"':'';?>>
-		<?php if ($answerPresentation->wasPriceRecurring != 0) { ?>
-			<span class="answer-was-price-recurring answer-was-price-recurring-<?php echo intval($answer->id);?>"> <?php echo cbprice($answerPresentation->wasPriceRecurring);?></span>
+<?php } elseif ($this->showPricing) { ?>
+	<span class="cb-tile-aside answer-price-display" id="answer-price-display-<?php echo $answerId;?>">
+		<?php if ($this->showRegularPrices) { ?>
+			<span class="answer-price-wrapper"<?php echo ($answerPresentation->price == 0) ? ' hidden' : '';?>>
+				<?php if ($answerPresentation->wasPrice != 0) { ?>
+					<span class="answer-was-price answer-was-price-<?php echo $answerId;?>"><?php echo cbprice($answerPresentation->wasPrice);?></span>
+				<?php } ?>
+				<span class="answer-price answer-price-<?php echo $answerId;?>"><?php echo cbprice($answerPresentation->price);?></span>
+				<span class="answer-price-label answer-price-label-<?php echo $answerId;?>"><?php echo hsc($this->priceLabel);?></span>
+			</span>
 		<?php } ?>
-		<span class="answer-price-recurring answer-price-recurring-<?php echo intval($answer->id);?>"><?php echo cbprice($answerPresentation->priceRecurring);?></span>
-		<span class="answer-price-recurring-label answer-price-recurring-label-<?php echo intval($answer->id);?>"><?php echo hsc($this->priceLabelRecurring);?></span>
+		<?php if ($this->showRecurringPrices) { ?>
+			<span class="answer-price-recurring-wrapper"<?php echo ($answerPresentation->priceRecurring == 0) ? ' hidden' : '';?>>
+				<?php if ($answerPresentation->wasPriceRecurring != 0) { ?>
+					<span class="answer-was-price-recurring answer-was-price-recurring-<?php echo $answerId;?>"><?php echo cbprice($answerPresentation->wasPriceRecurring);?></span>
+				<?php } ?>
+				<span class="answer-price-recurring answer-price-recurring-<?php echo $answerId;?>"><?php echo cbprice($answerPresentation->priceRecurring);?></span>
+				<span class="answer-price-recurring-label answer-price-recurring-label-<?php echo $answerId;?>"><?php echo hsc($this->priceLabelRecurring);?></span>
+			</span>
+		<?php } ?>
 	</span>
-
-</span>
+<?php } ?>
+<?php if ($answerPresentation->showAvailabilityInfo) { ?>
+	<span class="cb-tile-aside xref-available"><?php echo hsc($answerPresentation->availabilityText);?></span>
+<?php } ?>

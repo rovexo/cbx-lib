@@ -8,8 +8,8 @@ description: "What's new in the configurator chat advisor — it acts through th
 
 > **Licence:** part of the add-on **AI agents, procurement and API** - not in the base licence. It can be tried free for 4 weeks.
 
-**A Claude-backed advisor on the configurator and the cart — and, behind it, the record of everything
-it did and everything it could not.** It is the largest single addition of this period, and it is
+**An advisor on the configurator and the cart, running on the AI provider you choose — and, behind it,
+the record of everything it did and everything it could not.** It is the largest single addition of this period, and it is
 deliberately not a chatbot bolted onto a product page: it is a second client of the API the page itself
 runs on, which is what makes it safe and what makes it useful.
 
@@ -40,8 +40,12 @@ left.
   automatically.
 
 **Proof points:**
-- **Runs on Anthropic's Claude models** with the store's own API key; the key never leaves the
-  server. → [Configuration](../../technical/com_configbox_chat_advisor.md#2-configuration)
+- **Runs on the AI provider you choose**, with the store's own account and API key: Anthropic (Claude,
+  recommended), OpenAI, Google Gemini, Moonshot AI (Kimi), xAI, Mistral AI, DeepSeek or MiniMax. Only
+  models that passed CBX's own live tests are offered. Keys are stored encrypted and never leave the
+  server. → [Choose your AI provider](../../admin-guide/ai-assistant/choose-your-ai-provider.md)
+- **The conversation and its analysis can run on different models**, also of different providers.
+  → [AI providers](../../technical/com_configbox_ai_providers.md)
 - **One state, two clients**: the assistant's tools are the same tasks the page's own JavaScript
   calls, in the visitor's own session. → [The concept](../../technical/com_configbox_chat_advisor.md#1-the-concept--one-state-two-clients)
 - **Every conversation is journaled**: each turn, each tool call, each attempted selection with its
@@ -66,8 +70,6 @@ verified · Magento 2: ships on the configurator page, not separately verified.
 - [The conversation journal](../../admin-guide/ai-assistant/img/journal.jpeg) — dark version too
 - [Recommendations, grouped with their evidence](../../admin-guide/ai-assistant/img/recommendations.jpeg) — dark version too
 - [The assistant's settings](../../admin-guide/settings/img/settings-ai-assistant.jpeg)
-- Visual wanted: the chat panel on the storefront beside the configurator, mid-conversation, and the
-  product finder on a product list.
 
 ---
 
@@ -81,13 +83,22 @@ the visitor's language, and **acts**: makes selections, explains why an option i
 what-ifs without committing them, scrolls the page to the question it is discussing, opens a cart
 configuration for editing, and adds the finished configuration to the cart.
 
-And on **product list pages**, a second assistant with a different job: it knows the whole catalog
+And on the **product list and product pages**, a second assistant with a different job: it knows the whole catalog
 rather than the product in front of it, asks what the visitor's job actually needs, narrows the range,
 and then **hands them over** — opening the right product's configurator, or putting a
 non-configurable product straight into the cart. It has its own switch, because a single-product
 store has nothing to advise on and a store with thin catalog copy would rather not have an assistant
 improvising about it; everything else (key, model, persona, house rules, rate limit, journal) is
 shared with the configurator advisor.
+
+While the store runs its [dealer locator](sales-partners.md#send-buyers-to-the-partner-near-them-the-dealer-locator),
+every assistant also finds the sales partners near the visitor - "is there a dealer near Linz?" -
+and gives their address, phone, website and the link to their details; asked to, and after the
+visitor has confirmed the message, it passes it to the partner's team.
+
+The conversation keeps up with the visitor: the cursor is back in the input after every answer, and a link to a
+page of the shop opens that page with the conversation open - without a trace of it in the address. With the
+product finder on, the same holds for the website's other pages.
 
 - [The configurator chat advisor, in full](../../technical/com_configbox_chat_advisor.md)
 - [The product finder](../../technical/com_configbox_chat_advisor.md#13-the-product-finder-the-productlist-surface)
@@ -147,7 +158,7 @@ Three layers sit over that:
   reports because a frozen duplicate of a self-maintaining list only invites reading a stale copy. New
   evidence against a *completed* recommendation opens it again, marked **Came back**: the fix did not
   hold.
-- **A workflow for people (3.8.290)** — each group's people as user accounts, optionally one
+- **A workflow for people ** — each group's people as user accounts, optionally one
   supervisor who hands items out with a deadline, a notes thread and a history per item, daily
   reminders, a dashboard panel, recommendations written by people next to the analysis' ones, and a
   review before the vendor's ones leave the store.
@@ -185,7 +196,7 @@ email, recorded with its exact text, flipping the covered items to *sent*.
 ## Running it
 
 Settings live in the store settings' **AI Configurator Assistant** group: **two enable switches** —
-one for the configurator advisor, one for the product finder on list pages — API key, chat model,
+one for the configurator advisor, one for the product finder on list and product pages — the corner its button floats in, API key, chat model,
 analysis model, persona, greeting, house rules, three separate permissions (may add to cart, may drive
 the page, may change the cart), a per-session rate limit, journal switches and retention. The API key
 never leaves the server.
@@ -253,8 +264,10 @@ conversation dies. The framework lets a type *state* what a client would otherwi
 
 The assistant and the [MCP server](mcp-server.md) are both AI surfaces over the same store, and they
 are deliberately not the same thing: the assistant is driven by an anonymous visitor and scoped to that
-visitor's own cart position; the MCP server is driven by an operator's assistant with shell access and
-scoped to the catalog.
+visitor's own cart position; the MCP server is driven by an operator's assistant — over the command
+line, over HTTP with an API key scoped to what that job needs, or as the back-office assistant panel
+in the admin, which runs the same tools for the administrator at it and never more than they may do
+by hand.
 
 - [Where the MCP server docks in](../../technical/com_configbox_chat_advisor.md#11-where-the-mcp-server-docks-in)
 

@@ -137,6 +137,9 @@ class ConfigboxModelCompany extends KenedoModel {
 		$propDefs['company_phone'] = self::profileField('company_phone', KText::_('COMMERCE2_PARTNER_FIELD_PHONE', 'Phone'), 1300,
 			array('section' => 'company', 'input' => 'tel', 'width' => 6, 'default' => 'optional'),
 			'Company phone', 'The company\'s phone number.');
+		$propDefs['company_phone'] = array_merge($propDefs['company_phone'], array(
+			'type' => 'phone', 'countryField' => 'country_code', 'countryFinder' => array('ConfigboxModelCompany', 'findPhoneCountry'), 'maxLength' => 60,
+		));
 
 		$propDefs['website'] = self::profileField('website', KText::_('COMMERCE2_PARTNER_FIELD_WEBSITE', 'Website'), 1150,
 			array('section' => 'company', 'input' => 'url', 'width' => 6, 'default' => 'optional'),
@@ -252,6 +255,99 @@ class ConfigboxModelCompany extends KenedoModel {
 			'Contact position', 'The contact person\'s position at the company.');
 
 		$propDefs['contact_end'] = array('name' => 'contact_end', 'type' => 'groupend', 'positionForm' => 1890);
+
+		// ------------------------------------------------------------------------------------------
+		// The dealer locator (ConfigboxPartnerLocator): whether and how the partner shows on the
+		// storefront's "find a dealer" page. Its own group in the free range after Contact person
+		// (positions are group-scoped).
+		// ------------------------------------------------------------------------------------------
+
+		$propDefs['locator_start'] = array(
+			'name' => 'locator_start', 'type' => 'groupstart',
+			'title' => KText::_('LOCATOR_COMPANY_GROUP', 'Dealer locator'),
+			'notes' => ConfigboxPartnerLocator::getCompanyGroupNote(),
+			'toggle' => true, 'defaultState' => 'opened', 'positionForm' => 2000,
+		);
+
+		$propDefs['locator_listed'] = array(
+			'name' => 'locator_listed', 'dataType' => 'tinyint(1) unsigned',
+			'label' => KText::_('LOCATOR_COMPANY_LISTED', 'Show on the dealer locator'),
+			'tooltip' => KText::_('LOCATOR_COMPANY_LISTED_HINT', 'Yes: visitors of your shop find this sales partner on the dealer locator page, with its address, phone, website and logo, and can send it a message. A suspended sales partner is never shown, whatever this says.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 2010,
+			'apiTitle' => 'Shown on the dealer locator',
+			'apiDescription' => 'Whether the sales partner is listed on the storefront dealer locator (`1`, default) or left off it (`0`). Only approved (not suspended) sales partners are listed either way, and only while the store has the dealer locator switched on.',
+		);
+
+		$propDefs['logo'] = array(
+			'name' => 'logo', 'nullable' => true,
+			'label' => KText::_('LOCATOR_COMPANY_LOGO', 'Logo'),
+			'tooltip' => KText::_('LOCATOR_COMPANY_LOGO_HINT', 'Shown on the sales partner\'s details in the dealer locator. PNG, JPG, WebP or GIF; a PNG or WebP with a transparent background looks best. It is scaled down to fit 480 x 240 pixels without cropping - small logos are not enlarged.'),
+			'type' => 'image',
+			'appendSerial' => 1,
+			'allowedExtensions' => array('png', 'jpg', 'jpeg', 'webp', 'gif'),
+			'allowedMimeTypes' => array('image/png', 'image/x-png', 'image/jpeg', 'image/pjpeg', 'image/jpg', 'image/webp', 'image/gif'),
+			'maxFileSizeKb' => '4000',
+			'dirBase' => KenedoPlatform::p()->getDirDataStore().'/public/partner_logos',
+			'urlBase' => KenedoPlatform::p()->getUrlDataStore().'/public/partner_logos',
+			'options' => 'FILENAME_TO_RECORD_ID',
+			// What the locator shows: fitted into 480 x 240 (twice the size it is shown at, for sharp
+			// screens), never enlarged, never cropped; WebP keeps a transparent background.
+			'mutations' => array(
+				'locator' => array('mode' => 'fit', 'params' => array('width' => 480, 'height' => 240, 'outputFormat' => 'webp', 'outputQuality' => 88)),
+			),
+			'required' => 0,
+			'positionForm' => 2020,
+			'apiTitle' => 'Logo',
+			'apiDescription' => 'The sales partner\'s logo, shown on its details in the storefront dealer locator. The file name of the original upload; the resized copy the locator shows (at most 480 x 240 pixels, WebP) is `logo_locator_href`.',
+		);
+
+		$propDefs['latitude'] = array(
+			'name' => 'latitude', 'nullable' => true, 'dataType' => 'decimal(9,6)',
+			'label' => KText::_('LOCATOR_COMPANY_LATITUDE', 'Latitude'),
+			'tooltip' => KText::_('LOCATOR_COMPANY_COORDINATES_HINT', 'Where the pin goes on the map. Found from the address when you save, unless you enter both numbers yourself - then they are kept, even when the address changes. Empty both to have them looked up again. Decimal degrees, e.g. 48.3069 and 14.2858.'),
+			'type' => 'number', 'numberType' => 'decimal', 'decimals' => 6, 'signed' => true, 'min' => -90, 'max' => 90,
+			'default' => null, 'required' => 0,
+			'style' => 'max-width: 11rem;',
+			'positionForm' => 2030,
+			'apiTitle' => 'Latitude',
+			'apiDescription' => 'Latitude of the partner\'s pin on the dealer locator, in decimal degrees (WGS 84). Looked up from the address on saving unless set together with `longitude`; a pair that was set is kept (`geo_source` `manual`). Send both empty to have them looked up again.',
+		);
+
+		$propDefs['longitude'] = array(
+			'name' => 'longitude', 'nullable' => true, 'dataType' => 'decimal(9,6)',
+			'label' => KText::_('LOCATOR_COMPANY_LONGITUDE', 'Longitude'),
+			'tooltip' => KText::_('LOCATOR_COMPANY_COORDINATES_HINT', 'Where the pin goes on the map. Found from the address when you save, unless you enter both numbers yourself - then they are kept, even when the address changes. Empty both to have them looked up again. Decimal degrees, e.g. 48.3069 and 14.2858.'),
+			'type' => 'number', 'numberType' => 'decimal', 'decimals' => 6, 'signed' => true, 'min' => -180, 'max' => 180,
+			'default' => null, 'required' => 0,
+			'style' => 'max-width: 11rem;',
+			'positionForm' => 2040,
+			'apiTitle' => 'Longitude',
+			'apiDescription' => 'Longitude of the partner\'s pin on the dealer locator, in decimal degrees (WGS 84). See `latitude`.',
+		);
+
+		$propDefs['geo_source'] = array(
+			'name' => 'geo_source', 'nullable' => true, 'dataType' => 'varchar(16)',
+			'label' => KText::_('LOCATOR_COMPANY_GEO_SOURCE', 'Coordinates from'),
+			'type' => 'string', 'default' => null, 'required' => 0,
+			'invisible' => true,
+			'positionForm' => 2050,
+			'apiTitle' => 'Coordinates from',
+			'apiDescription' => 'How `latitude` and `longitude` came about: `manual` (entered - kept when the address changes), `osm` or `google` (looked up from the address), empty while there are none. Read-only.',
+		);
+
+		$propDefs['geo_hash'] = array(
+			'name' => 'geo_hash', 'nullable' => true, 'dataType' => 'char(40)',
+			'label' => 'geo_hash',
+			'type' => 'string', 'default' => null, 'required' => 0,
+			'invisible' => true,
+			'positionForm' => 2060,
+			'apiTitle' => 'Address fingerprint',
+			'apiDescription' => 'A hash of the address the coordinates were looked up for; a changed address is looked up again. Read-only.',
+		);
+
+		$propDefs['locator_end'] = array('name' => 'locator_end', 'type' => 'groupend', 'positionForm' => 2490);
 
 		$propDefs['application_note'] = self::profileField('application_note', KText::_('COMMERCE2_PARTNER_FIELD_NOTE', 'Tell us about your company'), 2500,
 			array('section' => 'about', 'input' => 'textarea', 'width' => 12, 'default' => 'optional'),
@@ -439,13 +535,13 @@ class ConfigboxModelCompany extends KenedoModel {
 		$propDefs['pricing_mode'] = array(
 			'name' => 'pricing_mode', 'dataType' => 'varchar(16)',
 			'label' => KText::_('COMMERCE2_PARTNER_LABEL_PRICING', 'Pricing'),
-			'tooltip' => KText::_('COMMERCE2_PARTNER_TOOLTIP_PRICING', 'Automatic pricing: a quote this company raises shows its prices at once, from the product\'s pricing. Manual pricing: the quote arrives here as a price request without prices - the company sees them once somebody in the back office has set and released them (Commerce > Quotes, open the quote, Release prices to the customer). Global setting: whatever Settings > Commerce says, shown in parentheses. A person whose customer group may not see prices always gets a price request, whatever is chosen here.'),
+			'tooltip' => KText::_('COMMERCE2_PARTNER_TOOLTIP_PRICING', 'Automatic pricing: a quote this company raises shows its prices at once, from the product\'s pricing. Manual pricing: the quote arrives here as a price request without prices - the company sees them once somebody in the back office has set and released them (Commerce > Quotes, open the quote, Release prices to the customer). Global setting: whatever Settings > Commerce says, shown in parentheses. A person whose customer group may not see prices always gets a price request, whatever is chosen here.').' '.KText::_('COMMERCE2_PARTNER_TOOLTIP_PRICING_GROUP', 'Where the company\'s customer group has Prices in quotes of its own, that comes before the global setting.'),
 			'type' => 'dropdown',
 			'choices' => ConfigboxCommerceEnums::salesPartnerPricingMode(),
 			'default' => 'inherit',
 			'positionForm' => 4200,
 			'apiTitle' => 'Quote pricing',
-			'apiDescription' => 'How this partner\'s quotes get their prices: `auto` (calculated at once), `on_request` (released by the store), `inherit` (the store\'s setting).',
+			'apiDescription' => 'How this partner\'s quotes get their prices: `auto` (calculated at once), `on_request` (released by the store), `inherit` (the customer group\'s `quote_pricing_mode`, else the store\'s setting).',
 		);
 
 		$propDefs['may_place_orders'] = array(
@@ -682,6 +778,7 @@ class ConfigboxModelCompany extends KenedoModel {
 			'territories_start', 'territories', 'territories_end',
 			'earnings_start', 'override_commission', 'commission_percent', 'override_overage', 'overage_percent', 'product_rates', 'earnings_end',
 			'customers_start', 'customers', 'customers_end',
+			'locator_start', 'locator_listed', 'logo', 'latitude', 'longitude', 'locator_end',
 		);
 
 		foreach ($partnerOnly as $name) {
@@ -710,6 +807,16 @@ class ConfigboxModelCompany extends KenedoModel {
 		ConfigboxCommerce2ManagerScope::lockPropertyDefinitions($this->getTableName(), $propDefs);
 
 		return $propDefs;
+	}
+
+	/**
+	 * The country of the company's phone number where its address says none (property type `phone`, `countryFinder`).
+	 *
+	 * @param object $record
+	 * @return string ISO code, '' when none is known
+	 */
+	public static function findPhoneCountry($record) {
+		return empty($record->party_id) ? '' : ConfigboxPhoneHelper::getPartyCountryCode($record->party_id);
 	}
 
 	/**
@@ -770,7 +877,7 @@ class ConfigboxModelCompany extends KenedoModel {
 			case 'customers':
 				return 'index.php?option=com_configbox&controller=parties&filter_party$owner_agent_party_id='.(int) $company->party_id;
 			case 'quotes':
-				return 'index.php?option=com_configbox&controller=quotes&filter_quote$sales_partner_id='.(int) $company->id;
+				return ConfigboxQuotePricing::getListLink(array('partner' => (int) $company->id));
 			default:
 				return 'index.php?option=com_configbox&controller=salesorders&filter_salesorder$sales_partner_id='.(int) $company->id;
 		}
@@ -828,7 +935,8 @@ class ConfigboxModelCompany extends KenedoModel {
 		// suspended. No "Copy": a company exists once.
 		// The bulk actions on the selected rows: customer group, website groups (ConfigboxGroupAssignment).
 		return array_merge(
-			array(array('title' => KText::_('COMMERCE2_COMPANY_TASK_ADD', 'Add a company'), 'task' => 'add', 'primary' => true)),
+			// "Add", like every list's first button (the toolbar's look comes with the task's name).
+			array(array('title' => KText::_('Add'), 'task' => 'add', 'primary' => true)),
 			ConfigboxGroupAssignment::getListingTasks()
 		);
 	}
@@ -999,6 +1107,14 @@ class ConfigboxModelCompany extends KenedoModel {
 			throw new KenedoValidationException(KText::_('COMMERCE2_PARTNER_EMAIL_INVALID', 'That e-mail address is not valid.'));
 		}
 
+		// The locator's pin: both coordinates or neither (neither = look them up from the address).
+		$hasLat = isset($data->latitude) && trim((string) $data->latitude) !== '';
+		$hasLng = isset($data->longitude) && trim((string) $data->longitude) !== '';
+		if ($hasLat !== $hasLng) {
+			$properties = $this->getProperties();
+			throw KenedoValidationException::forProperty($properties[$hasLat ? 'longitude' : 'latitude'], KText::_('LOCATOR_COMPANY_COORDINATES_BOTH', 'Enter both latitude and longitude, or leave both empty to have them found from the address.'));
+		}
+
 		if (isset($data->country_code) && trim((string) $data->country_code) !== '' && !preg_match('/^[A-Za-z]{2}$/', trim((string) $data->country_code))) {
 			throw new KenedoValidationException(KText::_('COMMERCE2_PARTNER_COUNTRY_INVALID', 'The country is a two-letter code, like AT or DE.'));
 		}
@@ -1090,11 +1206,18 @@ class ConfigboxModelCompany extends KenedoModel {
 			$data->decision_note = null;
 		}
 
+		// Where the locator's pin goes: a pair entered by hand is kept; emptied, it is looked up again.
+		ConfigboxPartnerLocator::prepareCoordinates($data, $oldRow);
+
 		if (parent::store($data) == false) {
 			return false;
 		}
 
 		ConfigboxCommerce2Partner::flushCache();
+
+		// Looked up from the address (after storing - the address is what was just saved). Never in
+		// the way of saving: a geocoder that cannot answer leaves the coordinates as they are.
+		ConfigboxPartnerLocator::refreshCoordinates((int) $data->id);
 
 		try {
 

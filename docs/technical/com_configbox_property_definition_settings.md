@@ -343,8 +343,8 @@ description, which is what stops a newly added property from silently arriving u
 'apiSensitive' => true,
 ```
 
-For a field that holds a credential: the store's licence key (`config.product_key`), the Anthropic
-API key (`config.ai_api_key`), a payment provider's settings JSON (`paymentprovider.settings`).
+For a field that holds a credential: the store's licence key (`config.product_key`), the AI
+providers' API keys (`config.ai_api_key`, `config.ai_key_*`), a payment provider's settings JSON (`paymentprovider.settings`).
 Declaring it changes three things, all derived from the one key:
 
 - **Every API read strips the field** — single reads, lists, HTTP and MCP alike. The strip lives in
@@ -518,3 +518,22 @@ Rules:
   admin guide page `docs/admin-guide/commerce/which-setting-applies.md`.
 - The hint describes the **stored** record. A choice changed on the form but not yet saved can change
   what applies; the hint follows on the next load.
+
+---
+
+## 15. `customerForms` and `messageMissing` — a store's own field in the customer form
+
+For a field added to the customer (`model_property_customization/customers.php`). `customerForms` names the forms
+that have it: a list of `checkout`, `quotation`, `saveorder`, `profile`, or `true` for all four. A form that does not have
+the field cannot change it: a value posted with it is dropped and the stored one stays. `false` closes the field to
+customers (a credit note, a customer class); the staff have it in the customer record. Without the key the field is in
+no form, but a posted value is taken, for stores whose own template has the field. `messageMissing` is what the form says when a `required` field is empty. Where and how the field
+shows: `../customization/storefront/classic-checkout.md`, "Your own fields in the form".
+
+---
+
+## 16. `askInReviewForm` and `showInReview` — a store's field in the product reviews
+
+Read on the model `reviews` only. `'askInReviewForm' => true` makes the storefront's review form ask for the field,
+`'showInReview' => true` prints it with each review. Both are off unless set, because the form is open to anybody:
+`../customization/storefront/product-page.md`, *Customize the reviews*.

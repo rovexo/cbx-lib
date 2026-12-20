@@ -47,11 +47,11 @@ product. Details: the [platform guides](../platform/joomla/com_configbox_joomla_
 
 | | Joomla | WordPress | Magento 2 |
 |---|---|---|---|
-| Host version | Joomla 3.0 – 6.99 | WordPress ≥ 5.0 | Magento 2 (module via `composer require rovexo/cbx-magento`) |
-| PHP | 7.4 – 8.5 | 7.1 – 8.4 (8.0 excluded) | per your Magento version |
+| Host version | Joomla 3.0 – 6.99 | WordPress 5.0 – 7.x | Magento 2.4.4+, PHP 8.1 – 8.5 (module via `composer require rovexo/cbx-magento:^4.0`) |
+| PHP | 8.1 – 8.5 | 8.1 – 8.5 | per your Magento version |
 | PHP extensions | `gd`, `json`, `mbstring`, `mysqli`, … (installer-enforced) | `gd`, `mbstring`, `mysqli`, `xml`, `zip`, `openssl`, … (activation-checked) | standard Magento stack |
 | Database | MySQL (InnoDB, real foreign keys, `utf8mb4`) | same | same |
-| ionCube Loader (free) | 15+ on PHP 8.4, 14+ on 8.3, 13+ below | same | same |
+| ionCube Loader (free) | 15.5+ on PHP 8.5, 15+ on 8.4, 14+ on 8.3, 13+ below | same | same |
 
 ### About the ionCube Loader — smaller than it sounds
 

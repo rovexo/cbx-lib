@@ -36,6 +36,26 @@ WordPress `wp-includes/sodium_compat`). Magento 2.4 requires `ext-sodium` itself
 `start` and `end`, the token is not past its `exp`, there is no `denial`, and the licence is `active`
 or `expired` within `graceEnd`.
 
+**The grace for a token that cannot be used right now** (`getGraceEnd()`, decided 2026-12-16). A
+partner opened a quote PDF in the very second the stored token turned unusable; for that request the
+`portal` add-on counted as missing, every partner page switched off and the partner read "This store
+does not work with sales partners". So `has()` asks the strict answer first and, only when that is
+no, the grace:
+
+| The stored token | What stays on | Until |
+|---|---|---|
+| verifies (this installation's), past its `exp` | what the token grants, read with every rule but `exp` (a denial, a suspended or ended licence, an ended add-on still apply) | `exp` + 24 h |
+| refused `BAD_AUD` / `BAD_HOST` (written for another address or key of this store - a request under another host name rebound it, the check after the response replaces it) or `NOT_YET_VALID` | the add-ons THIS identity (key + address) had by its last strictly verified token - system var `licence_addons_verified`, one record per identity, the newest four | that token's `exp` (at most 3 days after issue) + 24 h |
+| refused for anything else (bad signature, unknown key - e.g. the test key with the development mode off -, malformed), or none stored | nothing | - |
+
+The records are written from the strict answer only (never from a graced one, so the grace cannot
+renew itself), once per token, when it verifies and is not past `exp`. A copied database on a new
+address has no record of its own identity and gets nothing; a record of a test-key token counts only
+in development mode. A token that verifies and is current always decides alone. `configbox:licence:status`
+prints `Grace until` while a grace runs; the back office's "could not check" notice uses its
+non-paused wording meanwhile. The encoded `ConfigboxAddonHelper::hasProductAddon()` still answers
+strictly - the grace is a plaintext step in `has()`, like every call site (D1).
+
 **Enforced (since job LE, 2026-12-15).** `DEFAULT_SERVER_URL` is the production licence server,
 `https://licenses.cbx-configurator.com/v5` (the request goes to `…/v5/v1/entitlement`), and its signing
 key - kid `2026-12` - is in `ConfigboxLicenceKeys::KEYS` and in the encoded engine's
@@ -48,8 +68,8 @@ spec's §11 is gone.
 What enforcement touches and what it never touches: it gates the three add-ons (portal, ai, bom) and,
 for an expired licence past its grace or a suspended one, catalog changes (D6). It never touches the
 storefront and never the engine's own add-ons: with v1 enforced, `ConfigboxAddonHelper::getAddons()`
-answers all six engine add-ons (rules, calculations, visualisation, copying, shapediver,
-ga_enhanced_ecommerce) with or without a token, and `ConfigboxRulesHelper::checkLicense()` returns at
+answers all five engine add-ons (rules, calculations, visualisation, copying,
+ga_enhanced_ecommerce; `shapediver` went with ShapeDiver in engine 3.8.30) with or without a token, and `ConfigboxRulesHelper::checkLicense()` returns at
 once - the legacy `getAddons.php` / `license_data` check no longer runs.
 
 | Case | What the server answers | State | Add-ons | Catalog |
@@ -61,7 +81,7 @@ once - the legacy `getAddons.php` / `license_data` check no longer runs.
 | A CBX 2/3 key the server knows | signed `KEY_NOT_FOR_CB4` (the generation gate - before the domain role, so on development hosts too) | `key_not_for_cb4` - "This licence key is for CBX 2/3. CBX 4 needs a CBX 4 licence." with a link | off | **editable** |
 | A cancelled licence or a revoked key | signed `KEY_CANCELLED` | `expired` | off | locked (D6) |
 | A denial this version does not know | signed, any other `denial` | `denied` - "refused by the licence server (CODE)", never `active` | off | editable |
-| Server unreachable, a token stored | nothing (timeout 10 s, connect 5 s, after the response) | unchanged; `check_failing` after a day without success; retried hourly | on until the token's `exp` (3 days after issue), then paused | unchanged |
+| Server unreachable, a token stored | nothing (timeout 10 s, connect 5 s, after the response) | unchanged; `check_failing` after a day without success; retried hourly | on until the token's `exp` (3 days after issue) + the 24-hour grace, then paused | unchanged |
 | Server unreachable, never checked | nothing | `unchecked` | off from the first request | editable |
 
 `getState()`: `not_live` · `unchecked` · `active` · `expiring` (term ends within 30 days, not

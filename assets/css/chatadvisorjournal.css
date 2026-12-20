@@ -217,6 +217,11 @@
 	white-space: nowrap;
 }
 
+/* The reds as text: the hue itself is too dark on the dark scheme */
+.cadv-chip.cadv-hue-error,
+.cadv-chip.cadv-hue-refusal,
+.cadv-chip.cadv-hue-negative { color: var(--cb-danger-text); }
+
 /* ---- the scheduled analysis: status line, guide link, run-now button --- */
 
 .cadv-journal .cadv-schedule {
@@ -234,7 +239,8 @@
 .cadv-journal .cadv-schedule-help { white-space: nowrap; }
 
 /* On the warning the link takes the alert's colour: the admin's link colour is unreadable on it in dark. */
-.cadv-journal .cadv-schedule.alert .cadv-schedule-help a { color: inherit; text-decoration: underline; }
+.cadv-journal .cadv-schedule.alert .cadv-schedule-help a,
+.cadv-journal .cadv-schedule.alert .cadv-schedule-givenup a { color: inherit; text-decoration: underline; }
 
 .cadv-journal .cadv-schedule-run { margin-left: auto; white-space: nowrap; }
 
@@ -333,6 +339,9 @@
 
 .cadv-lessons-staleness > span { flex: 1; min-width: 220px; }
 .cadv-lessons.cadv-running .cadv-lessons-staleness { opacity: 0.5; }
+.cadv-review-failed { margin-bottom: 14px; }
+/* "Try again" in the notice is the one button; the header's shows the running analysis */
+.cadv-lessons-failed:not(.cadv-running) .cadv-analyze-submit { display: none; }
 
 /* ---- detail: timeline ------------------------------------------------------ */
 

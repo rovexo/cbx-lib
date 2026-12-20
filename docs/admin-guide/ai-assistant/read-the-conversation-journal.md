@@ -66,13 +66,15 @@ it, and is there on its own whenever a filter is active.
     something. Conversations with visitors never have findings.
   - **Ignored a cue** — at least one turn in which it was already clear what to do (which line the
     visitor meant, a removal waiting for their yes) and the assistant did nothing. Recorded for
-    visitor conversations since version 3.8.15.
+    visitor conversations.
   - **Made selections** — the assistant changed at least one choice in the configuration.
   - **Reached cart** — the assistant or the AI agent put the configuration into the cart.
   - **Unhappy visitor** — the analysis judged the visitor's tone negative or mixed. Only analysed
     conversations can match.
   - **Unanalyzed** — no current review: never analysed, or the visitor carried on after the last
     analysis.
+  - **Review given up** — the review failed several times, so it is not tried again automatically. Each try costs money
+    at your AI provider. Open the conversation to see why, and choose **Try again**.
 
 Every filter applies in place: the list, the numbers above it and the page links change without
 the page reloading, and the list dims while the new one loads. The address changes with it, so
@@ -89,7 +91,8 @@ the instructions for setting it up.
 **Run the analysis now** does what the scheduled job does, once: it deletes conversations past the
 retention period, reviews up to 3 conversations that are waiting, and brings the
 [recommendations](send-recommendations-to-your-team.md) up to date. The button shows that it is
-working and then says what happened, including how many are still waiting. It is a stopgap for a
+working and then says what happened, including how many are still waiting. When nothing else is
+waiting, it also tries reviews that failed before. It is a stopgap for a
 store without the scheduled job, and a way to check that the assistant's key works.
 
 ## One conversation

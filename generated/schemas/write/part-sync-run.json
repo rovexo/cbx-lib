@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/part-sync-run.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/part-sync-run.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one part-sync-run record. `required` applies to creation; an update may send any subset.",
@@ -69,7 +69,7 @@
             "x-configbox-references": {
                 "entity": "part-source",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/part-source.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/part-source.json"
             }
         },
         "started_at": {
@@ -109,7 +109,7 @@
         "kind": "write",
         "notWritable": [],
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/part-sync-run.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/part-sync-run.json",
         "readOnly": [
             "id"
         ]

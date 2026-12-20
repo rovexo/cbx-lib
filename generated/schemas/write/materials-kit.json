@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/materials-kit.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/materials-kit.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one materials-kit record. `required` applies to creation; an update may send any subset.",
@@ -41,10 +41,10 @@
         "entity": "materials-kit",
         "kind": "write",
         "notWritable": {
-            "items": "childentries — assembles no value at all - child rows are stored through their own entity"
+            "items": "childentries — is a list of records of their own; store them through their own entity"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/materials-kit.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/materials-kit.json",
         "readOnly": [
             "id"
         ]

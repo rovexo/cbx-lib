@@ -1,5 +1,5 @@
 {
-    "$id": "https://rovexo.com/configbox/schemas/write/settings.json",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/settings.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one settings record. `required` applies to creation; an update may send any subset.",
@@ -379,7 +379,7 @@
         },
         "ai_admin_enabled": {
             "default": "0",
-            "description": "Enable the authoring assistant — Adds an assistant panel to every ConfigBox admin screen. Describe a product and it builds it - pages, questions, answers, rules and prices - showing each step and opening what it just changed. It writes to your live store immediately and there is no undo, so it is off until you switch it on. It also needs the Anthropic API key from the AI group above. Only users who may manage ConfigBox can see or use it.",
+            "description": "Enable the authoring assistant — Adds an assistant panel to every ConfigBox admin screen. Describe a product and it builds it - pages, questions, answers, rules and prices - showing each step and opening what it just changed. It writes to your live store immediately and there is no undo, so it is off until you switch it on. It also needs the key of the provider of its model, under AI providers. Only users who may manage ConfigBox can see or use it.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -405,7 +405,14 @@
                 "",
                 "claude-haiku-4-5-20251001",
                 "claude-opus-5",
-                "claude-sonnet-5"
+                "claude-sonnet-5",
+                "google:gemini-4-carbon",
+                "google:gemini-4-hydrogen",
+                "google:gemini-4-neon",
+                "moonshot:kimi-k3.1-pro",
+                "openai:gpt-6.1-terra",
+                "openai:gpt-6.2-sol",
+                "openai:gpt-6.3-astra"
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
@@ -430,6 +437,19 @@
             "x-configbox-logical-type": "number",
             "x-configbox-property-type": "number"
         },
+        "ai_advisor_corner": {
+            "default": "bottom_right",
+            "description": "Corner of the product advisor — The corner of the window in which the product advisor's button floats on the product list, the product page, the configurator and the cart, and from which its chat window opens: `bottom_right` (default), `bottom_left`, `top_right` or `top_left`. A visitor who moved the window to the other side keeps that side.",
+            "enum": [
+                "bottom_left",
+                "bottom_right",
+                "top_left",
+                "top_right"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
         "ai_advisor_enabled": {
             "default": "0",
             "description": "Enable the configurator advisor — Shows the advisor panel on configurator pages, where it helps the visitor configure the product they are on - and on the cart, so a conversation is not abandoned when a configuration is added. It also needs an API key below - without one the panel stays hidden.",
@@ -443,7 +463,21 @@
             "enum": [
                 "claude-haiku-4-5-20251001",
                 "claude-opus-5",
-                "claude-sonnet-5"
+                "claude-sonnet-5",
+                "deepseek:deepseek-flash",
+                "deepseek:deepseek-v4-pro",
+                "google:gemini-4-carbon",
+                "google:gemini-4-hydrogen",
+                "google:gemini-4-neon",
+                "minimax:MiniMax-M3.1-Flash",
+                "minimax:MiniMax-M4",
+                "mistral:mistral-large-4",
+                "moonshot:kimi-k3.1-pro",
+                "openai:gpt-6.1-terra",
+                "openai:gpt-6.2-sol",
+                "openai:gpt-6.3-astra",
+                "xai:grok-4.3",
+                "xai:grok-4.7"
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
@@ -451,7 +485,7 @@
         },
         "ai_api_key": {
             "default": "",
-            "description": "Anthropic API key — The Claude API key of the AI assistants. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "description": "Anthropic API key — The API key of the AI provider Anthropic, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "secret",
@@ -466,7 +500,7 @@
         },
         "ai_catalog_advisor_enabled": {
             "default": "0",
-            "description": "Enable the product finder on product list pages — Shows the advisor panel on product list pages, where it helps the visitor work out WHICH product suits them and then takes them to its configurator or adds it to the cart. It knows your whole catalog, not just the products on the list being viewed. Uses the same key, model and persona as the setting above; needs an API key either way.",
+            "description": "Enable the product finder on product list and product pages — Shows the advisor panel on product list and product pages, where it helps the visitor work out WHICH product suits them and then takes them to its configurator or adds it to the cart. It knows your whole catalog, not just the products on the list being viewed. Uses the same key, model and persona as the setting above; needs an API key either way.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -575,6 +609,70 @@
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
         },
+        "ai_key_deepseek": {
+            "default": "",
+            "description": "DeepSeek API key — The API key of the AI provider DeepSeek, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "ai_key_google": {
+            "default": "",
+            "description": "Google Gemini API key — The API key of the AI provider Google Gemini, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "ai_key_minimax": {
+            "default": "",
+            "description": "MiniMax API key — The API key of the AI provider MiniMax, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "ai_key_mistral": {
+            "default": "",
+            "description": "Mistral AI API key — The API key of the AI provider Mistral AI, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "ai_key_moonshot": {
+            "default": "",
+            "description": "Moonshot AI (Kimi) API key — The API key of the AI provider Moonshot AI (Kimi), used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "ai_key_openai": {
+            "default": "",
+            "description": "OpenAI API key — The API key of the AI provider OpenAI, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "ai_key_qwen": {
+            "default": "",
+            "description": "Alibaba Cloud (Qwen) API key — The API key of the AI provider Alibaba Cloud (Qwen), used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
+        "ai_key_xai": {
+            "default": "",
+            "description": "xAI API key — The API key of the AI provider xAI, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret",
+            "x-configbox-sensitive": true
+        },
         "ai_may_add_to_cart": {
             "default": "1",
             "description": "Assistant may add the configuration to the cart — With this off the assistant advises and selects, but the visitor completes the purchase themselves.",
@@ -602,7 +700,21 @@
             "enum": [
                 "claude-haiku-4-5-20251001",
                 "claude-opus-5",
-                "claude-sonnet-5"
+                "claude-sonnet-5",
+                "deepseek:deepseek-flash",
+                "deepseek:deepseek-v4-pro",
+                "google:gemini-4-carbon",
+                "google:gemini-4-hydrogen",
+                "google:gemini-4-neon",
+                "minimax:MiniMax-M3.1-Flash",
+                "minimax:MiniMax-M4",
+                "mistral:mistral-large-4",
+                "moonshot:kimi-k3.1-pro",
+                "openai:gpt-6.1-terra",
+                "openai:gpt-6.2-sol",
+                "openai:gpt-6.3-astra",
+                "xai:grok-4.3",
+                "xai:grok-4.7"
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
@@ -635,7 +747,7 @@
             "x-configbox-property-type": "boolean"
         },
         "ai_vendor_relay_url": {
-            "default": "https://insights.rovexo.com",
+            "default": "https://insights.cbx-configurator.com",
             "description": "Vendor endpoint URL — Where the vendor recommendations are sent - an https:// address. Leave at the default unless the vendor tells you otherwise.",
             "type": "string",
             "x-configbox-logical-type": "string",
@@ -659,6 +771,17 @@
                 "wordpress"
             ],
             "x-configbox-property-type": "boolean"
+        },
+        "answer_price_display": {
+            "default": "full",
+            "description": "Answer prices — What the configurator shows as an answer's price. `full` (the default): its own price. `surcharge`: the difference to the answer chosen now (\"+ € 370.00\", \"− € 330.00\", \"same price\"; the chosen answer says \"selected\"). The overview, the price bar, the cart and all documents keep the full prices. Where a customer may not see prices, neither is shown.",
+            "enum": [
+                "full",
+                "surcharge"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
         },
         "ap2_enabled": {
             "default": 0,
@@ -796,7 +919,7 @@
             "x-configbox-references": {
                 "entity": "product-list",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/product-list.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product-list.json"
             }
         },
         "customer_webhooks": {
@@ -864,7 +987,7 @@
             "x-configbox-references": {
                 "entity": "country",
                 "property": "id",
-                "schema": "https://rovexo.com/configbox/schemas/read/country.json"
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
         "default_customer_group_id": {
@@ -877,9 +1000,9 @@
             ],
             "x-configbox-property-type": "join",
             "x-configbox-references": {
-                "entity": null,
+                "entity": "customer-group",
                 "property": "id",
-                "schema": null
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
             }
         },
         "disable_delivery": {
@@ -1520,6 +1643,201 @@
             ],
             "x-configbox-property-type": "boolean"
         },
+        "order_mails": {
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "string",
+                        "enum": [
+                            "0",
+                            "1"
+                        ],
+                        "description": "1: the e-mail is sent, 0: it is not."
+                    },
+                    "texts": {
+                        "type": "object",
+                        "description": "Language tag (e.g. en-GB) => subject and text. Empty sends the built-in one.",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "subject": {
+                                    "type": "string",
+                                    "description": "The subject line. Empty sends the built-in subject."
+                                },
+                                "text": {
+                                    "type": "string",
+                                    "description": "What the mail says under its heading. Empty sends the built-in text."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "description": "Kind of e-mail => its switch and texts. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "object",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "ordermails"
+        },
+        "page_layout": {
+            "description": "A preset by name, or \"custom\" with the arrangement per screen size. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "properties": {
+                "preset": {
+                    "type": "string",
+                    "enum": [
+                        "standard",
+                        "configurator-left",
+                        "picture-top",
+                        "one-column",
+                        "no-picture",
+                        "custom"
+                    ],
+                    "description": "standard: picture and overview left, questions right; configurator-left: mirrored; picture-top: picture full width, questions and overview below; one-column; no-picture: questions and overview only; custom: the three screen sizes below apply."
+                },
+                "desktop": {
+                    "type": "object",
+                    "description": "Desktop (from 992 px) or tablet (768-991 px): the width of the left column and where each block goes.",
+                    "properties": {
+                        "left": {
+                            "type": "integer",
+                            "minimum": 3,
+                            "maximum": 9,
+                            "description": "Width of the left column in the 12-column grid; the right column takes the rest."
+                        },
+                        "blocks": {
+                            "type": "array",
+                            "description": "Each block once; the order is the order within its place.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "block": {
+                                        "type": "string",
+                                        "enum": [
+                                            "visualization",
+                                            "overview",
+                                            "configurator"
+                                        ],
+                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                    },
+                                    "place": {
+                                        "type": "string",
+                                        "enum": [
+                                            "top",
+                                            "left",
+                                            "right"
+                                        ],
+                                        "description": "top: full width above the columns; left or right: a column."
+                                    },
+                                    "visible": {
+                                        "type": "boolean",
+                                        "description": "Whether the block shows at this size. Always true for the configurator."
+                                    }
+                                },
+                                "required": [
+                                    "block",
+                                    "place",
+                                    "visible"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "tablet": {
+                    "type": "object",
+                    "description": "Desktop (from 992 px) or tablet (768-991 px): the width of the left column and where each block goes.",
+                    "properties": {
+                        "left": {
+                            "type": "integer",
+                            "minimum": 3,
+                            "maximum": 9,
+                            "description": "Width of the left column in the 12-column grid; the right column takes the rest."
+                        },
+                        "blocks": {
+                            "type": "array",
+                            "description": "Each block once; the order is the order within its place.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "block": {
+                                        "type": "string",
+                                        "enum": [
+                                            "visualization",
+                                            "overview",
+                                            "configurator"
+                                        ],
+                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                    },
+                                    "place": {
+                                        "type": "string",
+                                        "enum": [
+                                            "top",
+                                            "left",
+                                            "right"
+                                        ],
+                                        "description": "top: full width above the columns; left or right: a column."
+                                    },
+                                    "visible": {
+                                        "type": "boolean",
+                                        "description": "Whether the block shows at this size. Always true for the configurator."
+                                    }
+                                },
+                                "required": [
+                                    "block",
+                                    "place",
+                                    "visible"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "phone": {
+                    "type": "object",
+                    "description": "A phone (below 768 px) is one column: the order and what shows.",
+                    "properties": {
+                        "blocks": {
+                            "type": "array",
+                            "description": "Each block once, top to bottom.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "block": {
+                                        "type": "string",
+                                        "enum": [
+                                            "visualization",
+                                            "overview",
+                                            "configurator"
+                                        ],
+                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                    },
+                                    "visible": {
+                                        "type": "boolean",
+                                        "description": "Whether the block shows on a phone. Always true for the configurator."
+                                    }
+                                },
+                                "required": [
+                                    "block",
+                                    "visible"
+                                ]
+                            }
+                        }
+                    }
+                }
+            },
+            "required": [
+                "preset"
+            ],
+            "type": "object",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "pagelayout"
+        },
         "page_nav_block_on_missing_selections": {
             "default": 0,
             "description": "Block continuing if selections are missing — Choose yes to disable the next and finish button if there are required unselected questions on the configurator page. This setting can be overridden for each configuration page.",
@@ -1575,7 +1893,7 @@
             "x-configbox-property-type": "partnerapplicationfields"
         },
         "partner_area_list_id": {
-            "description": "Partner area product list — The id of the product list the partner area's \"Configure a product\" button leads to; 0 for none, which leaves the button out. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Partner area product list — The id of the product list the partner area's \"Configure a product\" button leads to; 0 for none: the button then leads to the list `continue_list_id`, and is left out when that is empty, too. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "integer",
             "x-configbox-applies-when": {
                 "partners_enabled": {
@@ -1695,6 +2013,135 @@
                 "wordpress"
             ],
             "x-configbox-property-type": "boolean"
+        },
+        "partner_locator_contact": {
+            "description": "Dealer locator contact form — Whether visitors can send a listed sales partner a message from the dealer locator (`1`, the default) or not (`0`). The message goes to every employee of the partner whose account is not suspended, else to the company e-mail. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partner_locator_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_locator_enabled": {
+            "description": "Dealer locator enabled — Whether the storefront dealer locator page exists (`1`) or answers 404 (`0`, the default). Needs sales partners switched on. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "partner_locator_geocoder": {
+            "description": "Dealer locator geocoding service — The service that turns addresses and postal codes into coordinates: `osm` (OpenStreetMap Nominatim, the default), `google` (the Google Geocoding API with `partner_locator_google_key`; falls back to OpenStreetMap when Google refuses) or `none` (coordinates are entered by hand; postal codes are matched against the partners' own). Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "google",
+                "none",
+                "osm"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partner_locator_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "partner_locator_google_key": {
+            "description": "Google Maps API key — The Google Maps API key the dealer locator loads Google Maps with, and the Google geocoder asks with. Not secret: it is part of the storefront page - restrict it to the site in the Google Cloud console. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partner_locator_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "partner_locator_map": {
+                    "in": [
+                        "google"
+                    ]
+                },
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "partner_locator_map": {
+            "description": "Dealer locator map — Which map the dealer locator shows: `own` (the built-in SVG world map, the default) or `google` (Google Maps, which needs `partner_locator_google_key`; without a key the built-in map shows). Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "google",
+                "own"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "partner_locator_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "partners_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
         },
         "partner_notify_emails": {
             "description": "Recipients of new partner account requests (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `default` of `approval_recipients`, separated by line breaks; writing it sets that row - each address becomes the account with that address, an address of no account is refused (3.8.285). Kept for clients of before - use `approval_recipients`. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
@@ -1828,18 +2275,6 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
-        "pm_recurring_show_cart_button": {
-            "default": 0,
-            "description": "Show cart button — Whether the overview of the recurring prices carries its own add-to-cart button. The store default; a product can decide otherwise. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
-            "type": "boolean",
-            "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
-            "x-configbox-property-type": "boolean"
-        },
         "pm_recurring_show_categories": {
             "default": 1,
             "description": "Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. The store default; a product can decide otherwise.",
@@ -1856,14 +2291,14 @@
         },
         "pm_recurring_show_prices": {
             "default": 1,
-            "description": "Show Prices — Whether the overview of the recurring prices shows prices, or only lists what was selected. The store default; a product can decide otherwise.",
+            "description": "Show Prices — Whether customers see the recurring prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure. The store default; a product can decide otherwise.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
         },
         "pm_recurring_show_questionprices": {
             "default": 1,
-            "description": "Show question prices — Whether the overview of the recurring prices shows a price per question. The store default; a product can decide otherwise.",
+            "description": "Show question prices — Whether customers see what each question and answer adds to the recurring price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. The store default; a product can decide otherwise.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -1894,18 +2329,6 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
-        "pm_regular_show_cart_button": {
-            "default": 0,
-            "description": "Show cart button — Whether the overview of the one-off (regular) prices carries its own add-to-cart button. The store default; a product can decide otherwise. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
-            "type": "boolean",
-            "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
-            "x-configbox-property-type": "boolean"
-        },
         "pm_regular_show_categories": {
             "default": 1,
             "description": "Show Configurator Pages — Whether the overview of the one-off (regular) prices groups its lines by configurator page. The store default; a product can decide otherwise.",
@@ -1922,14 +2345,14 @@
         },
         "pm_regular_show_prices": {
             "default": 1,
-            "description": "Show Prices — Whether the overview of the one-off (regular) prices shows prices, or only lists what was selected. The store default; a product can decide otherwise.",
+            "description": "Show Prices — Whether customers see the one-off (regular) prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure and the cart has no total; the product can then be quoted, not ordered. The store default; a product can decide otherwise.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
         },
         "pm_regular_show_questionprices": {
             "default": 1,
-            "description": "Show question prices — Whether the overview of the one-off (regular) prices shows a price per question. The store default; a product can decide otherwise.",
+            "description": "Show question prices — Whether customers see what each question and answer adds to the one-off (regular) price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. The store default; a product can decide otherwise.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -1990,12 +2413,85 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
+        "pricebar_second_line": {
+            "default": 1,
+            "description": "Second amount in the price bar — Whether the price bar shows the gross amount beside a net price. The tax statement (net / incl. tax) and the delivery time are shown either way; with gross prices there is no second amount.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pricebar_sticky": {
+            "default": 1,
+            "description": "Price bar stays at the bottom of the screen — Whether the configurator's price bar is fixed to the bottom of the screen (true, the default) or stands in the page flow after the questions.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "pricebar_summary_link": {
+            "default": 1,
+            "description": "View selections link on phones — Whether the price bar shows the \"View selections\" link on phones. It is left out anyway where the page layout hides the overview on a phone.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "product_key": {
             "description": "Licence key — The ConfigBox licence key of this store. Accepted on writes, never returned; empty on an update keeps the stored one. Sensitive: stored, but never returned by the API.",
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "secret",
             "x-configbox-sensitive": true
+        },
+        "product_list_chip_order": {
+            "default": "name",
+            "description": "Order of the category chips — The order of a product list's category chips. `name` (the default): alphabetical. `ordering`: the product lists' own order (the lists' `ordering` field). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "name",
+                "ordering"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "product_list_page_size": {
+            "default": 12,
+            "description": "Products per page in product lists — How many product cards a product list page shows at first, and how many each \"Show more\" adds (4 to 96). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "product_list_sort_name": {
+            "default": 1,
+            "description": "Customers can sort by name — Whether the product lists offer \"Name\" as a sort choice. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "product_list_sort_price": {
+            "default": 1,
+            "description": "Customers can sort by price — Whether the product lists offer \"Price, low to high\" as a sort choice. \"Recommended\" (the list's own order) is always offered; with no other choice the sort field is left out. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
         },
         "punchout_host_orders": {
             "default": 0,
@@ -2087,7 +2583,7 @@
         },
         "quote_pricing_mode": {
             "default": "auto",
-            "description": "Quote pricing mode — How a new quote gets its prices: `auto` (automatic pricing) shows the calculated prices to the customer at once, `on_request` (manual pricing) withholds them until staff set and release them on the quote. A sales partner company can override this on its own record. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Quote pricing mode — How a new quote gets its prices: `auto` (automatic pricing) shows the calculated prices to the customer at once, `on_request` (manual pricing) withholds them until staff set and release them on the quote. A sales partner company can override this on its own record, a customer group with its `quote_pricing_mode`. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "enum": [
                 "auto",
                 "on_request"
@@ -2328,6 +2824,19 @@
                 "wordpress"
             ],
             "x-configbox-property-type": "boolean"
+        },
+        "storefront_color_scheme": {
+            "default": "host",
+            "description": "Colour scheme of the storefront — The colour scheme of the storefront pages (configurator, product list, product page, cart, checkout, order page). `host` follows the website's `data-bs-theme` and is light without one; `light` and `dark` win over the website; `device` follows the visitor's system setting unless the website sets `data-bs-theme`.",
+            "enum": [
+                "dark",
+                "device",
+                "host",
+                "light"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
         },
         "structureddata": {
             "default": 1,
@@ -3003,6 +3512,7 @@
         "labelexpiry",
         "license_manager_satellites",
         "login_page",
+        "product_list_page_size",
         "quote_pricers_mode",
         "quote_pricing_mode",
         "quote_validity_days",
@@ -3020,24 +3530,24 @@
         "entity": "settings",
         "kind": "write",
         "notWritable": {
-            "cities": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "commerce_payment_providers": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "connectors": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "counties": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "countries": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "currencies": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "customer_groups": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "defaultprodimage": "image — the property writes this column itself from the uploaded file; a value sent here is replaced before storage",
-            "payment_methods": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "salutations": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "shippers": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "shipping_methods": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "shipping_zones": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "states": "childentries — assembles no value at all - child rows are stored through their own entity",
-            "taxclasses": "childentries — assembles no value at all - child rows are stored through their own entity"
+            "cities": "childentries — is a list of records of their own; store them through their own entity",
+            "commerce_payment_providers": "childentries — is a list of records of their own; store them through their own entity",
+            "connectors": "childentries — is a list of records of their own; store them through their own entity",
+            "counties": "childentries — is a list of records of their own; store them through their own entity",
+            "countries": "childentries — is a list of records of their own; store them through their own entity",
+            "currencies": "childentries — is a list of records of their own; store them through their own entity",
+            "customer_groups": "childentries — is a list of records of their own; store them through their own entity",
+            "defaultprodimage": "image — needs a file upload; a file name sent as the value cannot be stored",
+            "payment_methods": "childentries — is a list of records of their own; store them through their own entity",
+            "salutations": "childentries — is a list of records of their own; store them through their own entity",
+            "shippers": "childentries — is a list of records of their own; store them through their own entity",
+            "shipping_methods": "childentries — is a list of records of their own; store them through their own entity",
+            "shipping_zones": "childentries — is a list of records of their own; store them through their own entity",
+            "states": "childentries — is a list of records of their own; store them through their own entity",
+            "taxclasses": "childentries — is a list of records of their own; store them through their own entity"
         },
         "writtenBySiblingKeys": [],
-        "readSchema": "https://rovexo.com/configbox/schemas/read/settings.json",
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/settings.json",
         "readOnly": [
             "id"
         ]

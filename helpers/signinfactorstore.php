@@ -204,7 +204,7 @@ class ConfigboxSignInFactorStore {
 		}
 
 		$title = mb_substr(trim((string) $title), 0, 180);
-		$id = $this->insertRow($platformUserId, 'authenticator', ($title !== '') ? $title : 'Authenticator app', array(
+		$id = $this->insertRow($platformUserId, 'authenticator', ($title !== '') ? $title : ConfigboxAccountSecurity::getFactorKindLabel('authenticator'), array(
 			'secret' => ConfigboxSecretStore::encrypt($secret),
 			'last_step' => $step,
 		));
@@ -246,7 +246,7 @@ class ConfigboxSignInFactorStore {
 			$this->deleteRow($row->id);
 		}
 
-		$this->insertRow($platformUserId, 'backup_codes', 'Backup codes', array('secret' => json_encode($hashes)));
+		$this->insertRow($platformUserId, 'backup_codes', ConfigboxAccountSecurity::getFactorKindLabel('backup_codes'), array('secret' => json_encode($hashes)));
 
 		return $codes;
 	}
@@ -396,7 +396,7 @@ class ConfigboxSignInFactorStore {
 			}
 
 			$title = mb_substr(trim((string) $title), 0, 180);
-			$id = $this->insertRow($platformUserId, 'passkey', ($title !== '') ? $title : 'Passkey', array(
+			$id = $this->insertRow($platformUserId, 'passkey', ($title !== '') ? $title : ConfigboxAccountSecurity::getDefaultPasskeyName(), array(
 				'secret' => $credential['publicKeyPem'],
 				'credential_id' => ConfigboxWebAuthn::base64UrlEncode($credential['credentialId']),
 				'credential_hash' => $hash,

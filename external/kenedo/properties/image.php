@@ -91,6 +91,11 @@ class KenedoPropertyImage extends KenedoProperty {
 		}
 	}
 
+	/** The column holds the name of the uploaded file: prepareForStorage() replaces whatever arrives. */
+	public function getUnwritableReason() {
+		return 'needs a file upload; a file name sent as the value cannot be stored';
+	}
+
 	/**
 	 * Since the user can store data without supplying the image, we add the current file name info to the $data object.
 	 * @param object $data
@@ -911,6 +916,11 @@ class KenedoPropertyImage extends KenedoProperty {
 				// Scales the image to fit into target dimensions leaving one dimension shorter if need be
 				case 'contain':
 					$image->scale($mutationParameters['width'] ?? null, $mutationParameters['height'] ?? null);
+					break;
+				// Like contain, but never enlarges: a logo smaller than the box stays as sharp as it was
+				// uploaded. Nothing is cropped, and transparency survives with a webp or png output.
+				case 'fit':
+					$image->scaleDown($mutationParameters['width'] ?? null, $mutationParameters['height'] ?? null);
 					break;
 				// Scales the image to fit into target dimensions leaving one dimension longer if need be
 				case 'cover':

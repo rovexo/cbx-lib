@@ -39,6 +39,13 @@ class ConfigboxViewRfq extends KenedoView {
 		return KenedoModel::getModel('ConfigboxModelRfq');
 	}
 
+	function getStyleSheetUrls() {
+		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/checkout.css';
+		return $urls;
+	}
+
 	function getJsInitCallsOnce() {
 
 		$calls = parent::getJsInitCallsOnce();
@@ -70,6 +77,8 @@ class ConfigboxViewRfq extends KenedoView {
 		}
 
 		$this->viewAttributes = implode(' ', $viewAttributes);
+
+		ConfigboxStepAddresses::describePage(KText::_('Get a quotation'));
 
 	}
 

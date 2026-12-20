@@ -69,7 +69,7 @@ if ($this->conversation && $this->isAgentSession) {
 
 				<div class="cadv-turn-meta">
 					<span class="cadv-turn-number"><?php echo KText::_('Turn');?> <?php echo (int) $turn->ordering;?></span>
-					<span class="cadv-muted"><?php echo hsc($turn->created_at);?> &middot; <?php echo (int) $turn->tokens_in;?>/<?php echo (int) $turn->tokens_out;?> tok &middot; <?php echo number_format($turn->duration_ms / 1000, 1);?>s</span>
+					<span class="cadv-muted"><?php echo hsc($turn->created_at);?> &middot; <?php echo (int) $turn->tokens_in;?>/<?php echo (int) $turn->tokens_out;?> tok &middot; <?php echo hsc(ConfigboxCurrencyHelper::getFormattedDecimal($turn->duration_ms / 1000, 1, false));?> s</span>
 					<?php // WHERE THEY WERE. It decides which tools existed at all, so it is the first
 					      // thing worth knowing about a turn that did nothing. Only recorded since 3.8.15. ?>
 					<?php if ($turn->surface) { ?>

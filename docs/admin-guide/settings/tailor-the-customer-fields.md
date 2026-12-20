@@ -36,6 +36,9 @@ Tick *show* to render the field in that flow; tick *require* to block submission
 empty. A field can be required at checkout, optional in the profile, and absent from quotations —
 that's the point.
 
+The form tells customers which is which: a required field has a star, an optional one says
+*optional*. Whoever leaves a required field empty reads what to enter right under it.
+
 ## Steps
 
 1. Go to **Customer Fields** — in the **Commerce** group while Commerce is on.

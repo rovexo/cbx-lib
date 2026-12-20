@@ -11,10 +11,14 @@ class ConfigboxProductData {
 	var $published = 1;
 	var $layoutname = 'default';
 	var $page_nav_show_tabs = 2;
+	/** @var array|string The page layout (ConfigboxPageLayout); {preset: default} or '' for the store's */
+	var $page_layout = '';
 	var $page_nav_show_buttons = 2;
 	var $page_nav_block_on_missing_selections = 0;
 	var $page_nav_cart_button_last_page_only = 0;
 	var $show_buy_button = 1;
+	/** @var string|int '0' hides "Buy as shown" for a configurable product */
+	var $show_buy_as_shown = 1;
 	var $label = 'computer';
 	var $baseprice_overrides = '[]';
 	var $was_price = 0;
@@ -53,7 +57,6 @@ class ConfigboxProductData {
 	var $pm_regular_show_questionprices = 1;
 	var $pm_regular_expand_categories = 2;
 	var $pm_regular_show_taxes = 1;
-	var $pm_regular_show_cart_button = 1;
 	var $pm_recurring_show_overview = 0;
 	var $pm_recurring_show_prices = 1;
 	var $pm_recurring_show_categories = 1;
@@ -61,7 +64,6 @@ class ConfigboxProductData {
 	var $pm_recurring_show_questionprices = 1;
 	var $pm_recurring_expand_categories = 2;
 	var $pm_recurring_show_taxes = 0;
-	var $pm_recurring_show_cart_button = 0;
 	var $prod_image_href = 'http://configbox.dev/components/com_configbox/data/prod_images/8.png';
 	var $prod_image_path = '/path/to/site/components/com_configbox/data/prod_images/8.png';
 	var $visualization_base_image_href = '';
@@ -98,14 +100,9 @@ class ConfigboxProductData {
 	var $isConfigurable = true;
 	var $firstPageId = 9;
 	/**
-	 * @var string Either 'none', 'composite' or 'shapediver' (as of 3.1)
+	 * @var string Either 'none' or 'composite'
 	 */
 	var $visualization_type = '';
-	/**
-	 * @var string JSON data about the model
-	 */
-	var $shapediver_model_data = '';
-
 	/**
 	 * @var string '0' or '1'
 	 */
