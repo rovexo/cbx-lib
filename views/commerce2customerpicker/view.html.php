@@ -52,7 +52,7 @@ class ConfigboxViewCommerce2Customerpicker extends KenedoView {
 			$this->urlBindCustomer = KLink::getRoute('index.php?option=com_configbox&controller=commerce2exit&task=bindCustomer&cart_id='.(int) $this->cartId, false);
 		}
 		if (empty($this->urlAddCustomer)) {
-			$this->urlAddCustomer = KLink::getRoute('index.php?option=com_configbox&controller=commerce2exit&task=addCustomer&cart_id='.(int) $this->cartId, false);
+			$this->urlAddCustomer = KLink::getRoute('index.php?option=com_configbox&controller=commerce2exit&task=addCustomer&cart_id='.(int) $this->cartId.((ConfigboxStepAddresses::getRequestedWay() !== '') ? '&for='.ConfigboxStepAddresses::getRequestedWay() : ''), false);
 		}
 
 		$this->customerSelectHtml = ConfigboxCustomerSelectHelper::getSelectHtml((int) $this->agentPartyId, array(

@@ -36,6 +36,8 @@ class ConfigboxRateLimitHelper {
 		'signin_second_step' => array(10, 900), // codes and passkeys of the second sign-in step, per account
 		'locator_search' => array(60, 300),   // the dealer locator's postal code and location lookups, per address
 		'locator_contact' => array(5, 3600),  // messages to sales partners from the dealer locator, per address
+		'guest_account'  => array(30, 3600),  // accounts made for visitors at the checkout or a quote request, per address
+		'guest_check'    => array(60, 600),   // "does this address have an account" at the checkout, per address
 		'review'         => array(5, 3600),   // product reviews written on the storefront, per address
 	);
 

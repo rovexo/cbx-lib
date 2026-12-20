@@ -12,14 +12,14 @@ English wording and its longest shipped translation.
 |---|---|
 | [Product list](product-list.md) | 51 |
 | [Product page and reviews](product-page.md) | 89 |
-| [Configurator](configurator.md) | 178 |
-| [Cart](cart.md) | 116 |
-| [Classic checkout](classic-checkout.md) | 176 |
-| [Sign-in, classic account and classic quotes](classic-quotes-and-account.md) | 224 |
-| [Checkout & quotes, and the Commerce checkout](checkout-and-quotes.md) | 192 |
-| [Quote and order pages](quote-and-order.md) | 218 |
-| [Customer area](customer-area.md) | 976 |
-| [Sales partner area](partner-area.md) | 411 |
+| [Configurator](configurator.md) | 179 |
+| [Cart](cart.md) | 127 |
+| [Classic checkout](classic-checkout.md) | 177 |
+| [Sign-in, classic account and classic quotes](classic-quotes-and-account.md) | 236 |
+| [Checkout & quotes, and the Commerce checkout](checkout-and-quotes.md) | 197 |
+| [Quote and order pages](quote-and-order.md) | 223 |
+| [Customer area](customer-area.md) | 996 |
+| [Sales partner area](partner-area.md) | 430 |
 | [Pricing, approvals, dealer locator](more-commerce-pages.md) | 328 |
 <!-- /INDEX -->
 
@@ -40,23 +40,23 @@ English, longest first:
 | Language | Labels and buttons, typical | One label in ten is longer than | Sentences, typical |
 |---|---|---|---|
 | French (Canada) (fr-CA) | +25 % | +75 % | +22 % |
-| French (fr-FR) | +21 % | +71 % | +20 % |
+| French (fr-FR) | +21 % | +71 % | +19 % |
+| Portuguese (pt-PT) | +19 % | +67 % | +10 % |
+| Italian (it-IT) | +19 % | +60 % | +12 % |
 | Spanish (es-ES) | +18 % | +67 % | +11 % |
-| Portuguese (pt-PT) | +18 % | +67 % | +10 % |
-| Italian (it-IT) | +18 % | +60 % | +12 % |
-| Romanian (ro-RO) | +17 % | +74 % | +17 % |
-| Portuguese (Brazil) (pt-BR) | +16 % | +55 % | +8 % |
+| Romanian (ro-RO) | +17 % | +73 % | +17 % |
+| Portuguese (Brazil) (pt-BR) | +17 % | +55 % | +8 % |
 | German (de-DE) | +15 % | +64 % | +20 % |
 | Hungarian (hu-HU) | +14 % | +69 % | +8 % |
 | Dutch (nl-NL) | +12 % | +62 % | +11 % |
 | Polish (pl-PL) | +11 % | +60 % | +7 % |
-| Slovak (sk-SK) | +11 % | +58 % | +1 % |
+| Slovak (sk-SK) | +11 % | +57 % | +1 % |
 | Russian (ru-RU) | +10 % | +67 % | +7 % |
 | Finnish (fi-FI) | +8 % | +60 % | +1 % |
-| Czech (cs-CZ) | +7 % | +53 % | +0 % |
-| Turkish (tr-TR) | +7 % | +62 % | +4 % |
+| Czech (cs-CZ) | +8 % | +50 % | +0 % |
+| Turkish (tr-TR) | +7 % | +60 % | +4 % |
+| Norwegian (nb-NO) | +0 % | +40 % | +2 % |
 | Swedish (sv-SE) | +0 % | +40 % | +2 % |
-| Norwegian (nb-NO) | +0 % | +38 % | +2 % |
 | Danish (da-DK) | +0 % | +36 % | +1 % |
 <!-- /LENGTHS -->
 

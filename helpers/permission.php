@@ -167,6 +167,13 @@ class ConfigboxPermissionHelper {
 
 	static function isPermittedAction($action,$cartDetails) {
 
+		// The kept copy of a saved cart is opened (ConfigboxSavedCarts::open()), never worked in. An order record names
+		// its cart in cart_id, a cart does not.
+		if (in_array($action, array('editOrder', 'addToOrder', 'checkoutOrder', 'requestQuote', 'saveOrder', 'removeCart'), true)
+			&& is_object($cartDetails) && !isset($cartDetails->cart_id) && !empty($cartDetails->id) && ConfigboxSavedCarts::isKeptCopy((int) $cartDetails->id)) {
+			return false;
+		}
+
 		// A customer whose prices come with a quote neither checks out (there is no price to order at
 		// yet) nor gets the classic quotation, which prints the calculated prices. They request a
 		// Commerce 2 quote instead - see ConfigboxConfiguratorApiHelper::mayOrderWithoutQuote().

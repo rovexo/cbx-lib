@@ -20,7 +20,8 @@ $total = $this->pricingView->pricing['total'];
 <div class="cb-pricebar<?php echo $this->priceBarSticky ? '' : ' cb-pricebar-inflow';?>"<?php echo $this->priceBarSticky ? ' data-cb-obstruction="bottom"' : '';?>>
 	<div class="cb-pricebar-inner">
 
-		<div class="cb-pricebar-price pricing-regular">
+		<?php // data-total-announcement: what a screen reader hears when a choice changed the total, %s is the amount (configurator.blockPricing.announceTotal) ?>
+		<div class="cb-pricebar-price pricing-regular"<?php if ($this->showBarPrices) { ?> data-total-announcement="<?php echo hsc(KText::_('PRICEBAR_TOTAL_ANNOUNCEMENT', 'New total: %s').', '.($this->showNetPrices ? KText::_('PRICEBAR_NET', 'net') : KText::_('PRICEBAR_INCL_TAX', 'incl. tax')));?>"<?php } ?>>
 			<?php if ($this->showBarPrices) { ?>
 				<?php if ($this->showNetPrices) { ?>
 					<span class="cb-pricebar-amount pricing-total-net"><?php echo cbprice($total['priceNet']);?></span>

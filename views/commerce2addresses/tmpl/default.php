@@ -53,6 +53,20 @@ defined('CB_VALID_ENTRY') or die();
 			<input type="text" name="city" value="" /></label>
 		<label><?php echo KText::_('COMMERCE2_ADDRESS_LABEL_SUBDIVISION');?>
 			<input type="text" name="subdivision_code" value="" placeholder="e.g. US-CA" /></label>
+		<?php // Where the store keeps counties: their tax rate can differ from the state's
+		if ($this->counties) { ?>
+			<label><?php echo KText::_('County');?>
+				<select name="county_id">
+					<option value="0"><?php echo KText::_('Select county');?></option>
+					<?php foreach ($this->counties as $stateCode => $counties) { ?>
+						<optgroup label="<?php echo hsc($stateCode);?>">
+							<?php foreach ($counties as $county) { ?>
+								<option value="<?php echo (int) $county[0];?>"><?php echo hsc($county[1]);?></option>
+							<?php } ?>
+						</optgroup>
+					<?php } ?>
+				</select></label>
+		<?php } ?>
 		<label><?php echo KText::_('COMMERCE2_ADDRESS_LABEL_COUNTRY');?>
 			<input type="text" name="country_code" value="" placeholder="e.g. DE" /></label>
 

@@ -227,6 +227,7 @@ value is collected and combined, so several observers can each contribute. Match
 | Event | Signature | Style | Purpose |
 |---|---|---|---|
 | `onConfigBoxAddToCart` | `(&$cartDetails)` | A | augment a configuration as it's added to the cart. |
+| `onConfigboxGetCartWaysOut` | `(&$ways, $cart)` | A | the cart's ways on, in order, key => way: `checkout`, `quote`, `save`, `signin`. Each has `kind` (`button` or `link`), `label`, `barLabel` (the phone bar's), `href`, `cssClass`, `icon`, `attributes` (name => value) and, for a link, `lead` (the words before it). Remove, rename, reorder or add. The classic buttons of a store without Commerce are not in it. |
 | `onConfigBoxCheckout` | `(…)` | R/A | at checkout. |
 | `onConfigBoxCartProcessingBeforeDiscounts` | `(…)` | A | during cart totals, before discounts. |
 | `onConfigBoxCartProcessingAfterPositions` | `(…)` | A | during cart totals, after positions. |
@@ -249,6 +250,7 @@ value is collected and combined, so several observers can each contribute. Match
 | `onConfigboxCommerceQuotePricesReleased` | `($quoteId, $userId)` | R | Commerce: a quote's prices are released to the person who asked, before their e-mail. |
 | `onConfigboxCommerceQuoteReturned` | `($quoteId, $message, $userId)` | R | Commerce: the store sent a quote request back for changes. `$message` is what the store wrote. |
 | `onConfigboxCommerceQuoteDeclined` | `($quoteId, $message, $userId)` | R | Commerce: the store declined a quote request. |
+| `onConfigboxFindAddressPlace` | `(&$place, $address)` | A | Commerce: which county and city an address is in, for the tax rate. `$place` has `countryId`, `stateId`, `countyId`, `cityId` (0: not known), as found from the county chosen and the city typed; change it to decide otherwise, e.g. by `$address['postal_code']`. Asked for every cart, summary, quote and order, so answer quickly. Fired by `ConfigboxAddressPlace::find()`. |
 | `onConfigboxCommerceQuoteTaxRateChanged` | `($quoteId, $rates)` | R | Commerce: the store changed a tax rate and a quote that is not ordered yet now carries it. `$rates` is the new rate by quote line id. Net prices stay. |
 | `onConfigboxCommerceQuoteAccepted` | `($quoteId, $orderId)` | R | Commerce: a quote became an order - accepted by the customer, a partner, an AI agent or an approval, or paid in the checkout. The quote events fire after the change is stored, whichever way it came (page, back office, API, AI agent); an observer that throws is logged and changes nothing. |
 | `onConfigboxCommerceTrackingUrl` | `(&$url, $carrier, $trackingNumber, $order)` | A | Commerce: the shipped e-mail links the tracking number. `$url` is the carrier's page when the order's Carrier is a known one (DHL, DHL Express, UPS, DPD, GLS, FedEx, Austrian Post), else ''. Set it for your own carrier, change it, or '' for no link; only http(s) addresses are used. Fired by `ConfigboxCommerce2OrderMail::getTrackingUrl()`; see [E-mails](../technical/com_configbox_emails.md#6-commerce-order-e-mails). |
@@ -287,7 +289,12 @@ value is collected and combined, so several observers can each contribute. Match
 | Event | Signature | Style | Purpose |
 |---|---|---|---|
 | `onCustomerRegistration` | `($customerData)` | R | a customer registered. |
-| `onConfigBoxAfterSaveCart` | `($orderId, $cartId, $customerId)` | R | Save cart wrote the saved cart (an order record with status 8, pointing at the live cart): from the Save cart page and from the dialog over the cart (`ConfigboxControllerSaveorder::saveOrder()`). `$orderId` is 0 where it could not be written. The browser gets the native event `cbCartSaved` in the dialog ([Cart](storefront/cart.md#save-cart-in-a-dialog)). |
+| `onConfigBoxAfterSaveCart` | `($orderId, $cartId, $customerId)` | R | Save cart wrote the saved cart (an order record with status 8, on a copy of the cart, so it stays as saved): from the Save cart page and from the dialog over the cart (`ConfigboxControllerSaveorder::saveOrder()`). `$cartId` is the live cart. Not fired where the cart could not be saved. The browser gets the native event `cbCartSaved` in the dialog ([Cart](storefront/cart.md#save-cart-in-a-dialog)). |
+| `onConfigboxSavedCartLineCopied` | `($fromPositionId, $toPositionId)` | R | a line was copied, for saving a cart or for opening a saved one: copy what your own tables keep per line. |
+| `onConfigboxSavedCartOpened` | `($orderId, $cartId, $report)` | R | a saved cart was opened: `$cartId` is the new current cart, `$report` has `copied` (a number) and `leftOut` (products that can't be ordered any more). |
+| `onConfigboxCommerceGuestAllowed` | `(&$allowed, $purpose)` | A | whether a visitor may order (`order`) or request a quote (`quote`) without signing in first. Set it to false and the cart's buttons open the sign-in, then go on. |
+| `onConfigboxCommerceBeforeGuestAccount` | `(&$details, $purpose)` | A | before a visitor's account is made, with what they entered; `$purpose` is `order`, `quote` or `save`. |
+| `onConfigboxCommerceGuestAccountMade` | `($customerId, $partyId, $purpose)` | R | the account was made and the visitor is signed in. `onCustomerRegistration` fires as well. |
 | `onConfigboxGetCustomerWebhookDocument` | `(&$document)` | A | the developer reference of customer webhooks (`/cbx-api/v1/docs/webhooks/openapi.json`, and the page built from it): add a note, an `x-` field or an example, or remove an event your store does not use. Fired by `ConfigboxCustomerWebhookDocs::buildWebhookDocument()`; see [The webhook reference](storefront/webhook-reference.md). |
 | `onUserLogin` | `(…)` | R | login succeeded. |
 | `onUserLoginFailure` | `(…)` | R | login failed. |

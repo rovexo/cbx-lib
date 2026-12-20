@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Checkout & quotes,
 
 # Default texts: Checkout & quotes, and the Commerce checkout
 
-192 of the texts CBX ships, for the screen [Checkout & quotes, and the Commerce checkout](../checkout-and-quotes.md).
+197 of the texts CBX ships, for the screen [Checkout & quotes, and the Commerce checkout](../checkout-and-quotes.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -93,6 +93,10 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_FIELD_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
 | `COMMERCE2_FIELD_LINE1_MISSING` | `Enter the street and house number.` | `Saisissez la rue et le numéro civique.` (French (Canada)) |
 | `COMMERCE2_FIELD_POSTAL_MISSING` | `Enter the postal code.` | `Geben Sie die Postleitzahl ein.` (German) |
+| `COMMERCE2_GUEST_ACCOUNT_EXISTS` | `There is already a customer account with this address. Please sign in to continue.` | `Zu dieser Adresse gibt es bereits ein Kundenkonto. Bitte melden Sie sich an, um fortzufahren.` (German) |
+| `COMMERCE2_GUEST_ACCOUNT_FAILED` | `Your details could not be saved just now. Please try again in a moment.` | `Ihre Angaben konnten gerade nicht gespeichert werden. Bitte versuchen Sie es in einem Moment noch einmal.` (German) |
+| `COMMERCE2_GUEST_NO_SIGN_IN` | `Your customer account was created, but we could not sign you in. Please choose "Forgot your password" on the sign-in page.` | `A sua conta de cliente foi criada, mas não foi possível iniciar a sua sessão. Escolha «Esqueceu-se da palavra-passe?» na página de início de sessão.` (Portuguese) |
+| `COMMERCE2_GUEST_TOO_MANY` | `Too many attempts. Please try again later, or sign in.` | `Zu viele Versuche. Bitte versuchen Sie es später noch einmal oder melden Sie sich an.` (German) |
 | `COMMERCE2_HOST_OWNS_CHECKOUT_QUOTE_ONLY` | `On this store an order is placed through the store's own cart: raise a quote here, and accept it to put it into the cart.` | `In deze webshop wordt een bestelling geplaatst via de eigen winkelwagen van de webshop: maak hier een offerte aan en accepteer die om hem in de winkelwagen te leggen.` (Dutch) |
 | `COMMERCE2_MANDATE_OVER_COMPANY` | `It is above what %s lets the buyer order per order (%s net).` | `Meghaladja azt az összeget, amelyet a következő cég rendelésenként engedélyez a vásárlónak: %s (%s nettó).` (Hungarian) |
 | `COMMERCE2_MANDATE_OVER_CONNECTION` | `It is above what the assistant may order by itself (%s net).` | `Bu tutar, asistanın kendi başına sipariş verebileceği limitin üzerinde (KDV hariç %s).` (Turkish) |
@@ -174,11 +178,10 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_STORE_NO_CUSTOMERS` | `You have no customers yet. Add one below.` | `Nie mają Państwo jeszcze klientów. Można dodać klienta poniżej.` (Polish) |
 | `COMMERCE2_STORE_NOT_AN_AGENT` | `Only sales agents can create documents for other customers.` | `Tylko przedstawiciele handlowi mogą tworzyć dokumenty dla innych klientów.` (Polish) |
 | `COMMERCE2_STORE_NOT_LOGGED_IN` | `Please log in to continue.` | `Vă rugăm să vă autentificați pentru a continua.` (Romanian) |
-| `COMMERCE2_STORE_NOTE_OPTIONAL` | `Note (optional)` | `Примечание (необязательно)` (Russian) |
-| `COMMERCE2_STORE_ORDER_CREATED` | `Your order has been placed.` | `Comanda dumneavoastră a fost plasată.` (Romanian) |
+| `COMMERCE2_STORE_NOTE` | `Note` | `Bemærkning` (Danish) |
 | `COMMERCE2_STORE_ORDER_NOT_YOURS` | `That order could not be found.` | `Não foi possível encontrar essa encomenda.` (Portuguese) |
 | `COMMERCE2_STORE_PICK_CUSTOMER` | `Choose a customer` | `Ügyfél kiválasztása` (Hungarian) |
-| `COMMERCE2_STORE_PICK_CUSTOMER_FIRST` | `Choose a customer above before creating a quote or order.` | `Wählen Sie oben einen Kunden aus, bevor Sie ein Angebot oder eine Bestellung erstellen.` (German) |
+| `COMMERCE2_STORE_PICK_CUSTOMER_FIRST` | `Choose a customer above first.` | `Wählen Sie zuerst oben einen Kunden aus.` (German) |
 | `COMMERCE2_STORE_QUOTE_CREATED` | `Your quote has been created.` | `Oferta dumneavoastră a fost creată.` (Romanian) |
 | `COMMERCE2_STORE_QUOTE_FOR_CUSTOMER` | `For customer` | `Para el cliente` (Spanish) |
 | `COMMERCE2_STORE_QUOTE_NOT_YOURS` | `That quote is not available to you.` | `Dieses Angebot steht Ihnen nicht zur Verfügung.` (German) |
@@ -190,7 +193,9 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_STORE_TOTAL_NET` | `Net total` | `Toplam (KDV hariç)` (Turkish) |
 | `COMMERCE2_STORE_TOTAL_TAX` | `Tax total` | `Total de impuestos` (Spanish) |
 | `COMMERCE2_STORE_USE_CUSTOMER` | `Use this customer` | `Použít tohoto zákazníka` (Czech) |
-| `COMMERCE2_STORE_YOUR_REFERENCE_OPTIONAL` | `Your reference (optional)` | `Referința dumneavoastră (opțional)` (Romanian) |
+| `COMMERCE2_STORE_YOUR_REFERENCE` | `Your reference` | `Referința dumneavoastră` (Romanian) |
+| `CUSTOMER_FIELD_FIRST_NAME_MISSING` | `Enter the first name.` | `Geben Sie den Vornamen ein.` (German) |
+| `CUSTOMER_FIELD_LAST_NAME_MISSING` | `Enter the last name.` | `Geben Sie den Nachnamen ein.` (German) |
 | `CUSTOMER_SELECT_MORE` | `There are more customers. Type a name to find them.` | `Es gibt weitere Kunden. Tippen Sie einen Namen ein, um sie zu finden.` (German) |
 | `CUSTOMER_SELECT_NO_MATCH` | `No customer found` | `No se ha encontrado ningún cliente` (Spanish) |
 | `CUSTOMER_SELECT_SEARCH` | `Name, company or email` | `Nombre, empresa o correo electrónico` (Spanish) |

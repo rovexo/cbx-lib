@@ -48,6 +48,9 @@ $isArea = ($this->state === 'area');
 		<?php // The tabs are a list - one added to ConfigboxCommerce2CustomerArea::getTabs() shows here and renders the part tab_<name>.php. ?>
 		<?php echo ConfigboxStorefrontCommerceHelper::renderAreaTabs($this->tabs, $this->tabUrls, $this->tab, $this->tabCounts, $this->getPageTitle());?>
 
+		<?php // No password yet (the account was made with an order or a quote request); the Account tab has its own button ?>
+		<?php if ($this->tab !== 'security') { echo ConfigboxViewCommerce2Passwordnotice::getNoticeHtml(); } ?>
+
 		<?php
 		// Each tab is a part of its own (tab_overview.php, tab_quotes.php ...): a store overrides one alone, and a
 		// copied default.php still finds the others.

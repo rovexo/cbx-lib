@@ -407,16 +407,42 @@
 	white-space: normal;
 }
 
-.cb-content .cb-cart-actions .cb-cart-save,
 .cb-content .cb-cart-actions .button-continue-shopping {
 	align-self: center;
 }
 
-/* Save cart: busy while its dialog is on the way (configbox/saveorder) */
-.cb-content .cb-cart-actions .cb-cart-save.is-busy {
+/* Save cart, Sign in: words below the buttons, each on a line of its own with room for a finger */
+.cb-content .cb-cart-links {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	text-align: center;
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .cb-cart-links > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0 var(--cb-gap-xs);
+	min-height: var(--cb-target);
+	margin: 0;
+}
+
+.cb-content .cb-cart-links-lead {
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-cart-links .cb-link.is-busy,
+.cb-content .cb-cart-actions .cb-btn.is-busy {
 	opacity: .5;
 	cursor: progress;
 }
+
 
 /* ---- The checkout is open --------------------------------------------------------------------- *
  * The cart can no longer be changed (the checkout's order record holds it): the exits leave the summary

@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Sign-in, classic a
 
 # Default texts: Sign-in, classic account and classic quotes
 
-224 of the texts CBX ships, for the screen [Sign-in, classic account and classic quotes](../classic-quotes-and-account.md).
+236 of the texts CBX ships, for the screen [Sign-in, classic account and classic quotes](../classic-quotes-and-account.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -22,6 +22,10 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_COMPANY_SUSPENDED_SIGNIN` | `An administrator of your company suspended this account. Please contact them if you need access again.` | `Un administrator al companiei dumneavoastră a suspendat acest cont. Vă rugăm să îl contactați dacă aveți din nou nevoie de acces.` (Romanian) |
 | `COMMERCE2_FIELD_EMAIL_INVALID` | `Enter a valid e-mail address, like name@example.com.` | `Введите действительный адрес электронной почты, например name@example.com.` (Russian) |
 | `COMMERCE2_FIELD_EMAIL_MISSING` | `Enter your e-mail address.` | `Introduzca su dirección de correo electrónico.` (Spanish) |
+| `COMMERCE2_GUEST_ACCOUNT_EXISTS` | `There is already a customer account with this address. Please sign in to continue.` | `Zu dieser Adresse gibt es bereits ein Kundenkonto. Bitte melden Sie sich an, um fortzufahren.` (German) |
+| `COMMERCE2_GUEST_ACCOUNT_FAILED` | `Your details could not be saved just now. Please try again in a moment.` | `Ihre Angaben konnten gerade nicht gespeichert werden. Bitte versuchen Sie es in einem Moment noch einmal.` (German) |
+| `COMMERCE2_GUEST_NO_SIGN_IN` | `Your customer account was created, but we could not sign you in. Please choose "Forgot your password" on the sign-in page.` | `A sua conta de cliente foi criada, mas não foi possível iniciar a sua sessão. Escolha «Esqueceu-se da palavra-passe?» na página de início de sessão.` (Portuguese) |
+| `COMMERCE2_GUEST_TOO_MANY` | `Too many attempts. Please try again later, or sign in.` | `Zu viele Versuche. Bitte versuchen Sie es später noch einmal oder melden Sie sich an.` (German) |
 | `COMMERCE2_PARTNER_EMAIL_INVALID` | `That e-mail address is not valid.` | `Esa dirección de correo electrónico no es válida.` (Spanish) |
 | `COMMERCE2_PARTNER_ISSUE_PASSWORD_REPEAT` | `The two passwords are not the same.` | `Les deux mots de passe ne sont pas identiques.` (French (Canada)) |
 | `COMMERCE2_PARTNER_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
@@ -35,6 +39,8 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CURRENCY_NOT_ENABLED` | `The currency %s is not one of the store's enabled currencies.` | `Valuutta %s ei ole verkkokaupan käytössä olevien valuuttojen joukossa.` (Finnish) |
 | `CURRENCY_PREFERRED_DEFAULT` | `Store default (%s)` | `Predeterminada de la tienda (%s)` (Spanish) |
 | `CURRENCY_PREFERRED_LABEL` | `Preferred currency` | `Előnyben részesített pénznem` (Hungarian) |
+| `CUSTOMER_FIELD_FIRST_NAME_MISSING` | `Enter the first name.` | `Geben Sie den Vornamen ein.` (German) |
+| `CUSTOMER_FIELD_LAST_NAME_MISSING` | `Enter the last name.` | `Geben Sie den Nachnamen ein.` (German) |
 | `INVITATION_PAGE_BUSY` | `Setting up your account…` | `Se creează contul dumneavoastră…` (Romanian) |
 | `LOGIN_AREAS_LABEL` | `Your pages` | `Paginile dumneavoastră` (Romanian) |
 | `LOGIN_BACK_TO_SIGN_IN` | `Back to sign in` | `Voltar ao início de sessão` (Portuguese) |
@@ -46,6 +52,9 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `LOGIN_FILL_IN_BOTH` | `Please enter your e-mail address and your password.` | `Introduzca su dirección de correo electrónico y su contraseña.` (Spanish) |
 | `LOGIN_FORGOT` | `Forgot your password?` | `Esqueceu-se da palavra-passe?` (Portuguese) |
 | `LOGIN_HIDE_PASSWORD` | `Hide password` | `Masquer le mot de passe` (French (Canada)) |
+| `LOGIN_INPLACE_CONTINUE` | `Continue without signing in` | `Folytatás bejelentkezés nélkül` (Hungarian) |
+| `LOGIN_INPLACE_LEAD` | `Enter the e-mail address of your customer account above and your password here.` | `Introduzca arriba la dirección de correo electrónico de su cuenta de cliente y aquí su contraseña.` (Spanish) |
+| `LOGIN_INPLACE_OTHER_EMAIL` | `Use another e-mail address` | `Использовать другой адрес электронной почты` (Russian) |
 | `LOGIN_LEAD` | `Sign in with your e-mail address and password.` | `Inicie sesión con su dirección de correo electrónico y su contraseña.` (Spanish) |
 | `LOGIN_LINK_ACCOUNT` | `Your account` | `Contul dumneavoastră` (Romanian) |
 | `LOGIN_LINK_CUSTOMER_AREA` | `Customer area` | `Área de clientes` (Spanish) |
@@ -107,13 +116,15 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `SAVE_CART_DIALOG_CLOSE` | `Close` | `Schließen` (German) |
 | `SAVE_CART_DIALOG_TITLE` | `Save your cart` | `Enregistrer votre panier` (French (Canada)) |
 | `SAVE_CART_HAVE_ACCOUNT` | `Already have an account?` | `Sie haben bereits ein Konto?` (German) |
-| `SAVE_CART_LEAD_GUEST` | `We keep this cart in a customer account for you. If you have none yet, we set one up and send you the access details by e-mail.` | `Nous conservons ce panier dans un compte client pour vous. Si vous n’en avez pas encore, nous le créons et vous envoyons vos identifiants par courriel.` (French (Canada)) |
+| `SAVE_CART_LEAD_GUEST` | `We keep this cart in a customer account for you. If you have none yet, we set one up and send you a link by e-mail to choose your password.` | `Wir bewahren diesen Warenkorb in einem Kundenkonto für Sie auf. Haben Sie noch keines, legen wir es an und senden Ihnen per E-Mail einen Link, mit dem Sie Ihr Passwort wählen.` (German) |
 | `SAVE_CART_LEAD_SIGNED_IN` | `We keep this cart in your account, so you can come back to it any time.` | `Vi tar vare på denne handlekurven i kundekontoen din, slik at du kan komme tilbake til den når som helst.` (Norwegian) |
 | `SAVE_CART_SAVED_TEXT` | `You find it in your account, in the list of your orders. Open it there to change it or to order.` | `Sepetinizi hesabınızda, siparişlerinizin listesinde bulabilirsiniz. Değiştirmek veya sipariş vermek için orada açın.` (Turkish) |
+| `SAVE_CART_SAVED_TEXT_TAB` | `You find it in your account, under Saved carts. What you change in the cart now does not change it.` | `Vous le trouverez dans votre compte, sous Paniers enregistrés. Ce que vous modifiez maintenant dans le panier ne le change pas.` (French (Canada)) |
 | `SAVE_CART_SAVED_TITLE` | `Your cart is saved` | `Ihr Warenkorb ist gespeichert` (German) |
 | `SAVE_CART_SAVING` | `Saving your cart...` | `Ihr Warenkorb wird gespeichert…` (German) |
 | `SAVE_CART_SUBMIT` | `Save cart` | `Enregistrer le panier` (French (Canada)) |
 | `SAVE_CART_TO_ACCOUNT` | `Go to your account` | `Перейти в личный кабинет` (Russian) |
+| `SAVE_CART_TO_SAVED_CARTS` | `Go to your saved carts` | `Siirry tallennettuihin ostoskoreihin` (Finnish) |
 | `SELECTIONS_MAIL_MORE` | `and %s more selections` | `и еще выбранных параметров: %s` (Russian) |
 | `SELECTIONS_MAIL_ONE_MORE` | `and 1 more selection` | `и еще 1 выбранный параметр` (Russian) |
 | `SELECTIONS_MAIL_SEE_ALL` | `see them all on the order page` | `tous les choix sont sur la page de la commande` (French (Canada)) |
@@ -213,6 +224,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | the English text | `Thank you, your quotation is ready to download.` | `Vă mulțumim, oferta dumneavoastră este gata de descărcare.` (Romanian) |
 | the English text | `That access was already turned off, or is not yours.` | `Dieser Zugriff wurde bereits deaktiviert oder gehört nicht zu Ihnen.` (German) |
 | the English text | `That assistant can no longer use your account.` | `Этот ассистент больше не может использовать Вашу учетную запись.` (Russian) |
+| the English text | `The cart could not be saved.` | `Der Warenkorb konnte nicht gespeichert werden.` (German) |
 | the English text | `The password confirmation does not match the password.` | `La confirmation du mot de passe ne correspond pas au mot de passe.` (French (Canada)) |
 | the English text | `The verification code is not correct. Please check and try again. You can also request a new code.` | `Le code de vérification est incorrect. Veuillez le vérifier et réessayer. Vous pouvez aussi demander un nouveau code.` (French (Canada)) |
 | the English text | `There is no customer account with that email address.` | `No existe ninguna cuenta de cliente con esa dirección de correo electrónico.` (Spanish) |

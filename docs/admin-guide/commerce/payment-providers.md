@@ -73,6 +73,8 @@ the hosted Stripe page, or Stripe's card fields rendered inside your checkout.
 
 - Fields: **Secret key** (required), Publishable key (needed for the on-site mode), Webhook
   signing secret, Input mode.
+- The hosted page has the customer's e-mail address filled in already, the one of their account or the one they
+  typed in the checkout.
 - Credentials: dashboard.stripe.com → Developers → API keys. Test keys start with `sk_test_`.
 - Webhook: register the URL shown in the settings note at Stripe → Developers → Webhooks; the
   signing secret it gives you goes into the Webhook signing secret field.

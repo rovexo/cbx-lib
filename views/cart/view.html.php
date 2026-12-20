@@ -218,6 +218,9 @@ class ConfigboxViewCart extends KenedoView {
 	 */
 	public $commerce2ExitLabel = '';
 
+	/** @var array[] The ways out of the cart besides the classic buttons (getWaysOut()); cartbuttons.php prints them */
+	public $waysOut = array();
+
 	/**
 	 * @var bool Whether the cart leads straight on instead of to the exit screen: a signed-in buyer with nothing to
 	 *           choose there (no sales partner or agent, so no "Who is this for?"), and no classic buttons beside it.
@@ -596,6 +599,8 @@ class ConfigboxViewCart extends KenedoView {
 			'data-title-checkout' => KText::_('Checkout'),
 			'data-text-line-removed' => KText::_('CART_LINE_REMOVED', '%s removed.'),
 			'data-text-undo' => KText::_('CART_LINE_UNDO', 'Undo'),
+			// Said after signing in from the cart, where the account's prices or taxes changed the total
+			'data-text-prices-changed' => KText::_('COMMERCE2_GUEST_PRICES_CHANGED', 'You are signed in. The total now follows the prices and taxes of your customer account.'),
 		);
 
 		$viewAttributes = array();
@@ -625,14 +630,8 @@ class ConfigboxViewCart extends KenedoView {
 
 		$hasClassicExit = ($this->showClassicCartButtons && ($this->canCheckout || $this->canRequestQuote));
 
-		// Commerce 2 (parallel, switchable subsystem). Purely additive: when the mode is off — the default —
-		// $showCommerce2Exit stays false and the classic cart renders byte-identically. When on, the cart
-		// template additively renders a link into the new cart-exit-choice screen. See [[configbox-commerce2-mode-gate]].
+		// With Commerce on, the figures are those of the quote or order this cart would become.
 		if (ConfigboxCommerce2Settings::isEnabled()) {
-			// Only for what this customer may do there - an order, a quote or both, and the button says which
-			$this->showCommerce2Exit = ($this->buyingOptions->mayOrder || $this->buyingOptions->mayQuote);
-			$this->urlCommerce2Exit = KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cart->id), false);
-
 			// The Commerce checkout asks for the payment itself, from its own providers: the cart names no
 			// classic delivery or payment method (and does not say one was preselected). Not in the summary the
 			// classic checkout reloads (eval with the classic buttons) - there the methods are the classic ones.
@@ -665,27 +664,13 @@ class ConfigboxViewCart extends KenedoView {
 				}
 			}
 
-			// In eval the store tries the new checkout beside the classic exits: there it says it is a preview
-			$this->commerce2ExitLabel = ConfigboxBuyingOptions::getCartExitLabel($this->buyingOptions, $this->showPricesOnRequest, ConfigboxCommerce2Settings::isLive() == false && $hasClassicExit);
-
-			// Nothing to choose on the exit screen (only a sales partner's or an agent's person is asked "Who is this
-			// for?"): the cart leads to the checkout and to the quote request itself. A signed-out visitor still goes
-			// through the exit, which signs them in and then knows who they are.
-			if ($this->showCommerce2Exit && $hasClassicExit == false && KenedoPlatform::p()->isLoggedIn()
-				&& ConfigboxCommerce2Party::isAgent((int) ConfigboxCommerce2Party::getCurrentPartyId()) == false) {
-				$this->commerce2Direct = true;
-				if ($this->buyingOptions->mayOrder && $this->showPricesOnRequest == false) {
-					$this->urlCommerce2Checkout = KLink::getRoute(ConfigboxStepAddresses::getCheckoutLink($this->cart->id), false);
-				}
-				if ($this->buyingOptions->mayQuote) {
-					$this->urlCommerce2Quote = KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cart->id).'&for=quote', false);
-				}
-			}
-
 		}
 
+		$this->waysOut = $this->getWaysOut($hasClassicExit);
+		$this->describeCommerceExit();
+
 		// Nothing left to do with the cart: the sentence in place of the buttons, also with Commerce off
-		if ($this->showCommerce2Exit == false && $hasClassicExit == false && $this->inPunchout == false) {
+		if ($this->showCommerce2Exit == false && $hasClassicExit == false && $this->inPunchout == false && $this->buyingOptions->blockedMessage !== '') {
 			$this->blockedMessage = $this->buyingOptions->blockedMessage;
 			if ($this->blockedMessage !== '' && $this->buyingOptions->known == false) {
 				$this->urlSignIn = ConfigboxCommerce2Partner::getLoginUrl('index.php?option=com_configbox&view=cart');
@@ -699,6 +684,108 @@ class ConfigboxViewCart extends KenedoView {
 		$binding = ConfigboxChatAdvisorHelper::isConfigured() ? ConfigboxChatAdvisorHelper::getPanelBinding() : null;
 		$this->showAdvisor = ($binding && $binding['cartPositionId']);
 
+	}
+
+	/**
+	 * The ways out of the cart besides the classic buttons, in the order they show: the Commerce checkout and the quote
+	 * request (buttons), saving the cart and signing in (quiet links below). Each only where this person may do it
+	 * (ConfigboxBuyingOptions, ConfigboxPermissionHelper); the server asks again on every one of them.
+	 * The event onConfigboxGetCartWaysOut lets a store add, change or take away one.
+	 *
+	 * @param bool $hasClassicExit The classic Checkout or Request a quote stands above (Commerce on trial)
+	 * @return array[] key => {kind: button|link, label, barLabel, href, cssClass (with the hook class), icon (a name of
+	 *                 ConfigboxStorefrontIconHelper or ''), attributes: name => value}
+	 */
+	protected function getWaysOut($hasClassicExit) {
+
+		$ways = array();
+
+		if ($this->inPunchout) {
+			return $ways;
+		}
+
+		$isCommerce = ConfigboxCommerce2Settings::isEnabled();
+		$isLoggedIn = KenedoPlatform::p()->isLoggedIn();
+		// Beside the classic buttons the new ones are a preview and say so
+		$isPreview = ($hasClassicExit && ConfigboxCommerce2Settings::isLive() == false);
+
+		if ($isCommerce && $this->buyingOptions->mayOrder && $this->showPricesOnRequest == false) {
+
+			// A sales partner's person and staff say who the order is for first, everybody else is in the checkout at once
+			$isAgent = ConfigboxCommerce2Party::isAgent((int) ConfigboxCommerce2Party::getCurrentPartyId());
+			$link = $isAgent ? ConfigboxStepAddresses::getExitLink($this->cart->id, ConfigboxStepAddresses::WAY_CHECKOUT) : ConfigboxStepAddresses::getCheckoutLink($this->cart->id);
+
+			$ways['checkout'] = array(
+				'kind' => 'button',
+				'label' => $isPreview ? KText::_('COMMERCE2_STORE_EXIT_PREVIEW', 'New checkout (preview)') : KText::_('Checkout'),
+				'barLabel' => KText::_('CART_PHONEBAR_CHECKOUT', 'Checkout'),
+				'href' => KLink::getRoute($link, false),
+				'cssClass' => $isPreview ? 'button-commerce2-checkout-preview' : 'button-commerce2-checkout-direct',
+				'icon' => $isPreview ? '' : 'arrow-right',
+				'attributes' => ($isLoggedIn || ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_ORDER)) ? array() : array('data-cb-sign-in-first' => '1'),
+			);
+		}
+
+		if ($isCommerce && $this->buyingOptions->mayQuote) {
+			$ways['quote'] = array(
+				'kind' => 'button',
+				'label' => $isPreview ? KText::_('CART_REQUEST_QUOTE_PREVIEW', 'New quote request (preview)') : KText::_('CART_REQUEST_QUOTE', 'Request a quote'),
+				'barLabel' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'),
+				'href' => KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cart->id, ConfigboxStepAddresses::WAY_QUOTE), false),
+				'cssClass' => $isPreview ? 'button-commerce2-quote-preview' : 'button-commerce2-quote-direct',
+				'icon' => '',
+				'attributes' => ($isLoggedIn || ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_QUOTE)) ? array() : array('data-cb-sign-in-first' => '1'),
+			);
+		}
+
+		if ($this->canSaveOrder && ($isCommerce || $this->showClassicCartButtons)) {
+			// Opens the dialog "Save your cart" over the cart (configbox/saveorder); the page is the way without JavaScript
+			$ways['save'] = array(
+				'kind' => 'link',
+				'label' => KText::_('CART_SAVE_FOR_LATER', 'Save cart for later'),
+				'barLabel' => '',
+				'href' => $this->urlSaveOrder,
+				'cssClass' => 'cb-cart-save button-save-order',
+				'icon' => '',
+				'attributes' => array('data-cb-save-cart' => '', 'data-cart-id' => (int) $this->cart->id, 'aria-haspopup' => 'dialog'),
+			);
+		}
+
+		// Where nothing else is open the sentence has its own sign-in button (cartbuttons.php)
+		if ($isCommerce && $isLoggedIn == false && ($hasClassicExit || isset($ways['checkout']) || isset($ways['quote']))) {
+			$ways['signin'] = array(
+				'kind' => 'link',
+				'lead' => KText::_('SAVE_CART_HAVE_ACCOUNT', 'Already have an account?'),
+				'label' => KText::_('LOGIN_SUBMIT', 'Sign in'),
+				'barLabel' => '',
+				'href' => ConfigboxCommerce2Partner::getLoginUrl('index.php?option=com_configbox&view=cart'),
+				'cssClass' => 'cb-cart-sign-in-link',
+				'icon' => '',
+				'attributes' => array('data-cb-cart-sign-in' => '', 'aria-haspopup' => 'dialog'),
+			);
+		}
+
+		KenedoObserver::triggerEvent('onConfigboxGetCartWaysOut', array(&$ways, $this->cart));
+
+		return $ways;
+	}
+
+	/**
+	 * The same for a store's own copy of the parts cartbuttons.php and commerce2buttons.php of before: the two addresses,
+	 * and the first one as "the exit".
+	 */
+	protected function describeCommerceExit() {
+
+		$this->urlCommerce2Checkout = isset($this->waysOut['checkout']) ? $this->waysOut['checkout']['href'] : '';
+		$this->urlCommerce2Quote = isset($this->waysOut['quote']) ? $this->waysOut['quote']['href'] : '';
+		$this->showCommerce2Exit = ($this->urlCommerce2Checkout !== '' || $this->urlCommerce2Quote !== '');
+		$this->commerce2Direct = $this->showCommerce2Exit;
+
+		if ($this->showCommerce2Exit) {
+			$first = $this->waysOut[($this->urlCommerce2Checkout !== '') ? 'checkout' : 'quote'];
+			$this->urlCommerce2Exit = $first['href'];
+			$this->commerce2ExitLabel = $first['label'];
+		}
 	}
 
 	/**
@@ -754,18 +841,11 @@ class ConfigboxViewCart extends KenedoView {
 			return array('label' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'), 'barLabel' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'), 'href' => $this->urlGetQuotation, 'hook' => 'button-get-quotation');
 		}
 
-		if ($this->commerce2Direct && $this->urlCommerce2Checkout !== '') {
-			return array('label' => KText::_('Checkout'), 'barLabel' => KText::_('CART_PHONEBAR_CHECKOUT', 'Checkout'), 'href' => $this->urlCommerce2Checkout, 'hook' => 'button-commerce2-checkout-direct');
-		}
-
-		if ($this->commerce2Direct && $this->urlCommerce2Quote !== '') {
-			return array('label' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'), 'barLabel' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'), 'href' => $this->urlCommerce2Quote, 'hook' => 'button-commerce2-quote-direct');
-		}
-
-		if ($this->showCommerce2Exit) {
-			// "Checkout / request a quote" is too long to stand beside the total
-			$barLabel = ($this->commerce2ExitLabel === KText::_('COMMERCE2_STORE_EXIT_CTA')) ? KText::_('CART_PHONEBAR_CHECKOUT', 'Checkout') : $this->commerce2ExitLabel;
-			return array('label' => $this->commerce2ExitLabel, 'barLabel' => $barLabel, 'href' => $this->urlCommerce2Exit, 'hook' => 'button-commerce2-exit');
+		foreach ($this->waysOut as $way) {
+			if ($way['kind'] === 'button') {
+				$hooks = explode(' ', $way['cssClass']);
+				return array('label' => $way['label'], 'barLabel' => $way['barLabel'], 'href' => $way['href'], 'hook' => (string) end($hooks));
+			}
 		}
 
 		return null;

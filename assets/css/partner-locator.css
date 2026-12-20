@@ -133,27 +133,13 @@
 	letter-spacing: 0.01em;
 }
 
-.cb-locator-search .form-control,
-.cb-locator-search .form-select,
-.cb-locator-search .ts-control {
-	min-height: 44px;
-	border-color: var(--cb-field-border);
-	border-radius: var(--cb-locator-radius-sm);
-}
-
-.cb-locator-search .form-control:focus,
-.cb-locator-search .ts-wrapper.focus .ts-control {
-	border-color: var(--cb-locator-tint);
-	box-shadow: var(--cb-locator-focus);
-}
-
 .cb-locator-search .btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	min-height: 44px;
-	border-radius: var(--cb-locator-radius-sm);
+	min-height: var(--cb-control-height);
+	border-radius: var(--cb-radius-control);
 	font-weight: 600;
 	white-space: nowrap;
 }
@@ -224,6 +210,12 @@
 	border-radius: var(--cb-locator-radius);
 	box-shadow: var(--cb-locator-shadow);
 	scrollbar-width: thin;
+}
+
+/* The list scrolls beside the map; a partner's details never do - one longer than the map makes the page longer */
+.cb-locator-side:has(> .cb-locator-detail:not([hidden])) {
+	max-height: none;
+	overflow: visible;
 }
 
 .cb-locator-results-head {
@@ -391,7 +383,7 @@
  * --------------------------------------------------------------------------------------------- */
 
 .cb-locator-detail {
-	padding: 12px 20px 22px;
+	padding: 12px 20px 14px;
 	outline: none;
 	animation: cb-locator-in 0.22s ease-out;
 }
@@ -405,7 +397,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	margin: 0 0 14px;
+	margin: 0 0 10px;
 	padding: 6px 14px 6px 10px;
 	border: 1px solid var(--cb-locator-line);
 	border-radius: 999px;
@@ -440,9 +432,9 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 132px;
-	margin: 0 0 16px;
-	padding: 18px 22px;
+	height: 84px;
+	margin: 0 0 12px;
+	padding: 10px 16px;
 	/* A logo is drawn for white paper: it keeps it in the dark too */
 	background: var(--cb-locator-logo-ground);
 	border: 1px solid var(--cb-locator-line);
@@ -477,14 +469,14 @@
 }
 
 .cb-locator-view .cb-locator-facts {
-	margin: 14px 0 0;
+	margin: 10px 0 0;
 	padding: 0;
 }
 
 .cb-locator-fact {
 	display: flex;
 	gap: 12px;
-	padding: 10px 0;
+	padding: 7px 0;
 	border-top: 1px solid var(--cb-locator-line);
 }
 
@@ -518,6 +510,11 @@
 	font-style: normal;
 }
 
+/* Websites give their paragraphs a margin */
+.cb-locator-view .cb-locator-fact :is(p, address) {
+	margin: 0;
+}
+
 .cb-locator-directions {
 	font-size: calc(0.9 * var(--cbx-rem, 1rem));
 }
@@ -526,8 +523,8 @@
 
 /* In the details: the button that opens it */
 .cb-locator-contact-cta {
-	margin-top: 18px;
-	padding-top: 18px;
+	margin-top: 5px;
+	padding-top: 12px;
 	border-top: 1px solid var(--cb-locator-line);
 }
 
@@ -538,7 +535,7 @@
 	gap: 8px;
 	width: 100%;
 	min-height: 46px;
-	margin-bottom: 8px;
+	margin-bottom: 6px;
 	border-radius: var(--cb-locator-radius-sm);
 	font-weight: 600;
 }

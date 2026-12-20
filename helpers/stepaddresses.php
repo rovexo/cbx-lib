@@ -5,8 +5,12 @@ defined('CB_VALID_ENTRY') or die();
  * The readable addresses of the steps between the cart and the order (Commerce checkout):
  *
  *   step                              link, before routing                          English / German address
- *   checkout or quote (cart exit)     view=commerce2exit                            /cart/checkout-or-quote · /warenkorb/kasse-oder-angebot
- *     for another cart than the own   view=commerce2exit&cart_id=12                 /cart/12/checkout-or-quote
+ *   the quote request                 view=commerce2exit&for=quote                  /cart/quote · /warenkorb/angebot
+ *     for another cart than the own   view=commerce2exit&cart_id=12&for=quote       /cart/12/quote
+ *   "Who is this for?" before the     view=commerce2exit&for=checkout               /cart/checkout · /warenkorb/kasse
+ *     checkout (sales partners, staff)
+ *   the former choice page            view=commerce2exit                            /cart/checkout-or-quote · /warenkorb/kasse-oder-angebot
+ *     (leads on, getExitTarget())
  *   checkout                          view=commerce2checkout                        /checkout · /kasse
  *     for another cart                view=commerce2checkout&cart_id=12             /checkout/12
  *     of a quote                      view=commerce2checkout&quote_id=7             /checkout/quote/7 · /kasse/angebot/7
@@ -42,6 +46,11 @@ class ConfigboxStepAddresses {
 
 	/** Their words in ConfigboxCommerce2Partner::PATH_WORDS */
 	const WORD_KEYS = array('checkout', 'checkout-or-quote', 'payment', 'quote', 'addresses', 'request-quote', 'quote-requested', 'save');
+
+	/** The ways out of the cart (the parameter `for` of view=commerce2exit) */
+	const WAY_CHECKOUT = 'checkout';
+	const WAY_QUOTE = 'quote';
+	const WAYS = array(self::WAY_CHECKOUT, self::WAY_QUOTE);
 
 	/** @var string[][] Memo of getWords(), by language tag */
 	protected static $words = array();
@@ -129,11 +138,61 @@ class ConfigboxStepAddresses {
 	// ================================================================================================
 
 	/**
-	 * @param int $cartId 0 for the visitor's current cart
+	 * The page a cart is left on for a quote request (WAY_QUOTE), or where a sales partner's person or staff say who the
+	 * order is for (WAY_CHECKOUT; everybody else goes straight on to the checkout from there).
+	 *
+	 * @param int    $cartId 0 for the visitor's current cart
+	 * @param string $way    WAY_QUOTE or WAY_CHECKOUT; '' for the address of the former choice page (getExitTarget())
 	 * @return string
 	 */
-	public static function getExitLink($cartId = 0) {
-		return 'index.php?option=com_configbox&view=commerce2exit'.(((int) $cartId) ? '&cart_id='.(int) $cartId : '');
+	public static function getExitLink($cartId = 0, $way = '') {
+		return 'index.php?option=com_configbox&view=commerce2exit'.(((int) $cartId) ? '&cart_id='.(int) $cartId : '')
+			.(in_array($way, self::WAYS, true) ? '&for='.$way : '');
+	}
+
+	/**
+	 * @return string The way out of the cart the request is about: WAY_CHECKOUT, WAY_QUOTE, '' for none
+	 */
+	public static function getRequestedWay() {
+		$way = KRequest::getKeyword('for', '');
+		return in_array($way, self::WAYS, true) ? $way : '';
+	}
+
+	/**
+	 * Where an address of the cart's way out leads on to, for this person and this cart. The address of the former choice
+	 * page (no way in it: an old e-mail, a bookmark) leads to the one way that is open, or to the cart where both are.
+	 * For every platform's routing and for the page itself.
+	 *
+	 * @param int    $cartId  0 for the visitor's current cart
+	 * @param string $way     WAY_CHECKOUT, WAY_QUOTE, '' for the old address
+	 * @param object $options ConfigboxBuyingOptions::forCart()
+	 * @param bool   $isAgent A sales partner's person or staff: they say who the order is for first
+	 * @return string A link before routing; '' where the page itself is right (also to say that nothing is open)
+	 */
+	public static function getExitTarget($cartId, $way, $options, $isAgent) {
+
+		if (!$options->mayOrder && !$options->mayQuote) {
+			return '';
+		}
+
+		$cartLink = 'index.php?option=com_configbox&view=cart'.(((int) $cartId && (int) $cartId !== self::getCurrentCartId()) ? '&cart_id='.(int) $cartId : '');
+
+		if ($way === '') {
+			if ($options->mayOrder && $options->mayQuote) {
+				return $cartLink;
+			}
+			$way = $options->mayOrder ? self::WAY_CHECKOUT : self::WAY_QUOTE;
+			return ($way === self::WAY_CHECKOUT && !$isAgent) ? self::getCheckoutLink($cartId) : self::getExitLink($cartId, $way);
+		}
+
+		if ($way === self::WAY_CHECKOUT) {
+			if (!$options->mayOrder) {
+				return self::getExitLink($cartId, self::WAY_QUOTE);
+			}
+			return $isAgent ? '' : self::getCheckoutLink($cartId);
+		}
+
+		return $options->mayQuote ? '' : $cartLink;
 	}
 
 	/**
@@ -159,11 +218,12 @@ class ConfigboxStepAddresses {
 	/**
 	 * The page a new address is added on, on the way through the cart exit.
 	 *
-	 * @param int $cartId
+	 * @param int    $cartId
+	 * @param string $way The way it leads back to: WAY_QUOTE or WAY_CHECKOUT
 	 * @return string
 	 */
-	public static function getAddressesLink($cartId) {
-		return 'index.php?option=com_configbox&view=commerce2addresses&cart_id='.(int) $cartId;
+	public static function getAddressesLink($cartId, $way = '') {
+		return 'index.php?option=com_configbox&view=commerce2addresses&cart_id='.(int) $cartId.(in_array($way, self::WAYS, true) ? '&for='.$way : '');
 	}
 
 	/**
@@ -278,8 +338,9 @@ class ConfigboxStepAddresses {
 			case 'commerce2exit':
 				$anchor = 'cart';
 				$segments = ($otherCart !== '') ? array($otherCart) : array();
-				$segments[] = self::getWord('checkout-or-quote', $langTag);
-				unset($query['cart_id']);
+				$way = (isset($query['for']) && in_array($query['for'], self::WAYS, true)) ? (string) $query['for'] : '';
+				$segments[] = self::getWord(($way !== '') ? $way : 'checkout-or-quote', $langTag);
+				unset($query['cart_id'], $query['for']);
 				break;
 
 			case 'commerce2checkout':
@@ -396,6 +457,14 @@ class ConfigboxStepAddresses {
 
 			if ($count === 2 && ctype_digit($words[0]) && self::isWord($words[1], 'checkout-or-quote')) {
 				return array('view' => 'commerce2exit', 'cart_id' => (int) $words[0]);
+			}
+
+			// .../cart/quote, .../cart/checkout, and the same with another cart's id in front
+			$wayWord = ($count === 1) ? $words[0] : (($count === 2 && ctype_digit($words[0])) ? $words[1] : '');
+			foreach (self::WAYS as $way) {
+				if ($wayWord !== '' && self::isWord($wayWord, $way)) {
+					return array('view' => 'commerce2exit', 'for' => $way) + (($count === 2) ? array('cart_id' => (int) $words[0]) : array());
+				}
 			}
 
 			if ($count === 1 && self::isWord($words[0], 'request-quote')) {
@@ -549,6 +618,10 @@ class ConfigboxStepAddresses {
 			if (KRequest::getInt($name)) {
 				$link .= '&'.$name.'='.KRequest::getInt($name);
 			}
+		}
+
+		if (self::getRequestedWay() !== '') {
+			$link .= '&for='.self::getRequestedWay();
 		}
 
 		$links = array();

@@ -16,6 +16,8 @@ class ConfigboxViewCommerce2Addresses extends KenedoView {
 	public $addresses = array();
 	/** @var int cart context carried through so a saved address returns to the exit screen */
 	public $cartId = 0;
+	/** @var array[] the counties an address can name, per state (ConfigboxAddressPlace::getCountyLists()); empty: no county field */
+	public $counties = array();
 	/** @var string save action URL */
 	public $urlSave;
 	/** @var string back-to-exit / back-to-cart URL */
@@ -54,20 +56,29 @@ class ConfigboxViewCommerce2Addresses extends KenedoView {
 		$addrModel = KenedoModel::getModel('ConfigboxModelAddress');
 		$this->addresses = $addrModel->getUsableAddresses($this->partyId);
 
+		$this->counties = ConfigboxAddressPlace::getCountyLists();
 		$this->cartId = KRequest::getInt('cart_id');
 
 		$saveUrl = 'index.php?option=com_configbox&controller=commerce2addresses&task=save';
 		if ($this->cartId) {
-			$saveUrl .= '&cart_id='.(int) $this->cartId;
+			$saveUrl .= '&cart_id='.(int) $this->cartId.((ConfigboxStepAddresses::getRequestedWay() !== '') ? '&for='.ConfigboxStepAddresses::getRequestedWay() : '');
 		}
 		$this->urlSave = KLink::getRoute($saveUrl, false);
 
 		if ($this->cartId) {
-			$this->urlBack = KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cartId), false);
+			$this->urlBack = KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cartId, $this->getWay()), false);
 		}
 		else {
 			$this->urlBack = KLink::getRoute('index.php?option=com_configbox&view=cart', false);
 		}
+	}
+
+	/**
+	 * @return string The way the visitor comes from and goes back to. An address without one (an old link) leads back to
+	 *                the quote request, the page that asks for a saved address.
+	 */
+	public function getWay() {
+		return ConfigboxStepAddresses::getRequestedWay() ?: ConfigboxStepAddresses::WAY_QUOTE;
 	}
 
 }

@@ -31,6 +31,8 @@ Sales partners only: add a customer, or change one (pass customer_id). A custome
 | `address.postal_code` | string | no | Postal or ZIP code. |  |
 | `address.city` | string | no | City or town. |  |
 | `address.country_code` | string | no | ISO 3166-1 alpha-2, e.g. AT, DE, US. | at least 2 characters; at most 2 characters |
+| `address.subdivision_code` | string | no | State or province, ISO 3166-2, e.g. US-CA. Send it where the country has states: the tax rate can depend on it. |  |
+| `address.county` | string | no | County, by name, where the tax rate depends on it (United States). It needs the subdivision_code. Leave out if unknown. |  |
 | `address.phone` | string | no | Phone number for this address, with its country code, e.g. "+43 1 5550116". Carriers want one, and some shops take no order without it. |  |
 | `address.email` | string | no | Contact e-mail for this address, when it differs from the customer's. |  |
 | `address.tax_id` | string | no | VAT or tax id for this address, when it differs from the company's. |  |

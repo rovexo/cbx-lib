@@ -164,11 +164,13 @@ With `login_page = configbox` (module `Rovexo_Cbx`, `etc/frontend/di.xml`; one g
   is where every guest redirect ends up: `Session::authenticate()` (customer/account/*, wishlist,
   newsletter, order history) builds `customer/account/login` directly, not through `Url`.
 - The page is `configbox/index/index/.../view/user/layout/login/` (the module's generic route).
-- **The checkout's ways to sign in:**
-  - Its **Sign In** button and Magento's **sign-in popup** (Proceed to Checkout for a guest where guest
-    checkout is off) go to ConfigBox's page, returning to the checkout.
-  - The address reaches the scripts as `cbxSignInUrl` in `window.checkoutConfig`
-    (`Model\Checkout\SignInConfigProvider`) and `window.authenticationPopup` (`Plugin\Customer\LoginPagePopup`).
+- **Signing in at the checkout:**
+  - Inside the checkout customers sign in in place, whatever the setting: its **Sign In** button opens Magento's
+    form there. Only an account with a second sign-in step goes to ConfigBox's page, which asks for it, and comes
+    back (`Plugin\Customer\SecondStepFromCheckout`).
+  - Magento's **sign-in popup** in front of it (Proceed to Checkout for a guest where guest checkout is off) goes to
+    ConfigBox's page, returning to the checkout. The address reaches the script as `cbxSignInUrl` in
+    `window.authenticationPopup` (`Plugin\Customer\LoginPagePopup`).
   - RequireJS mixins in `view/frontend/web/js/` act on it.
 - **Stays Magento's in both settings:** the e-mail step's inline password field (a form inside the
   checkout, not a way to a sign-in page), and forgot / reset password.

@@ -348,12 +348,17 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	 * own: the module that loads a country's states, a state's counties and a county's cities comes
 	 * with them, and makes them searchable.
 	 */
+	/** @var object|null The tab "Saved carts" (ConfigboxSavedCarts::getTabData()) */
+	public $savedCarts = null;
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/customerform::initCustomerForm';
 		$calls[] = 'configbox/signout::initSignOut';
 		// Every form that changes something saves without a page load (ConfigboxXhrFormHelper).
 		$calls[] = 'configbox/xhrforms::initXhrForms';
+		// "Open in cart" of a saved cart asks before it replaces the cart.
+		$calls[] = 'configbox/savedcarts::initSavedCarts';
 		// "Edit" of a colleague / "Add a customer" and "Edit" of one open their form in a dialog.
 		$calls[] = 'configbox/formmodal::initFormModals';
 		// The Account security tab (ConfigboxViewAccountsecurity's content).
@@ -527,18 +532,7 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	/** What the area needs - only what the requested tab shows. */
 	protected function prepareArea() {
 
-		$this->tabs = ConfigboxCommerce2CustomerArea::getTabs();
-
-		// Approvals are what a company account brings; a private customer has none to look at.
-		if (!$this->membership) {
-			unset($this->tabs['approvals']);
-		}
-
-		// A store that sells to no direct customers offers no company account: the tab is there for
-		// a member of one, and for somebody whose request is still waiting or was answered.
-		if (!$this->membership && ConfigboxCommerce2CustomerArea::isEnabled() == false && !in_array($this->companyState, array('pending', 'rejected'), true)) {
-			unset($this->tabs['company']);
-		}
+		$this->tabs = ConfigboxCommerce2CustomerArea::getTabsOf($this->membership ? true : false, $this->companyState);
 
 		// The currency of a company account is chosen with the company's other data; somebody without
 		// one chooses their own next to their addresses.
@@ -653,6 +647,14 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 			$urlMore = $firstMore ? KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink($this->tab, $params), false).'#commerce2-'.$type.'-row-'.(int) $firstMore->id : '';
 
 			$this->paging = ConfigboxStorefrontCommerceHelper::makePaging($total, count($rows), $urlMore);
+		}
+
+		if ($this->tab === 'savedcarts') {
+			$show = ConfigboxStorefrontCommerceHelper::getShowCount(self::PAGE_SIZE);
+			$this->savedCarts = ConfigboxSavedCarts::getTabData(function(array $params) {
+				return ConfigboxCommerce2CustomerArea::getAreaLink('savedcarts', $params);
+			}, $show);
+			$this->paging = ConfigboxStorefrontCommerceHelper::makePaging($this->savedCarts->total, count($this->savedCarts->carts), $this->savedCarts->urlMore);
 		}
 
 		if ($this->tab === 'addresses') {

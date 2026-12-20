@@ -7,16 +7,17 @@ defined('CB_VALID_ENTRY') or die();
  * (ConfigboxCommerce2Settings::showsClassicCartButtons(), $this->showClassicCartButtons) and by the
  * permission layer:
  *  - off:  the classic ones, per customer group (Checkout, Request a quote, Save cart).
- *  - eval: the Commerce exit (commerce2buttons), plus the classic ones unless the store switched them off.
- *  - live: the Commerce exit only.
- * The Commerce exit is there only for what this customer may do (ConfigboxBuyingOptions); where nothing is left, one
- * sentence stands in its place.
+ *  - eval: the classic ones, with the new ones below as a preview; the new ones alone where the store switched the
+ *          classic ones off.
+ *  - live: the new ones: Checkout and Request a quote (commerce2buttons.php), then as quiet links Save cart and, for a
+ *          visitor, Sign in (cartlinks.php).
+ * The new ones come from $this->waysOut (ConfigboxViewCart::getWaysOut(), event onConfigboxGetCartWaysOut), each only
+ * where this customer may do it; where nothing is left, one sentence stands in their place.
  * Prices that come with a quote (manual pricing) take the classic Checkout and Request a quote away
  * (ConfigboxPermissionHelper). The first exit shown is the primary button.
  */
 $showCheckout = ($this->showClassicCartButtons && $this->canCheckout);
 $showRequestQuote = ($this->showClassicCartButtons && $this->canRequestQuote);
-$showSaveCart = ($this->showClassicCartButtons && $this->canSaveOrder);
 ?>
 <div class="cb-cart-actions">
 
@@ -41,9 +42,6 @@ $showSaveCart = ($this->showClassicCartButtons && $this->canSaveOrder);
 		<?php } ?>
 	<?php } ?>
 
-	<?php if ($showSaveCart) { ?>
-		<?php // Opens the dialog "Save your cart" over the cart (configbox/saveorder); the page is the way without JavaScript ?>
-		<a rel="nofollow" class="cb-link cb-cart-save button-save-order" href="<?php echo $this->urlSaveOrder;?>" data-cb-save-cart data-cart-id="<?php echo (int) $this->cart->id;?>" aria-haspopup="dialog"><?php echo KText::_('CART_SAVE_FOR_LATER', 'Save cart for later');?></a>
-	<?php } ?>
+	<?php $this->renderView('cartlinks'); ?>
 
 </div>

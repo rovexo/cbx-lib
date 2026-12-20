@@ -408,6 +408,12 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 
 	/** Shared buyer gate: mode on + logged in. Returns the current party id, or false after redirecting. */
 	protected function guardBuyer() {
+		// The session ended while the person was at the payment provider: the sign-in, and the order after it. Nobody is signed in by an address.
+		if (ConfigboxCommerce2Settings::isEnabled() && ConfigboxCommerce2Settings::hostOwnsCheckout() == false && KenedoPlatform::p()->isLoggedIn() == false && KRequest::getInt('order_id')) {
+			$this->setRedirect(ConfigboxCommerce2Partner::getLoginUrl(ConfigboxStepAddresses::getPaymentLink(KRequest::getInt('order_id'))));
+			$this->redirect();
+			return false;
+		}
 		// Off, signed out, or where the host runs checkout (Magento: an accepted quote goes into Magento's cart), there is no ConfigBox checkout - so no ConfigBox payment either.
 		if (ConfigboxCommerce2Settings::isEnabled() == false || ConfigboxCommerce2Settings::hostOwnsCheckout() || KenedoPlatform::p()->isLoggedIn() == false) {
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));

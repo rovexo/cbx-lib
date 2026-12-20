@@ -172,6 +172,8 @@ class ConfigboxStorefrontCommerceHelper {
 			'postal_code'    => array('type' => 'string', 'description' => 'Postal or ZIP code.'),
 			'city'           => array('type' => 'string', 'description' => 'City or town.'),
 			'country_code'   => array('type' => 'string', 'minLength' => 2, 'maxLength' => 2, 'description' => 'ISO 3166-1 alpha-2, e.g. AT, DE, US.'),
+			'subdivision_code' => array('type' => 'string', 'description' => 'State or province, ISO 3166-2, e.g. US-CA. Send it where the country has states: the tax rate can depend on it.'),
+			'county'         => array('type' => 'string', 'description' => 'County, by name, where the tax rate depends on it (United States). It needs the subdivision_code. Leave out if unknown.'),
 			'phone'          => array('type' => 'string', 'description' => 'Phone number for this address, with its country code, e.g. "+43 1 5550116". Carriers want one, and some shops take no order without it.'),
 			'email'          => array('type' => 'string', 'description' => 'Contact e-mail for this address, when it differs from the customer\'s.'),
 			'tax_id'         => array('type' => 'string', 'description' => 'VAT or tax id for this address, when it differs from the company\'s.'),
@@ -1210,7 +1212,8 @@ class ConfigboxStorefrontCommerceHelper {
 	 * @param int   $partyId
 	 * @param array $fields    recipient_name, organization, line1, line2, postal_code, city, country_code,
 	 *                         subdivision_code (the state or province, ISO 3166-2), phone, email, tax_id, label - and
-	 *                         county_id (a county of the store's list; 0 or '' takes it off again) - and
+	 *                         county_id (a county of the store's list; 0 or '' takes it off again), or county (its
+	 *                         name, with the subdivision_code) - and
 	 *                         store_fields (name => value, the store's own fields as
 	 *                         ConfigboxAddressStoreFields::getFromRequest() answers; one left out stays as it is)
 	 * @param int   $addressId 0 to add
@@ -1266,6 +1269,21 @@ class ConfigboxStorefrontCommerceHelper {
 		$data->country_code = strtoupper(trim((string) $data->country_code));
 
 		$issues = self::getAddressIssues((array) $data);
+
+		// A county named in words (an agent's call): the store's county of that name in the state
+		if (!array_key_exists('county_id', $fields) && isset($fields['county']) && trim((string) $fields['county']) !== '') {
+			$stateId = Commerce2FreezeService::stateIdForSubdivision((int) ConfigboxCountryHelper::getCountryIdByCountry2Code($data->country_code), (string) $data->subdivision_code);
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_counties` WHERE `state_id` = :state AND `published` = '1' AND TRIM(`county_name`) = :name ORDER BY `id`", array('state' => $stateId, 'name' => trim((string) $fields['county'])));
+			$countyIds = (array) $db->loadResultList();
+			if (count($countyIds) === 1) {
+				$fields['state_id'] = $stateId;
+				$fields['county_id'] = (int) $countyIds[0];
+			}
+			elseif ($stateId && ConfigboxCountryHelper::getCountyList($stateId)) {
+				$issues[] = array('field' => 'county', 'label' => 'County', 'message' => 'This store has no county of that name in the state. Leave it out if you are not sure.');
+			}
+		}
 
 		if ($issues) {
 			throw new KenedoValidationException(KText::_('COMMERCE2_ADDRESS_INCOMPLETE', 'The address is incomplete.'), $issues);
@@ -1831,8 +1849,10 @@ class ConfigboxStorefrontCommerceHelper {
 		};
 
 		// A county is chosen from the state's list: no state field, no county field.
-		$place['showCounty'] = $shown('billing_county_id') && $shown('billing_state_id');
-		$place['useCityLists'] = $place['showCounty'] && $shown('billing_city') && ConfigboxCountryHelper::systemUsesCities();
+		$place['showCounty'] = (ConfigboxAddressPlace::getCountyMode() !== 'hidden') && $shown('billing_state_id');
+		// The city list takes the place of the typed city - only where the store shows the county by its own choice. Where
+		// it is there for the tax rates alone, the list may hold just the cities with a rate of their own.
+		$place['useCityLists'] = $place['showCounty'] && $shown('billing_county_id') && $shown('billing_city') && ConfigboxCountryHelper::systemUsesCities();
 
 		$place['hasStates'] = ($place['countryId'] && ConfigboxCountryHelper::getStateList($place['countryId'])) ? true : false;
 		$place['hasCounties'] = ($place['showCounty'] && $place['stateId'] && ConfigboxCountryHelper::getCountyList($place['stateId'])) ? true : false;
@@ -2966,7 +2986,7 @@ class ConfigboxStorefrontCommerceHelper {
 			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `id` = ? AND `user_id` = ?", array((int) $args['cart_id'], (int) $cbUserId));
 		}
 		else {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
+			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
 		}
 
 		$cartId = (int) $db->loadResult();
@@ -3054,7 +3074,7 @@ class ConfigboxStorefrontCommerceHelper {
 	public static function getOpenCartId($cbUserId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
 		$cartId = (int) $db->loadResult();
 
 		if ($cartId && !Commerce2FreezeService::getCartClosure($cartId)) {

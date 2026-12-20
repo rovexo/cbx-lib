@@ -11,7 +11,7 @@ also used with Commerce. US-5.3 to US-5.5, US-6.1 to US-6.3, US-7.1 to US-7.6.
 | | |
 |---|---|
 | **Views** | `user` (layouts `default`, `login`, `register`, `editprofile`; the card `loginform`), `userorder`, `position`, `rfq`, `rfqthankyou`, `saveorder`, `terms`, `refundpolicy`, `loginrequired` |
-| **Reached from** | The host's account and sign-in links; the [cart's](cart.md#the-ways-out) **Request a quote** and **Save cart for later**; a guest's **Checkout / request a quote** ([Checkout & quotes](checkout-and-quotes.md#checkout--quotes) asks to sign in first); **Add to a quote** in the [configurator](configurator.md#the-finish-buttons) for a guest (the sign-in dialog); the [payment result page](classic-checkout.md#the-payment-result-page) (**View your order**) |
+| **Reached from** | The host's account and sign-in links; the [cart's](cart.md#the-ways-out) **Request a quote** and **Save cart for later**; a visitor's **Checkout** or **Request a quote** where the store wants the sign-in first ([Checkout & quotes](checkout-and-quotes.md#checkout--quotes) asks to sign in first); **Add to a quote** in the [configurator](configurator.md#the-finish-buttons) for a guest (the sign-in dialog); the [payment result page](classic-checkout.md#the-payment-result-page) (**View your order**) |
 | **Leads to** | After sign-in: the page the visitor came from, else the [partner area](partner-area.md#overview), the [customer area](customer-area.md#overview) or [the classic account](#the-classic-account); the [partner application](partner-area.md#states-before-the-area), the [company request page](customer-area.md#company) or registration; from the quote request the [thank-you page](#the-classic-quote-request); back to the [cart](cart.md) |
 | **Exists when** | Sign-in: always. Account and classic quotes: Commerce off, or in evaluation with classic buttons. Not on Magento. |
 | **Look** | The quote request, its thank-you page, Save cart, the customer form, the address page and the registration are in the storefront design (`storefront.css`, `checkout.css`, `customerform.css`, `login.css`). The sign-in card uses the tokens (`login.css`) on Bootstrap controls. The order's page (`userorder`) is in the storefront design too. The account page is older Bootstrap markup, not yet in the storefront design. |
@@ -145,8 +145,8 @@ card works by XHR in place; the account, quote and Save cart pages load a new pa
 | **Log out** (signed in) | Signs out of the store and the website | Disabled, "Logging out..." | The store's home page | Same |
 | **Partner area**, **Customer area**, **Your account** (signed in) | Loads the area | Normal link | [Partner area](partner-area.md#overview), [customer area](customer-area.md#overview), [the classic account](#the-classic-account) | Same |
 
-The sign-in dialog opens over the page when an action needs a signed-in customer: **Add to a quote**
-in the [configurator](configurator.md#the-finish-buttons) for a guest, or any request whose session
+The sign-in dialog opens over the page when an action needs a signed-in customer: **Sign in** in the [cart](cart.md#the-ways-out), a way on
+where the store wants visitors to sign in first, or any request whose session
 ended while a store keeps the configurator for signed-in customers only. The focus starts in
 **Email Address**. The ×, Esc or a click beside it closes it without signing in, and the action is
 not done. Signed in, the dialog closes, the page stays as it is, the website's own "Log in" control is
@@ -182,7 +182,7 @@ store wants the account security set up first, the page goes to that page instea
 | **Download** (thank-you page) | Downloads the quotation PDF | The browser's download | Stays on the page | Same |
 | **Continue Shopping** (thank-you page) | Loads the product list | Normal link | [Product list](product-list.md) | Same |
 | **Go to account page** (thank-you page) | Loads the account page | Normal link | [The classic account](#the-classic-account), where the request is in the order history | Same |
-| **Save** (Save Cart) | Sends the customer form (XHR `saveorder` › `saveOrder`) | As **Get Quote** | [The classic account](#the-classic-account), where the saved cart is in the order history | Same |
+| **Save** (Save Cart) | Sends the customer form (XHR `saveorder` › `saveOrder`) | As **Get Quote** | [Saved carts](customer-area.md#saved-carts) in the customer or partner area; with Commerce off [the classic account](#the-classic-account) and its order history | Same |
 | **Back** (Save Cart) | Loads the cart | Normal link | [Cart](cart.md) | Same |
 | **Sign in** (`loginrequired`) | Loads the sign-in page with the configurator as the way back | Normal link | [The sign-in card](#sign-in), ConfigBox's or the website's (setting **Sign-in page**) | Same |
 
@@ -197,8 +197,8 @@ The customer form on these pages behaves as in the checkout: **Same as billing**
 | From | The website's sign-in and account links | Always; setting **Sign-in page** decides whether ConfigBox's sign-in page or the website's is used |
 | From | [Cart](cart.md#the-ways-out), **Request a quote** → quote request | `cart-exits-classic`, `cart-exits-eval`, with **Enable Quotation Request** |
 | From | [Cart](cart.md#the-ways-out), **Save cart for later** → Save Cart | `cart-exits-classic`, `cart-exits-eval`, with **Enable Save Order** |
-| From | [Checkout & quotes](checkout-and-quotes.md#checkout--quotes) → sign-in page | A guest: "Please sign in to check out or request a quote.", then back to Checkout & quotes |
-| From | [Configurator](configurator.md#the-finish-buttons), **Add to a quote** → sign-in dialog | A guest while sales partners are on |
+| From | [Checkout & quotes](checkout-and-quotes.md#checkout--quotes) → sign-in page | Only where the store wants visitors to sign in first and JavaScript is off; then back |
+| From | [Cart](cart.md#the-ways-out), **Sign in** → sign-in dialog | A visitor; also **Checkout** and **Request a quote** where the store wants the sign-in first |
 | From | [Configurator](configurator.md#states-and-messages) → `loginrequired` | **Configurator for signed-in customers only**, a guest |
 | From | [Payment result page](classic-checkout.md#the-payment-result-page), **View your order** → order page | After a classic checkout |
 | To | [Partner area](partner-area.md#overview), [customer area](customer-area.md#overview) | After sign-in with no page to return to, for partner people and direct customers of a Commerce store |
@@ -209,7 +209,7 @@ The customer form on these pages behaves as in the checkout: **Same as billing**
 | To | The [Account security](customer-area.md#account) and [AI agents](customer-area.md#ai-agents) pages | **Account security**, **Use an AI assistant with your account** on the classic account |
 
 <!-- FLOWS: generated by docs/internal/tools/storefront_flows.py -->
-**In these flows:** [Finishing a configuration: which buttons, for whom](flows.md#finishing-a-configuration-which-buttons-for-whom) · [Leaving the cart](flows.md#leaving-the-cart) · [Requesting a quote and turning it into an order](flows.md#requesting-a-quote-and-turning-it-into-an-order) · [Becoming a sales partner](flows.md#becoming-a-sales-partner) · [Accounts: classic and Commerce](flows.md#accounts-classic-and-commerce)
+**In these flows:** [Leaving the cart](flows.md#leaving-the-cart) · [Requesting a quote and turning it into an order](flows.md#requesting-a-quote-and-turning-it-into-an-order) · [Becoming a sales partner](flows.md#becoming-a-sales-partner) · [Accounts: classic and Commerce](flows.md#accounts-classic-and-commerce)
 <!-- /FLOWS -->
 
 ## Data

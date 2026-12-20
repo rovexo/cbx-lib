@@ -50,7 +50,7 @@ class ConfigboxControllerRfq extends KenedoController {
 
 		// The store names the price of this cart first, and with Commerce on that is a Commerce quote: there it goes on
 		if ($refusal !== '' && $this->belongsInCommerceQuote($cartId)) {
-			$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId), false));
+			$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId, ConfigboxStepAddresses::WAY_QUOTE), false));
 			$this->redirect();
 			return;
 		}

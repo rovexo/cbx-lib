@@ -9,9 +9,9 @@ defined('CB_VALID_ENTRY') or die();
  * totals - and for an order the host shop placed, its number and its shipping.
  */
 
-/** Render a decoded address snapshot as lines, or a dash when absent. */
+/** Render a decoded address snapshot as lines, or that there is none. */
 $renderSnapshot = function($snap) {
-	if (empty($snap)) { echo '—'; return; }
+	if (empty($snap)) { echo KText::_('COMMERCE2_DOCUMENT_NO_ADDRESS', 'No address given'); return; }
 	$parts = array();
 	foreach (ConfigboxCountryHelper::getAddressNameLines(isset($snap['recipient_name']) ? $snap['recipient_name'] : '', isset($snap['organization']) ? $snap['organization'] : '') as $line) {
 		$parts[] = hsc($line);
@@ -33,6 +33,8 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 ?>
 <div <?php echo $this->getViewAttributes();?>>
 
+	<?php echo $this->areaMenuHtml;?>
+
 	<div class="commerce2-order-detail">
 
 		<?php if ($this->justPlaced) { ?>
@@ -40,7 +42,10 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 				<span class="commerce2-confirm-check" aria-hidden="true"><?php echo ConfigboxStorefrontIconHelper::get('check');?></span>
 				<div class="commerce2-order-confirmation-text">
 					<h1 class="commerce2-order-title"><?php echo KText::_('COMMERCE2_STORE_ORDER_RECEIVED', 'Thank you, we have received your order');?></h1>
-					<p class="commerce2-order-intro"><?php echo KText::_('COMMERCE2_STORE_ORDER_RECEIVED_INTRO', 'A copy of these details is saved to your account.');?></p>
+					<p class="commerce2-order-intro commerce2-order-received"><?php echo hsc($this->receivedText);?></p>
+					<?php if ($this->accountNotice !== '') { ?>
+						<p class="commerce2-order-intro commerce2-guest-notice"><?php echo hsc($this->accountNotice);?></p>
+					<?php } ?>
 				</div>
 			</div>
 		<?php } else { ?>
@@ -50,6 +55,8 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 				<a class="cb-btn cb-btn-outline commerce2-back-link button-commerce2-order-back button-commerce2-order-back-top" href="<?php echo hsc($this->urlBack);?>"><?php echo KText::_('COMMERCE2_STORE_BACK', 'Back');?></a>
 			</div>
 		<?php } ?>
+
+		<?php echo $this->passwordNoticeHtml;?>
 
 		<section class="cb-card commerce2-order-meta-bar">
 			<dl class="cb-facts">

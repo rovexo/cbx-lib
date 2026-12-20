@@ -3,7 +3,8 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * @var $this ConfigboxViewCommerce2Exit
  *
- * The buyer's own cart: a card to check out ($this->mayOrder) and a card to request a quote ($this->mayQuote).
+ * The buyer's own cart: a card to check out ($this->mayOrder) and a card to request a quote ($this->mayQuote). A
+ * visitor's request holds their details ($this->isGuest, $this->guestDetailsHtml) in place of the saved addresses.
  */
 
 // Under a title "For yourself" of its own the cards' titles are one level lower; under "Who is this for?" the choice
@@ -41,7 +42,7 @@ $hasCardTitles = ($this->mayOrder && $this->mayQuote);
 	<?php } ?>
 
 	<?php if ($this->mayQuote) { ?>
-		<form method="post" action="<?php echo $this->urlSelfQuote;?>" class="cb-card commerce2-exit-card commerce2-exit-form">
+		<form method="post" action="<?php echo $this->urlSelfQuote;?>" class="cb-card commerce2-exit-card commerce2-exit-form"<?php echo $this->isGuest ? ' novalidate="novalidate" data-kept="'.hsc(json_encode((object) $this->keptEntries)).'"' : '';?>>
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 			<?php if ($hasCardTitles) { ?>
 				<<?php echo $cardHeading;?> class="cb-title commerce2-exit-card-title"><?php echo KText::_('COMMERCE2_STORE_EXIT_SELF_QUOTE');?></<?php echo $cardHeading;?>>
@@ -50,7 +51,8 @@ $hasCardTitles = ($this->mayOrder && $this->mayQuote);
 			<?php if (!$this->mayOrder && $this->showPricesOnRequestNote) { ?>
 				<p class="cb-notice commerce2-exit-prices-on-request cb-prices-on-request"><?php echo hsc(KText::_('PRICES_ON_REQUEST_NOTE', 'Prices on request – you receive them with your quote.'));?></p>
 			<?php } ?>
-			<?php $this->renderView('addressfields'); ?>
+			<?php // A visitor gives their details; the addresses are for somebody who has some saved ?>
+			<?php if ($this->isGuest) { echo $this->guestDetailsHtml; } else { $this->renderView('addressfields'); } ?>
 			<?php $this->formPrefix = 'commerce2-exit-self'; $this->renderView('referencefields'); ?>
 			<div class="commerce2-exit-actions">
 				<button type="submit" class="cb-btn cb-btn-primary cb-btn-lg cb-btn-block button-commerce2-self-quote">

@@ -610,6 +610,11 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 			$session->regenerateId();
 			$this->dropPrivateContentCookie();
 			$this->dropPageCacheContext();
+			// Magento threw the form key away at the sign-in. The page that stays open gets the new one
+			// (configbox/m2, on cbLogin), and the next one must not invent another.
+			if (class_exists('Rovexo\\Cbx\\Model\\FormKeyCookie')) {
+				$this->getM2ObjectManager()->get('Rovexo\\Cbx\\Model\\FormKeyCookie')->share();
+			}
 			return true;
 		}
 		catch (\Throwable $e) {
@@ -1361,8 +1366,24 @@ public function autoload($className, $classPath) {
 
 	}
 
+	/**
+	 * The stored hash of a customer's password. ConfigBox tells from it whether a password was set.
+	 *
+	 * @param int|null $userId Magento customer id; defaults to the signed-in one
+	 * @return string '' for an account without a password, an unknown id or a guest
+	 */
 	public function getUserPasswordEncoded($userId = NULL) {
-		return KSession::get('user_passwordencoded',false);
+
+		$userId = ($userId === NULL) ? (int) $this->getUserId() : (int) $userId;
+
+		if ($userId <= 0) {
+			return '';
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `password_hash` FROM `customer_entity` WHERE `entity_id` = ".$userId);
+
+		return (string) $db->loadResult();
 	}
 
 	/**
@@ -1441,7 +1462,19 @@ public function autoload($className, $classPath) {
 				$customer->setGroupId($groupIds[0]);
 			}
 
-			$created = $om->get('Magento\Customer\Api\AccountManagementInterface')->createAccount($customer, (string) $data->password);
+			$accounts = $om->get('Magento\Customer\Api\AccountManagementInterface');
+
+			if (!empty($data->silentAccount)) {
+				// Made on the way (ConfigboxGuestAccount): no password, and ConfigBox's mail instead of Magento's. The
+				// only way in is a link mailed to the address, so Magento need not have it confirmed once more.
+				$created = \Rovexo\Cbx\Plugin\Customer\WithoutWelcomeMail::during(function() use ($accounts, $customer) {
+					return $accounts->createAccount($customer, null);
+				});
+				$om->get('Rovexo\Cbx\Model\SilentAccount')->confirm((int) $created->getId());
+			}
+			else {
+				$created = $accounts->createAccount($customer, (string) $data->password);
+			}
 
 			$user = new stdClass();
 			$user->id = (int) $created->getId();
@@ -1502,8 +1535,25 @@ public function autoload($className, $classPath) {
         return false;
     }
 
+	/**
+	 * Compares only. A sign-in goes through authenticate(), which counts failed attempts and locks.
+	 *
+	 * @param string $passwordClear
+	 * @param string $passwordEncrypted getUserPasswordEncoded()
+	 * @return bool
+	 */
 	public function passwordsMatch($passwordClear, $passwordEncrypted) {
-		return false;
+
+		if ((string) $passwordClear === '' || (string) $passwordEncrypted === '') {
+			return false;
+		}
+
+		try {
+			return (bool) $this->getM2ObjectManager()->get('Magento\Framework\Encryption\EncryptorInterface')->validateHash((string) $passwordClear, (string) $passwordEncrypted);
+		}
+		catch (\Throwable $e) {
+			return false;
+		}
 	}
 
 	/**
@@ -1689,7 +1739,7 @@ public function autoload($className, $classPath) {
 	 * told a Magento customer the password was changed while the old one stayed.
 	 *
 	 * A non-string or empty value is refused: ConfigboxUserHelper::changeUserPassword() rolls back by
-	 * passing the ENCODED old password, which on Magento is not a password to set.
+	 * passing the ENCODED old password, which on Magento is not a password to set. A stored hash is refused as well.
 	 *
 	 * @param int $userId Magento customer id
 	 * @param string $passwordClear
@@ -1698,6 +1748,11 @@ public function autoload($className, $classPath) {
 	public function changeUserPassword($userId, $passwordClear) {
 
 		if (!is_string($passwordClear) || $passwordClear === '' || (int) $userId <= 0) {
+			return false;
+		}
+
+		// hash:salt:version, as Magento stores it
+		if (preg_match('/^[0-9a-f]{32,}:[^:]*:[0-9_:]+$/i', $passwordClear) === 1) {
 			return false;
 		}
 
@@ -1908,6 +1963,16 @@ public function autoload($className, $classPath) {
 	 */
 	public function hostSetsPasswords() {
 		return true;
+	}
+
+	/**
+	 * An account made on the way to a quote request or an order is not signed in to: the visitor goes on as a visitor
+	 * and gets in with the link of the e-mail. Optional, read with method_exists() by ConfigboxGuestAccount::signsIn().
+	 *
+	 * @return bool
+	 */
+	public function signsInSilentAccounts() {
+		return false;
 	}
 
 	/**

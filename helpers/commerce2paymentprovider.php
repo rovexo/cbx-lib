@@ -221,6 +221,8 @@ class Commerce2PaymentContext {
 	public $billing;
 	/** @var array|null decoded shipping address snapshot */
 	public $shipping;
+	/** @var string the e-mail address of the person who pays, '' when unknown - for a provider's page that asks for one */
+	public $payerEmail = '';
 
 }
 

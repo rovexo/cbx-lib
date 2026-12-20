@@ -344,6 +344,10 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/dialogHost', 'configb
 			dialog.addEventListener('hidden.bs.modal', () => {
 				instance.dispose();
 				root.remove();
+				// Signed in on the way: the cart's prices, taxes and ways out follow the account
+				if (dialog.dataset.signedIn === '1') {
+					document.dispatchEvent(new CustomEvent('cbCartSignedIn'));
+				}
 				// The cart may have been put in place meanwhile: then its new button gets the focus
 				(opener.isConnected ? opener : document.querySelector(OPENERS))?.focus();
 			});
@@ -405,6 +409,12 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/dialogHost', 'configb
 				onSuccess: (answer) => module.onSaved(dialog, answer)
 			});
 
+			// The address has an account: its sign-in takes the form's place, what was typed stays
+			if (Object.values(response?.validationIssues ?? {}).some((issue) => (issue.errorCode || issue.code) === 'ACCOUNT_EXISTS')) {
+				await module.showSignIn(dialog, dialog.querySelector('.trigger-save-cart-sign-in'), true);
+				return;
+			}
+
 			if (atOnce && response?.ok !== true) {
 				// The server wants something after all: the form, with the problem where it belongs
 				module.showPanel(dialog, 'form');
@@ -438,6 +448,7 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/dialogHost', 'configb
 			if (data.signedInNow) {
 				const loginModal = await loadModule('configbox/loginModal');
 				await loginModal.refreshSession(data);
+				dialog.dataset.signedIn = '1';
 			}
 
 			module.showPanel(dialog, 'saved');
@@ -454,9 +465,10 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/dialogHost', 'configb
 		 * stays as it is behind it ("Back to the form").
 		 * @param {HTMLElement} dialog
 		 * @param {HTMLElement} button
+		 * @param {boolean=} accountExists The address typed has an account: said above the card
 		 * @returns {Promise<void>}
 		 */
-		showSignIn: async function(dialog, button) {
+		showSignIn: async function(dialog, button, accountExists) {
 
 			if (button.getAttribute('aria-busy') === 'true') {
 				return;
@@ -480,7 +492,7 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/dialogHost', 'configb
 					return;
 				}
 
-				const panel = dialog.querySelector('.cb-save-cart-sign-in-panel');
+				const panel = dialog.querySelector('.cb-save-cart-sign-in-card');
 				panel.innerHTML = response.data.html;
 				loginForm.initLoginForms();
 
@@ -491,6 +503,7 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/dialogHost', 'configb
 					emailField.value = typedEmail;
 				}
 
+				dialog.querySelector('.cb-save-cart-account-exists').hidden = !accountExists;
 				module.showPanel(dialog, 'sign-in');
 				((typedEmail !== '') ? panel.querySelector('input[name=password]') : emailField)?.focus();
 
@@ -524,6 +537,7 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/dialogHost', 'configb
 		onSignedIn: async function(dialog, data) {
 			const loginModal = await loadModule('configbox/loginModal');
 			await loginModal.refreshSession(data);
+			dialog.dataset.signedIn = '1';
 			await module.reload(dialog);
 		},
 

@@ -91,6 +91,48 @@
 	min-height: var(--cb-target);
 }
 
+/* ---- The categories and the sort field on one line ---------------------------------------------
+ * The list's own width decides, not the window's: while the links keep room for a few beside it, the sort field
+ * stands at the right of their first row; in a narrower list it goes below them and takes the whole width. The links
+ * wrap in their own column. Without categories the sort field stays beside the heading, as above.
+ * :where() keeps these rules as light as the ones above, so that a store's custom.css can hide the heading or the field.
+ */
+
+.cb-content.view-productlist:where(:has(> .cb-plist-filter)) {
+	flex-flow: row wrap;
+	align-items: flex-start;
+}
+
+.cb-content:where(.view-productlist:has(> .cb-plist-filter)) > * {
+	flex: 0 0 100%;
+	min-width: 0;
+}
+
+/* The sort field stands in the head in the page's source (configbox/productlist replaces both by region) */
+.cb-content:where(.view-productlist:has(> .cb-plist-filter)) > .cb-plist-head {
+	display: contents;
+}
+
+.cb-content:where(.view-productlist:has(> .cb-plist-filter)) > [data-cb-plist-region="edit"] {
+	order: -4;
+}
+
+.cb-content:where(.view-productlist:has(> .cb-plist-filter)) .cb-plist-intro {
+	flex: 0 0 100%;
+	order: -3;
+}
+
+.cb-content:where(.view-productlist) > .cb-plist-filter {
+	flex: 1000 1 0;
+	min-width: min(100%, calc(22 * var(--cbx-rem, 1rem)));
+	order: -2;
+}
+
+.cb-content:where(.view-productlist:has(> .cb-plist-filter)) .cb-plist-sort {
+	flex: 1 1 auto;
+	order: -1;
+}
+
 /* ---- Filter chips ---------------------------------------------------------------------------- */
 
 .cb-content .cb-plist-filter .cb-chips {

@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Cart': every text 
 
 # Default texts: Cart
 
-116 of the texts CBX ships, for the screen [Cart](../cart.md).
+127 of the texts CBX ships, for the screen [Cart](../cart.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -33,9 +33,12 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CART_PHONEBAR_CHECKOUT` | `Checkout` | `Finalizează comanda` (Romanian) |
 | `CART_QUANTITY_RANGE` | `Enter a whole number between 1 and %s.` | `Geben Sie eine ganze Zahl zwischen 1 und %s ein.` (German) |
 | `CART_REQUEST_QUOTE` | `Request a quote` | `Demander une soumission` (French (Canada)) |
+| `CART_REQUEST_QUOTE_PREVIEW` | `New quote request (preview)` | `Nueva solicitud de presupuesto (vista previa)` (Spanish) |
 | `CART_SAVE_FOR_LATER` | `Save cart for later` | `Enregistrer le panier pour plus tard` (French (Canada)) |
 | `CART_SUBTOTAL` | `Subtotal` | `Промежуточный итог` (Russian) |
 | `CART_SUMMARY_TITLE` | `Summary` | `Sammanfattning` (Swedish) |
+| `COMMERCE2_CUSTOMER_SIGN_IN_FIRST` | `Please sign in to get to your customer area.` | `Bitte melden Sie sich an, um in Ihren Kundenbereich zu gelangen.` (German) |
+| `COMMERCE2_GUEST_PRICES_CHANGED` | `You are signed in. The total now follows the prices and taxes of your customer account.` | `Вы вошли в систему. Итоговая сумма теперь рассчитана по ценам и налогам Вашей учетной записи клиента.` (Russian) |
 | `COMMERCE2_PARTNER_ACCOUNT_SIGN_IN` | `Sign in` | `Kirjaudu sisään` (Finnish) |
 | `COMMERCE2_QUOTE_REQUEST_NOT_FOR_GROUP` | `Your account cannot request quotes online. Please contact us.` | `Ваша учетная запись не может запрашивать коммерческие предложения онлайн. Свяжитесь с нами.` (Russian) |
 | `COMMERCE2_STORE_EXIT_CTA` | `Checkout / request a quote` | `Finalizar compra / solicitar presupuesto` (Spanish) |
@@ -44,6 +47,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_STORE_TOTAL_TAX` | `Tax total` | `Total de impuestos` (Spanish) |
 | `DIALOG_ERROR_TITLE` | `That did not work` | `Cela n’a pas fonctionné` (French (Canada)) |
 | `DIALOG_OK` | `OK` | `Aceptar` (Spanish) |
+| `LOGIN_SUBMIT` | `Sign in` | `Kirjaudu sisään` (Finnish) |
 | `PRICES_ON_REQUEST_NOTE` | `Prices on request – you receive them with your quote.` | `Цены по запросу — Вы получите их вместе с коммерческим предложением.` (Russian) |
 | `PUNCHOUT_CART_NOTE` | `You came here from your purchasing system. When the cart is as you want it, transfer it - the order is then placed from there.` | `Sie sind aus Ihrem Einkaufssystem hierher gekommen. Wenn der Warenkorb Ihren Wünschen entspricht, übertragen Sie ihn – die Bestellung wird dann von dort aufgegeben.` (German) |
 | `PUNCHOUT_CART_RETURN` | `Transfer cart to purchasing system` | `Trasferisci il carrello al sistema di acquisto` (Italian) |
@@ -61,6 +65,13 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PUNCHOUT_UNFINISHED` | `A product in your cart is not configured completely yet. Please finish it before you transfer the cart.` | `Ein Produkt in Ihrem Warenkorb ist noch nicht vollständig konfiguriert. Bitte schließen Sie die Konfiguration ab, bevor Sie den Warenkorb übertragen.` (German) |
 | `QUANTITY_FEWER` | `One fewer` | `Eggyel kevesebb` (Hungarian) |
 | `QUANTITY_MORE` | `One more` | `O jeden więcej` (Polish) |
+| `QUOTE_COPY_PRODUCT_GONE` | `This product is no longer offered.` | `Dieses Produkt wird nicht mehr angeboten.` (German) |
+| `SAVE_CART_HAVE_ACCOUNT` | `Already have an account?` | `Sie haben bereits ein Konto?` (German) |
+| `SAVED_CART_LEFT_OUT` | `Not in the cart:` | `Niet in de winkelwagen:` (Dutch) |
+| `SAVED_CART_LINE_CHANGED` | `This configuration is no longer possible. Please configure the product again.` | `Diese Konfiguration ist nicht mehr möglich. Bitte konfigurieren Sie das Produkt neu.` (German) |
+| `SAVED_CART_NOT_FOUND` | `This saved cart is not there any more.` | `Diesen gespeicherten Warenkorb gibt es nicht mehr.` (German) |
+| `SAVED_CART_NOTHING_LEFT` | `Nothing of this saved cart can be ordered any more.` | `Aus diesem gespeicherten Warenkorb kann nichts mehr bestellt werden.` (German) |
+| `SAVED_CART_OPENED` | `Your saved cart is open. Prices are those of today.` | `Ihr gespeicherter Warenkorb ist geöffnet. Es gelten die heutigen Preise.` (German) |
 | the English text | `A system error occurred during order record creation. Please try again later.` | `Une erreur système est survenue lors de la création de l'enregistrement de commande. Veuillez réessayer plus tard.` (French (Canada)) |
 | the English text | `A system error occurred. Please try again later.` | `Ein Systemfehler ist aufgetreten. Bitte versuchen Sie es später erneut.` (German) |
 | the English text | `An empty cart cannot be saved.` | `Ein leerer Warenkorb kann nicht gespeichert werden.` (German) |

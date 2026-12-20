@@ -320,12 +320,17 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 	 * loads a country's states, a state's counties and a county's cities comes with them, and makes
 	 * them (and the application's country) searchable.
 	 */
+	/** @var object|null The tab "Saved carts" (ConfigboxSavedCarts::getTabData()) */
+	public $savedCarts = null;
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/customerform::initCustomerForm';
 		$calls[] = 'configbox/signout::initSignOut';
 		// Every form that changes something saves without a page load (ConfigboxXhrFormHelper).
 		$calls[] = 'configbox/xhrforms::initXhrForms';
+		// "Open in cart" of a saved cart asks before it replaces the cart.
+		$calls[] = 'configbox/savedcarts::initSavedCarts';
 		// "Edit" of a colleague / "Add a customer" and "Edit" of one open their form in a dialog.
 		$calls[] = 'configbox/formmodal::initFormModals';
 		// The Account security tab (ConfigboxViewAccountsecurity's content).
@@ -476,26 +481,7 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 
 		$this->urlProducts = ConfigboxCommerce2Partner::getProductListUrl();
 
-		$this->tabs = array(
-			'overview'  => KText::_('COMMERCE2_PARTNER_TAB_OVERVIEW', 'Overview'),
-			'quotes'    => KText::_('COMMERCE2_PARTNER_TAB_QUOTES', 'Quotes'),
-			'orders'    => KText::_('COMMERCE2_PARTNER_TAB_ORDERS', 'Orders'),
-			'customers' => KText::_('COMMERCE2_PARTNER_TAB_CUSTOMERS', 'Customers'),
-			'company'   => KText::_('COMMERCE2_PARTNER_TAB_COMPANY', 'Company'),
-			// What the person's own AI assistants did here as them - their own entries, nobody else's.
-			'activity'  => KText::_('AGENTLOG_TITLE', 'Agent activity'),
-		);
-
-		// "AI agents": how to let an assistant work with this account (ConfigboxViewAgentaccess holds
-		// the content). Not there where the store closed the door to customers' assistants.
-		if (ConfigboxAgentAccess::isSwitchedOn()) {
-			$this->tabs['agents'] = KText::_('AGENT_PAGE_TITLE', 'AI agents');
-		}
-
-		// "Account security": password, authenticator app, backup codes, passkeys (ConfigboxViewAccountsecurity holds the content).
-		if (ConfigboxAccountSecurity::isAvailable()) {
-			$this->tabs['security'] = KText::_('ACCOUNT_TAB_TITLE', 'Account');
-		}
+		$this->tabs = ConfigboxCommerce2Partner::getTabs();
 
 		$tab = KRequest::getKeyword('tab', 'overview');
 		$this->tab = isset($this->tabs[$tab]) ? $tab : 'overview';
@@ -597,6 +583,14 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 			}
 
 			$this->customers = ConfigboxCommerce2Party::listCustomersForAgent($partyId);
+		}
+
+		if ($this->tab === 'savedcarts') {
+			$show = ConfigboxStorefrontCommerceHelper::getShowCount(self::PAGE_SIZE);
+			$this->savedCarts = ConfigboxSavedCarts::getTabData(function(array $params) {
+				return ConfigboxCommerce2Partner::getAreaLink('savedcarts', $params);
+			}, $show);
+			$this->paging = ConfigboxStorefrontCommerceHelper::makePaging($this->savedCarts->total, count($this->savedCarts->carts), $this->savedCarts->urlMore);
 		}
 
 		if ($this->tab === 'customers') {
@@ -1055,6 +1049,8 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 	public $dialogAsksCustomer = false;
 	/** @var bool A new quote asks for a reference and a note (template quotedialog_reference) - for everybody else */
 	public $dialogAsksReference = false;
+	/** @var string The dialog's "Your details" for a visitor (views/commerce2guestdetails), '' for somebody signed in */
+	public $dialogGuestDetailsHtml = '';
 	/** @var bool The company keeps customers already */
 	public $dialogHasCustomers = false;
 	/** @var string The select for one of them (ConfigboxCustomerSelectHelper) */
@@ -1082,6 +1078,25 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 		else {
 			$this->dialogAsksReference = true;
 		}
+	}
+
+	/**
+	 * The dialog for a visitor: their details (views/commerce2guestdetails), the reference and the note. They have no
+	 * quotes yet.
+	 *
+	 * @param string $returnUrl The page the dialog stands on, for the sign-in
+	 */
+	function prepareGuestQuoteDialog($returnUrl) {
+
+		$this->dialogQuotes = array();
+		$this->dialogAsksReference = true;
+
+		$details = KenedoView::getView('ConfigboxViewCommerce2Guestdetails');
+		$details->purpose = ConfigboxGuestAccount::PURPOSE_QUOTE;
+		$details->isCard = false;
+		$details->returnUrl = ConfigboxLoginHelper::toSafeReturnUrl($returnUrl);
+		$details->prepareTemplateVars();
+		$this->dialogGuestDetailsHtml = $details->getViewOutput();
 	}
 
 	/**

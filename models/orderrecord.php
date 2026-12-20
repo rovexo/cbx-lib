@@ -1419,7 +1419,7 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 					'".$db->getEscaped($group->enable_request_quotation)."',
 					
 					'".$db->getEscaped($group->b2b_mode)."',
-					'".$db->getEscaped($group->joomla_user_group_id)."',
+					'".intval($group->joomla_user_group_id)."',
 					'".$db->getEscaped($group->quotation_download)."',
 					'".$db->getEscaped($group->quotation_email)."'
 			

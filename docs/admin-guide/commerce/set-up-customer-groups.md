@@ -64,7 +64,7 @@ where consumers check out and trade customers get quotes and negotiated discount
    A permission that is off holds for the address as well: somebody who opens the page of a hidden button
    is sent back to the cart with the reason.
 
-   The three hold for the newer checkout too (Commerce: the cart's "Checkout / request a quote" screen,
+   The three hold for the newer checkout too (Commerce: the cart's **Checkout** and **Request a quote**,
    "Check out now", "Add to a quote" and AI assistants ordering in the shop). A group without price
    display or without checkout gets no "Check out now" there - its people request a quote (a group
    without price display orders by accepting it once the store priced it; a group without checkout does

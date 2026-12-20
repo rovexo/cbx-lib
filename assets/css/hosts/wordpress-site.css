@@ -81,6 +81,20 @@ body .cb-content input.cb-field {
 }
 
 /*
+ * The same for the fields of the sign-in and registration forms (login.css, (0,2,0)): their own values at (0,2,2). Their
+ * focus and invalid states stand above this. The room for "Show" in a password field is login.css's own rule.
+ */
+body .cb-login input.form-control {
+	padding: calc(0.6 * var(--cbx-rem, 1rem)) var(--cb-gap-lg, 16px);
+	border: 1px solid var(--cbl-field-border);
+	border-radius: var(--cbl-radius-sm);
+	background-color: var(--cbl-surface);
+	color: var(--cbl-text);
+	font-size: var(--cb-field-text, var(--cbx-rem, 1rem));
+	box-shadow: none;
+}
+
+/*
  * The read-only fields to copy from in the customer and partner areas: the theme's text field rule wins over
  * the component's here, in dark mode near-white words on white. The other fields keep their own look.
  */

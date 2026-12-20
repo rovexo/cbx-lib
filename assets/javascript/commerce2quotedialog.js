@@ -14,7 +14,9 @@
  *
  * The dialog itself is rendered by the server on request (views/commerce2partner/tmpl/quotedialog.php).
  *
- * A visitor who is not signed in gets the button too, marked data-needs-login (ConfigboxBuyingOptions::
+ * A visitor who is not signed in gets the button too: the dialog asks for their details (configbox/guestdetails), and
+ * sending it makes their account. Signing in in the dialog opens it again as theirs. Where the store wants the sign-in first
+ * (ConfigboxGuestAccount::isAllowed()) the button is marked data-needs-login (ConfigboxBuyingOptions::
  * forConfigurator()): pressing it opens the sign-in modal first (configbox/loginModal), and once they are
  * signed in the same steps run on - the configuration on the page is the one that goes in. Who they are is
  * known then, so the page's finish buttons become the ones that apply to them (updateFinishButtons), without
@@ -23,7 +25,7 @@
  *
  * @module configbox/commerce2quotedialog
  */
-define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'configbox/loginModal', 'configbox/dialogHost', 'configbox/tomselect', 'configbox/dialog'], function(cbj, bootstrap, server, configurator, loginModal, dialogHost, tomselect, storeDialog) {
+define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'configbox/loginModal', 'configbox/dialogHost', 'configbox/tomselect', 'configbox/dialog', 'configbox/guestdetails', 'configbox/fielderrors', 'configbox/phonefield'], function(cbj, bootstrap, server, configurator, loginModal, dialogHost, tomselect, storeDialog, guestDetails, fieldErrors, phonefield) {
 
 	"use strict";
 
@@ -121,7 +123,7 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 				return;
 			}
 
-			const data = {cartPositionId: configurator.getCartPositionId()};
+			const data = {cartPositionId: configurator.getCartPositionId(), return_url: window.location.href};
 
 			try {
 
@@ -257,13 +259,40 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 
 			element.addEventListener('shown.bs.modal', function() {
 				// Not a searchable select: the focus opens its list, which nobody asked for yet.
-				dialog.find('input[name=quote_id]:checked, select[name=customer_id]:not(.tomselected):visible, input[name=customer_name]:visible, input[name=customer_reference]:visible').first().trigger('focus');
+				dialog.find('input[name=guest_email], input[name=quote_id]:checked, select[name=customer_id]:not(.tomselected):visible, input[name=customer_name]:visible, input[name=customer_reference]:visible').first().trigger('focus');
 			});
+
+			const form = element.querySelector('.commerce2-quote-dialog-form');
+			guestDetails.init(element, form, (answer) => module.onSignedInInDialog(element, answer));
+			phonefield.init(element);
+			guestDetails.restore(form);
 
 			module.onChoiceChange.call(element);
 
 			new bootstrap.Modal(element).show();
 
+		},
+
+		/**
+		 * Somebody signed in under the dialog's e-mail field: the page follows them (the buttons, `cbLogin`), and the
+		 * dialog opens again as theirs, with the reference and the note typed so far.
+		 *
+		 * @param {HTMLElement} element the dialog
+		 * @param {Object} answer the sign-in's
+		 * @returns {Promise<void>}
+		 */
+		onSignedInInDialog: async function(element, answer) {
+
+			await loginModal.refreshSession(answer);
+
+			const closed = new Promise((resolve) => element.addEventListener('hidden.bs.modal', resolve, { once: true }));
+			bootstrap.Modal.getInstance(element).hide();
+			await closed;
+
+			const button = document.querySelector('.trigger-add-to-quote, [data-cb-add-to-quote]');
+			if (await module.signInForQuote() && button) {
+				module.addToQuote(button);
+			}
 		},
 
 		/**
@@ -339,6 +368,11 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 		 */
 		onSubmit: async function(event) {
 
+			// The sign-in in the dialog is a form of its own (configbox/loginForm)
+			if (event.target !== this) {
+				return;
+			}
+
 			event.preventDefault();
 
 			const form = cbj(this);
@@ -362,6 +396,14 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 				cb_form_token: form.find('input[name=cb_form_token]').val() ?? ''
 			};
 
+			if (guestDetails.getBlock(this)) {
+				if (!guestDetails.checkFields(this)) {
+					fieldErrors.focusFirstInvalid(this);
+					return;
+				}
+				Object.assign(data, guestDetails.getDetails(this));
+			}
+
 			btn.addClass('is-busy').attr('aria-busy', 'true');
 			form.find('.commerce2-quote-dialog-error').prop('hidden', true);
 
@@ -374,6 +416,19 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 				response = {success: false, feedback: ''};
 			}
 
+			if (response.success === true && response.sentMessage) {
+				// The host does not sign the visitor in: the quote comes by e-mail
+				const done = document.createElement('p');
+				done.className = 'cb-notice commerce2-quote-dialog-sent';
+				done.setAttribute('role', 'status');
+				done.textContent = response.sentMessage;
+				dialog.find('.modal-body').get(0).replaceChildren(done);
+				btn.remove();
+				// The configuration went into the quote: the page starts a new one
+				dialog.get(0).addEventListener('hidden.bs.modal', () => window.location.reload(), { once: true });
+				return;
+			}
+
 			if (response.success === true) {
 				// The button stays busy: the page is on its way to the quote.
 				window.location.href = response.redirectUrl;
@@ -381,6 +436,12 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 			}
 
 			btn.removeClass('is-busy').removeAttr('aria-busy');
+
+			if (response.guestIssues) {
+				guestDetails.showIssues(this, response.guestIssues);
+				return;
+			}
+
 			form.find('.commerce2-quote-dialog-error').text(response.feedback || form.data('failed')).prop('hidden', false).get(0).scrollIntoView({ block: 'nearest' });
 
 		}

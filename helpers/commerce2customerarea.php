@@ -45,7 +45,7 @@ class ConfigboxCommerce2CustomerArea {
 	const REQUEST_TYPE = 'direct_customer';
 
 	/** The tabs of the area, in order - the logical names; labels come from getTabs(). */
-	const TABS = array('overview', 'quotes', 'orders', 'approvals', 'addresses', 'company', 'agents', 'security');
+	const TABS = array('overview', 'quotes', 'orders', 'savedcarts', 'approvals', 'addresses', 'company', 'agents', 'security');
 
 	// ================================================================================================
 	// The setting
@@ -148,19 +148,20 @@ class ConfigboxCommerce2CustomerArea {
 	 * back to this page after saving (return_to; the new address is chosen then). A sales partner's people have no
 	 * address book in their area and keep the address page of the checkout (commerce2addresses).
 	 *
-	 * @param int $cartId
+	 * @param int    $cartId
+	 * @param string $way The way out of the cart it leads back to (ConfigboxStepAddresses::WAY_QUOTE, WAY_CHECKOUT)
 	 * @return string The link before routing
 	 */
-	public static function getAddAddressLink($cartId) {
+	public static function getAddAddressLink($cartId, $way = '') {
 
 		if (self::isCurrentUserInArea()) {
 			return self::getAreaLink('addresses', array(
 				'act'       => 'new',
-				'return_to' => ConfigboxStepAddresses::getExitLink($cartId),
+				'return_to' => ConfigboxStepAddresses::getExitLink($cartId, $way),
 			));
 		}
 
-		return ConfigboxStepAddresses::getAddressesLink($cartId);
+		return ConfigboxStepAddresses::getAddressesLink($cartId, $way);
 	}
 
 	/**
@@ -256,10 +257,11 @@ class ConfigboxCommerce2CustomerArea {
 	 * @return string[] tab => label
 	 */
 	public static function getTabs() {
-		return array(
+		$tabs = array(
 			'overview'  => KText::_('COMMERCE2_PARTNER_TAB_OVERVIEW', 'Overview'),
 			'quotes'    => KText::_('COMMERCE2_PARTNER_TAB_QUOTES', 'Quotes'),
 			'orders'    => KText::_('COMMERCE2_PARTNER_TAB_ORDERS', 'Orders'),
+			'savedcarts' => KText::_('SAVED_CARTS_TAB', 'Saved carts'),
 			'approvals' => KText::_('COMMERCE2_CUSTOMER_TAB_APPROVALS', 'Approvals'),
 			'addresses' => KText::_('COMMERCE2_CUSTOMER_TAB_ADDRESSES', 'Addresses'),
 			'company'   => KText::_('COMMERCE2_PARTNER_TAB_COMPANY', 'Company'),
@@ -274,6 +276,35 @@ class ConfigboxCommerce2CustomerArea {
 			: array())
 			// "Account security": password, authenticator app, backup codes, passkeys (ConfigboxViewAccountsecurity).
 			+ (ConfigboxAccountSecurity::isAvailable() ? array('security' => KText::_('ACCOUNT_TAB_TITLE', 'Account')) : array());
+
+		// Only where this person may save carts, or has saved one
+		if (ConfigboxSavedCarts::isOffered() == false) {
+			unset($tabs['savedcarts']);
+		}
+
+		return $tabs;
+	}
+
+	/**
+	 * The tabs one person has. Approvals are what a company account brings. Company is there for a member of one, where
+	 * the store offers company accounts, and for somebody whose request is waiting or was answered.
+	 *
+	 * @param bool   $isMember
+	 * @param string $companyState getStateForParty()
+	 * @return string[] tab => label
+	 */
+	public static function getTabsOf($isMember, $companyState) {
+
+		$tabs = self::getTabs();
+
+		if (!$isMember) {
+			unset($tabs['approvals']);
+			if (self::isEnabled() == false && !in_array($companyState, array('pending', 'rejected'), true)) {
+				unset($tabs['company']);
+			}
+		}
+
+		return $tabs;
 	}
 
 	// ================================================================================================

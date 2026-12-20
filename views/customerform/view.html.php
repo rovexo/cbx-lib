@@ -329,6 +329,28 @@ class ConfigboxViewCustomerform extends KenedoView {
 	}
 
 	/**
+	 * Whether the form asks for an address, or only for who somebody is (Save Order: a name and an e-mail). Without one
+	 * the form is headed "Your details" and starts with the e-mail address.
+	 *
+	 * @return bool
+	 */
+	public function asksForAddress() {
+
+		if (!$this->isStorefront) {
+			return true;
+		}
+
+		foreach (array('address_line_1', 'address_line_2', 'postal_code', 'city', 'country_id') as $fieldName) {
+			$fieldName = 'billing_'.$fieldName;
+			if (isset($this->fieldCssClasses[$fieldName]) && strpos($this->fieldCssClasses[$fieldName], 'unused-field') === false) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Writes the fields both addresses have (tmpl/address_rows.php).
 	 *
 	 * @param string $section billing or shipping

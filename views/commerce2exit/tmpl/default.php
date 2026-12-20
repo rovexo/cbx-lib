@@ -3,10 +3,10 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * @var $this ConfigboxViewCommerce2Exit
  *
- * The cart-exit screen: a card to check out and a card to request a quote (addresses, reference, note), each only
- * where this customer may do it; for a sales partner's people and staff also a card to create either for a
- * customer; and the cart beside them. Where neither applies there is no card, only the reason and the way back.
- * Each card has one main button. On a phone the cart folds into one line with its total. The figures follow the
+ * The page between the cart and a quote request ($this->way = 'quote'), and a sales partner's or staff's step before
+ * the checkout ('checkout'): who it is for, the addresses, the reference and the note, and the cart beside them. It
+ * shows the one way it was opened for. Where nothing is open to this customer there is no card, only the reason and the
+ * way back. Each card has one main button. On a phone the cart folds into one line with its total. The figures follow the
  * address selects (configbox/commerce2exit); the forms post as they are without JavaScript, the server checks
  * everything again.
  */

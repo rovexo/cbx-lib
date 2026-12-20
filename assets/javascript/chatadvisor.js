@@ -1969,8 +1969,8 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			return;
 		}
 
-		// Same viewport convention as configurator.scrollToIfNeeded(): the question's top lands
-		// below whatever pinned chrome covers the viewport's top, with a little padding.
+		// Same viewport convention as configurator.scrollToIfNeeded(): what counts as visible is the strip
+		// between whatever pinned chrome covers the viewport's top and bottom, with a little padding.
 		// 'center' put tall questions' tops out of view, and the offset MUST be the measured
 		// obstruction - templates ship sticky headers (the demo store's is 220px tall) without
 		// ever setting window.stickyHeaderHeight, and stack a floating visualization under the
@@ -1998,13 +1998,32 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		// Asked for less motion: still correct the position, just do not animate getting there.
 		const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-		const scrollTo = function() {
+		// Only as far as needed: a question in full view stays, one below comes up until it stands just above
+		// what covers the bottom, one above comes down until it stands just below what covers the top. A
+		// question taller than the strip between shows its beginning.
+		const getDistance = function() {
 			const rect = question[0].getBoundingClientRect();
-			const headerHeight = configurator.getTopObstructionHeight();
 			const padding = 20;
+			const visibleTop = configurator.getTopObstructionHeight();
+			const visibleBottom = window.innerHeight - configurator.getBottomObstructionHeight();
+			const toTop = rect.top - visibleTop - padding;
+
+			if (rect.height > visibleBottom - visibleTop) {
+				return Math.abs(toTop) < 40 ? 0 : toTop;
+			}
+			if (rect.top >= visibleTop && rect.bottom <= visibleBottom) {
+				return 0;
+			}
+			// The padding gives way where the question fills the strip almost
+			return (rect.top < visibleTop)
+				? Math.max(toTop, rect.bottom - visibleBottom)
+				: Math.min(rect.bottom - visibleBottom + padding, rect.top - visibleTop);
+		};
+
+		const scrollTo = function() {
 			// Clamped at 0 - a smooth scroll to a negative target rubber-bands on macOS and
 			// briefly shows blank space above the page, which reads as a glitch.
-			const top = Math.max(0, window.scrollY + rect.top - headerHeight - padding);
+			const top = Math.max(0, window.scrollY + getDistance());
 
 			// 8px, not 0: sub-pixel layout and a sticky panel settling produce targets a pixel or two
 			// apart that are not worth re-animating for.
@@ -2017,14 +2036,9 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		};
 
 		const isWhereIntended = function() {
-			const rect = question[0].getBoundingClientRect();
-			const headerHeight = configurator.getTopObstructionHeight();
-			const intendedTop = headerHeight + 20;
-			// The second clause is 'it is fully visible already, leave it alone' - so it has to
-			// mean visible, not merely inside the viewport: a question sitting under the pinned
-			// totals bar at the bottom edge is as hidden as one behind the header.
-			const visibleBottom = window.innerHeight - configurator.getBottomObstructionHeight();
-			return Math.abs(rect.top - intendedTop) < 40 || (rect.top >= headerHeight && rect.bottom <= visibleBottom);
+			// 'Fully visible' means visible, not merely inside the viewport: a question sitting under the
+			// pinned totals bar at the bottom edge is as hidden as one behind the header.
+			return Math.abs(getDistance()) < 1;
 		};
 
 		// A question the visitor sees in full already stays where it is: the highlight points at it, and a

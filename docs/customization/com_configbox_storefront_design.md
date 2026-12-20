@@ -70,7 +70,7 @@ buttons a guest sees. Which buttons a visitor gets:
 ## 2. Content
 
 - **Plain, short, sentence case.** Button labels say what happens: "Add to cart", "Add to a quote",
-  "Request a quote", "Checkout / request a quote", "View selections". No Title Case and no
+  "Request a quote", "Save cart for later", "View selections". No Title Case and no
   exclamation marks.
 - **Address the shopper as "you"; the store speaks as "we"** in notes and e-mails: "Prices on
   request – you receive them with your quote."
@@ -101,7 +101,8 @@ Eleven colour tokens. Each has a light and a dark value in one `light-dark()` de
 | `--cb-text` | `#12161C` | `#E8EBF0` | The ink. |
 | `--cb-text-muted` | `#454C57` | `#A3ABB7` | Secondary copy, hints, the hover border. |
 | `--cb-border` | `#D5D8CF` | `#323A46` | Quiet 2px lines: cards, tiles, dividers. |
-| `--cb-field-border` | `#868B83` | `#6B7686` | The 1px line of what one types or picks in: fields, searchable selects, steppers. At least 3:1. |
+| `--cb-field-border` | `#A9B2B0` | `#56636D` | The 1px line of what one types or picks in: fields, searchable selects, steppers. |
+| `--cb-field-focus-border` | `--cb-primary` | `--cb-primary` | The line of a field with the focus. |
 | `--cb-primary` | `#0E5A5E` | `#6FC7CB` | The single accent. |
 | `--cb-text-inverse` | `#FFFFFF` | `#0F1317` | Text on the accent. |
 | `--cb-danger` | `#B3261E` | `#FF8A80` | Errors only. |
@@ -122,7 +123,8 @@ Eleven colour tokens. Each has a light and a dark value in one `light-dark()` de
   It is one colour for all three, so in practice it needs 4.5:1 everywhere, in both schemes. The
   shipped accent has 7:1 or more. How to find one for a brand: [Re-branding](#choosing-the-accent).
 - There is no success green and no warning yellow. A status is a badge with words in it.
-- A field is seen by its border alone, so `--cb-field-border` keeps 3:1 against the field and the ground.
+- A field's border is calm: about 2:1 against the field and the ground. Its label and the white (dark: lighter) paper
+  show where it is too. A store that has to meet WCAG 1.4.11 (3:1) sets `--cb-field-border: light-dark(#868B83, #6B7686)`.
 - The border of cards and tiles is quiet (about 1.4:1). State never rests on it alone: hover darkens it to
   `--cb-text-muted`, focus to `--cb-text`, and choosing turns it `--cb-primary`.
 
@@ -201,7 +203,8 @@ inside the card.
 | State | How it shows | Markup |
 |---|---|---|
 | Hover | A border goes to `--cb-text-muted`; a ghost or outline button gets a light tint of the ink. | |
-| Focus | `--cb-focus-ring`: 3px solid `--cb-text`, 2px off the control. | |
+| Focus on a button or link | `--cb-focus-ring`: 3px solid `--cb-text`, 2px off the control. | |
+| Focus in a field | The border in `--cb-field-focus-border` and a soft ring, `--cb-field-focus` (a `box-shadow`: 3px of the accent at 16 %). With an error, the border stays red and the ring is `--cb-field-focus-invalid`. The same for text, number, date and search fields, textareas, selects, searchable selects, phone numbers and the sign-in. | |
 | Chosen | A `--cb-primary` border and a filled check mark. The check is always in the tile, hidden until chosen, so choosing never moves anything. | the tile's input is checked |
 | Described | An (i) of `--cb-info-size` (24px, a 44px tap on touch screens): in a text tile beside the name's first line, left of the check mark; over a picture's top-right corner, level with the check. `--cb-info-inset` moves it. | the answer has a description shown as a popover or dialog |
 | Not available | A tile gets a dashed border and `--cb-tile-disabled-surface`; its name, price and box fade to `--cb-tile-disabled-opacity` (50 %), its picture to 35 % in grey (`--cb-tile-disabled-picture-opacity`, `--cb-tile-disabled-picture-filter`). Its line why stays fully readable. A button fades to 45 %. | `disabled` on the input or button, or `aria-disabled="true"` on a button |
@@ -367,7 +370,7 @@ shade beside it. That is the store's decision to make, not the designer's.
   for the ground, 0.23 for the surface) and change only the hue, with a chroma of at most 0.02. The surface stays
   lighter than the ground.
 - Then check `--cb-text` and `--cb-text-muted` (7:1) and the accent (4.5:1) against both again, and
-  that the border of cards and tiles is still visible (about 1.4:1) and that of fields, `--cb-field-border`, has 3:1.
+  that the border of cards and tiles (about 1.4:1) and that of fields, `--cb-field-border` (about 2:1), are still visible.
 
 ### The brand's typeface
 

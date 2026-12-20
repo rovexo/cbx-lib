@@ -30,7 +30,7 @@
  * (%s = the total) / data-busy-place / data-busy-pay, [data-review], and data-checkout-ready on the view once the
  * handlers are bound. No events of its own.
  */
-define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors'], function(server, tomselect, fieldErrors) {
+define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'configbox/guestdetails'], function(server, tomselect, fieldErrors, guestDetails) {
 
 	"use strict";
 
@@ -78,7 +78,15 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors'], fun
 					module.fillSubdivisions(form, target);
 					module.refreshSummary(view);
 				}
-				else if (target.matches('.commerce2-newaddress [name$="_subdivision_code"], .commerce2-newaddress [name$="_postal_code"]')) {
+				else if (target.matches('.commerce2-newaddress [name$="_subdivision_code"]')) {
+					module.fillCounties(form, target);
+					module.refreshSummary(view);
+				}
+				else if (target.matches('.commerce2-newaddress [name$="_postal_code"], .commerce2-newaddress [name$="_county_id"]')) {
+					module.refreshSummary(view);
+				}
+				// A city can have a tax rate of its own, in a store that has counties
+				else if (form.dataset.counties && target.matches('.commerce2-newaddress [name$="_city"]')) {
 					module.refreshSummary(view);
 				}
 
@@ -115,6 +123,11 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors'], fun
 			// controller freezes a fresh order per submit, so a second press would create a second one.
 			form.addEventListener('submit', function(event) {
 
+				// The sign-in under the e-mail field is a form of its own (configbox/loginForm)
+				if (event.target !== form) {
+					return;
+				}
+
 				const button = form.querySelector('.commerce2-place-order');
 
 				if (button.classList.contains('is-busy')) {
@@ -137,6 +150,12 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors'], fun
 
 				button.classList.add('is-busy');
 				button.setAttribute('aria-busy', 'true');
+
+				// A visitor's address may have an account already: said at the field, nothing is sent
+				if (guestDetails.getBlock(form)) {
+					event.preventDefault();
+					module.sendAsGuest(form, button);
+				}
 			});
 
 			// Back from the browser's cache after the order page: the button is no longer busy
@@ -146,12 +165,49 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors'], fun
 				button.removeAttribute('aria-busy');
 			});
 
+			guestDetails.init(view, form);
+			const restored = guestDetails.restore(form, (field) => {
+				if (field.matches('.commerce2-country-select')) {
+					module.fillSubdivisions(form, field);
+				}
+				else {
+					module.fillCounties(form, field);
+				}
+			});
+			if (restored) {
+				form.querySelector('.commerce2-billing-fields').hidden = form.querySelector('#same_as_billing')?.checked ?? true;
+			}
+
 			module.showMissingFields(form);
 			module.populateReview(form);
 			module.updateButton(view);
+			if (restored) {
+				// A new address typed before the sign-in stays the choice, also beside saved ones
+				form.querySelectorAll('details.commerce2-newaddress').forEach((details) => {
+					details.open = details.querySelector('[name$="_line1"]').value !== '' && (details.dataset.addressGroup === 'shipping' || !form.querySelector('#same_as_billing').checked);
+				});
+				module.refreshSummary(view).then(() => guestDetails.sayPricesChanged(view, form));
+			}
 
 			// The handlers are bound: what a script or a test waits for before choosing anything
 			view.setAttribute('data-checkout-ready', '1');
+		},
+
+		/**
+		 * @param {HTMLFormElement} form
+		 * @param {HTMLElement} button busy already; stays so when the form is sent
+		 * @returns {Promise<void>}
+		 */
+		sendAsGuest: async function(form, button) {
+
+			if (await guestDetails.check(form)) {
+				form.submit();
+				return;
+			}
+
+			button.classList.remove('is-busy');
+			button.removeAttribute('aria-busy');
+			fieldErrors.focusFirstInvalid(form);
 		},
 
 		/**
@@ -338,6 +394,39 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors'], fun
 			select.disabled = !used;
 			box.classList.toggle('is-unused', !used);
 			box.inert = !used;
+
+			if (used) {
+				tomselect.enhance(select);
+			}
+
+			module.fillCounties(form, select);
+		},
+
+		/**
+		 * The county list of a new address follows its state: there where the store keeps counties for it (the form's
+		 * data-counties, by the state's code), hidden otherwise. A store without counties has no such field.
+		 *
+		 * @param {HTMLFormElement} form
+		 * @param {HTMLSelectElement} stateSelect
+		 */
+		fillCounties: function(form, stateSelect) {
+
+			const select = document.getElementById(stateSelect.id.replace(/_subdivision_code$/, '_county_id'));
+			if (!select || select === stateSelect) {
+				return;
+			}
+
+			const counties = JSON.parse(form.dataset.counties || '{}')[stateSelect.value] ?? [];
+			const placeholder = select.options[0].cloneNode(true);
+
+			select.tomselect?.destroy();
+			select.replaceChildren(placeholder);
+			counties.forEach(([id, name]) => select.add(new Option(name, id)));
+			select.value = '';
+
+			const used = counties.length > 0;
+			select.disabled = !used;
+			select.closest('.commerce2-county-row').hidden = !used;
 
 			if (used) {
 				tomselect.enhance(select);

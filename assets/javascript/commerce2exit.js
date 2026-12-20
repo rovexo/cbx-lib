@@ -21,7 +21,7 @@
  * - "Add an address" / "Manage addresses" (.commerce2-add-address-link) lead to the customer area and back: what was
  *   typed into the reference and the note (data-keep-typed) is kept for the way (sessionStorage) and put back.
  */
-define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'configbox/fielderrors'], function(server, tomselect, disclosure, fielderrors) {
+define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'configbox/fielderrors', 'configbox/guestdetails'], function(server, tomselect, disclosure, fielderrors, guestDetails) {
 
 	"use strict";
 
@@ -48,6 +48,7 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'conf
 				return;
 			}
 
+			module.initGuest(view);
 			module.initBusyButtons(view);
 			module.initWhoFor(view);
 			module.initKeepTyped(view);
@@ -57,6 +58,56 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'conf
 			disclosure.initOnce();
 
 			view.dataset.exitReady = '1';
+		},
+
+		/**
+		 * A visitor's quote request: their details are checked, then the form is sent. Bound to the form itself, before
+		 * the page's own listener makes a sent form's button busy.
+		 *
+		 * @param {HTMLElement} view
+		 */
+		initGuest: function(view) {
+
+			const form = view.querySelector('.commerce2-guest-details')?.closest('form');
+			if (!form) {
+				// Signed in meanwhile: what was typed before goes into the request's fields
+				const own = view.querySelector('.commerce2-exit-self form.commerce2-exit-form');
+				if (own && guestDetails.restore(own)) {
+					guestDetails.sayPricesChanged(view, own);
+				}
+				return;
+			}
+
+			guestDetails.init(view, form);
+			guestDetails.restore(form);
+
+			form.addEventListener('submit', async (event) => {
+
+				// The sign-in under the e-mail field is a form of its own (configbox/loginForm)
+				if (event.target !== form) {
+					return;
+				}
+
+				event.preventDefault();
+
+				const button = form.querySelector('.button-commerce2-self-quote');
+				if (button.classList.contains('is-busy')) {
+					return;
+				}
+
+				if (guestDetails.checkFields(form)) {
+					button.classList.add('is-busy');
+					button.setAttribute('aria-busy', 'true');
+					if (await guestDetails.check(form)) {
+						form.submit();
+						return;
+					}
+					button.classList.remove('is-busy');
+					button.removeAttribute('aria-busy');
+				}
+
+				fielderrors.focusFirstInvalid(form);
+			});
 		},
 
 		/**
@@ -357,6 +408,10 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'conf
 			};
 
 			view.addEventListener('submit', (event) => {
+				// The sign-in under a visitor's e-mail field says itself that it is busy
+				if (event.target.closest('.cb-login')) {
+					return;
+				}
 				if (!event.defaultPrevented) {
 					setBusy(event.submitter ?? event.target.querySelector('button[type="submit"]'));
 				}

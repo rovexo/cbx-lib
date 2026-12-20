@@ -457,7 +457,7 @@ class ConfigboxUserHelper {
 		}
 
 		// Now get the password
-		$password = KenedoPlatform::p()->getUserPasswordEncoded($platformId);
+		$password = ConfigboxPasswordSetup::hostSetsPassword() ? '' : KenedoPlatform::p()->getUserPasswordEncoded($platformId);
 
 		// Update the customer password
 		$query = "UPDATE `#__configbox_users` SET `password` = '".$db->getEscaped($password)."' WHERE `id` = ".intval($cbUserId);
@@ -1046,9 +1046,11 @@ class ConfigboxUserHelper {
 	/**
 	 * @param ConfigboxUserData $cbUser ConfigBox user record
 	 * @param string $passwordClear Password in clear text (leave empty to auto-generate)
+	 * @param bool $isSilent An account made on the way (ConfigboxGuestAccount): the host gets silentAccount true and sendHostMail
+	 *                       false with the user's data
 	 * @return bool|object false on error, object holding registration data
 	 */
-	static function registerPlatformUser($cbUser, $passwordClear = NULL) {
+	static function registerPlatformUser($cbUser, $passwordClear = NULL, $isSilent = false) {
 
 		self::$error = null;
 
@@ -1062,6 +1064,11 @@ class ConfigboxUserHelper {
 		$user->password 	= $passwordClear;
 		$user->password2 	= $passwordClear;
 		$user->name 		= $cbUser->billing_first_name . ' ' . $cbUser->billing_last_name;
+
+		// An account made on the way (ConfigboxGuestAccount): the host sends no mail of its own, the person chooses the
+		// password with our link
+		$user->silentAccount = (bool) $isSilent;
+		$user->sendHostMail = !$isSilent;
 
 		$platformGroupId = (int) self::getPlatformGroupId($cbUser->group_id);
 
@@ -1117,9 +1124,10 @@ class ConfigboxUserHelper {
 	 *
 	 * @param ConfigboxUserData $user Configbox user record
 	 * @param string $passwordClear Ignored (never sent)
+	 * @param bool $isLastingLink The link to choose the password has no end date (ConfigboxPasswordSetup::createLink())
 	 * @return bool $success
 	 */
-	static function sendRegistrationEmail($user, $passwordClear = '') {
+	static function sendRegistrationEmail($user, $passwordClear = '', $isLastingLink = false) {
 
 		// Get the store information for email data
 		$shopData = ConfigboxStoreHelper::getStoreRecord();
@@ -1128,8 +1136,9 @@ class ConfigboxUserHelper {
 		$registrationView = KenedoView::getView('ConfigboxViewEmailcustomerregistration');
 		$registrationView->shopData = $shopData;
 		$registrationView->customer = $user;
-		$registrationView->hostSetsPassword = ConfigboxInvitationHelper::hostSetsPassword();
-		$registrationView->passwordSetupUrl = ConfigboxPasswordSetup::createLink((int) $user->id);
+		$registrationView->hostSetsPassword = ConfigboxPasswordSetup::hostSetsPassword();
+		$registrationView->passwordSetupUrl = ConfigboxPasswordSetup::createLink((int) $user->id, '', $isLastingLink);
+		$registrationView->linkIsLasting = (bool) $isLastingLink;
 		$registrationView->loginUrl = ConfigboxInvitationHelper::getStorefrontUrl(ConfigboxPasswordSetup::getLandingLink());
 		// A store's template of before prints this where the password stood: how to get one - with the link
 		// written out, as such a template has no button of its own. Never a gap, never a password.
@@ -1844,6 +1853,11 @@ class ConfigboxUserHelper {
 	 * @return void
 	 */
 	static function linkUserToPlatformUser($userId, $platformUserId, $firstName, $lastName, $email = '', $passwordEncoded = '') {
+
+		// Magento keeps its passwords to itself: no second copy of the hash
+		if (ConfigboxPasswordSetup::hostSetsPassword()) {
+			$passwordEncoded = '';
+		}
 
 		$db = KenedoPlatform::getDb();
 		$query = "

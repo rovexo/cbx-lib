@@ -136,7 +136,9 @@ define(['cbj', 'require'], function (cbj, localRequire) {
 		/**
 		 * Puts a stylesheet a view brings into the page - BEFORE THE STORE'S custom.css, so that custom.css stays the
 		 * last word also for views injected later (KenedoPlatform::getUrlsWithCustomCssLast() does the same on the
-		 * server). Without a custom.css on the page, after the last stylesheet of the head.
+		 * server). Without a custom.css on the page, after the last stylesheet of the head - or at the end of the
+		 * body where the page has ConfigBox's stylesheets in the body (Magento): in the head the new one would stand
+		 * before Bootstrap, which then wins over rules of the same strength.
 		 * Every script that adds a view's stylesheet goes through here (main.js, kenedo.addStylesheet(), the dialogs).
 		 *
 		 * @param {string} url
@@ -154,6 +156,9 @@ define(['cbj', 'require'], function (cbj, localRequire) {
 
 			if (customCss) {
 				customCss.before(link);
+			}
+			else if (sheets.some((sheet) => document.body.contains(sheet) && sheet.href.includes('/bootstrap-namespaced.'))) {
+				document.body.appendChild(link);
 			}
 			else {
 				const lastInHead = sheets.filter((sheet) => sheet.parentNode === document.head).pop();

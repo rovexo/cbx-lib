@@ -21,7 +21,7 @@
  * configbox/server opens it on its own for a LOGIN_REQUIRED answer and sends the request again
  * (server.request, requestUrl, submitForm).
  */
-define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo', 'configbox/dialogHost'], function(cbj, bootstrap, server, loginForm, kenedo, dialogHost) {
+define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'configbox/dialogHost'], function(cbj, bootstrap, server, loginForm, dialogHost) {
 
 	"use strict";
 
@@ -31,15 +31,32 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo',
 	/** @type {?Promise<boolean>} the modal that is open, shared by every caller while it is */
 	let pending = null;
 
-	/** Loads the card's stylesheet where the page has none (the configurator page, the cart). */
+	/**
+	 * Loads the card's stylesheet where the page has none (the cart, a page somebody signed out on).
+	 * @returns {Promise<void>} Once it applies, or could not be loaded: the card is shown then, not before
+	 */
 	const ensureStylesheet = () => {
 		const config = server.config;
 		if (!config.urlSystemAssets) {
-			return;
+			return Promise.resolve();
 		}
-		const suffix = config.useMinifiedCss ? '.min.css' : '.css';
-		const buster = (config.useAssetsCacheBuster && config.cacheVar) ? '?' + config.cacheVar : '';
-		kenedo.addStylesheet(config.urlSystemAssets + '/css/login' + suffix + buster);
+		const isCard = (link) => /\/css\/login(\.min)?\.css(\?|$)/.test(link.href);
+		let link = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).find(isCard);
+		if (!link) {
+			const suffix = config.useMinifiedCss ? '.min.css' : '.css';
+			const buster = (config.useAssetsCacheBuster && config.cacheVar) ? '?' + config.cacheVar : '';
+			link = server.insertStylesheet(config.urlSystemAssets + '/css/login' + suffix + buster);
+		}
+		if (link.sheet || link.dataset.failed) {
+			return Promise.resolve();
+		}
+		return new Promise((resolve) => {
+			link.addEventListener('load', () => resolve(), {once: true});
+			link.addEventListener('error', () => {
+				link.dataset.failed = '1';
+				resolve();
+			}, {once: true});
+		});
 	};
 
 	/**
@@ -89,11 +106,12 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo',
 		 */
 		refreshSession: refreshSession,
 
-		/** Loads the sign-in card's stylesheet where the page has none. */
+		/** Loads the sign-in card's stylesheet where the page has none; resolves once it applies. */
 		ensureStylesheet: ensureStylesheet,
 
 		/**
-		 * @param {Object=} options returnUrl: where the card's own links and a password reset lead back to
+		 * @param {Object=} options returnUrl: where the card's own links and a password reset lead back to;
+		 *        onOpen: called once the dialog is there (the button that opened it stops being busy)
 		 * @returns {Promise<boolean>} true when somebody is signed in afterwards
 		 */
 		ensureLoggedIn: function(options) {
@@ -132,7 +150,7 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo',
 				return true;
 			}
 
-			ensureStylesheet();
+			await ensureStylesheet();
 
 			const element = module.getShellHtml(response.data.html);
 			const host = dialogHost.add(element);
@@ -162,6 +180,7 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/loginForm', 'kenedo',
 				});
 
 				modal.show();
+				options.onOpen?.();
 			});
 		},
 

@@ -44,7 +44,7 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 		// its form and leads back there after saving, the new address chosen (ConfigboxCommerce2CustomerArea::
 		// getAddAddressLink()).
 		if (ConfigboxCommerce2CustomerArea::isCurrentUserInArea()) {
-			$link = KRequest::getInt('cart_id') ? ConfigboxCommerce2CustomerArea::getAddAddressLink(KRequest::getInt('cart_id')) : ConfigboxCommerce2CustomerArea::getAreaLink('addresses');
+			$link = KRequest::getInt('cart_id') ? ConfigboxCommerce2CustomerArea::getAddAddressLink(KRequest::getInt('cart_id'), $this->getDefaultView()->getWay()) : ConfigboxCommerce2CustomerArea::getAreaLink('addresses');
 			$this->setRedirect(KLink::getRoute($link, false));
 			$this->redirect();
 			return;
@@ -100,6 +100,13 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 			$data->party_id = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 			$model->prepareForStorage($data);
 			$model->store($data);
+
+			// The county chosen from the store's list, where it is one of the address's state
+			$stateId = Commerce2FreezeService::stateIdForSubdivision((int) ConfigboxCountryHelper::getCountryIdByCountry2Code($data->country_code), $data->subdivision_code);
+			if ($stateId && KRequest::getInt('county_id')) {
+				ConfigboxStorefrontCommerceHelper::setAddressRegion((int) $data->id, $stateId, KRequest::getInt('county_id'));
+			}
+
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVED'), 'notice');
 		}
 		catch (KenedoValidationException $e) {
@@ -111,7 +118,7 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 
 		$cartId = KRequest::getInt('cart_id');
 		if ($cartId) {
-			$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId), false));
+			$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId, $this->getDefaultView()->getWay()), false));
 		}
 		else {
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2addresses&task=display', false));

@@ -101,7 +101,9 @@ read back on `init` by the plugin's `configbox_step_addresses_inject_params()` (
 
 | Step | English | German |
 |---|---|---|
-| Checkout or quote | `/en/cart/checkout-or-quote` | `/de/warenkorb/kasse-oder-angebot` |
+| Request a quote | `/en/cart/quote` | `/de/warenkorb/angebot` |
+| "Who is this for?" before the checkout | `/en/cart/checkout` | `/de/warenkorb/kasse` |
+| The former choice of the two, leads to the cart or the only way open | `/en/cart/checkout-or-quote` | `/de/warenkorb/kasse-oder-angebot` |
 | Checkout, a quote's checkout | `/en/checkout`, `/en/checkout/quote/7` | `/de/kasse`, `/de/kasse/angebot/7` |
 | A new address on the way, payment | `/en/checkout/addresses`, `/en/checkout/payment/9` | `/de/kasse/adressen`, `/de/kasse/zahlung/9` |
 | Save the cart, classic quote request and its thank-you page | `/en/cart/save`, `/en/cart/request-quote`, `/en/cart/quote-requested/9` | `/de/warenkorb/speichern`, … |
@@ -196,7 +198,12 @@ actually answer on WordPress.
 - CBX user rows are created **lazily** (on first need), not at WP login.
 - The CB "username" is the **billing e-mail**, which may differ from the WP login name —
   `KenedoPlatformWordpress::authenticate()` and `login()` therefore resolve the WP user by
-  e-mail first, then by login name.
+  login name first, then by e-mail.
+- **WordPress's admin bar** stays away from customers and sales partners in the storefront: from everybody who has a
+  CBX user and may do nothing on the website but read. Whoever may do more keeps it, and so does a site that decides
+  about the bar itself (`show_admin_bar()`, the filter `show_admin_bar`). The filter `configbox_hide_admin_bar`
+  (`bool $hide, WP_User $user`) decides otherwise: `add_filter('configbox_hide_admin_bar', '__return_false')` gives it
+  back to all.
 
 ## 6. The admin area
 

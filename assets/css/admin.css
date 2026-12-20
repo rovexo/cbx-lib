@@ -3503,9 +3503,13 @@ body>#footer {
 	border-color: var(--bs-border-color, var(--cb-border-strong));
 }
 
+/* The admin's own ring, as on its other fields */
 .cb-content .cb-phone.cb-phone-admin:focus-within {
+	border-color: var(--cb-text, currentColor);
+	outline: var(--cb-focus-ring, 3px solid currentColor);
 	outline-width: 2px;
 	outline-offset: 0;
+	box-shadow: none;
 }
 
 .cb-content .cb-phone.cb-phone-admin .ts-dropdown .option {

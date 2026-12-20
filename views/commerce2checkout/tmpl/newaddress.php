@@ -78,6 +78,18 @@ $error = function($id) {
 				</select>
 			</div>
 		</div>
+		<?php // The county, where the store keeps counties for the state chosen (from the form's data-counties): its tax rate can depend on it
+		if ($this->counties) { ?>
+			<div class="commerce2-field-row commerce2-county-row" hidden="hidden">
+				<div class="commerce2-field commerce2-county-field">
+					<label class="cb-label" for="<?php echo $prefix;?>_county_id"><?php echo KText::_('County').($this->countyRequired ? '' : $optional);?></label>
+					<select class="cb-field" id="<?php echo $prefix;?>_county_id" name="<?php echo $prefix;?>_county_id" disabled="disabled"<?php if ($this->countyRequired) { ?> data-required="1" aria-required="true" aria-describedby="<?php echo $prefix;?>_county_id_error" data-message-missing="<?php echo hsc(KText::_('COMMERCE2_FIELD_ISSUE_REQUIRED', 'Fill in this field.'));?>"<?php } ?>>
+						<option value=""><?php echo KText::_('Select county');?></option>
+					</select>
+					<?php $error($prefix.'_county_id'); ?>
+				</div>
+			</div>
+		<?php } ?>
 		<?php // The fields the store added to the address (part commerce2customer/address_store_fields)
 		echo ConfigboxAddressStoreFields::renderFields(ConfigboxAddressStoreFields::FORM_CHECKOUT, $prefix.'_');?>
 	</div>

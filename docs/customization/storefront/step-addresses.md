@@ -10,7 +10,9 @@ are built and read in one place, `helpers/stepaddresses.php` (`ConfigboxStepAddr
 
 | Step | Screen | English | German |
 |---|---|---|---|
-| Checkout or quote | [Checkout & quotes](checkout-and-quotes.md) (`commerce2exit`) | `/en/cart/checkout-or-quote.html` | `/de/warenkorb/kasse-oder-angebot.html` |
+| Request a quote | [The quote request](checkout-and-quotes.md#checkout--quotes) (`commerce2exit`, `for=quote`) | `/en/cart/quote.html` | `/de/warenkorb/angebot.html` |
+| "Who is this for?" before the checkout (sales partners' people, store staff) | the same view, `for=checkout` | `/en/cart/checkout.html` | `/de/warenkorb/kasse.html` |
+| The former choice of the two (leads to the cart, or to the only way open) | none | `/en/cart/checkout-or-quote.html` | `/de/warenkorb/kasse-oder-angebot.html` |
 | Checkout | [The Commerce checkout](checkout-and-quotes.md#the-commerce-checkout) (`commerce2checkout`) | `/en/checkout.html` | `/de/kasse.html` |
 | A quote's checkout | the same, after "Accept and check out" | `/en/checkout/quote/7.html` | `/de/kasse/angebot/7.html` |
 | A new address on the way (a sales partner's people; a direct customer goes on to the customer area's Addresses tab and back) | [The address book](checkout-and-quotes.md#the-address-book) (`commerce2addresses`) | `/en/checkout/addresses.html` | `/de/kasse/adressen.html` |
@@ -21,11 +23,11 @@ are built and read in one place, `helpers/stepaddresses.php` (`ConfigboxStepAddr
 | The order, the quote | [Quote and order pages](quote-and-order.md) | the customer area's or the partner area's: `/en/customer-area/orders/9.html` | `/de/kundenbereich/auftraege/9.html` |
 
 - `cart` / `warenkorb` and `checkout` / `kasse` are the menu items **Cart** and **Checkout**. Without them the words
-  stand behind the component: `/en/component/configbox/cart/checkout-or-quote.html`.
-- For another cart than the visitor's own the cart's id is in the address: `/en/cart/12/checkout-or-quote.html`,
+  stand behind the component: `/en/component/configbox/cart/quote.html`.
+- For another cart than the visitor's own the cart's id is in the address: `/en/cart/12/quote.html`,
   `/en/checkout/12.html`. It grants nothing; the page checks that the cart is the visitor's.
 - The pages are not for search engines (`noindex, nofollow`), have their own title and stand in the breadcrumb after
-  their menu item (Cart > Checkout or quote). The language switcher leads to the same step in the other language.
+  their menu item (Cart > Request a quote). The language switcher leads to the same step in the other language.
 - Old addresses (`?option=com_configbox&controller=commerce2exit&cart_id=12`) still work and lead on to the new ones.
   The forms, the pages' own requests and the payment provider's return, cancel and webhook addresses are unchanged.
 - **Classic checkout.** `/checkout` is also the classic checkout's address. On a store with the Commerce checkout

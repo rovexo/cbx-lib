@@ -55,7 +55,8 @@ Pictures of the next CBX 4 release, taken in a demo store before it was final, i
 ## What is on it
 
 1. **Head**: the title (the menu item's page heading where the host shows one, else the list's
-   title) and the list's **Description**; on the right, **Sort by** (`cb-select`), shown only with
+   title) and the list's **Description**; **Sort by** (`cb-select`) on the line of the tabs, at its end, or under them over
+   the full width where the list is narrow (its own width decides, not the window's). It is shown only with
    more than one sort option and more than one product. "Recommended" (the list's own order) is always
    offered; "Price, low to high" and "Name" as the store chose (Settings › Storefront pages). Where label and field do not fit on one line in full
    (German on a 320px phone), the label stands above the field and the field takes the width.

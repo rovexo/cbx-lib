@@ -131,7 +131,7 @@ class ConfigboxControllerSaveorder extends KenedoController {
 		$model = KenedoModel::getModel('ConfigboxModelCustomers');
 
 		// Make a normalized data object from HTTP request data
-		$customerData = $model->getDataFromRequest(KRequest::getKeyword('form_type', 'saveorder'));
+		$customerData = $model->getDataFromRequest('saveorder');
 
 		$userId = ConfigboxUserHelper::getUserId();
 
@@ -150,12 +150,19 @@ class ConfigboxControllerSaveorder extends KenedoController {
 		// Prepare the data
 		$model->prepareForStorage($customerData);
 
-		// See what kind of customer form we deal with
-		$formType = KRequest::getKeyword('form_type', 'saveorder');
+		$isGuest = (KenedoPlatform::p()->isLoggedIn() == false);
 
 		// Validating and storing both report a refusal by throwing.
 		try {
-			$model->validateData($customerData, $formType);
+			// Saving takes an account: an address that has one signs in first (the dialog opens the sign-in).
+			// Asked before the form's own checks, which refuse the address without the way to the sign-in
+			if ($isGuest && ConfigboxGuestAccount::hasAccount((string) $customerData->billing_email)) {
+				$this->refuseKnownAddress();
+				return;
+			}
+
+			// Always the rules of Customer Fields > Save Order, whatever form the request says it comes from
+			$model->validateData($customerData, 'saveorder');
 			$model->store($customerData);
 		}
 		catch (KenedoValidationException $e) {
@@ -178,76 +185,49 @@ class ConfigboxControllerSaveorder extends KenedoController {
 
 		}
 
-		// Register/Log in if requested
-		$isLoggedIn = KenedoPlatform::p()->isLoggedIn();
+		// A visitor gets their account on the way and is signed in (ConfigboxGuestAccount), like with an order or a
+		// quote request; the e-mail with the link to choose a password goes out once the cart is saved.
+		if ($isGuest) {
 
-		// Register and login if requested and not logged in yet
-		if ($isLoggedIn == false && KRequest::getInt('register')) {
+			ConfigboxUserHelper::resetUserCache($customerData->id);
 
-			// Register the platform account only when the customer does not have one yet. An
-			// earlier step in the SAME session - an RFQ with "set up an account" - may already have
-			// registered it, and re-registering died with "Username in use." A customer who has the
-			// account is simply logged back in below: the session owns this customer identity
-			// either way, exactly as it would the moment after registering.
-			$user = ConfigboxUserHelper::getUser($customerData->id, NULL, false);
-
-			if (empty($user->platform_user_id)) {
-
-				try {
-					$model->registerPlatformUser($customerData->id);
-				}
-				catch (KenedoException $e) {
-					// Registration failing is a system problem by now - the data was already accepted.
-					$response = new stdClass();
-					$response->success = false;
-					$response->errors = array(KText::_('An error occured during saving your account information. Please try again or contact us directly.'));
-					echo json_encode($response);
-					return;
-				}
-
+			try {
+				ConfigboxGuestAccount::create(array(
+					'guest_email'      => (string) $customerData->billing_email,
+					'guest_first_name' => (string) $customerData->billing_first_name,
+					'guest_last_name'  => (string) $customerData->billing_last_name,
+				), ConfigboxGuestAccount::PURPOSE_SAVE);
 			}
-
-			$loginResponse = ConfigboxUserHelper::loginUser($customerData->id);
-
-			if ($loginResponse === false) {
-				$response = new stdClass();
-				$response->success = false;
-				$response->errors = array(KText::_('Login failed.'));
-				echo json_encode($response);
+			catch (KenedoValidationException $e) {
+				echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setErrors($e->getMessages())->toJson();
+				return;
+			}
+			catch (Exception $e) {
+				KLog::log('The account for saving a cart could not be made: '.$e->getMessage(), 'error');
+				echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setErrors(array(KText::_('COMMERCE2_GUEST_ACCOUNT_FAILED', 'Your details could not be saved just now. Please try again in a moment.')))->toJson();
 				return;
 			}
 
+			KenedoModel::getModel('ConfigboxModelCart')->forgetMemoizedData();
 		}
 
-		// Get the models
-		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
-		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
+		// The cart as it is now, or one line of it (ConfigboxSavedCarts: a copy, whatever happens to the cart later)
+		$orderId = ConfigboxSavedCarts::save($cartId, KRequest::getInt('cart_position_id'));
 
-		// Get the cart details
-		$cartDetails = $cartModel->getCartDetails($cartId);
-
-		// If a cart position id is supplied, create the order record with only that position
-		$cartPositionid = KRequest::getInt('cart_position_id');
-		if ($cartPositionid) {
-			// We loop through the cart data and remove any position that does not match
-			foreach ($cartDetails->positions as $key=>$position) {
-				if ($position->id != $cartPositionid) {
-					unset($cartDetails->positions[$key]);
-				}
-			}
+		if ($isGuest) {
+			ConfigboxGuestAccount::sendMailOfAccount((int) ConfigboxUserHelper::getUserId());
 		}
 
-		// Create the order record with status 8 (saved)
-		$orderId = $orderModel->createOrderRecord($cartDetails, 8);
-
-		// For a store that reacts to a saved cart (a mail of its own, a CRM entry)
-		KenedoObserver::triggerEvent('onConfigBoxAfterSaveCart', array((int) $orderId, (int) $cartId, (int) $customerData->id));
+		if (!$orderId) {
+			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setErrors(array(KText::_('The cart could not be saved.')))->toJson();
+			return;
+		}
 
 		// Respond with the right URL
 		$response = new stdClass();
 		$response->success = true;
 		$response->errors = array();
-		$response->redirectUrl = KLink::getRoute('index.php?option=com_configbox&view=user', false);
+		$response->redirectUrl = KLink::getRoute(ConfigboxSavedCarts::getListLink(), false);
 
 		// The dialog stays on the cart: it says where the saved cart is, and - for a guest who got an account just
 		// now - brings the page's session up to date, as after a sign-in (configbox/loginModal::refreshSession).
@@ -255,13 +235,28 @@ class ConfigboxControllerSaveorder extends KenedoController {
 		$response->data = array(
 			'redirectUrl' => $response->redirectUrl,
 			'cartId' => (int) $cartId,
+			'savedCartId' => (int) $orderId,
 			'loggedIn' => $platform->isLoggedIn(),
-			'signedInNow' => ($isLoggedIn == false && $platform->isLoggedIn()),
+			'signedInNow' => ($isGuest && $platform->isLoggedIn()),
 			'csrfToken' => array('name' => (string) $platform->getCsrfTokenName(), 'value' => (string) $platform->getCsrfTokenValue()),
 			'refreshUrl' => ConfigboxLoginHelper::getOwnLoginUrl(),
 		);
 		echo json_encode($response);
 
+	}
+
+	/**
+	 * The address has an account already: said at the e-mail field, with the code the dialog opens its sign-in for.
+	 */
+	protected function refuseKnownAddress() {
+
+		$message = ConfigboxGuestAccount::getAccountExistsMessage();
+
+		$response = new stdClass();
+		$response->success = false;
+		$response->errors = array($message);
+		$response->validationIssues = array(array('fieldName' => 'billing_email', 'errorCode' => ConfigboxGuestAccount::ISSUE_ACCOUNT_EXISTS, 'message' => $message));
+		echo json_encode($response);
 	}
 
 	/**

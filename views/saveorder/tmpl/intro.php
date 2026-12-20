@@ -10,6 +10,6 @@ defined('CB_VALID_ENTRY') or die();
 	<?php if ($this->isSignedIn) { ?>
 		<?php echo KText::_('SAVE_CART_LEAD_SIGNED_IN', 'We keep this cart in your account, so you can come back to it any time.');?>
 	<?php } else { ?>
-		<?php echo KText::_('SAVE_CART_LEAD_GUEST', 'We keep this cart in a customer account for you. If you have none yet, we set one up and send you the access details by e-mail.');?>
+		<?php echo KText::_('SAVE_CART_LEAD_GUEST', 'We keep this cart in a customer account for you. If you have none yet, we set one up and send you a link by e-mail to choose your password.');?>
 	<?php } ?>
 </p>

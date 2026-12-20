@@ -15,7 +15,7 @@ defined('CB_VALID_ENTRY') or die();
 <?php if ($this->passwordSetupUrl !== '') { ?>
 	<?php echo ConfigboxMailHelper::button($this->passwordSetupUrl, KText::_('EMAIL_CUSTOMER_REGISTRATION_BUTTON', 'Choose your password'), '0 0 8px 0');?>
 	<?php echo ConfigboxMailHelper::smallLink($this->passwordSetupUrl);?>
-	<p style="margin:0 0 16px 0;color:#454C57;font-size:13px;"><?php echo hsc(sprintf(KText::_('EMAIL_CUSTOMER_REGISTRATION_LINK_VALID', 'The link works once, for %s days.'), ConfigboxPasswordSetup::getValidityDays()));?></p>
+	<p style="margin:0 0 16px 0;color:#454C57;font-size:13px;"><?php echo hsc($this->linkIsLasting ? KText::_('EMAIL_CUSTOMER_REGISTRATION_LINK_LASTING', 'The link has no end date. It works until you have chosen a password.') : sprintf(KText::_('EMAIL_CUSTOMER_REGISTRATION_LINK_VALID', 'The link works once, for %s days.'), ConfigboxPasswordSetup::getValidityDays()));?></p>
 <?php } elseif ($this->hostSetsPassword) { ?>
 	<p><?php echo hsc(KText::_('EMAIL_CUSTOMER_REGISTRATION_HOST_MAIL', 'You get a second e-mail with a link to choose your password.'));?></p>
 <?php } elseif ($this->loginUrl !== '') { ?>

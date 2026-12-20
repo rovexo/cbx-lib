@@ -51,8 +51,16 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 	public $shippingSnapshot;
 	/** @var string[] status key => localized label */
 	public $statusLabels = array();
-	/** @var bool whether we just placed this order (show the thank-you header) */
+	/** @var bool whether we just placed this order (show the thank-you header); the first time the page is opened only */
 	public $justPlaced = false;
+	/** @var string with the thank-you header: the order's number, and where its confirmation goes */
+	public $receivedText = '';
+	/** @var string with the thank-you header of a visitor's order: that their account was made (ConfigboxGuestAccount::takeNotice()) */
+	public $accountNotice = '';
+	/** @var string the menu of the area the page is in (ConfigboxCommerce2AreaPage::getMenuHtml()) */
+	public $areaMenuHtml = '';
+	/** @var string the way to a first password (ConfigboxViewCommerce2Passwordnotice), '' for who has one */
+	public $passwordNoticeHtml = '';
 	/** @var bool whether the order is paid */
 	public $isPaid = false;
 	/** @var string|null offline payment instructions to show (bank transfer), from the latest payment attempt */
@@ -99,8 +107,21 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		$urls[] = ConfigboxCommerce2AreaPage::getStyleSheetUrl();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-checkout.css';
 		return $urls;
+	}
+
+	function getJsInitCallsOnce() {
+		$calls = parent::getJsInitCallsOnce();
+		$calls[] = 'configbox/signout::initSignOut';
+		return $calls;
+	}
+
+	function getJsInitCallsEach() {
+		$calls = parent::getJsInitCallsEach();
+		$calls[] = ConfigboxCommerce2AreaPage::JS_INIT_CALL;
+		return $calls;
 	}
 
 	/** Append the styling/test hook class to the wrapper (see the note in ConfigboxViewCommerce2Exit). */
@@ -173,7 +194,15 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 
 		// The thank-you head only straight after the checkout (and its payment), which is where ?placed=1 comes
 		// from. An order made by accepting a quote is reached from the quote or the orders list, without it.
-		$this->justPlaced = (KRequest::getInt('placed') === 1);
+		// Said once: a reload or a later visit shows the order like any other.
+		$this->justPlaced = (KRequest::getInt('placed') === 1 && KSession::get('commerce2_order_thanked_'.(int) $orderId, 0) == 0);
+		if ($this->justPlaced) {
+			KSession::set('commerce2_order_thanked_'.(int) $orderId, 1);
+			$this->receivedText = $this->getReceivedText();
+		}
+		$this->areaMenuHtml = ConfigboxCommerce2AreaPage::getMenuHtml('orders');
+		$this->passwordNoticeHtml = ConfigboxViewCommerce2Passwordnotice::getNoticeHtml();
+		$this->accountNotice = $this->justPlaced ? ConfigboxGuestAccount::takeNotice() : '';
 		$this->isPaid = ((int) $this->order->paid === 1);
 
 		// Offline payment instructions (bank transfer) from the latest payment attempt, shown while unpaid.
@@ -207,6 +236,22 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 		}
 
 		$this->urlPdf = KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId, 'pdf'), false);
+	}
+
+	/**
+	 * @return string The order's number, and the address its confirmation goes to where the store sends one
+	 */
+	protected function getReceivedText() {
+
+		if (ConfigboxCommerce2OrderMail::isSilent($this->order) == false && ConfigboxCommerce2OrderMail::isEnabled(ConfigboxCommerce2OrderMail::CUSTOMER_RECEIVED)
+			&& ConfigboxCommerce2OrderMail::didNotGoOut((int) $this->order->id, ConfigboxCommerce2OrderMail::CUSTOMER_RECEIVED) == false) {
+			$recipient = ConfigboxCommerce2OrderMail::getCustomerRecipient($this->order);
+			if ($recipient) {
+				return sprintf(KText::_('COMMERCE2_STORE_ORDER_RECEIVED_MAIL', 'Your order number is %1$s. A confirmation is on its way to %2$s.'), $this->order->order_number, $recipient['email']);
+			}
+		}
+
+		return sprintf(KText::_('COMMERCE2_STORE_ORDER_RECEIVED_NUMBER', 'Your order number is %s.'), $this->order->order_number);
 	}
 
 	/**

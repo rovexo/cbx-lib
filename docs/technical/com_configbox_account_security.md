@@ -219,7 +219,9 @@ Wired since 2026-12-13 (cbx-magento). What the CBX Magento module adds:
      to its login page, and `Plugin\Customer\LoginPageRedirect` forwards it once to ConfigBox's sign-in
      page, whatever the "Sign-in page" setting. The sentence shows there, and the card asks for password
      and code.
-   - **AJAX login:** the popup shows the sentence.
+   - **AJAX login** (the sign-in inside the checkout, and Magento's popup): `Plugin\Customer\SecondStepFromCheckout`
+     answers with a `redirectUrl` to ConfigBox's sign-in page, which Magento's script follows. The sentence shows
+     there, and the customer comes back to the page they were on.
    - **REST / GraphQL customer tokens: refused.** The safe default. A token would be a way past the second step; such a customer's
      integration uses a ConfigBox API key. Magento's token service replaces the sentence with its own
      "The account sign-in was incorrect ..." (401) - it reveals nothing about the account.

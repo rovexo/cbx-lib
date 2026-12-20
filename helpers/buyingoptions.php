@@ -26,8 +26,9 @@ class ConfigboxBuyingOptions {
 	 * What this visitor may do with a cart.
 	 *
 	 * @param object|null $cart ConfigboxModelCart::getCartDetails(); null for the person alone
-	 * @return object {known (bool: signed in, with Commerce on), mayOrder, mayQuote, needsLogin (bool: a quote is
-	 *                for somebody signed in, so the quote button signs the visitor in first), orderBlocker,
+	 * @return object {known (bool: signed in, with Commerce on), mayOrder, mayQuote, needsLogin (bool: the
+	 *                store lets nobody ask for a quote without signing in - ConfigboxGuestAccount::isAllowed() -, so
+	 *                the quote button signs the visitor in first), orderBlocker,
 	 *                quoteBlocker (the sentence, '' for none), blockedMessage (the one sentence to show where
 	 *                neither applies)}
 	 */
@@ -432,7 +433,7 @@ class ConfigboxBuyingOptions {
 
 		$options->mayOrder = ($options->orderBlocker === '');
 		$options->mayQuote = ($options->quoteBlocker === '');
-		$options->needsLogin = ($options->mayQuote && $options->known == false);
+		$options->needsLogin = ($options->mayQuote && $options->known == false && ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_QUOTE) == false);
 		$options->blockedMessage = '';
 
 		if ($options->mayOrder == false && $options->mayQuote == false) {

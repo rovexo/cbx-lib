@@ -529,7 +529,7 @@ class ConfigboxStorefrontMcpHelper {
 			),
 
 			'cbx_shop_save_cart' => array(
-				'summary'     => 'Save the cart so the customer can come back to it later, and get the `url` where they will find it. Note this is not a copy: the saved cart stays live, so later changes to it are reflected. Refused when the customer\'s account may not save carts. Requires a customer-bound token.',
+				'summary'     => 'Save the cart so the customer can come back to it later, and get the `url` where they will find it. A copy is kept as it is now: later changes to the current cart do not reach it, and the customer can open it as often as they like, at the prices of that day. Refused when the customer\'s account may not save carts. Requires a customer-bound token.',
 				'scope'       => $write,
 				'annotations' => array('readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false),
 				'schema'      => array(
@@ -542,7 +542,7 @@ class ConfigboxStorefrontMcpHelper {
 			),
 
 			'cbx_shop_list_saved_carts' => array(
-				'summary'     => 'The customer\'s saved carts, newest first, each with how many items it holds and the `url` to open it. Use the cart_id with cbx_shop_get_cart to read one. Requires a customer-bound token.',
+				'summary'     => 'The customer\'s saved carts, newest first, each with its products, how many items it holds and the `url` where the customer opens it. Use the cart_id with cbx_shop_get_cart to read one; a saved cart itself is not changed. Requires a customer-bound token.',
 				'scope'       => $write,
 				'annotations' => array('readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false),
 				'schema'      => array('type' => 'object', 'properties' => new stdClass()),
@@ -1179,6 +1179,11 @@ class ConfigboxStorefrontMcpHelper {
 				.'To buy the same item again, changed or not, copy the line into the current cart with cbx_shop_copy_cart_line (the copy goes into the current cart) or use cbx_shop_reorder; then cbx_shop_add_to_cart.';
 		}
 
+		if ($closure['type'] === ConfigboxSavedCarts::DOC_TYPE) {
+			return $subject.' is a saved cart and stays as it was saved. To go on with it, the customer opens it in their customer area, under Saved carts. '
+				.'To work on one item, copy the line into the current cart with cbx_shop_copy_cart_line, change the copy and call cbx_shop_add_to_cart for it.';
+		}
+
 		return $subject.' became quote '.$closure['number'].' (quote_id '.(int) $closure['id'].') and is closed - the quote is a frozen copy and stays as it is. '
 			.'To change what was quoted, call cbx_shop_revise_quote with quote_id '.(int) $closure['id'].': it puts the quote\'s lines into the current cart, where you change them and request a new quote. '
 			.'To work on just this item, copy it into the current cart with cbx_shop_copy_cart_line (cart_position_id of this line), change the copy and call cbx_shop_add_to_cart for it.';
@@ -1250,7 +1255,7 @@ class ConfigboxStorefrontMcpHelper {
 
 			$db = KenedoPlatform::getDb();
 
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? ORDER BY `id` DESC LIMIT 1", array((int) self::$userId));
+			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) self::$userId));
 			$cartId = (int) $db->loadResult();
 
 			if (!$cartId) {

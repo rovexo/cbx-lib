@@ -212,7 +212,7 @@ function ConfigboxParseRoute(&$segments) {
 		return $vars;
 	}
 
-	// The steps between the cart and the order: .../cart/checkout-or-quote, .../checkout/payment/12 and the rest
+	// The steps between the cart and the order: .../cart/quote, .../checkout/payment/12 and the rest
 	// (ConfigboxStepAddresses::getUrlSegments() writes them). Read only behind the cart's or the checkout's menu
 	// item, or behind the component without one - never where a product's or a list's word could stand.
 	$stepVars = ConfigboxStepAddresses::parseSegments($activeViewName, $segments);

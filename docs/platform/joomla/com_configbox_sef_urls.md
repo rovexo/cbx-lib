@@ -521,8 +521,10 @@ words back before the views' own cases:
 
 | Step | Link, before routing | English · German |
 |---|---|---|
-| Checkout or quote (cart exit) | `view=commerce2exit` | `/en/cart/checkout-or-quote.html` · `/de/warenkorb/kasse-oder-angebot.html` |
-| the same, for another cart than the visitor's own | `view=commerce2exit&cart_id=12` | `/en/cart/12/checkout-or-quote.html` |
+| Request a quote | `view=commerce2exit&for=quote` | `/en/cart/quote.html` · `/de/warenkorb/angebot.html` |
+| "Who is this for?" before the checkout | `view=commerce2exit&for=checkout` | `/en/cart/checkout.html` · `/de/warenkorb/kasse.html` |
+| The former choice of the two, leads to the cart or the only way open | `view=commerce2exit` | `/en/cart/checkout-or-quote.html` · `/de/warenkorb/kasse-oder-angebot.html` |
+| the same, for another cart than the visitor's own | `view=commerce2exit&for=quote&cart_id=12` | `/en/cart/12/quote.html` |
 | Checkout | `view=commerce2checkout` | `/en/checkout.html` · `/de/kasse.html` |
 | the same, for another cart | `view=commerce2checkout&cart_id=12` | `/en/checkout/12.html` |
 | A quote's checkout | `view=commerce2checkout&quote_id=7` | `/en/checkout/quote/7.html` · `/de/kasse/angebot/7.html` |
@@ -533,7 +535,7 @@ words back before the views' own cases:
 | Save the cart for later | `view=saveorder` | `/en/cart/save.html` · `/de/warenkorb/speichern.html` |
 
 - **The first word is a menu item's**: the cart's (view `cart`) for the cart exit, the quote request and saving the cart, the checkout's (view `checkout`) for
-  the rest. Without one the words stand behind the component (`/en/component/configbox/cart/checkout-or-quote.html`,
+  the rest. Without one the words stand behind the component (`/en/component/configbox/cart/quote.html`,
   `/de/component/configbox/kasse.html`). A menu item of the step's own view would win.
 - **The words** are in `ConfigboxCommerce2Partner::PATH_WORDS` (keys `checkout`, `checkout-or-quote`, `payment`,
   `quote`, `addresses`, `request-quote`, `quote-requested`, `save`) in all languages CBX ships, English the fallback. The event `onConfigboxGetStepAddressWords`

@@ -274,6 +274,57 @@ class ConfigboxModelAddress extends KenedoModel {
 	}
 
 	/**
+	 * An address that gets another city, state or country loses the county and city that were chosen for the old place -
+	 * they would give it that place's tax rate. An address form sets the new ones after storing
+	 * (ConfigboxStorefrontCommerceHelper::saveAddressForParty()).
+	 *
+	 * @param object $data
+	 * @return bool
+	 */
+	function store($data) {
+
+		$stateId = $this->getStateAfterMove($data);
+		$result = parent::store($data);
+
+		if ($result && $stateId !== null) {
+			ConfigboxStorefrontCommerceHelper::setAddressRegion((int) $data->id, $stateId, 0);
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param object $data
+	 * @return int|null the state chosen from the store's list that still holds (0: none does), null where the address
+	 *                  stays in its place or remembers none
+	 */
+	protected function getStateAfterMove($data) {
+
+		if (empty($data->id)) {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `city`, `country_code`, `subdivision_code`, `custom_fields` FROM `#__cbx_address` WHERE `id` = :id", array('id' => (int) $data->id));
+		$stored = $db->loadObject();
+		$region = $stored ? ConfigboxAddressPlace::getRegion($stored->custom_fields) : array();
+
+		if (!$region) {
+			return null;
+		}
+
+		$changes = function($key) use ($data, $stored) {
+			return property_exists($data, $key) && mb_strtolower(trim((string) $data->$key)) !== mb_strtolower(trim((string) $stored->$key));
+		};
+
+		if ($changes('country_code') || $changes('subdivision_code')) {
+			return 0;
+		}
+
+		return $changes('city') ? (int) ($region['state_id'] ?? 0) : null;
+	}
+
+	/**
 	 * The addresses belonging to a party — the storefront address book. Ownership-scoped by design; the
 	 * storefront must never list addresses across parties.
 	 *

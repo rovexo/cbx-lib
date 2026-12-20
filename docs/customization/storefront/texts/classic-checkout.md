@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Classic checkout':
 
 # Default texts: Classic checkout
 
-176 of the texts CBX ships, for the screen [Classic checkout](../classic-checkout.md).
+177 of the texts CBX ships, for the screen [Classic checkout](../classic-checkout.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -38,6 +38,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_FIELD_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
 | `COMMERCE2_FIELD_LINE1_MISSING` | `Enter the street and house number.` | `Saisissez la rue et le numéro civique.` (French (Canada)) |
 | `COMMERCE2_FIELD_POSTAL_MISSING` | `Enter the postal code.` | `Geben Sie die Postleitzahl ein.` (German) |
+| `COMMERCE2_GUEST_TITLE` | `Your details` | `Datele dumneavoastră` (Romanian) |
 | `COMMERCE2_PARTNER_OPTIONAL` | `optional` | `необязательно` (Russian) |
 | `COMMERCE2_PAYMENT_BRIDGE_LOADING` | `Loading secure payment…` | `Beveiligde betaling wordt geladen…` (Dutch) |
 | `COMMERCE2_PAYMENT_CARD_CVC` | `Security code` | `Código de seguridad` (Spanish) |

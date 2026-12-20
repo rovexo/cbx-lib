@@ -119,6 +119,7 @@ define(['cbj'], function() {
 				text: colour('--cb-text'),
 				muted: colour('--cb-text-muted'),
 				border: colour('--cb-field-border'),
+				focus: colour('--cb-field-focus-border'),
 				danger: colour('--cb-danger'),
 				primary: colour('--cb-primary')
 			};
@@ -144,8 +145,10 @@ define(['cbj'], function() {
 				rules: {
 					'.Input': { border: '1px solid ' + colours.border, boxShadow: 'none', padding: '9px 17px' },
 					'.Input:hover': { borderColor: colours.muted },
-					'.Input:focus': { borderColor: colours.text, outline: '3px solid ' + colours.text, outlineOffset: '2px' },
+					// --cb-field-focus-border and --cb-field-focus; 29 is their 16 %
+					'.Input:focus': { borderColor: colours.focus, outline: 'none', boxShadow: '0 0 0 3px ' + colours.focus + '29' },
 					'.Input--invalid': { borderColor: colours.danger, color: colours.text },
+					'.Input--invalid:focus': { borderColor: colours.danger, boxShadow: '0 0 0 3px ' + colours.danger + '29' },
 					'.Label': { color: colours.muted },
 					'.Label--floating': { fontSize: '12px' },
 					'.Label--resting': { fontSize: '16px' },

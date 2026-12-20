@@ -575,9 +575,21 @@ class ConfigboxInvitationHelper {
 			return $cbUserId;
 		}
 
-		$platformUserId = (int) KenedoPlatform::p()->getUserIdByUsername((string) $email);
+		$platformUserId = self::findHostUser((string) $email);
 
 		return $platformUserId ? self::linkShopAccount($platformUserId, '', '', (string) $email) : 0;
+	}
+
+	/**
+	 * The host's user with an e-mail address - by the address first: a login name can look like somebody else's.
+	 *
+	 * @param string $email
+	 * @return int 0 for none
+	 */
+	protected static function findHostUser($email) {
+		$platform = KenedoPlatform::p();
+		$platformUserId = method_exists($platform, 'getPlatformUserIdByEmail') ? (int) $platform->getPlatformUserIdByEmail($email) : 0;
+		return $platformUserId ?: (int) $platform->getUserIdByUsername($email);
 	}
 
 	/**
@@ -714,7 +726,7 @@ class ConfigboxInvitationHelper {
 			return $cbUserId;
 		}
 
-		return (int) KenedoPlatform::p()->getUserIdByUsername($email) ? -1 : 0;
+		return self::findHostUser($email) ? -1 : 0;
 	}
 
 	/**
@@ -1034,7 +1046,7 @@ class ConfigboxInvitationHelper {
 				if (!empty($set['ok'])) {
 					// The shop account keeps a copy of the host's hash, as everywhere else.
 					$db->setPreparedQuery("UPDATE `#__configbox_users` SET `password` = :hash WHERE `id` = :id",
-						array('hash' => (string) $platform->getUserPasswordEncoded($platformUserId), 'id' => $cbUserId));
+						array('hash' => ConfigboxPasswordSetup::hostSetsPassword() ? '' : (string) $platform->getUserPasswordEncoded($platformUserId), 'id' => $cbUserId));
 					$db->query();
 					ConfigboxUserHelper::resetUserCache($cbUserId);
 					$outcome = 'signed_in';

@@ -76,7 +76,14 @@ class ConfigboxControllerCommerce2Order extends KenedoController {
 	 */
 	protected function guard() {
 
-		if (ConfigboxCommerce2Settings::isEnabled() == false || KenedoPlatform::p()->isLoggedIn() == false) {
+		// Signed out meanwhile: the sign-in, and the order after it
+		if (ConfigboxCommerce2Settings::isEnabled() && KenedoPlatform::p()->isLoggedIn() == false) {
+			$this->setRedirect(ConfigboxCommerce2Partner::getLoginUrl(ConfigboxCommerce2CustomerArea::getAreaLink('orders', KRequest::getInt('order_id') ? array('order_id' => KRequest::getInt('order_id')) : array())));
+			$this->redirect();
+			return false;
+		}
+
+		if (ConfigboxCommerce2Settings::isEnabled() == false) {
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return false;

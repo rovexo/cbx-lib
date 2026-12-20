@@ -55,7 +55,7 @@ The store's own switches can withhold tools on top: customers' AI agents off alt
 | [`cbx_shop_copy_cart_line`](cbx_shop_copy_cart_line.md) | Configure products and fill the cart (`configure`) | no | Duplicate a cart line as a NEW configuration to adjust - the useful move for "the same again but in blue". |
 | [`cbx_shop_edit_cart_line`](cbx_shop_edit_cart_line.md) | Configure products and fill the cart (`configure`) | no | Reopen a cart line for editing and get its current configuration back, so its answers can be changed with cbx_shop_set_selection. |
 | [`cbx_shop_save_cart`](cbx_shop_save_cart.md) | Configure products and fill the cart (`configure`) | no | Save the cart so the customer can come back to it later, and get the `url` where they will find it. |
-| [`cbx_shop_list_saved_carts`](cbx_shop_list_saved_carts.md) | Configure products and fill the cart (`configure`) | no | The customer's saved carts, newest first, each with how many items it holds and the `url` to open it. |
+| [`cbx_shop_list_saved_carts`](cbx_shop_list_saved_carts.md) | Configure products and fill the cart (`configure`) | no | The customer's saved carts, newest first, each with its products, how many items it holds and the `url` where the customer opens it. |
 | [`cbx_shop_reorder`](cbx_shop_reorder.md) | Configure products and fill the cart (`configure`) | no | Put an earlier order back into the cart: every line is configured again with the answers it had and added with its quantity. |
 
 ## Quotes, orders and approvals

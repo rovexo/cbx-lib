@@ -20,6 +20,9 @@ class ConfigboxViewPasswordsetup extends KenedoView {
 	/** @var string form | dead | busy */
 	public $state = 'dead';
 
+	/** @var bool A link without an end date that is not needed any more (ConfigboxPasswordSetup::wasLasting()) */
+	public $wasLasting = false;
+
 	/** @var object|null ConfigboxPasswordSetup::getOpen() */
 	public $setup;
 
@@ -81,7 +84,8 @@ class ConfigboxViewPasswordsetup extends KenedoView {
 
 		if ($this->state === 'form') {
 			$this->rules = ConfigboxPasswordRules::getRules();
-			$this->urlForm = KLink::getRoute(ConfigboxPasswordSetup::getPageLink($this->token), false);
+			// The token is a field of the form too; one of the person's own session stays out of the address
+			$this->urlForm = KLink::getRoute(ConfigboxPasswordSetup::getPageLink(empty($this->setup->is_own_session) ? $this->token : ''), false);
 		}
 
 		$this->urlLogin = ConfigboxCommerce2Partner::getLoginUrl(ConfigboxPasswordSetup::getLandingLink());

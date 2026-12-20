@@ -319,6 +319,29 @@ What the server refuses in the address form is marked under the field, as everyw
 [the frame](#the-frame-on-every-tab)). Without the area's script **Add an address** loads the tab with
 `act=new` and the browser jumps to the form.
 
+## Saved carts
+
+| | |
+|---|---|
+| **Address** | `customer-area/saved-carts`, in the partner area `partner-area/saved-carts`; German `gespeicherte-warenkoerbe`; `tab=savedcarts` |
+| **Who sees it** | Whoever may save carts (**Enable Save Order**) or has one saved (`ConfigboxSavedCarts::isOffered()`). Everybody sees their own only, not their colleagues'. Not on Magento |
+| **Templates** | `views/commerce2customer/tmpl/tab_savedcarts.php` and `views/commerce2partner/tmpl/tab_savedcarts.php`, both with the list `views/commerce2customer/tmpl/list_savedcarts.php` |
+| **Root element** | `.commerce2-saved-carts` > `.commerce2-saved-cart` (`.is-asking` while it asks), with `.commerce2-saved-cart-lines`, `.commerce2-saved-cart-selections`, `.commerce2-saved-cart-more`, `.commerce2-saved-cart-total`, `.button-saved-cart-open`, `.button-saved-cart-remove` |
+| **Scripts** | `assets/javascript/savedcarts.js` |
+| **Requests** | POST to the tab: `act=open` (with `replace=1` once confirmed), `act=delete`, each with `saved_id` |
+| **Data** | `ConfigboxSavedCarts::getTabData()`: `carts`, each with `savedAt`, `linesShown` (arrays of `title`, `quantity`, `selections`), `moreLines`, `total` (null without prices), `urlOpen`, `urlRemove` |
+| **Texts** | `SAVED_CART_*` |
+
+One entry per saved cart, newest first: "Saved on" with date and time, the products with their selections in one line (cut off
+with an ellipsis), from the fifth product on three and "and 4 more", "Total when saved" where prices are shown.
+
+| Control | What happens | Afterwards |
+|---|---|---|
+| **Open in cart** | With products in the cart the dialog "Replace the cart?" asks first (without JavaScript the entry itself does). The saved cart is copied into the cart, priced as of today | The cart. A product that can't be ordered any more is left out and named; where nothing is left, the list says so |
+| **Remove** | Asks, then removes the saved cart | The list without it |
+
+A saved cart can be opened as often as one likes; it stays as it was saved.
+
 ## Company
 
 | | |

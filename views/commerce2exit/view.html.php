@@ -45,7 +45,19 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 	/** @var bool Whether the page asks "Who is this for?" (two choices); the parts' headings follow it */
 	public $asksWhoFor = false;
 
-	/** @var bool the page was opened as the quote request only (for=quote, the cart's "Request a quote") */
+	/** @var bool nobody is signed in: the quote request asks for the visitor's details (ConfigboxGuestAccount) */
+	public $isGuest = false;
+	/** @var string a visitor's "Your details" (views/commerce2guestdetails), '' for somebody signed in */
+	public $guestDetailsHtml = '';
+	/** @var string[] what a visitor typed before the page sent them back, field => value */
+	public $keptEntries = array();
+
+	/**
+	 * @var string What the page is for: 'quote' (the quote request) or 'checkout' (who the order is for - only a sales
+	 *             partner's people and staff see that page, everybody else is in the checkout already)
+	 */
+	public $way = '';
+	/** @var bool the page is the quote request ($way) */
 	public $quoteOnly = false;
 	/** @var object[] the buyer's addresses to choose from: their own, then their company's (is_company_address; ConfigboxModelAddress::getUsableAddresses()) */
 	public $addresses = array();
@@ -133,6 +145,10 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-checkout.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-exit.css';
+		// A visitor can open the sign-in on the page
+		if (KenedoPlatform::p()->isLoggedIn() == false) {
+			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/login.css';
+		}
 		return $urls;
 	}
 
@@ -156,7 +172,8 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 		if (ConfigboxCommerce2Settings::isEnabled() == false) {
 			throw new Exception('The Commerce 2 subsystem is not active.');
 		}
-		if (KenedoPlatform::p()->isLoggedIn() == false) {
+		$this->isGuest = (KenedoPlatform::p()->isLoggedIn() == false);
+		if ($this->isGuest && ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_QUOTE) == false) {
 			throw new Exception(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'));
 		}
 
@@ -170,7 +187,7 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 		$this->cart = $cartModel->getCartDetails($this->cartId);
 		$this->hasItems = (!empty($this->cart) && !empty($this->cart->positions));
 
-		$this->authorPartyId = ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$this->authorPartyId = $this->isGuest ? 0 : ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 		$this->isAgent = ConfigboxCommerce2Party::isAgent($this->authorPartyId);
 		// The same answer as the cart's buttons and the configurator's (ConfigboxBuyingOptions)
 		$options = ConfigboxBuyingOptions::forCart($this->cart);
@@ -180,12 +197,15 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 		$this->noTotalSentence = ($this->hasItems) ? ConfigboxBuyingOptions::getNoTotalSentence($this->cart) : '';
 		$this->showPricesOnRequestNote = (!$this->mayOrder && ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote());
 
-		// The cart's "Request a quote" (for=quote, where the cart leads straight on): the quote request only. Not for
-		// an agent, whose page asks who it is for - the parameter changes what is shown, never what may be done.
-		$this->quoteOnly = (KRequest::getKeyword('for') === 'quote' && $this->mayQuote
-			&& ConfigboxCommerce2Party::isAgent((int) ConfigboxCommerce2Party::getCurrentPartyId()) == false);
+		// The cart's "Request a quote" and, for a sales partner's person, its "Checkout": the page shows that way only. The
+		// parameter changes what is shown, never what may be done.
+		$this->way = ConfigboxStepAddresses::getRequestedWay();
+		$this->quoteOnly = ($this->way === ConfigboxStepAddresses::WAY_QUOTE && $this->mayQuote);
 		if ($this->quoteOnly) {
 			$this->mayOrder = false;
+		}
+		elseif ($this->way === ConfigboxStepAddresses::WAY_CHECKOUT && $this->mayOrder) {
+			$this->mayQuote = false;
 		}
 
 		KenedoPlatform::p()->setDocumentTitle($this->getPageTitle());
@@ -235,7 +255,7 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 		// Action URLs (all tasks on the commerce2exit controller, carrying the cart id). Built BEFORE the
 		// agent picker below, because the picker sub-view is handed $this->urlBindCustomer — building the URLs
 		// afterwards would pass it an empty action and the bind form would post to the wrong place.
-		$base = 'index.php?option=com_configbox&controller=commerce2exit&cart_id='.(int) $this->cartId;
+		$base = 'index.php?option=com_configbox&controller=commerce2exit&cart_id='.(int) $this->cartId.(($this->way !== '') ? '&for='.$this->way : '');
 		// The buyer "Check out" path now leads into the streamlined multi-step checkout (which collects
 		// addresses itself); the one-click checkoutOrder task stays for back-compat but is no longer linked.
 		$this->urlCheckout      = KLink::getRoute(ConfigboxStepAddresses::getCheckoutLink($this->cartId), false);
@@ -243,9 +263,21 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 		$this->urlSelfQuote     = KLink::getRoute($base.'&task=selfQuote', false);
 		$this->urlAgentQuote    = KLink::getRoute($base.'&task=agentQuote', false);
 		$this->urlBindCustomer  = KLink::getRoute($base.'&task=bindCustomer', false);
-		$this->urlAddAddress    = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAddAddressLink((int) $this->cartId), false);
+		$this->urlAddAddress    = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAddAddressLink((int) $this->cartId, $this->way), false);
 		$this->urlBackToCart    = KLink::getRoute('index.php?option=com_configbox&view=cart', false);
 		$this->urlContinueShopping = ConfigboxStorefrontCatalogHelper::getProductListUrl((int) CbSettings::getInstance()->get('continue_list_id'), false);
+
+		// A visitor who asks for a quote: their details, in the form of the request
+		if ($this->isGuest) {
+			$this->keptEntries = ConfigboxGuestAccount::takeEntries();
+			$details = KenedoView::getView('ConfigboxViewCommerce2Guestdetails');
+			$details->purpose = ConfigboxGuestAccount::PURPOSE_QUOTE;
+			$details->isCard = false;
+			$details->returnLink = ConfigboxStepAddresses::getExitLink($this->cartId, $this->way);
+			$details->entries = $this->keptEntries;
+			$details->prepareTemplateVars();
+			$this->guestDetailsHtml = $details->getViewOutput();
+		}
 
 		// Agent extras: the customer picker + the currently-bound customer.
 		if ($this->isAgent) {

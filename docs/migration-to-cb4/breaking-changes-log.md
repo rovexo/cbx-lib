@@ -9,6 +9,36 @@ shimmed, some need manual edits) · 🔴 manual (must edit your customization).
 
 ---
 
+## 2026-12-20 — Quotes and orders take the tax rate of the address's county or city 🟡
+
+A Commerce document was taxed at the state's rate even where the county or city of its address had one. Now the most
+specific place counts, found from the county chosen or the city typed. New addresses in the checkout have a field
+**County** where the store has such rates. Orders already placed are unchanged. See
+[Set up taxes](../admin-guide/commerce/set-up-taxes.md#county-and-city-rates).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An overridden `commerce2checkout/newaddress.php` | works, without the field **County**: the typed city alone decides | take over `.commerce2-county-row` from the shipped part |
+| An overridden `commerce2checkout/default.php` | works, but the counties are missing in the form | take over `data-counties` |
+| Your own place for an address, by postal code for example | - | `onConfigboxFindAddressPlace` |
+
+## 2026-12-20 — The cart leads straight to the checkout and the quote request; visitors need no account 🟡
+
+With Commerce on the cart has **Checkout**, **Request a quote**, **Save cart for later** and **Sign in** of its own. The page
+"Checkout & quotes" that asked which of the two is gone: `commerce2exit` shows the one way named by `for=checkout` or
+`for=quote`. Visitors order and request quotes without signing in, and get an account on the way. A saved cart is a copy
+and stays as saved. See [the cart's ways out](../customization/storefront/cart.md#the-ways-out).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A link to `controller=commerce2exit` or `/cart/checkout-or-quote` | leads to the cart, or to the only way open | link to `ConfigboxStepAddresses::getExitLink($cartId, $way)` or `getCheckoutLink($cartId)` |
+| Styles or scripts on `.button-commerce2-exit`, `.cart-buttons-commerce2-direct[data-exit-url]` | nothing matches | `.button-commerce2-checkout-direct`, `.button-commerce2-quote-direct` |
+| An overridden `cart/commerce2buttons.php` with `$this->commerce2Direct`, `urlCommerce2Checkout`, `urlCommerce2Quote` or `urlCommerce2Exit` | works: the variables are still filled, with the two ways as the buttons of a buyer with nothing to choose. Sign in and a saved cart are missing where your part printed them itself | print `$this->waysOut`, or drop the override for the event `onConfigboxGetCartWaysOut` |
+| An overridden `commerce2exit/self.php` | works, but a visitor has no fields for their details | print `$this->guestDetailsHtml` where `$this->isGuest` |
+| Code that counts on a visitor signing in before an order or a quote | visitors order | set `$allowed` to false in `onConfigboxCommerceGuestAllowed` |
+| Code that finds a saved cart by the live cart's id | the record's `cart_id` is the copy's | `ConfigboxSavedCarts`, `onConfigboxSavedCartLineCopied` for tables of your own |
+| `onConfigBoxAfterSaveCart` with `$orderId` 0 | no longer fired where the cart could not be saved | nothing |
+
 ## 2026-12-20 — A store outside the EU: a VAT ID no longer exempts a delivery at home 🟢
 
 `ConfigboxUserHelper::isVatFree()` exempted a customer with a VAT ID in the store's own country when that country was marked

@@ -21,7 +21,7 @@ if (!$this->isStorefront) {
 	<div class="customer-form-section customer-form-section-billing" role="group" aria-labelledby="customer-form-heading-billing">
 
 		<div class="customer-form-section-heading">
-			<div class="text-address-heading" id="customer-form-heading-billing"><?php echo KText::_('Billing address');?></div>
+			<div class="text-address-heading" id="customer-form-heading-billing"><?php echo $this->asksForAddress() ? KText::_('Billing address') : KText::_('COMMERCE2_GUEST_TITLE', 'Your details');?></div>
 		</div>
 
 		<div class="customer-form-fields">

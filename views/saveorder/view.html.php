@@ -57,9 +57,12 @@ class ConfigboxViewSaveorder extends KenedoView {
 	public $dialogStylesheetsJson = '[]';
 
 	/**
-	 * @var string $urlAccount Where a saved cart is found again: the customer's account (where saveOrder led the page to)
+	 * @var string $urlAccount Where a saved cart is found again: the tab "Saved carts", with Commerce off the account page (ConfigboxSavedCarts)
 	 */
 	public $urlAccount;
+
+	/** @var bool $savedCartsHaveTab Whether that is the tab "Saved carts" (Commerce on), not the account page's orders */
+	public $savedCartsHaveTab = false;
 
 	/**
 	 * @return ConfigboxModelRfq $model
@@ -93,7 +96,8 @@ class ConfigboxViewSaveorder extends KenedoView {
 
 		$this->cartId = KRequest::getInt('cart_id');
 		$this->urlCart = KLink::getRoute('index.php?option=com_configbox&view=cart&cart_id='.$this->cartId);
-		$this->urlAccount = KLink::getRoute('index.php?option=com_configbox&view=user', false);
+		$this->urlAccount = KLink::getRoute(ConfigboxSavedCarts::getListLink(), false);
+		$this->savedCartsHaveTab = ConfigboxCommerce2Settings::isEnabled();
 		$this->isSignedIn = KenedoPlatform::p()->isLoggedIn();
 
 		// Get tracking code (comes from overridden templates, empty otherwise)
@@ -125,7 +129,8 @@ class ConfigboxViewSaveorder extends KenedoView {
 		$this->isDialog = true;
 		$this->cartId = (int) $cartId;
 		$this->urlCart = KLink::getRoute('index.php?option=com_configbox&view=cart&cart_id='.$this->cartId, false);
-		$this->urlAccount = KLink::getRoute('index.php?option=com_configbox&view=user', false);
+		$this->urlAccount = KLink::getRoute(ConfigboxSavedCarts::getListLink(), false);
+		$this->savedCartsHaveTab = ConfigboxCommerce2Settings::isEnabled();
 		$this->isSignedIn = KenedoPlatform::p()->isLoggedIn();
 		$this->saveAtOnce = ($this->isSignedIn && $this->hasCompleteCustomerData());
 

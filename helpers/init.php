@@ -387,6 +387,8 @@ KenedoAutoload::registerClass('ConfigboxCommerce2CompanyChange',	$appDir.'/helpe
 KenedoAutoload::registerClass('ConfigboxCommerce2CustomerArea',	$appDir.'/helpers/commerce2customerarea.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2CustomerMail',	$appDir.'/helpers/commerce2customermail.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2OrderMail',	$appDir.'/helpers/commerce2ordermail.php');
+KenedoAutoload::registerClass('ConfigboxCommerce2AreaPage',	$appDir.'/helpers/commerce2areapage.php');
+KenedoAutoload::registerClass('ConfigboxGuestAccount',	$appDir.'/helpers/guestaccount.php');
 KenedoAutoload::registerClass('ConfigboxPasswordSetup',	$appDir.'/helpers/passwordsetup.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2Territory',	$appDir.'/helpers/commerce2territory.php');
 KenedoAutoload::registerClass('ConfigboxPartnerLocator',	$appDir.'/helpers/partnerlocator.php');
@@ -439,6 +441,7 @@ KenedoAutoload::registerClass('ConfigboxTotp',			$appDir.'/helpers/totp.php');
 KenedoAutoload::registerClass('ConfigboxWebAuthn',		$appDir.'/helpers/webauthn.php');
 KenedoAutoload::registerClass('ConfigboxUrlSegmentHelper',	$appDir.'/helpers/urlsegment.php');
 KenedoAutoload::registerClass('ConfigboxAddressWords',		$appDir.'/helpers/addresswords.php');
+KenedoAutoload::registerClass('ConfigboxSavedCarts',			$appDir.'/helpers/savedcarts.php');
 KenedoAutoload::registerClass('ConfigboxStepAddresses',		$appDir.'/helpers/stepaddresses.php');
 KenedoAutoload::registerClass('ConfigboxXhrFormHelper',		$appDir.'/helpers/xhrform.php');
 KenedoAutoload::registerClass('ConfigboxSampleDataHelper',	$appDir.'/helpers/sampledata.php');
@@ -537,6 +540,7 @@ KenedoAutoload::registerClass('ConfigboxWordpressHelper',	$appDir.'/helpers/word
 KenedoAutoload::registerClass('ConfigboxCountryHelper',	    $appDir.'/helpers/country.php');
 KenedoAutoload::registerClass('ConfigboxPhoneHelper',	    $appDir.'/helpers/phone.php');
 KenedoAutoload::registerClass('ConfigboxAddressStoreFields',	    $appDir.'/helpers/addressstorefields.php');
+KenedoAutoload::registerClass('ConfigboxAddressPlace',	    $appDir.'/helpers/addressplace.php');
 KenedoAutoload::registerClass('ConfigboxPhoneUpgradeHelper',	    $appDir.'/helpers/phoneupgrade.php');
 KenedoAutoload::registerClass('ConfigboxPermissionHelper',	$appDir.'/helpers/permission.php');
 KenedoAutoload::registerClass('ConfigboxImageResizer',		$appDir.'/helpers/imageresizer.php');

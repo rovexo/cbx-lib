@@ -20,8 +20,8 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @var $this ConfigboxViewUser
  */
-$idPrefix = $this->loginInModal ? 'cb_modal_' : 'configbox_';
-$headingTag = $this->loginInModal ? 'h2' : 'h1';
+$idPrefix = $this->loginInModal ? 'cb_modal_' : ($this->loginInPlace ? 'cb_inplace_' : 'configbox_');
+$headingTag = $this->loginInModal ? 'h2' : ($this->loginInPlace ? 'h3' : 'h1');
 $initials = '';
 foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 	if ($namePart !== '' && mb_strlen($initials) < 2) {
@@ -29,7 +29,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 	}
 }
 ?>
-<div class="cb-login<?php echo $this->loginInModal ? ' cb-login--modal' : '';?>" data-close-label="<?php echo hsc(KText::_('LOGIN_CLOSE', 'Close'));?>">
+<div class="cb-login<?php echo $this->loginInModal ? ' cb-login--modal' : ($this->loginInPlace ? ' cb-login--inplace' : '');?>" data-close-label="<?php echo hsc(KText::_('LOGIN_CLOSE', 'Close'));?>">
 
 <?php if ($this->isLoggedIn) { ?>
 
@@ -59,6 +59,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 
 	<div class="cb-login-card">
 
+		<?php if ($this->loginInPlace) { $this->renderView('loginform_inplace'); } else { ?>
 		<div class="cb-login-panel cb-login-panel--signin">
 
 			<<?php echo $headingTag;?> class="cb-login-title" id="<?php echo $idPrefix;?>login_title"><?php echo KText::_('LOGIN_TITLE', 'Sign in');?></<?php echo $headingTag;?>>
@@ -117,6 +118,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 			<?php } ?>
 
 		</div>
+		<?php } ?>
 
 		<?php // The second step, when the account has one (loginUser answered secondStep): a code of the authenticator app, a backup code, a passkey - or the platform's own page for a factor only it can check. ?>
 		<div class="cb-login-panel cb-login-panel--second" hidden>

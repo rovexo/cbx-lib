@@ -84,9 +84,15 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			return;
 		}
 
-		// Somebody of a sales partner works in the partner area.
+		// Somebody of a sales partner works in the partner area - an order's or a quote's address leads to its page there.
 		if (ConfigboxCommerce2Partner::isCurrentUserInArea()) {
-			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getAreaLink(), false));
+			$link = ConfigboxCommerce2Partner::getAreaLink();
+			foreach (array('order', 'quote') as $type) {
+				if (KRequest::getInt($type.'_id')) {
+					$link = ConfigboxCommerce2Partner::getDocumentLink($type, KRequest::getInt($type.'_id'), (KRequest::getKeyword('act', '') === 'pdf') ? 'pdf' : '');
+				}
+			}
+			$this->setRedirect(KLink::getRoute($link, false));
 			$this->redirect();
 			return;
 		}
@@ -155,6 +161,21 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			}
 
 			($act === 'change-request') ? $this->requestCompanyChange() : $this->withdrawCompanyChange();
+			return true;
+		}
+
+		// Saved carts: open one, or remove it (ConfigboxSavedCarts)
+		if ($tab === 'savedcarts' && ($act === 'open' || $act === 'delete')) {
+
+			if ($this->isPost() == false) {
+				$this->redirectToArea('savedcarts');
+				return true;
+			}
+
+			if ($this->checkToken()) {
+				($act === 'open') ? $this->openSavedCart() : $this->removeSavedCart();
+			}
+
 			return true;
 		}
 
@@ -283,6 +304,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 	 *   tab=addresses&act=new                   /addresses/new
 	 *   tab=addresses&address_id=5&act=edit     /addresses/5/edit
 	 *   tab=addresses&act=save                  /addresses/save
+	 *   tab=savedcarts&saved_id=9&act=open      /saved-carts/9/open
 	 *   tab=apply                               /apply
 	 *
 	 * The words shown are the English ones; the address carries the words of the link's language
@@ -348,7 +370,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 	 * @return string[] tab => the request parameter of the record a number after the tab's word is
 	 */
 	protected static function getIdNames() {
-		return array('quotes' => 'quote_id', 'orders' => 'order_id', 'addresses' => 'address_id');
+		return array('quotes' => 'quote_id', 'orders' => 'order_id', 'addresses' => 'address_id', 'savedcarts' => 'saved_id');
 	}
 
 	/**
@@ -687,6 +709,43 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 		'state'        => 'address_state_id',
 		'county'       => 'address_county_id',
 	);
+
+	/**
+	 * Puts a saved cart into the cart. Where the cart holds something, it is replaced only after the question on the
+	 * page (configbox/savedcarts asks in a dialog; without JavaScript the tab asks at the saved cart, confirm=<id>).
+	 */
+	protected function openSavedCart() {
+
+		$orderId = KRequest::getInt('saved_id');
+
+		if (ConfigboxSavedCarts::countCurrentLines() && KRequest::getInt('replace') !== 1) {
+			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('savedcarts', array('confirm' => $orderId)), false));
+			$this->redirect();
+			return;
+		}
+
+		try {
+			$report = ConfigboxSavedCarts::open($orderId);
+		}
+		catch (KenedoValidationException $e) {
+			$this->refuse($e->getMessage(), 'savedcarts');
+			return;
+		}
+
+		KenedoPlatform::p()->sendSystemMessage(ConfigboxSavedCarts::getOpenedMessage($report), 'notice');
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+		$this->redirect();
+	}
+
+	protected function removeSavedCart() {
+
+		if (ConfigboxSavedCarts::remove(KRequest::getInt('saved_id'))) {
+			$this->done(KText::_('SAVED_CART_REMOVED', 'The saved cart was removed.'), 'savedcarts');
+			return;
+		}
+
+		$this->refuse(KText::_('SAVED_CART_NOT_FOUND', 'This saved cart is not there any more.'), 'savedcarts');
+	}
 
 	/**
 	 * @return bool Whether the request carries the form token; when not, the refusal is answered.

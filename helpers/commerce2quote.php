@@ -222,6 +222,9 @@ class Commerce2QuoteService {
 			self::tellPricers((int) $quoteId);
 		}
 
+		// The access e-mail of an account made with the request (nothing for anybody else)
+		ConfigboxGuestAccount::sendOwedMail($authorPartyId);
+
 		return (int) $quoteId;
 	}
 
@@ -1976,6 +1979,42 @@ class Commerce2QuoteService {
 	}
 
 	/**
+	 * Whether an address chosen in a quote's checkout is the one the quote was made for. Its tax is part of the offer
+	 * then and holds as it was quoted - also where the store would find another rate for the place today.
+	 *
+	 * @param object    $quote
+	 * @param int|array $billing  as treatmentForAddresses()
+	 * @param int|array $shipping
+	 * @return bool
+	 */
+	public static function isQuotedAddress($quote, $billing, $shipping) {
+
+		$quoted = json_decode((string) ($quote->shipping_address_snapshot ?: $quote->billing_address_snapshot), true);
+		$chosen = $shipping ?: $billing;
+		$chosen = is_array($chosen) ? $chosen : json_decode((string) Commerce2FreezeService::addressSnapshot((int) $chosen), true);
+
+		if (!is_array($quoted) || !is_array($chosen)) {
+			return false;
+		}
+
+		foreach (array('line1', 'postal_code', 'city', 'country_code', 'subdivision_code') as $key) {
+			if (mb_strtolower(trim((string) ($quoted[$key] ?? ''))) !== mb_strtolower(trim((string) ($chosen[$key] ?? '')))) {
+				return false;
+			}
+		}
+
+		// The same street and city in another county than the quote names
+		if (!empty($quoted['county_id']) && ConfigboxAddressPlace::find($quoted) != ConfigboxAddressPlace::find($chosen)) {
+			return false;
+		}
+
+		$before = Commerce2FreezeService::documentTreatment(new stdClass(), $quote);
+		$now = static::treatmentForAddresses($quote, $billing, $shipping);
+
+		return ((string) $before->kind === (string) $now->kind && (bool) $before->exempt === (bool) $now->exempt);
+	}
+
+	/**
 	 * A document taxed again for a treatment: every line's tax, the tax rows, the discount's split and the totals.
 	 * The net prices and the discount stay (Commerce2FreezeService::retaxDocument(), ConfigboxLinePrices::
 	 * afterPricesChanged()).
@@ -2390,6 +2429,12 @@ class Commerce2QuoteService {
 			// against the customer's details, which may have changed elsewhere since.
 			$now = Commerce2FreezeService::documentTreatment(new stdClass(), $update);
 			$retax = Commerce2FreezeService::needsRetax('quote', $quoteId, $now);
+
+			// The same customer at the address the quote names, VAT charged or not as before: the tax was offered so and
+			// stays, also where the store would find another rate for the place today (isQuotedAddress())
+			if ($customerId === $oldCustomerId && self::namesAddress($update) && (string) $now->kind === (string) $quote->tax_treatment) {
+				$retax = false;
+			}
 
 			if ($retax && ((string) $quote->approval_status === ConfigboxCommerce2Mandate::APPROVAL_PENDING
 					|| (string) $quote->store_approval_status === ConfigboxAgentAccess::STORE_PENDING)) {

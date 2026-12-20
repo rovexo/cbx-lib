@@ -106,8 +106,10 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			'line_items[0][price_data][unit_amount]' => (string) $minor,
 			'line_items[0][price_data][product_data][name]' => KText::sprintf('COMMERCE2_PAYMENT_STRIPE_LINE_NAME', $ctx->orderNumber),
 		);
-		if (!empty($ctx->billing['email'])) {
-			$params['customer_email'] = $ctx->billing['email'];
+		// Stripe's page asks for an e-mail address otherwise, right after the checkout did
+		$email = !empty($ctx->billing['email']) ? $ctx->billing['email'] : $ctx->payerEmail;
+		if ($email !== '') {
+			$params['customer_email'] = $email;
 		}
 
 		$response = self::apiPost('/checkout/sessions', $params, $secret);

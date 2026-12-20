@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Customer area': ev
 
 # Default texts: Customer area
 
-976 of the texts CBX ships, for the screen [Customer area](../customer-area.md).
+996 of the texts CBX ships, for the screen [Customer area](../customer-area.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -949,6 +949,26 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `MAIL_BUTTON_DECIDE` | `Approve or decline` | `Jóváhagyás vagy elutasítás` (Hungarian) |
 | `MAIL_BUTTON_VIEW_REQUEST` | `View your request` | `Se forespørselen din` (Norwegian) |
 | `OAUTH_ORDER_LIMIT_PLACEHOLDER` | `no limit` | `aucune limite` (French (Canada)) |
+| `QUOTE_COPY_PRODUCT_GONE` | `This product is no longer offered.` | `Dieses Produkt wird nicht mehr angeboten.` (German) |
+| `SAVE_CART_CANCEL` | `Cancel` | `Abbrechen` (German) |
+| `SAVED_CART_LEFT_OUT` | `Not in the cart:` | `Niet in de winkelwagen:` (Dutch) |
+| `SAVED_CART_LINE_CHANGED` | `This configuration is no longer possible. Please configure the product again.` | `Diese Konfiguration ist nicht mehr möglich. Bitte konfigurieren Sie das Produkt neu.` (German) |
+| `SAVED_CART_MORE_LINES` | `and %s more` | `ve %s tane daha` (Turkish) |
+| `SAVED_CART_NOT_FOUND` | `This saved cart is not there any more.` | `Diesen gespeicherten Warenkorb gibt es nicht mehr.` (German) |
+| `SAVED_CART_NOTHING_LEFT` | `Nothing of this saved cart can be ordered any more.` | `Aus diesem gespeicherten Warenkorb kann nichts mehr bestellt werden.` (German) |
+| `SAVED_CART_OPEN` | `Open in cart` | `Ouvrir dans le panier` (French (Canada)) |
+| `SAVED_CART_OPENED` | `Your saved cart is open. Prices are those of today.` | `Ihr gespeicherter Warenkorb ist geöffnet. Es gelten die heutigen Preise.` (German) |
+| `SAVED_CART_OPENING` | `Opening...` | `Wird geöffnet...` (German) |
+| `SAVED_CART_REMOVE_CONFIRM` | `Remove this saved cart?` | `Diesen gespeicherten Warenkorb entfernen?` (German) |
+| `SAVED_CART_REMOVED` | `The saved cart was removed.` | `Der gespeicherte Warenkorb wurde entfernt.` (German) |
+| `SAVED_CART_REPLACE` | `Replace the cart` | `Sostituisci il carrello` (Italian) |
+| `SAVED_CART_REPLACE_TEXT` | `Your cart has products in it. The saved cart takes their place.` | `Er zitten producten in uw winkelwagen. De opgeslagen winkelwagen komt ervoor in de plaats.` (Dutch) |
+| `SAVED_CART_REPLACE_TITLE` | `Replace the cart?` | `¿Reemplazar el carrito?` (Spanish) |
+| `SAVED_CART_SAVED_ON` | `Saved on %s` | `Gespeichert am %s` (German) |
+| `SAVED_CART_TOTAL` | `Total when saved` | `Total quando foi guardado` (Portuguese) |
+| `SAVED_CARTS_EMPTY` | `No saved carts. In the cart, choose "Save cart for later" to keep it here.` | `Aucun panier enregistré. Dans le panier, choisissez « Enregistrer le panier pour plus tard » pour le conserver ici.` (French (Canada)) |
+| `SAVED_CARTS_HINT` | `Each is kept as you saved it. When you open one, it is priced as of today.` | `Elke winkelwagen blijft zoals u hem hebt opgeslagen. Bij het openen gelden de prijzen van die dag.` (Dutch) |
+| `SAVED_CARTS_TAB` | `Saved carts` | `Gespeicherte Warenkörbe` (German) |
 | `SIGNED_IN_BAR_AS` | `Signed in as %s` | `Accesso effettuato come %s` (Italian) |
 | `SIGNED_IN_BAR_LOG_OUT` | `Log out` | `Terminar sessão` (Portuguese) |
 | `SIGNED_IN_BAR_LOGGING_OUT` | `Logging out...` | `Kirjaudutaan ulos…` (Finnish) |

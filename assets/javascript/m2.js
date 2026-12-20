@@ -56,12 +56,38 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 
 			// After a sign-in on the page (configbox/commerce2quotedialog): the person's own buying options
 			document.addEventListener('cbFinishButtonsUpdated', privateMethods.onFinishButtonsUpdated);
+			// jQuery event of configbox/loginModal
+			cbj(document).on('cbLogin', privateMethods.renewFormKeys);
 
 		}
 
 	};
 
 	var privateMethods = {
+
+		/**
+		 * Magento gives the session a new form key at every sign-in, so that the one in the forms on the page may be
+		 * refused by Magento's own "Add to Cart". Which key counts is what the cookie says: Magento makes the cookie's
+		 * key the session's at every request. That can be the old one - Magento's script sets a cookie for the host,
+		 * the server one for the domain, and only the latter is replaced at a sign-in; the browser sends both and the
+		 * first one wins. So the forms get the first one, as from Magento_PageCache/js/form-key-provider.
+		 *
+		 * @param {Event} event cbLogin
+		 * @param {?Object} data The sign-in's answer, with csrfToken (name, value)
+		 */
+		renewFormKeys: function(event, data) {
+
+			const token = data?.csrfToken;
+			const cookie = document.cookie.split(';').map((pair) => pair.trim()).find((pair) => pair.startsWith('form_key='));
+			const formKey = cookie?.slice('form_key='.length) || (token?.name === 'form_key' ? token.value : '');
+
+			if (formKey) {
+				document.querySelectorAll('input[name="form_key"]').forEach((input) => {
+					input.value = formKey;
+				});
+			}
+
+		},
 
 		/**
 		 * Brings ConfigBox's buying block of the product page (layout block cbx.product.buying, Rovexo_Cbx's

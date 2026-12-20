@@ -358,6 +358,8 @@ class ConfigboxCommerce2OrderMail {
 		$context = isset($events['takeOver']) ? $events['takeOver'] : null;
 
 		if (isset($events['created'])) {
+			// The access e-mail of an account made in the checkout (nothing for anybody else)
+			ConfigboxGuestAccount::sendOwedMail((int) $order->customer_party_id);
 			// The payment that came with the order is in this mail - no second one.
 			self::send($order, self::CUSTOMER_RECEIVED, $context);
 			self::send($order, self::STORE_NEW_ORDER);
@@ -803,6 +805,20 @@ class ConfigboxCommerce2OrderMail {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_order_mail` WHERE `order_id` = :id AND `kind` = :kind", array('id' => (int) $orderId, 'kind' => (string) $kind));
 		return (int) $db->loadResult() > 0;
+	}
+
+	/**
+	 * Whether a mail of an order will not come: switched off, stopped by the store's observer, nobody to send it to, or
+	 * it failed. One not tried yet is still on its way.
+	 *
+	 * @param int    $orderId
+	 * @param string $kind
+	 * @return bool
+	 */
+	public static function didNotGoOut($orderId, $kind) {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `status` FROM `#__cbx_order_mail` WHERE `order_id` = :id AND `kind` = :kind", array('id' => (int) $orderId, 'kind' => (string) $kind));
+		return in_array((string) $db->loadResult(), array('skipped', 'failed'), true);
 	}
 
 	/**

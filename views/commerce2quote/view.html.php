@@ -119,6 +119,12 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 	public $urlBackToList;
 	/** @var string What just happened to the quote, shown once ('' for nothing) */
 	public $notice = '';
+	/** @var string right after a visitor's request: that their account was made (ConfigboxGuestAccount::takeNotice()) */
+	public $accountNotice = '';
+	/** @var string the menu of the area the page is in (ConfigboxCommerce2AreaPage::getMenuHtml()) */
+	public $areaMenuHtml = '';
+	/** @var string the way to a first password (ConfigboxViewCommerce2Passwordnotice), '' for who has one */
+	public $passwordNoticeHtml = '';
 	/** @var string Where "Back" leads (ConfigboxCommerce2Partner::getBackUrl) */
 	public $urlBack = '';
 	/** @var string What "Back" says - "Back to approvals" when the page was opened from there */
@@ -225,6 +231,7 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/commerce2quotepage::initQuotePage';
+		$calls[] = 'configbox/signout::initSignOut';
 		// The customer block's "Edit" dialog (a sales partner's open quote).
 		if ($this->canEditCustomer) {
 			$calls[] = 'configbox/commerce2quotecustomer::initCustomerDialog';
@@ -235,6 +242,7 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 	function getJsInitCallsEach() {
 		$calls = parent::getJsInitCallsEach();
 		$calls[] = 'configbox/formissues::initEach';
+		$calls[] = ConfigboxCommerce2AreaPage::JS_INIT_CALL;
 		return $calls;
 	}
 
@@ -315,6 +323,7 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 		// The customer dialog's list of customers is searchable once it is long (configbox/tomselect).
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
+		$urls[] = ConfigboxCommerce2AreaPage::getStyleSheetUrl();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-quote.css';
 		return $urls;
 	}
@@ -416,6 +425,10 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 			'failed' => KText::_('COMMERCE2_QUOTE_FIELD_NOT_SAVED', 'That could not be saved. Please check your connection and try again.'),
 		));
 		$this->urlBackToList = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('quotes'), false);
+
+		$this->accountNotice = ConfigboxGuestAccount::takeNotice();
+		$this->areaMenuHtml = ConfigboxCommerce2AreaPage::getMenuHtml('quotes');
+		$this->passwordNoticeHtml = ConfigboxViewCommerce2Passwordnotice::getNoticeHtml();
 
 		// What just happened to the quote (a configuration was put in it), said once.
 		$this->notice = (string) KSession::get('commerce2_quote_notice_'.(int) $quoteId, '');

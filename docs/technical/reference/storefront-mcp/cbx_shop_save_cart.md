@@ -2,7 +2,7 @@
 
 # cbx_shop_save_cart
 
-Save the cart so the customer can come back to it later, and get the `url` where they will find it. Note this is not a copy: the saved cart stays live, so later changes to it are reflected. Refused when the customer's account may not save carts. Requires a customer-bound token.
+Save the cart so the customer can come back to it later, and get the `url` where they will find it. A copy is kept as it is now: later changes to the current cart do not reach it, and the customer can open it as often as they like, at the prices of that day. Refused when the customer's account may not save carts. Requires a customer-bound token.
 
 | | |
 |---|---|

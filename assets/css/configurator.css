@@ -18,6 +18,11 @@
 	line-height: 1.5;
 }
 
+/* In a Magento product page nothing follows inside the panel: as much space below as at the sides */
+.view-m2configurator .cb-content.view-configuratorpage {
+	padding-bottom: var(--cb-gap-2xl);
+}
+
 .cb-content .configurator-agent-handoff {
 	margin-bottom: var(--cb-gap-xl);
 }
@@ -298,6 +303,10 @@
 @media (max-width: 767.98px) {
 	.cb-content.view-configuratorpage {
 		padding: var(--cb-gap-lg) var(--cb-gap-lg) 0;
+	}
+
+	.view-m2configurator .cb-content.view-configuratorpage {
+		padding-bottom: var(--cb-gap-lg);
 	}
 
 	.cb-content .cb-configurator-title {
@@ -1123,8 +1132,10 @@
 }
 
 .cb-content .configbox-dropdown-trigger:focus-visible {
-	outline: var(--cb-focus-ring);
-	outline-offset: 2px;
+	border-color: var(--cb-field-focus-border);
+	outline: 2px solid transparent;
+	outline-offset: 0;
+	box-shadow: var(--cb-field-focus);
 }
 
 .cb-content .configbox-dropdown-trigger[aria-expanded="true"] {

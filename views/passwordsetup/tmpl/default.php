@@ -96,7 +96,7 @@ $failedKeys = array_keys($this->errors);
 
 		<div class="cb-card c2p-card c2p-status c2p-status-suspended cb-password-setup-dead">
 			<h1 class="page-title"><?php echo hsc($this->getPageTitle());?></h1>
-			<p><?php echo KText::_('PASSWORD_SETUP_DEAD_TEXT', 'This link works once and for a limited time. It was used already or has expired.');?></p>
+			<p><?php echo $this->wasLasting ? KText::_('PASSWORD_SETUP_LASTING_DEAD_TEXT', 'This link has done its work: a password was chosen for the account, or there is a newer link.') : KText::_('PASSWORD_SETUP_DEAD_TEXT', 'This link works once and for a limited time. It was used already or has expired.');?></p>
 			<p class="c2p-muted"><?php echo KText::_('INVITATION_DEAD_SIGNED_UP', 'If you have set your password already, you can simply sign in.');?></p>
 			<div class="c2p-form-actions">
 				<a class="cb-btn cb-btn-primary cb-password-setup-login" href="<?php echo hsc($this->urlLogin);?>"><?php echo KText::_('INVITATION_DONE_LOGIN', 'Sign in');?></a>

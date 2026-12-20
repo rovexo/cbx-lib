@@ -370,7 +370,7 @@ class ConfigboxAgentCheckContext {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? ORDER BY `id` DESC LIMIT 1", array($this->userId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array($this->userId));
 
 		return (int) $db->loadResult();
 	}

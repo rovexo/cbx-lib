@@ -15,6 +15,9 @@ defined('CB_VALID_ENTRY') or die();
  * 'sectionhead', 'savedaddresses' and 'newaddress'. 'notice' says why the customer is back (a cancelled or failed
  * payment). What each part reads from $this is named in it and in views/commerce2checkout/view.html.php.
  *
+ * A visitor who is not signed in gets "Your details" above the sections ($this->guestDetailsHtml, the view
+ * commerce2guestdetails); placing the order makes their account (ConfigboxGuestAccount).
+ *
  * A quote's checkout (quote_id, "Accept and check out") is the same page with the quote's lines and prices
  * ($this->quote; the summary is fixed) and a line under the heading naming the quote and how long it can still be
  * ordered (part 'quotenote').
@@ -53,11 +56,16 @@ $positionCount = $this->hasItems ? count($this->cart->positions) : 0;
 		<form method="post" action="<?php echo $this->urlPlaceOrder;?>" class="commerce2-checkout-grid" novalidate="novalidate"
 			data-summary-url="<?php echo hsc($this->urlSummary);?>"
 			data-subdivisions="<?php echo hsc(json_encode($this->subdivisions));?>"
+			<?php echo $this->counties ? 'data-counties="'.hsc(json_encode($this->counties)).'"' : '';?>
+
+			<?php echo $this->isGuest ? 'data-kept="'.hsc(json_encode((object) $this->keptEntries)).'"' : '';?>
+
 			data-text-payment="<?php echo hsc(KText::_('COMMERCE2_CHECKOUT_PAYMENT_REQUIRED'));?>">
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 
 			<div class="commerce2-checkout-main">
 				<?php
+				echo $this->guestDetailsHtml;
 				$this->renderView('shipping');
 				$this->renderView('billing');
 				$this->renderView('payment');

@@ -39,6 +39,21 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 	function getDataKeysForBaseTable($data) {
 		return array();
 	}
+
+	/**
+	 * @return string[] A rate and a tax code per tax class: tax_rate_tcr_<id>, tax_code_tcr_<id>
+	 */
+	public function getApiFieldNames() {
+
+		$names = parent::getApiFieldNames();
+
+		foreach (ConfigboxPrices::getTaxClasses() as $taxClass) {
+			$names[] = 'tax_rate_tcr_'.$taxClass['id'];
+			$names[] = 'tax_code_tcr_'.$taxClass['id'];
+		}
+
+		return $names;
+	}
 	
 	/**
 	 * Refuses what is no tax rate. A text like "none" must not pass: it would be read as 0, and 0 is a rate -

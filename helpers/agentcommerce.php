@@ -1270,6 +1270,7 @@ class ConfigboxAgentCommerce {
 			'postal_code'    => isset($address['postalCode']) ? (string) $address['postalCode'] : null,
 			'city'           => isset($address['city']) ? (string) $address['city'] : '',
 			'country_code'   => isset($address['country']) ? strtoupper((string) $address['country']) : '',
+			'subdivision_code' => self::addressSubdivision($address),
 			// A carrier (and a host's address check) wants a number to call
 			'phone'          => self::addressPhone($session),
 			'label'          => 'Agent checkout '.substr((string) $session->public_id, -6),
@@ -1284,14 +1285,6 @@ class ConfigboxAgentCommerce {
 		}
 		if (!$id && isset($saved['address']['id'])) {
 			$id = (int) $saved['address']['id'];
-		}
-
-		// What the tool has no field for: the state, where the agent sent its code.
-		$subdivision = self::addressSubdivision($address);
-		if ($id && $subdivision !== '') {
-			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__cbx_address` SET `subdivision_code` = ? WHERE `id` = ?", array($subdivision, $id));
-			$db->query();
 		}
 
 		$session->state['addressId'] = $id ?: null;

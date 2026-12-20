@@ -118,7 +118,8 @@ country **VAT free**.
    - The same section exists on the entries of the **States**, **Counties** and **Cities** lists,
      for region-level taxes (US-style setups). Each takes the **full** rate for that place - the
      most specific place wins, nothing is added up. Populate only the levels you actually need —
-     the address form shows only populated levels.
+     the address form shows only populated levels. How an address finds its county and city is
+     described [below](#county-and-city-rates).
 3. **Point things at classes.** Products (per pricing section), shipping methods and payment
    surcharges each carry a **Tax Class** field — that's the whole wiring.
 
@@ -135,6 +136,26 @@ partner areas, and the quote and order views here in the admin — its rate stan
 19%"), one line per rate when a document carries several. An order shows the rates it was made with,
 even after you change them here. A quote that is not ordered yet follows a changed rate.
 
+## County and city rates
+
+A quote or an order is taxed for the county or city of its delivery address. CBX finds the place like this:
+
+1. **The county the customer chose.** As soon as you enter a rate for a county or a city, new addresses have a
+   field **County** in the checkout and in the address book. It appears once a state with counties is chosen.
+2. **The city the customer typed.** CBX looks it up in your list **Cities**, capital letters or not, among the cities of
+   the chosen state - and county, if one was chosen. The city's rate applies, or its county's if it has none.
+3. **If neither leads to a place**, the state's rate applies. This is also the case for a city whose name is there in
+   two counties of the state, as long as the customer hasn't chosen the county.
+
+- **Enter the cities your customers live in**, also those without a rate of their own: that is how CBX knows
+  their county when the customer leaves the field empty.
+- **The city is typed** in these forms. Only if you show **County** yourself (**Settings > Customer Fields**, column
+  **Account**) does the address book offer your list of cities for the chosen county instead. List all cities then.
+- **The county is optional**, because you may have listed only the counties with a special rate. If all counties of
+  your states are listed, make **County** required in **Settings > Customer Fields** (column **Account**).
+- **Addresses saved before** work the same way: the city decides until the customer chooses a county.
+- A customer who moves to another city or state in their address book chooses the county again.
+
 ## Good to know
 
 - **Check your company country** in **Store Information** if you sell in the EU - it decides which
@@ -147,7 +168,7 @@ even after you change them here. A quote that is not ordered yet follows a chang
 - A changed rate applies at once to **carts** and to **quotes that are not ordered yet**: their net prices
   stay, the tax and the total change. Placed orders, and declined or expired quotes, keep their tax. A quote
   PDF you sent before still shows the old total, so tell the customer or send it again. A quote
-  follows the rates of its tax class, country and state. One taxed by a county or city rate keeps its tax, and so
-  does one without an address whose customer was taxed by a state rate.
+  follows the rates of its tax class, country, state, county and city. One without an address follows those of its
+  tax class and country.
 - A missing shop country (fresh installs) is flagged on the **Dashboard** — fix that before
   anything else tax-related.

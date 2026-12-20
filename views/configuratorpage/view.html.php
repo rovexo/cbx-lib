@@ -347,6 +347,10 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 		}
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/configurator.css';
+		// A visitor can open the sign-in in the dialog "Add to a quote"
+		if (ConfigboxCommerce2Settings::isEnabled() && KenedoPlatform::p()->isLoggedIn() == false) {
+			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/login.css';
+		}
 
 		return $urls;
 	}

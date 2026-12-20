@@ -72,7 +72,10 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 				return false;
 			}
 
-			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+			// Signed out meanwhile: the sign-in, and the quote after it
+			$this->setRedirect((ConfigboxCommerce2Settings::isEnabled() && KRequest::getInt('quote_id'))
+				? ConfigboxCommerce2Partner::getLoginUrl(ConfigboxCommerce2CustomerArea::getAreaLink('quotes', array('quote_id' => KRequest::getInt('quote_id'))))
+				: KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return false;
 		}

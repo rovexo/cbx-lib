@@ -2,7 +2,7 @@
 
 # cbx_shop_list_saved_carts
 
-The customer's saved carts, newest first, each with how many items it holds and the `url` to open it. Use the cart_id with cbx_shop_get_cart to read one. Requires a customer-bound token.
+The customer's saved carts, newest first, each with its products, how many items it holds and the `url` where the customer opens it. Use the cart_id with cbx_shop_get_cart to read one; a saved cart itself is not changed. Requires a customer-bound token.
 
 | | |
 |---|---|

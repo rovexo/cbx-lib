@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Configurator': eve
 
 # Default texts: Configurator
 
-178 of the texts CBX ships, for the screen [Configurator](../configurator.md).
+179 of the texts CBX ships, for the screen [Configurator](../configurator.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -68,6 +68,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PRICEBAR_GROSS_AMOUNT` | `%s incl. tax` | `%s incl. belasting` (Dutch) |
 | `PRICEBAR_INCL_TAX` | `incl. tax` | `impuestos incluidos` (Spanish) |
 | `PRICEBAR_NET` | `net` | `avant taxes` (French (Canada)) |
+| `PRICEBAR_TOTAL_ANNOUNCEMENT` | `New total: %s` | `Uusi loppusumma: %s` (Finnish) |
 | `PRICEBAR_UPDATING` | `Updating price…` | `Aggiornamento del prezzo…` (Italian) |
 | `PRICEBAR_VIEW_SELECTIONS` | `View selections` | `Választás megtekintése` (Hungarian) |
 | `PRICES_ON_REQUEST_NOTE` | `Prices on request – you receive them with your quote.` | `Цены по запросу — Вы получите их вместе с коммерческим предложением.` (Russian) |

@@ -19,6 +19,9 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 	/** How long the stepper waits for more clicks before it stores the quantity (ms) */
 	const STEP_SETTLE = 450;
 
+	/** Where the total is kept across the reload after a sign-in over the cart (this tab only) */
+	const TOTAL_KEY = 'cbx-cart-total-before-sign-in';
+
 	/** How long a removed line can be brought back with Undo before the removal is sent (ms) */
 	const UNDO_WINDOW = 5000;
 
@@ -321,8 +324,123 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 
 			if (view) {
 				module.initPhoneBar(view);
+				module.sayTotalChanged(view);
 			}
 
+			// "Already have an account? Sign in": over the cart, which then opens again as the customer's
+			cbj(document).on('click', '.view-cart [data-cb-cart-sign-in]', function(event) {
+				module.onSignIn(event, this, function() {
+					module.keepTotal(view);
+					window.location.reload();
+				});
+			});
+
+			// Signed in inside the dialog "Save your cart" (configbox/saveorder), which is closed now
+			document.addEventListener('cbCartSignedIn', () => {
+				const view = document.querySelector('.view-cart');
+				if (view) {
+					module.keepTotal(view);
+					window.location.reload();
+				}
+			});
+
+			// A way out the store wants a sign-in before: sign in, then on to where the button leads
+			cbj(document).on('click', '.view-cart [data-cb-sign-in-first]', function(event) {
+				module.onSignIn(event, this, () => {
+					window.location.assign(this.href);
+				});
+			});
+
+		},
+
+		/**
+		 * Opens the sign-in over the cart; the link is busy until it is there. A click with a modifier key goes to the
+		 * link's own page.
+		 * @param {Event} event
+		 * @param {HTMLElement} link
+		 * @param {function(): void} onSignedIn
+		 */
+		onSignIn: function(event, link, onSignedIn) {
+
+			if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+				return;
+			}
+
+			event.preventDefault();
+
+			if (link.getAttribute('aria-busy') === 'true') {
+				return;
+			}
+
+			const setBusy = (busy) => {
+				link.classList.toggle('is-busy', busy);
+				link.setAttribute('aria-busy', busy ? 'true' : 'false');
+			};
+
+			setBusy(true);
+
+			const signIn = async (loginModal) => {
+
+				// The dialog has the attention once it is open
+				if (await loginModal.ensureLoggedIn({onOpen: () => setBusy(false)})) {
+					setBusy(true);
+					onSignedIn();
+					return;
+				}
+
+				setBusy(false);
+				link.focus();
+			};
+
+			// RequireJS never calls an async function: it takes plain ones for callbacks only
+			cbrequire(['configbox/loginModal'], (loginModal) => {
+				signIn(loginModal);
+			}, () => {
+				window.location.assign(link.href);
+			});
+		},
+
+		/**
+		 * Remembers the total across the reload after a sign-in.
+		 * @param {HTMLElement} view
+		 */
+		keepTotal: function(view) {
+			try {
+				window.sessionStorage.setItem(TOTAL_KEY, view.querySelector('.grand-total .item-price:last-child')?.textContent.trim() ?? '');
+			}
+			catch (error) {
+				// No storage, no sentence
+			}
+		},
+
+		/**
+		 * After a sign-in over the cart: says so where the account has another total than the visitor had.
+		 * @param {HTMLElement} view
+		 */
+		sayTotalChanged: function(view) {
+
+			let before = '';
+
+			try {
+				before = window.sessionStorage.getItem(TOTAL_KEY) ?? '';
+				window.sessionStorage.removeItem(TOTAL_KEY);
+			}
+			catch (error) {
+				return;
+			}
+
+			const total = view.querySelector('.grand-total .item-price:last-child')?.textContent.trim() ?? '';
+			const card = view.querySelector('.wrapper-cart-summary');
+
+			if (before === '' || total === before || !card || !view.dataset.textPricesChanged) {
+				return;
+			}
+
+			const notice = document.createElement('p');
+			notice.className = 'cb-notice cb-cart-prices-changed';
+			notice.setAttribute('role', 'status');
+			card.before(notice);
+			notice.textContent = view.dataset.textPricesChanged;
 		},
 
 		/**

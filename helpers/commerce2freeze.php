@@ -260,7 +260,7 @@ class Commerce2FreezeService {
 	 * What a cart became, if it became anything.
 	 *
 	 * @param int $cartId
-	 * @return array|null type (quote | order), id, number, closedAt (UTC) - null for a cart that is open
+	 * @return array|null type (quote | order | saved), id, number, closedAt (UTC) - null for a cart that is open
 	 */
 	public static function getCartClosure($cartId) {
 
@@ -270,6 +270,11 @@ class Commerce2FreezeService {
 
 		if (!$row || $row->cbx_closed_at === null) {
 			return null;
+		}
+
+		// The kept copy of a saved cart (ConfigboxSavedCarts) is closed too
+		if ((string) $row->cbx_closed_doc_type === ConfigboxSavedCarts::DOC_TYPE) {
+			return array('type' => ConfigboxSavedCarts::DOC_TYPE, 'id' => (int) $row->cbx_closed_doc_id, 'number' => '#'.(int) $row->cbx_closed_doc_id, 'closedAt' => (string) $row->cbx_closed_at);
 		}
 
 		$type = ((string) $row->cbx_closed_doc_type === 'order') ? 'order' : 'quote';
@@ -568,8 +573,8 @@ class Commerce2FreezeService {
 	 *
 	 * @param object $cart ConfigboxModelCart::getCartDetails()
 	 * @param object $doc  The document record (address snapshots as JSON, customer_party_id)
-	 * @return object see ConfigboxTaxTreatment::build(), with deliveryCountryId and deliveryStateId (from an
-	 *                account deliveryCountyId and deliveryCityId too), 0 where not known
+	 * @return object see ConfigboxTaxTreatment::build(), with deliveryCountryId, deliveryStateId, deliveryCountyId and
+	 *                deliveryCityId, 0 where not known (an address's: ConfigboxAddressPlace::find())
 	 */
 	public static function documentTreatment($cart, $doc) {
 
@@ -611,11 +616,13 @@ class Commerce2FreezeService {
 
 		$treatment = ConfigboxTaxTreatment::forCustomer($buyer);
 
-		// The delivery state, where the store knows it (#__configbox_states): a tax class may have a rate
-		// of its own there (lineTax()). A state written as free text the store does not know leaves it 0 -
-		// taxed by the country, as before. The stored address keeps its code as it is.
-		$treatment->deliveryStateId = self::stateIdForSubdivision((int) $buyer->shipping_country_id, isset($shipping['subdivision_code']) ? (string) $shipping['subdivision_code'] : '');
+		// The delivery state, county and city, where the store knows them: a tax class may have a rate of its
+		// own there (lineTax()). One the store does not know stays 0 - taxed by the place around it.
+		$place = ConfigboxAddressPlace::find($shipping);
 		$treatment->deliveryCountryId = (int) $buyer->shipping_country_id;
+		$treatment->deliveryStateId = (int) $place['stateId'];
+		$treatment->deliveryCountyId = (int) $place['countyId'];
+		$treatment->deliveryCityId = (int) $place['cityId'];
 
 		return $treatment;
 	}
@@ -825,8 +832,8 @@ class Commerce2FreezeService {
 	 * partner's layer up to date afterwards (ConfigboxLinePrices::afterPricesChanged()). The treatment
 	 * is recorded on the document here.
 	 *
-	 * A treatment without a decision (a store outside the EU: the cart's own tax applied) changes nothing
-	 * - there is no cart left to take the tax from.
+	 * A treatment without a decision (a store outside the EU and no known state: the cart's own tax applied)
+	 * changes nothing - there is no cart left to take the tax from.
 	 *
 	 * @param string $docType   quote | order
 	 * @param int    $docId
@@ -974,7 +981,8 @@ class Commerce2FreezeService {
 	 */
 	public static function needsRetax($docType, $docId, $treatment) {
 
-		if (!$treatment || (string) $treatment->kind === '' || empty($treatment->euRules)) {
+		// A store outside the EU: only a known state decides a rate (lineTax() has the same rule)
+		if (!$treatment || (string) $treatment->kind === '' || (empty($treatment->euRules) && empty($treatment->deliveryStateId))) {
 			return false;
 		}
 
@@ -1004,15 +1012,15 @@ class Commerce2FreezeService {
 	}
 
 	/**
-	 * What a frozen line's tax is under a treatment taxed by the EU rules.
+	 * What a frozen line's tax is under a treatment - the decision lineTax() takes for a cart's line.
 	 *
 	 * @return array [rate (float), tax_status (exempt|taxable)]
 	 */
 	protected static function frozenLineTarget($line, $treatment) {
-		if ($treatment->exempt) {
+		if ($treatment->exempt && !empty($treatment->euRules)) {
 			return array(0.0, 'exempt');
 		}
-		return array(self::placeRateFor(self::taxClassOfLine($line), $treatment), 'taxable');
+		return array(self::placeRateFor(self::taxClassOfLine($line), $treatment), $treatment->exempt ? 'exempt' : 'taxable');
 	}
 
 	/** Whether a frozen line keeps its tax amounts at this rate: the rate it has, and taxed as it was. */
@@ -1163,6 +1171,9 @@ class Commerce2FreezeService {
 			$text = ($place === '')
 				? KText::_('COMMERCE2_TAX_BASIS_PUNCHOUT_ACCOUNT', 'Tax as for the country in your customer account. Your purchasing system receives the cart with these figures.')
 				: sprintf(KText::_('COMMERCE2_TAX_BASIS_PUNCHOUT', 'Tax for delivery to %s. Your purchasing system receives the cart with these figures.'), $place);
+		}
+		elseif ($place === '' && !KenedoPlatform::p()->isLoggedIn()) {
+			$text = KText::_('COMMERCE2_TAX_BASIS_VISITOR', 'Tax as for our own country. It is worked out again for the address you enter at checkout.');
 		}
 		elseif ($place === '') {
 			$text = KText::_('COMMERCE2_TAX_BASIS_ACCOUNT', 'Tax as for the country in your customer account. It is worked out again for the address you choose at checkout.');
@@ -1472,6 +1483,9 @@ class Commerce2FreezeService {
 		foreach ($fields as $f) {
 			$out[$f] = isset($addr->$f) ? $addr->$f : null;
 		}
+		// The state, county and city chosen from the store's lists: what the tax rate depends on
+		$out += ConfigboxAddressPlace::getRegion($addr->custom_fields);
+
 		// The fields a store added to the address, with their labels and texts as they read now
 		$storeFields = ConfigboxAddressStoreFields::getSnapshotFields($addressId);
 		if ($storeFields) {
@@ -1622,7 +1636,7 @@ class Commerce2FreezeService {
  */
 class ConfigboxCommerceAlreadyOrdered extends KenedoValidationException {
 
-	/** @var string quote | order */
+	/** @var string quote | order | saved (the kept copy of a saved cart) */
 	public $documentType;
 
 	/** @var int */
@@ -1655,6 +1669,9 @@ class ConfigboxCommerceAlreadyOrdered extends KenedoValidationException {
 	 * @return string The document's page, for the person who is signed in
 	 */
 	public function getDocumentLink() {
+		if ($this->documentType === ConfigboxSavedCarts::DOC_TYPE) {
+			return ConfigboxSavedCarts::getListLink();
+		}
 		return ConfigboxCommerce2Partner::getDocumentLink($this->documentType, $this->documentId);
 	}
 }

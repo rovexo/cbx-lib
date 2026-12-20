@@ -83,14 +83,22 @@ class ConfigboxControllerPasswordsetup extends KenedoController {
 			}
 
 			$view->state = 'dead';
+			$view->wasLasting = ConfigboxPasswordSetup::wasLasting($token);
 			$view->display();
 			return;
+		}
+
+		// Without a link, for somebody who is signed in and has no password yet (the notice of the customer area)
+		if ($token === '') {
+			$token = ConfigboxPasswordSetup::createForCurrentUser();
+			$view->token = $token;
 		}
 
 		$setup = ConfigboxPasswordSetup::getOpen($token);
 
 		$view->setup = $setup;
 		$view->state = $setup ? 'form' : 'dead';
+		$view->wasLasting = (!$setup && ConfigboxPasswordSetup::wasLasting($token));
 		$view->display();
 	}
 

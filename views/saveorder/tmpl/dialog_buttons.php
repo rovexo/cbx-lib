@@ -25,7 +25,7 @@ $firstPanel = $this->saveAtOnce ? 'saving' : 'form';
 
 	<div class="cb-save-cart-actions" data-save-cart-panel="saved" hidden>
 		<button type="button" class="cb-btn cb-btn-outline" data-bs-dismiss="modal"><?php echo KText::_('SAVE_CART_BACK_TO_CART', 'Back to the cart');?></button>
-		<a class="cb-btn cb-btn-primary cb-save-cart-to-account" href="<?php echo hsc($this->urlAccount);?>"><?php echo KText::_('SAVE_CART_TO_ACCOUNT', 'Go to your account');?></a>
+		<a class="cb-btn cb-btn-primary cb-save-cart-to-account" href="<?php echo hsc($this->urlAccount);?>"><?php echo $this->savedCartsHaveTab ? KText::_('SAVE_CART_TO_SAVED_CARTS', 'Go to your saved carts') : KText::_('SAVE_CART_TO_ACCOUNT', 'Go to your account');?></a>
 	</div>
 
 </div>

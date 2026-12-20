@@ -18,9 +18,9 @@ defined('CB_VALID_ENTRY') or die();
  * .commerce2-save-state next to it for "Saving" / "Saved".
  */
 
-/** Render a decoded address snapshot as lines, or a dash when absent. */
+/** Render a decoded address snapshot as lines, or that there is none. */
 $renderSnapshot = function($snap) {
-	if (empty($snap)) { echo '—'; return; }
+	if (empty($snap)) { echo KText::_('COMMERCE2_DOCUMENT_NO_ADDRESS', 'No address given'); return; }
 	$parts = array();
 	foreach (ConfigboxCountryHelper::getAddressNameLines(isset($snap['recipient_name']) ? $snap['recipient_name'] : '', isset($snap['organization']) ? $snap['organization'] : '') as $line) {
 		$parts[] = hsc($line);
@@ -53,6 +53,8 @@ $dealBadge = ($this->deal && $this->deal['status'] !== Commerce2DealService::STA
 $quoteId = (int) $this->quote->id;
 ?>
 <div <?php echo $this->getViewAttributes();?>>
+
+	<?php echo $this->areaMenuHtml;?>
 
 	<div class="commerce2-quote-page">
 
@@ -96,6 +98,10 @@ $quoteId = (int) $this->quote->id;
 			</div>
 		</div>
 
+		<?php if ($this->accountNotice !== '') { ?>
+			<p class="cb-notice commerce2-quote-notice commerce2-guest-notice" role="status"><?php echo ConfigboxStorefrontIconHelper::get('check');?><span><?php echo hsc($this->accountNotice);?></span></p>
+		<?php } ?>
+		<?php echo $this->passwordNoticeHtml;?>
 		<?php if ($this->notice !== '') { ?>
 			<p class="cb-notice commerce2-quote-notice" role="status"><?php echo ConfigboxStorefrontIconHelper::get('check');?><span><?php echo hsc($this->notice);?></span></p>
 		<?php } ?>

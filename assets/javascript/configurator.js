@@ -2671,6 +2671,7 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 		updatePricing: function (event, pricing) {
 
 			const total = pricing.total;
+			configurator.blockPricing.shownTotal = document.querySelector('.cb-pricebar-price .cb-pricebar-amount')?.textContent.trim() ?? null;
 
 			// A question that is the quantity ordered changes the quantity while the customer
 			// configures: the totals switch between "Net price" and "Net price for 10 items", and the
@@ -2722,6 +2723,30 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 				cbj('.' + extra + '-cost').prop('hidden', option.priceGross === 0);
 			});
 
+			configurator.blockPricing.announceTotal();
+
+		},
+
+		/** The total the page showed before the latest prices */
+		shownTotal: null,
+
+		/**
+		 * Tells a screen reader the new total, once and only when it changed: the figures stand in the price bar and in
+		 * the overview, and neither is a live region (WCAG 4.1.3). The sentence is the price bar's data-total-announcement.
+		 */
+		announceTotal: function() {
+
+			const bar = document.querySelector('.cb-pricebar-price[data-total-announcement]');
+			const total = bar?.querySelector('.cb-pricebar-amount')?.textContent.trim() ?? '';
+
+			if (!total || total === configurator.blockPricing.shownTotal) {
+				return;
+			}
+			configurator.blockPricing.shownTotal = total;
+
+			cbrequire(['configbox/pageloader'], function(pageloader) {
+				pageloader.announce(bar.dataset.totalAnnouncement.replace('%s', () => total));
+			});
 		},
 
 		/**

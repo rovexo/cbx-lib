@@ -309,7 +309,7 @@ class ConfigboxAgentJournalHelper {
 				else {
 					// The newest line of the newest cart. Not getOpenCartId(): it may start a cart, and this only reads.
 					$db->setPreparedQuery("SELECT p.`id`, p.`cart_id` FROM `#__configbox_cart_positions` AS p
-						WHERE p.`cart_id` = (SELECT MAX(c.`id`) FROM `#__configbox_carts` AS c WHERE c.`user_id` = ?)
+						WHERE p.`cart_id` = (SELECT MAX(c.`id`) FROM `#__configbox_carts` AS c WHERE c.`user_id` = ? AND COALESCE(c.`cbx_closed_doc_type`, '') <> 'saved')
 						ORDER BY p.`id` DESC LIMIT 1", array((int) $cbUserId));
 				}
 
@@ -328,7 +328,7 @@ class ConfigboxAgentJournalHelper {
 				$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `id` = ? AND `user_id` = ?", array((int) $args['cart_id'], (int) $cbUserId));
 			}
 			else {
-				$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
+				$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
 			}
 
 			$cartId = (int) $db->loadResult();

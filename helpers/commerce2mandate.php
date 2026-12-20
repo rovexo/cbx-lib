@@ -352,6 +352,9 @@ class ConfigboxCommerce2Mandate {
 				WHERE `billing_email` = :email AND `platform_user_id` IS NOT NULL AND `platform_user_id` != 0 AND `is_temporary` = 0
 				ORDER BY `id` LIMIT 1", array('email' => $email));
 			$memberCbUserId = (int) $db->loadResult();
+			if ($email !== '' && $memberCbUserId && ConfigboxGuestAccount::isConfirmed($memberCbUserId) == false) {
+				throw self::fieldIssue('member_email', ConfigboxGuestAccount::getNotConfirmedMessage());
+			}
 			$memberPartyId = ($email !== '' && $memberCbUserId) ? (int) ConfigboxCommerce2Party::getPartyIdForCbUser($memberCbUserId) : 0;
 
 			if ($email === '' || !$memberPartyId) {

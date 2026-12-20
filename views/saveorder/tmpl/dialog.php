@@ -34,7 +34,11 @@ $firstPanel = $this->saveAtOnce ? 'saving' : 'form';
 						<?php $this->renderView('dialog_form'); ?>
 					</div>
 
-					<div class="cb-save-cart-panel cb-save-cart-sign-in-panel" data-save-cart-panel="sign-in" hidden></div>
+					<div class="cb-save-cart-panel cb-save-cart-sign-in-panel" data-save-cart-panel="sign-in" hidden>
+						<?php // Shown where the address typed into the form has an account already ?>
+						<p class="cb-notice cb-save-cart-account-exists" role="status" hidden><?php echo hsc(ConfigboxGuestAccount::getAccountExistsMessage());?></p>
+						<div class="cb-save-cart-sign-in-card"></div>
+					</div>
 
 					<div class="cb-save-cart-panel cb-save-cart-saving-panel" data-save-cart-panel="saving"<?php echo ($firstPanel !== 'saving') ? ' hidden' : '';?>>
 						<?php $this->renderView('dialog_saving'); ?>

@@ -56,6 +56,11 @@ class ConfigboxControllerCart extends KenedoController {
 	 * Outputs the cart view
 	 */
 	function display() {
+
+		if ($this->leaveKeptCopy()) {
+			return;
+		}
+
 		$view = $this->getDefaultView();
 		$view->display();
 
@@ -73,6 +78,38 @@ class ConfigboxControllerCart extends KenedoController {
 		// nothing rather than a panel that refuses every message. The view decides
 		// (ConfigboxViewCart::$showAdvisor).
 		echo ConfigboxChatAdvisorHelper::getPanelHtml('cart', $view);
+	}
+
+	/**
+	 * The address of a saved cart (view=cart&cart_id=12: an assistant's link, an e-mail of the store's own, the account
+	 * page) leads to the customer's saved carts. With Commerce off there is no such tab: it opens the saved cart.
+	 *
+	 * @return bool Whether the request was one for a saved cart, and is dealt with
+	 */
+	protected function leaveKeptCopy() {
+
+		$cartId = KRequest::getInt('cart_id');
+
+		if (!$cartId || ConfigboxSavedCarts::isKeptCopy($cartId) == false || KenedoModel::getModel('ConfigboxModelCart')->cartBelongsToUser($cartId) == false) {
+			return false;
+		}
+
+		$link = ConfigboxSavedCarts::getListLink();
+
+		if (ConfigboxCommerce2Settings::isEnabled() == false) {
+			try {
+				KenedoPlatform::p()->sendSystemMessage(ConfigboxSavedCarts::getOpenedMessage(ConfigboxSavedCarts::open(ConfigboxSavedCarts::getOrderIdOfCopy($cartId))), 'notice');
+				$link = 'index.php?option=com_configbox&view=cart';
+			}
+			catch (KenedoValidationException $e) {
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			}
+		}
+
+		$this->setRedirect(KLink::getRoute($link, false));
+		$this->redirect();
+
+		return true;
 	}
 
 	/**
@@ -818,19 +855,27 @@ class ConfigboxControllerCart extends KenedoController {
 			return;
 		}
 
-		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
-		$orderId = $orderModel->createOrderRecord($cartDetails, 8);
+		// A saved cart belongs to an account: a visitor's would go with their visit
+		$user = ConfigboxUserHelper::getUser();
+		if (!$user || (int) $user->is_temporary === 1) {
+			ConfigboxApiResponse::unauthenticated('LOGIN_REQUIRED', KText::_('COMMERCE2_CUSTOMER_SIGN_IN_FIRST', 'Please sign in to get to your customer area.'))->send();
+			return;
+		}
 
-		if (!$orderId) {
+		$orderId = ConfigboxSavedCarts::save($cartId);
+		$saved = $orderId ? ConfigboxSavedCarts::getOwn($orderId) : null;
+
+		if (!$saved) {
 			ConfigboxApiResponse::serverError('SAVE_FAILED', KText::_('The cart could not be saved.'))->send();
 			return;
 		}
 
 		ConfigboxApiResponse::ok(array(
-			'cartId'  => (int) $cartId,
+			// The kept copy (ConfigboxSavedCarts) - the cart that was saved goes on as it was
+			'cartId'  => (int) $saved->cart_id,
 			'orderId' => (int) $orderId,
 			// The page the customer opens to get back to it - the whole point of saving.
-			'url'     => ConfigboxConfiguratorApiHelper::getCartUrl($cartId),
+			'url'     => ConfigboxConfiguratorApiHelper::getCartUrl($saved->cart_id),
 			'savedAt' => gmdate('Y-m-d H:i:s'),
 		))->send();
 	}
@@ -838,12 +883,11 @@ class ConfigboxControllerCart extends KenedoController {
 	/**
 	 * The customer's saved carts, newest first.
 	 *
-	 * A saved cart is an order record with status 8 pointing at a live cart (see saveCart()), so this
-	 * is their order history filtered to that status, projected down to what is useful for coming back
-	 * to one: which cart, when it was saved, what is in it, and the URL to open it.
+	 * What is useful for coming back to one: which cart, when it was saved, what is in it, and the URL the
+	 * customer opens it with (ConfigboxSavedCarts::getList()).
 	 *
 	 * Request:  GET controller=cart&task=listSavedCarts
-	 * Response: 200 {savedCarts[{orderId, cartId, savedAt, itemCount, url}]}
+	 * Response: 200 {savedCarts[{orderId, cartId, savedAt, itemCount, items[{title, quantity}], url}]}
 	 */
 	function listSavedCarts() {
 
@@ -851,33 +895,16 @@ class ConfigboxControllerCart extends KenedoController {
 			return;
 		}
 
-		$ordersModel = KenedoModel::getModel('ConfigboxModelOrders');
-		$cartModel   = KenedoModel::getModel('ConfigboxModelCart');
-
-		// getUserOrders() is already scoped to the acting customer.
-		$records = (array) $ordersModel->getUserOrders();
-
 		$saved = array();
 
-		foreach ($records as $record) {
-
-			if ((int) $record->status !== 8 || empty($record->cart_id)) {
-				continue;
-			}
-
-			// The cart may have been consumed or removed since; skip rather than advertise a dead link.
-			if ($cartModel->cartBelongsToUser($record->cart_id) == false) {
-				continue;
-			}
-
-			$cartDetails = $cartModel->getCartDetails($record->cart_id);
-
+		foreach (ConfigboxSavedCarts::getList() as $cart) {
 			$saved[] = array(
-				'orderId'   => (int) $record->id,
-				'cartId'    => (int) $record->cart_id,
-				'savedAt'   => isset($record->created_on) ? $record->created_on : null,
-				'itemCount' => ($cartDetails && !empty($cartDetails->positions)) ? count($cartDetails->positions) : 0,
-				'url'       => ConfigboxConfiguratorApiHelper::getCartUrl($record->cart_id),
+				'orderId'   => $cart->orderId,
+				'cartId'    => $cart->cartId,
+				'savedAt'   => $cart->savedAt,
+				'itemCount' => $cart->itemCount,
+				'items'     => $cart->lines,
+				'url'       => ConfigboxConfiguratorApiHelper::getCartUrl($cart->cartId),
 			);
 		}
 

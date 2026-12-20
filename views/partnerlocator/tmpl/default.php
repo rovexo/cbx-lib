@@ -17,7 +17,7 @@ defined('CB_VALID_ENTRY') or die();
 
 			<div class="cb-locator-field cb-locator-field-country">
 				<label for="cb-locator-country"><?php echo hsc(KText::_('LOCATOR_COUNTRY', 'Country'));?></label>
-				<select id="cb-locator-country" name="country" class="form-select cb-locator-country" data-searchable="1">
+				<select id="cb-locator-country" name="country" class="cb-field cb-locator-country" data-searchable="1">
 					<option value=""><?php echo hsc(KText::_('LOCATOR_COUNTRY_ANY', 'Choose a country'));?></option>
 					<?php if ($this->partnerCountries) { ?>
 						<optgroup label="<?php echo hsc(KText::_('LOCATOR_COUNTRIES_WITH_PARTNERS', 'Countries with sales partners'));?>">
@@ -37,7 +37,7 @@ defined('CB_VALID_ENTRY') or die();
 
 			<div class="cb-locator-field cb-locator-field-postal">
 				<label for="cb-locator-postal"><?php echo hsc(KText::_('LOCATOR_POSTAL', 'Postal code'));?></label>
-				<input id="cb-locator-postal" name="postal" type="text" value="<?php echo hsc($this->presetPostal);?>" class="form-control cb-locator-postal" inputmode="text" autocomplete="postal-code" maxlength="16" placeholder="<?php echo hsc(KText::_('LOCATOR_POSTAL_PLACEHOLDER', 'e.g. 4020'));?>" />
+				<input id="cb-locator-postal" name="postal" type="text" value="<?php echo hsc($this->presetPostal);?>" class="cb-field cb-locator-postal" inputmode="text" autocomplete="postal-code" maxlength="16" placeholder="<?php echo hsc(KText::_('LOCATOR_POSTAL_PLACEHOLDER', 'e.g. 4020'));?>" />
 			</div>
 
 			<div class="cb-locator-field cb-locator-field-submit">

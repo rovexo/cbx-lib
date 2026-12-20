@@ -673,6 +673,16 @@ class KenedoProperty {
 	}
 
 	/**
+	 * The fields a write over the entity API may name for this property - its own name, unless the property reads
+	 * others in getDataFromRequest() (the tax rates of a place: one field per tax class).
+	 *
+	 * @return string[]
+	 */
+	public function getApiFieldNames() {
+		return array($this->propertyName);
+	}
+
+	/**
 	 * Pass one of a product import: points the OUTWARD references inside this property's value at
 	 * what validation resolved on the target install.
 	 *

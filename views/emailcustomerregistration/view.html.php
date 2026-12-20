@@ -32,6 +32,9 @@ class ConfigboxViewEmailcustomerregistration extends KenedoView {
 	 */
 	public $passwordSetupUrl = '';
 
+	/** @var bool The link has no end date (an account made on the way, ConfigboxGuestAccount) */
+	public $linkIsLasting = false;
+
 	/** @var bool The host's own mail lets the customer choose the password (Magento) */
 	public $hostSetsPassword = false;
 

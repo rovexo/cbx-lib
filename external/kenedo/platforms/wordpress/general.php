@@ -348,11 +348,7 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 	 * @return bool
 	 */
 	public function authenticate($username, $passwordClear, $secretKey = '') {
-		// The CB 'username' is the billing e-mail — the WP login name may differ, so try both.
-		$user = get_user_by('email', $username);
-		if (!$user) {
-			$user = get_user_by('login', $username);
-		}
+		$user = $this->findUserByLoginOrEmail($username);
 		if (!$user) {
 			return false;
 		}
@@ -366,7 +362,8 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 		finally {
 			self::$checkingPasswordForConfigbox = false;
 		}
-		return (is_wp_error($response) == false);
+		// wp_authenticate() tries the name as a login name and as an e-mail address: it has to mean this account
+		return ($response instanceof WP_User && (int) $response->ID === (int) $user->ID);
 	}
 
 	/**
@@ -376,12 +373,7 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 	 */
 	public function login($username, $remember = false) {
 
-		// The CB 'username' is the billing e-mail — the WP login name may differ, so try both
-		// (same resolution as authenticate()).
-		$user = get_user_by('email', $username);
-		if (!$user) {
-			$user = get_user_by('login', $username);
-		}
+		$user = $this->findUserByLoginOrEmail($username);
 		if (!$user) {
 			return false;
 		}
@@ -1150,14 +1142,20 @@ public function autoload($className, $classPath) {
 	 * @return int|false
 	 */
 	public function getUserIdByUsername($username) {
-		$wpUser = get_user_by('login', $username);
-		if (!$wpUser && is_email($username)) {
-			$wpUser = get_user_by('email', $username);
-		}
-		if (!$wpUser) {
-			return false;
-		}
-		return $wpUser->ID;
+		$wpUser = $this->findUserByLoginOrEmail($username);
+		return $wpUser ? $wpUser->ID : false;
+	}
+
+	/**
+	 * The one lookup behind getUserIdByUsername(), authenticate() and login(), so that they always mean the same
+	 * account: the stored login name first, the e-mail address second, as WordPress's own sign-in does.
+	 *
+	 * @param string $name Login name or e-mail address
+	 * @return WP_User|false
+	 */
+	protected function findUserByLoginOrEmail($name) {
+		$user = get_user_by('login', $name);
+		return (!$user && is_email($name)) ? get_user_by('email', $name) : $user;
 	}
 
 	/**
@@ -1195,21 +1193,24 @@ public function autoload($className, $classPath) {
 	}
 
 	/**
+	 * The account gets its e-mail address as login name where WordPress takes it as one
+	 * (getLoginNameForEmail()); `username` of the answer is the login name WordPress stored.
+	 *
 	 * @param object $data User information in specific structure
 	 * @param int[] $groupIds Group IDs to set for the user
 	 * @return false|stdClass
 	 */
 	public function registerUser($data, $groupIds = array()) {
 
-		$user['email'] = $data->email;
-		$user['name'] = $data->name;
-		$user['username'] = $data->username;
-		$user['password'] = $data->password;
-		$user['password2'] = $data->password2;
-
 		$userObject = new stdClass();
 
-		$id = wp_create_user( $data->username, $data->password, $data->email);
+		// Said before a login name is looked for: an address that has an account gets no second one
+		if (email_exists($data->email)) {
+			$this->setError(__('Sorry, that email address is already used!'));
+			return false;
+		}
+
+		$id = wp_create_user($this->getLoginNameForEmail($data->email), $data->password, $data->email);
 
 		if ($id === false || is_wp_error($id)) {
 			if (is_wp_error($id)) {
@@ -1236,7 +1237,7 @@ public function autoload($className, $classPath) {
 
 		$userObject->id 		= $id;
 		$userObject->name 		= $data->name;
-		$userObject->username 	= $data->username;
+		$userObject->username 	= $wpUser->user_login;
 		$userObject->password 	= $wpUser->user_pass;
 
 		return $userObject;
@@ -1302,6 +1303,28 @@ public function autoload($className, $classPath) {
 		}
 		update_user_meta((int) $userId, 'locale', $locale);
 		return true;
+	}
+
+	/**
+	 * Optional platform method: takes away what opens the account without its password - WordPress's application
+	 * passwords, which a new password leaves valid. The stored sessions need nothing: their cookies end with the
+	 * password (see changeUserPassword()). Never throws; a failure is logged.
+	 *
+	 * @param int $platformUserId
+	 * @return void
+	 */
+	public function removeOtherAccess($platformUserId) {
+
+		try {
+			$removed = WP_Application_Passwords::delete_all_application_passwords((int) $platformUserId);
+
+			if (is_wp_error($removed)) {
+				KLog::log('Could not remove the application passwords of WordPress user '.(int) $platformUserId.': '.$removed->get_error_message(), 'error');
+			}
+		}
+		catch (Throwable $e) {
+			KLog::log('Could not remove the application passwords of WordPress user '.(int) $platformUserId.': '.$e->getMessage(), 'error');
+		}
 	}
 
 	public function changeUserPassword($userId, $passwordClear) {
@@ -1457,7 +1480,8 @@ public function autoload($className, $classPath) {
 			return $email;
 		}
 
-		$base = sanitize_user((string) strstr($email, '@', true), true);
+		// WordPress takes login names of up to 60 characters; the rest is for the number
+		$base = substr(sanitize_user((string) strstr($email, '@', true), true), 0, 50);
 		if ($base === '') {
 			$base = 'customer';
 		}

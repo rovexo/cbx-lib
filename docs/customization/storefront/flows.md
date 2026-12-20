@@ -48,7 +48,7 @@ The whole shopper journey. Commerce off, evaluation or live (Settings) changes t
 1. Browse (US-1.1 – 1.3, 8.1): **[Product list, product page](product-list.md)** – Unchanged
 1. Configure (US-2.1 – 2.10): **[Configurator](configurator.md)** – Unchanged
 1. Finish (US-2.11): **[Finish buttons](configurator.md#the-finish-buttons)** – §2: by visitor and sales partners
-1. Cart (US-3.1 – 3.5): **[Cart](cart.md)** – cart-exits-eval: the classic buttons and New checkout (preview)
+1. Cart (US-3.1 – 3.5): **[Cart](cart.md)** – cart-exits-eval: the classic buttons, New checkout and New quote request (preview)
 1. Way out (US-4, 6.1, 5.5): **[Classic checkout or Checkout & quotes](classic-checkout.md)** – The visitor picks the old or the new way
 1. Order (US-4.7 – 4.9, 5.1): **[Payment result or Commerce order](classic-checkout.md#the-payment-result-page)** – Depends on the way taken *(ends here)*
 
@@ -57,8 +57,8 @@ The whole shopper journey. Commerce off, evaluation or live (Settings) changes t
 1. Browse (US-1.1 – 1.3, 8.1): **[Product list, product page](product-list.md)** – Unchanged
 1. Configure (US-2.1 – 2.10): **[Configurator](configurator.md)** – Unchanged
 1. Finish (US-2.11): **[Finish buttons](configurator.md#the-finish-buttons)** – §2: by visitor and sales partners
-1. Cart (US-3.1 – 3.5): **[Cart](cart.md)** – cart-exits-commerce: Checkout / request a quote
-1. Way out (US-4, 6.1, 5.5): **[Checkout & quotes](checkout-and-quotes.md#checkout--quotes)** – Sign in; For yourself: Check out now or Request a quote
+1. Cart (US-3.1 – 3.5): **[Cart](cart.md)** – cart-exits-commerce: Checkout, Request a quote, Save cart, Sign in
+1. Way out (US-4, 6.1, 5.5): **[Checkout, or the quote request](checkout-and-quotes.md#the-commerce-checkout)** – Without an account too; it is made on the way
 1. Order (US-4.7 – 4.9, 5.1): **[Commerce checkout, order page](checkout-and-quotes.md#the-commerce-checkout)** – Or a quote in the customer area *(ends here)*
 
 **`Magento`** – Magento runs cart and checkout.
@@ -102,7 +102,7 @@ One store can show the same screen three ways. The customer group's price displa
 
 1. Product list, page (US-1.1, 1.2): **[Prices on request](product-list.md)** – The note where the price would be
 1. Configurator (US-2.4): **[No figures](configurator.md)** – Price bar: "Prices on request – you receive them with your quote."
-1. Finish (US-2.11): **[Add to a quote](configurator.md#the-finish-buttons)** – finish-partner-quote-only; a guest signs in first
+1. Finish (US-2.11): **[Add to a quote](configurator.md#the-finish-buttons)** – finish-partner-quote-only; a visitor gives their details in the dialog
 1. Cart (US-3.1): not in this variant.
 1. Way out (US-6.1): not in this variant.
 1. Quote (US-6.2, 6.4): **[Waiting for our prices](partner-area.md#overview)** – Staff release the prices, then the customer accepts the quote *(ends here)*
@@ -133,7 +133,7 @@ The configurator's last buttons are decided in one place for every template. Nev
 
 ![Finishing a configuration: which buttons, for whom: one row per variant, one column per step](img/flows/03-finish-buttons.svg)
 
-**Screens in this flow:** [Configurator › The finish buttons](configurator.md#the-finish-buttons) · [Cart](cart.md) · [Sign-in, classic account and classic quotes › Sign-in](classic-quotes-and-account.md#sign-in) · [Quote and order pages › The quote](quote-and-order.md#the-quote)
+**Screens in this flow:** [Configurator › The finish buttons](configurator.md#the-finish-buttons) · [Cart](cart.md) · [Quote and order pages › The quote](quote-and-order.md#the-quote)
 
 **`finish-cart`** – May order, may not request quotes; or Commerce off; or a purchasing-system visit.
 
@@ -145,8 +145,8 @@ The configurator's last buttons are decided in one place for every template. Nev
 **`finish-cart-and-quote-guest`** – A guest, where the default customer group may do both.
 
 1. Visitor (US-2.11, 6a.4): **Guest**
-1. Buttons: **[Add to cart · Add to a quote](configurator.md#the-finish-buttons)** – The quote button asks to sign in first
-1. Next: **[Sign in](classic-quotes-and-account.md#sign-in)** – The buttons become those of their own group
+1. Buttons: **[Add to cart · Add to a quote](configurator.md#the-finish-buttons)**
+1. Next: **[Add to a quote dialog](configurator.md#the-finish-buttons)** – Their details, or Sign in; the account is made on the way
 1. Ends in: **Quote, or cart** *(ends here)*
 
 **`finish-partner-orders`** – Signed in and may do both.
@@ -158,7 +158,7 @@ The configurator's last buttons are decided in one place for every template. Nev
 
 **`finish-partner-quote-only`** – May only request quotes: by the group or the partner company, prices on request, or the product hides its prices.
 
-1. Visitor (US-2.11, 6a.4): **Anyone** – A guest signs in first
+1. Visitor (US-2.11, 6a.4): **Anyone** – A visitor gives their details in the dialog
 1. Buttons: **[Add to a quote](configurator.md#the-finish-buttons)** – Only this; on a phone's last step under the questions, next to Back
 1. Next: **[Add to a quote dialog](configurator.md#the-finish-buttons)** – As above
 1. Ends in: **[Quote](quote-and-order.md#the-quote)** *(ends here)*
@@ -190,21 +190,21 @@ The buttons in the cart's summary card, and where each leads.
 **`cart-exits-eval`** – Commerce in evaluation, classic buttons kept.
 
 1. When (US-3.1): **[Cart](cart.md)**
-1. Buttons (US-4.1, 6.1, 5.5): **[The classic buttons · New checkout (preview)](cart.md#the-ways-out)**
+1. Buttons (US-4.1, 6.1, 5.5): **[The classic buttons · the two previews](cart.md#the-ways-out)** – New checkout, New quote request
 1. Next screen: **[Classic pages, or Checkout & quotes](classic-checkout.md)**
 1. Ends in: **[Classic result or Commerce order](classic-checkout.md#the-payment-result-page)** *(ends here)*
 
 **`cart-exits-commerce`** – Commerce live, or evaluation without classic buttons.
 
 1. When (US-3.1): **[Cart](cart.md)** – "Tax may change with your address."
-1. Buttons (US-4.1, 6.1, 5.5): **[Checkout / request a quote](cart.md#the-ways-out)** – One button
-1. Next screen: **[Checkout & quotes](checkout-and-quotes.md#checkout--quotes)** – Guests sign in first
+1. Buttons (US-4.1, 6.1, 5.5): **[Checkout · Request a quote](cart.md#the-ways-out)** – And Save cart, Sign in under them
+1. Next screen: **[Checkout, or the quote request](checkout-and-quotes.md#the-commerce-checkout)** – Sales partners and staff say who it is for first
 1. Ends in: **[Commerce checkout or quote](checkout-and-quotes.md#the-commerce-checkout)** *(ends here)*
 
 **`cart-exits-on-request`** – Prices on request.
 
 1. When (US-3.1): **[Cart](cart.md)** – The note instead of figures
-1. Buttons (US-4.1, 6.1, 5.5): **[Request a quote](cart.md#the-ways-out)** – No classic Checkout or Request a quote; Save cart only in evaluation, if allowed
+1. Buttons (US-4.1, 6.1, 5.5): **[Request a quote](cart.md#the-ways-out)** – No classic Checkout or Request a quote; Save cart if allowed
 1. Next screen: **[Checkout & quotes](checkout-and-quotes.md#checkout--quotes)**
 1. Ends in: **[Price-requested quote](quote-and-order.md#the-quote)** *(ends here)*
 
@@ -236,8 +236,8 @@ Classic quotes while Commerce is off; Commerce quotes with automatic or manual p
 
 **`Automatic pricing`** – Commerce on. Pricing of new quotes: Automatic.
 
-1. Start (US-6.1, 6.3): **[Cart](cart.md)** – Checkout / request a quote
-1. Request: **[Checkout & quotes](checkout-and-quotes.md#checkout--quotes)** – For yourself: Request a quote
+1. Start (US-6.1, 6.3): **[Cart](cart.md)** – Request a quote
+1. Request: **[Checkout & quotes](checkout-and-quotes.md#checkout--quotes)** – Request a quote; a visitor gives their details
 1. Store (US-6.2): not in this variant.
 1. Quote: **[quote-priced](quote-and-order.md#the-quote)** – Prices, valid until, Accept quote
 1. Customer (US-6.4): **[Accept quote](quote-and-order.md#the-quote)** – Checkout where the group may

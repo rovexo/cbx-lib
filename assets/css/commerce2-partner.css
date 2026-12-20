@@ -506,10 +506,10 @@
 .commerce2-partner-view .c2p-field select:not(:where(.cb-phone *)):focus,
 .commerce2-partner-view .c2p-field textarea:focus,
 .commerce2-partner-view .c2p-field .ts-wrapper.focus:not(:where(.cb-phone *)) .ts-control {
-	border-color: var(--cb-text);
-	outline: var(--cb-focus-ring);
-	outline-offset: 2px;
-	box-shadow: none;
+	border-color: var(--cb-field-focus-border);
+	outline: 2px solid transparent;
+	outline-offset: 0;
+	box-shadow: var(--cb-field-focus);
 }
 
 /* The long selects - countries, states, customers - are searchable Tom Selects (customerform.js
@@ -606,6 +606,14 @@
 .commerce2-partner-view .c2p-field.is-invalid .ts-wrapper:not(:where(.cb-phone *)) .ts-control {
 	border-color: var(--cb-danger);
 	box-shadow: inset 0 0 0 1px var(--cb-danger);
+}
+
+.commerce2-partner-view .c2p-field.is-invalid input:not([type="checkbox"]):not([type="radio"]):not(:where(.cb-phone *)):focus,
+.commerce2-partner-view .c2p-field.is-invalid select:not(:where(.cb-phone *)):focus,
+.commerce2-partner-view .c2p-field.is-invalid textarea:focus,
+.commerce2-partner-view .c2p-field.is-invalid .ts-wrapper.focus:not(:where(.cb-phone *)) .ts-control {
+	outline: 2px solid transparent;
+	box-shadow: var(--cb-field-focus-invalid);
 }
 
 .commerce2-partner-view .c2p-field-error {
@@ -1454,8 +1462,11 @@
 	background-color: var(--cb-surface);
 }
 
-.commerce2-partner-view .c2p-filters .c2p-filter input.cb-field[type="search"]:focus {
-	border-color: var(--cb-text);
+.commerce2-partner-view .c2p-filters .c2p-filter input.cb-field[type="search"]:focus,
+.commerce2-partner-view .c2p-filters .c2p-filter select:focus,
+.commerce2-partner-view .c2p-filters .c2p-filter .ts-wrapper.focus .ts-control {
+	border-color: var(--cb-field-focus-border);
+	box-shadow: var(--cb-field-focus);
 }
 
 .commerce2-partner-view .c2p-filters .c2p-filter input[type="search"]::placeholder {
@@ -1811,11 +1822,12 @@
 .commerce2-partner-view .c2p-agent-address textarea {
 	flex: 1 1 auto;
 	min-width: 0;
-	padding: 9px 12px;
+	min-height: var(--cb-control-height);
+	padding: 9px var(--cb-gap-lg);
 	font: calc(0.9 * var(--cbx-rem, 1rem))/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	color: var(--cb-text);
 	background: var(--cb-ground);
-	border: var(--cb-line-width) solid var(--cb-border);
+	border: 1px solid var(--cb-field-border);
 	border-radius: var(--cb-radius-control);
 }
 
@@ -1850,9 +1862,10 @@
 
 .commerce2-partner-view .c2p-agent-address input:focus,
 .commerce2-partner-view .c2p-agent-address textarea:focus {
-	outline: var(--cb-focus-ring);
-	outline-offset: 2px;
-	border-color: var(--cb-text);
+	border-color: var(--cb-field-focus-border);
+	outline: 2px solid transparent;
+	outline-offset: 0;
+	box-shadow: var(--cb-field-focus);
 }
 
 .commerce2-partner-view .c2p-agent-address .cb-btn {
@@ -2469,10 +2482,6 @@
 	text-decoration: none;
 }
 
-.commerce2-partner-view .c2p-agent-jump:hover strong {
-	text-decoration: underline;
-}
-
 .commerce2-partner-view .c2p-agent-jump:focus-visible {
 	outline: var(--cb-focus-ring);
 	outline-offset: 2px;
@@ -2648,6 +2657,15 @@
 	font-weight: 400;
 	line-height: 21px;
 	color: var(--cb-text);
+}
+
+.commerce2-partner-view .cb-agentlog-filters .cb-agentlog-filter input:is([type="date"], [type="search"]):focus,
+.commerce2-partner-view .cb-agentlog-filters .cb-agentlog-filter select:focus,
+.commerce2-partner-view .cb-agentlog-filters .cb-agentlog-filter .btn.dropdown-toggle:focus-visible {
+	border-color: var(--cb-field-focus-border);
+	outline: 2px solid transparent;
+	outline-offset: 0;
+	box-shadow: var(--cb-field-focus);
 }
 
 /* On a touch screen at least 16px (storefront.css, --cb-field-text) */
@@ -2930,4 +2948,89 @@
 	.commerce2-partner-view .c2p-phone-action .cb-btn {
 		flex: 1 1 auto;
 	}
+}
+
+/* The tab "Saved carts" (commerce2customer/tmpl/list_savedcarts.php): what and when, the total, the two actions */
+.commerce2-partner-view .commerce2-saved-carts-list,
+.commerce2-partner-view .commerce2-saved-cart-lines {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.commerce2-partner-view .commerce2-saved-carts {
+	container-type: inline-size;
+}
+
+.commerce2-partner-view .commerce2-saved-cart {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: var(--cb-gap-sm) var(--cb-gap-xl);
+	padding: var(--cb-gap-lg) 0;
+}
+
+.commerce2-partner-view .commerce2-saved-cart + .commerce2-saved-cart {
+	border-top: var(--cb-line-width) solid var(--cb-border);
+}
+
+.commerce2-partner-view .commerce2-saved-cart-date {
+	margin: 0 0 var(--cb-gap-2xs);
+	font-size: var(--cb-text-md);
+	font-weight: 600;
+}
+
+.commerce2-partner-view .commerce2-saved-cart-lines {
+	overflow-wrap: anywhere;
+}
+
+.commerce2-partner-view .commerce2-saved-cart-lines > li + li {
+	margin-top: var(--cb-gap-2xs);
+}
+
+/* One line, cut off where it is too long */
+.commerce2-partner-view .commerce2-saved-cart-selections {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.commerce2-partner-view .commerce2-saved-cart-total {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	text-align: right;
+}
+
+.commerce2-partner-view .commerce2-saved-cart-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-sm) var(--cb-gap-lg);
+}
+
+.commerce2-partner-view .commerce2-saved-cart-question {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+
+@container (max-width: 640px) {
+
+	.commerce2-partner-view .commerce2-saved-cart {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.commerce2-partner-view .commerce2-saved-cart-total {
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 var(--cb-gap-lg);
+		text-align: left;
+	}
+}
+
+/* "Choose a password" above a tab's cards */
+.commerce2-partner-view > .commerce2-password-notice {
+	margin-bottom: var(--cb-gap-lg);
 }

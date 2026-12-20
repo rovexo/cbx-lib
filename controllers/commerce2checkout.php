@@ -139,7 +139,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		}
 
 		KenedoPlatform::p()->sendSystemMessage($blocker);
-		$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId), false));
+		$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId, ConfigboxStepAddresses::WAY_QUOTE), false));
 		$this->redirect();
 		return true;
 	}
@@ -165,8 +165,10 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			return false;
 		}
 
-		// 2. Must be a logged-in CMS user: anybody else signs in and comes back to the checkout.
-		if (KenedoPlatform::p()->isLoggedIn() == false) {
+		// 2. A visitor orders their cart without signing in (ConfigboxGuestAccount: placing the order makes their
+		//    account). A quote belongs to an account, and a store may ask for the sign-in: then they sign in and come back.
+		$isGuest = (KenedoPlatform::p()->isLoggedIn() == false);
+		if ($isGuest && (KRequest::getInt('quote_id') || ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_ORDER) == false)) {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_SIGN_IN_TO_CHECK_OUT', 'Please sign in to check out or request a quote.'), 'notice');
 			$back = KRequest::getInt('quote_id') ? Commerce2QuoteService::checkoutLink(KRequest::getInt('quote_id')) : ConfigboxStepAddresses::getCheckoutLink(KRequest::getInt('cart_id'));
 			$this->setRedirect(ConfigboxCommerce2Partner::getLoginUrl($back));
@@ -177,7 +179,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		// 3. Resolve (or lazily create) the party for the current user — author == customer for a self checkout.
 		//    Refused for a regional sales manager: their account works for the store and buys nothing here.
 		try {
-			$partyId = ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+			$partyId = $isGuest ? 0 : ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 		}
 		catch (KenedoValidationException $e) {
 			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
@@ -220,6 +222,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$ctx->quoteId = 0;
 		$ctx->quote = null;
 		$ctx->partyId = (int) $partyId;
+		$ctx->isGuest = $isGuest;
 		return $ctx;
 	}
 
@@ -271,6 +274,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$ctx->quoteId = (int) $quoteId;
 		$ctx->quote = $quote;
 		$ctx->partyId = (int) $partyId;
+		$ctx->isGuest = false;
 		return $ctx;
 	}
 
@@ -327,8 +331,17 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			}
 		}
 
-		// The order's e-mails need an address: an account without one gave it in the field
-		if ($this->takeContactEmail($ctx->partyId) === false) {
+		// The order's e-mails need an address: an account without one gave it in the field, a visitor with their details
+		if ($ctx->isGuest) {
+			$guestDetails = ConfigboxGuestAccount::getPosted();
+			$guestIssues = ConfigboxGuestAccount::getIssues($guestDetails);
+			if ($guestIssues) {
+				KenedoPlatform::p()->sendSystemMessage(implode(' ', array_column($guestIssues, 'message')));
+				$this->redirectToCheckout($ctx->cartId);
+				return;
+			}
+		}
+		elseif ($this->takeContactEmail($ctx->partyId) === false) {
 			$this->redirectToCheckout($ctx->cartId);
 			return;
 		}
@@ -343,6 +356,24 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_PAYMENT_REQUIRED'));
 			$this->redirectToCheckout($ctx->cartId);
 			return;
+		}
+
+		// 4a. Everything else is checked: a visitor's account, and this browser signed in to it
+		if ($ctx->isGuest) {
+			try {
+				$ctx->partyId = ConfigboxGuestAccount::create($guestDetails, ConfigboxGuestAccount::PURPOSE_ORDER);
+			}
+			catch (KenedoValidationException $e) {
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+				$this->redirectToCheckout($ctx->cartId);
+				return;
+			}
+			catch (Exception $e) {
+				KLog::log('The account of a visitor at the checkout failed: '.$e->getMessage(), 'error');
+				KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_GUEST_ACCOUNT_FAILED', 'Your details could not be saved just now. Please try again in a moment.'));
+				$this->redirectToCheckout($ctx->cartId);
+				return;
+			}
 		}
 
 		// 4b. A new address goes into the buyer's address book (one row where it is both billing and delivery)
@@ -523,7 +554,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		// discount stay (retaxed on the order below, previewed in summary()).
 		$namesAddress = Commerce2QuoteService::namesAddress($quote);
 		$treatment = Commerce2QuoteService::treatmentForAddresses($quote, $billing, $shipping);
-		if ($namesAddress && Commerce2FreezeService::needsRetax('quote', $ctx->quoteId, $treatment)) {
+		if ($namesAddress && Commerce2FreezeService::needsRetax('quote', $ctx->quoteId, $treatment) && !Commerce2QuoteService::isQuotedAddress($quote, $billing, $shipping)) {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_QUOTE_CHECKOUT_TAXED_DIFFERENTLY', 'This address is taxed differently from the quote, so its prices would change. Choose another address, or copy the quote into a new quote.'));
 			$this->redirectToQuoteCheckout($ctx->quoteId);
 			return;
@@ -727,8 +758,8 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 	 * A new address as the checkout form posts it, trimmed, the country and state codes in upper case.
 	 *
 	 * @param string $prefix ship or bill
-	 * @return array recipient_name, organization, line1, line2, postal_code, city, country_code, subdivision_code, and
-	 *               store_fields (the store's own fields of the address, name => value)
+	 * @return array recipient_name, organization, line1, line2, postal_code, city, country_code, subdivision_code,
+	 *               county_id (a county of the store's list, 0 for none), and store_fields (the store's own fields of the address, name => value)
 	 */
 	protected static function getPostedNewAddress($prefix) {
 
@@ -736,8 +767,14 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		foreach (array('recipient_name', 'organization', 'line1', 'line2', 'postal_code', 'city', 'country_code', 'subdivision_code') as $key) {
 			$fields[$key] = trim(KRequest::getString($prefix.'_'.$key, ''));
 		}
+		// A visitor has told their name already (ConfigboxGuestAccount): it is the recipient's unless they name another
+		if ($fields['recipient_name'] === '' && $fields['line1'] !== '') {
+			$details = ConfigboxGuestAccount::getPosted();
+			$fields['recipient_name'] = trim($details['guest_first_name'].' '.$details['guest_last_name']);
+		}
 		$fields['country_code'] = strtoupper($fields['country_code']);
 		$fields['subdivision_code'] = strtoupper($fields['subdivision_code']);
+		$fields['county_id'] = KRequest::getInt($prefix.'_county_id');
 		$fields['store_fields'] = ConfigboxAddressStoreFields::getFromRequest(ConfigboxAddressStoreFields::FORM_CHECKOUT, $prefix.'_');
 
 		return $fields;
@@ -770,6 +807,14 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			if (!in_array($fields['subdivision_code'], $codes, true)) {
 				$issues[] = array('field' => 'subdivision_code', 'label' => 'State', 'message' => KText::_('COMMERCE2_FIELD_ISSUE_REQUIRED', 'Fill in this field.'));
 			}
+		}
+
+		// The county of a state the store keeps counties for: one of them, or none unless the store requires it
+		$counties = ConfigboxAddressPlace::getCountyLists();
+		$counties = isset($counties[$fields['subdivision_code']]) ? array_column($counties[$fields['subdivision_code']], 0) : array();
+		$countyId = isset($fields['county_id']) ? (int) $fields['county_id'] : 0;
+		if ($counties && !in_array($countyId, $counties, true) && ($countyId || ConfigboxAddressPlace::getCountyMode() === 'required')) {
+			$issues[] = array('field' => 'county_id', 'label' => 'County', 'message' => KText::_('COMMERCE2_FIELD_ISSUE_REQUIRED', 'Fill in this field.'));
 		}
 
 		// The fields the store added to the address
@@ -822,6 +867,9 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			return (int) $address;
 		}
 
+		$stateId = Commerce2FreezeService::stateIdForSubdivision((int) ConfigboxCountryHelper::getCountryIdByCountry2Code($address['country_code']), $address['subdivision_code']);
+		$countyId = isset($address['county_id']) ? (int) $address['county_id'] : 0;
+
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_address`
 			WHERE `party_id` = :party AND `recipient_name` = :recipient AND `organization` = :organization AND `line1` = :line1
@@ -836,13 +884,22 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		foreach ($sameAddresses as $sameId) {
 			// The same in the store's own fields too, or it is another address
 			$values = $storeFields ? array_intersect_key(ConfigboxAddressStoreFields::getValues((int) $sameId), $storeFields) : array();
-			if (array_map('strval', $values) === array_map('strval', array_intersect_key($storeFields, $values))) {
+			if (array_map('strval', $values) !== array_map('strval', array_intersect_key($storeFields, $values))) {
+				continue;
+			}
+			// ... and in its county, which the tax can depend on. One kept without a county gets the one chosen now.
+			$keptCountyId = (int) ConfigboxStorefrontCommerceHelper::getAddressPlace((int) $sameId)['countyId'];
+			if ($keptCountyId === 0 && $countyId) {
+				ConfigboxStorefrontCommerceHelper::setAddressRegion((int) $sameId, $stateId, $countyId);
+			}
+			if ($keptCountyId === 0 || $keptCountyId === $countyId) {
 				return (int) $sameId;
 			}
 		}
 
-		// The state's place in the store's list goes with it, as the address book's own form keeps it
-		$address['state_id'] = Commerce2FreezeService::stateIdForSubdivision((int) ConfigboxCountryHelper::getCountryIdByCountry2Code($address['country_code']), $address['subdivision_code']);
+		// The state's and county's place in the store's lists goes with it, as the address book's own form keeps it
+		$address['state_id'] = $stateId;
+		$address['county_id'] = $countyId;
 
 		return (int) ConfigboxStorefrontCommerceHelper::saveAddressForParty((int) $partyId, $address);
 	}
@@ -888,6 +945,26 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 				'gross' => $view->formatPrice($view->figures->gross),
 			),
 		));
+	}
+
+	/**
+	 * The check of a visitor's details before the form is sent (configbox/guestdetails, XHR): the message shows at the
+	 * field, the page stays. For the checkout and the quote request alike. Nothing is made or kept; sending the form
+	 * checks again. Answers {success, errors, messages, data: {issues: {field: {code, message}}}}.
+	 */
+	function checkGuestDetails() {
+
+		if (ConfigboxCommerce2Settings::isEnabled() == false || KenedoPlatform::p()->isLoggedIn()) {
+			$this->sendJsonResponse(array('success' => true, 'errors' => array(), 'messages' => array(), 'data' => array('issues' => new stdClass())));
+			return;
+		}
+
+		$limit = ConfigboxRateLimitHelper::hit('guest_check');
+		$issues = $limit['allowed']
+			? ConfigboxGuestAccount::getIssues(ConfigboxGuestAccount::getPosted())
+			: array('guest_email' => array('code' => 'TOO_MANY', 'message' => KText::_('COMMERCE2_GUEST_TOO_MANY', 'Too many attempts. Please try again later, or sign in.')));
+
+		$this->sendJsonResponse(array('success' => true, 'errors' => array(), 'messages' => array(), 'data' => array('issues' => (object) $issues)));
 	}
 
 	/**
@@ -1027,10 +1104,21 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 	}
 
 	/**
+	 * @return bool
+	 */
+	protected function isPost() {
+		return (isset($_SERVER['REQUEST_METHOD']) && strtoupper((string) $_SERVER['REQUEST_METHOD']) === 'POST');
+	}
+
+	/**
 	 * @param int    $cartId
 	 * @param string $payment cancelled | failed: the checkout says so above the form ("No money was taken"), '' says nothing
 	 */
 	protected function redirectToCheckout($cartId, $payment = '') {
+		// Sent back with a message: what was typed is there again
+		if ($this->isPost()) {
+			ConfigboxGuestAccount::keepEntries();
+		}
 		$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getCheckoutLink($cartId, $payment), false));
 		$this->redirect();
 	}

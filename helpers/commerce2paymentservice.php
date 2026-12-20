@@ -50,6 +50,7 @@ class Commerce2PaymentService {
 		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
 		$ctx->billing     = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
 		$ctx->shipping    = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+		$ctx->payerEmail  = self::getPayerEmail($order);
 
 		try {
 			$result = $provider->startPayment($ctx);
@@ -546,6 +547,25 @@ class Commerce2PaymentService {
 	}
 
 	/**
+	 * The address of the person who pays: whoever is signed in, else the order's customer (an assistant or a
+	 * provider's server starts the payment then). A customer who typed it in the checkout is not asked again.
+	 *
+	 * @param object $order
+	 * @return string '' when there is none, or none a provider would take
+	 */
+	protected static function getPayerEmail($order) {
+
+		$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
+		$email = $partyId ? ConfigboxCommerce2Party::getContactEmail($partyId) : '';
+
+		if ($email === '' && !empty($order->customer_party_id)) {
+			$email = ConfigboxCommerce2Party::getContactEmail((int) $order->customer_party_id);
+		}
+
+		return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
+	}
+
+	/**
 	 * @return Commerce2PaymentContext
 	 */
 	protected static function buildContext($order, $providerRow, $settings, $paymentId, $urls) {
@@ -562,6 +582,7 @@ class Commerce2PaymentService {
 		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
 		$ctx->billing     = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
 		$ctx->shipping    = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+		$ctx->payerEmail  = self::getPayerEmail($order);
 		return $ctx;
 	}
 
@@ -806,6 +827,7 @@ class Commerce2PaymentService {
 		$ctx->cancelUrl   = isset($urls['cancelUrl']) ? $urls['cancelUrl'] : '';
 		$ctx->billing     = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->billing_address_snapshot) ? $order->billing_address_snapshot : null);
 		$ctx->shipping    = ConfigboxAddressStoreFields::getPublicSnapshot(isset($order->shipping_address_snapshot) ? $order->shipping_address_snapshot : null);
+		$ctx->payerEmail  = self::getPayerEmail($order);
 
 		// The latest attempt's ledger id, so confirm can resolve the right row.
 		$db->setQuery("SELECT `id` FROM `#__cbx_payment` WHERE `order_id` = ".(int) $order->id." ORDER BY `id` DESC LIMIT 1");

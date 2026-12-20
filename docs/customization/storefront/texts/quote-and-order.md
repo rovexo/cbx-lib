@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Quote and order pa
 
 # Default texts: Quote and order pages
 
-218 of the texts CBX ships, for the screen [Quote and order pages](../quote-and-order.md).
+223 of the texts CBX ships, for the screen [Quote and order pages](../quote-and-order.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -46,11 +46,14 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_APPROVAL_WAITING_TEXT` | `%s wants to order this. It is above the limit of %s net, so somebody has to approve it first.` | `%s dorește să comande acest lucru. Valoarea depășește limita de %s fără TVA, așa că mai întâi trebuie să o aprobe cineva.` (Romanian) |
 | `COMMERCE2_APPROVAL_WAITING_TITLE` | `This order waits for an approval` | `Cette commande est en attente d'approbation` (French (Canada)) |
 | `COMMERCE2_APPROVAL_WILL_WAIT` | `Your order will wait until somebody has approved it.` | `Votre commande restera en attente jusqu'à ce que quelqu'un l'ait approuvée.` (French (Canada)) |
+| `COMMERCE2_CUSTOMER_AREA_TITLE` | `Customer area` | `Área de clientes` (Spanish) |
 | `COMMERCE2_CUSTOMER_BADGE_APPROVAL` | `Waits for approval` | `A la espera de aprobación` (Spanish) |
 | `COMMERCE2_CUSTOMER_BY_YOU` | `You` | `Dumneavoastră` (Romanian) |
 | `COMMERCE2_CUSTOMER_COLUMN_BY` | `Created by` | `Aangemaakt door` (Dutch) |
 | `COMMERCE2_CUSTOMER_COLUMN_ORDERED_BY` | `Ordered by` | `Encomendado por` (Portuguese) |
+| `COMMERCE2_DOCUMENT_NO_ADDRESS` | `No address given` | `No se ha indicado ninguna dirección` (Spanish) |
 | `COMMERCE2_FIELD_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
+| `COMMERCE2_GUEST_ACCOUNT_MADE` | `We have set up your customer account. The access to it is on its way to you by e-mail.` | `Мы создали для Вас учетную запись клиента. Данные для входа отправлены Вам по электронной почте.` (Russian) |
 | `COMMERCE2_HANDED_OVER_TO_NAME` | `%s, handed over to %s` | `%s, odovzdané používateľovi %s` (Slovak) |
 | `COMMERCE2_HANDED_OVER_TO_YOU` | `%s, handed over to you` | `%s, transferat către dumneavoastră` (Romanian) |
 | `COMMERCE2_LABEL_SALES_PARTNER` | `Sales partner` | `Partenaire commercial` (French (Canada)) |
@@ -65,6 +68,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_ORDER_STATUS_SHIPPED` | `Shipped` | `Kargoya verildi` (Turkish) |
 | `COMMERCE2_PARTNER_ACCEPT_CHECK_OUT` | `Customer accepted - check out` | `Le client a accepté – valider la commande` (French) |
 | `COMMERCE2_PARTNER_ACCEPT_HINT` | `Did your customer accept your offer? This places a binding order with us at our prices to you, and your deal counts as won.` | `Clientul a acceptat oferta dumneavoastră? Astfel plasați la noi o comandă fermă, la prețurile noastre pentru dumneavoastră, iar oportunitatea este considerată câștigată.` (Romanian) |
+| `COMMERCE2_PARTNER_AREA_TITLE` | `Partner area` | `Portalul partenerului` (Romanian) |
 | `COMMERCE2_PARTNER_BACK_TO_ORDERS` | `To your orders` | `La comenzile dumneavoastră` (Romanian) |
 | `COMMERCE2_PARTNER_CUSTOMER_INCOMPLETE` | `Some details of the customer are missing.` | `Certaines informations sur le client manquent.` (French (Canada)) |
 | `COMMERCE2_PARTNER_CUSTOMER_NAME_NEEDED` | `A customer needs a name.` | `Un client trebuie să aibă un nume.` (Romanian) |
@@ -178,7 +182,8 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_STORE_ORDER_NOT_YOURS` | `That order could not be found.` | `Não foi possível encontrar essa encomenda.` (Portuguese) |
 | `COMMERCE2_STORE_ORDER_NUMBER` | `Order number` | `Número da encomenda` (Portuguese) |
 | `COMMERCE2_STORE_ORDER_RECEIVED` | `Thank you, we have received your order` | `Vielen Dank, wir haben Ihre Bestellung erhalten` (German) |
-| `COMMERCE2_STORE_ORDER_RECEIVED_INTRO` | `A copy of these details is saved to your account.` | `Une copie de ces informations est enregistrée dans votre compte.` (French (Canada)) |
+| `COMMERCE2_STORE_ORDER_RECEIVED_MAIL` | `Your order number is %1$s. A confirmation is on its way to %2$s.` | `Numărul comenzii dumneavoastră este %1$s. O confirmare este pe drum către %2$s.` (Romanian) |
+| `COMMERCE2_STORE_ORDER_RECEIVED_NUMBER` | `Your order number is %s.` | `Numărul comenzii dumneavoastră este %s.` (Romanian) |
 | `COMMERCE2_STORE_ORDER_TITLE` | `Order` | `Objednávka` (Czech) |
 | `COMMERCE2_STORE_QUOTE_ACCEPTED` | `Quote accepted — an order has been created.` | `Offerte geaccepteerd – er is een bestelling aangemaakt.` (Dutch) |
 | `COMMERCE2_STORE_QUOTE_ALREADY_ACCEPTED` | `This quote has already been accepted.` | `Dieses Angebot wurde bereits angenommen.` (German) |

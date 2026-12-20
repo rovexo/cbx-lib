@@ -275,7 +275,7 @@ page does that on a phone's last step: "Add to a quote" beside Back (`navigation
 the price bar.
 
 That output already decides **which** buttons this visitor gets — the cart, a quote, both, or the sentence why there is none, and whether
-the quote asks a visitor to sign in first (`ConfigboxBuyingOptions::forConfigurator()`; change the decision with
+the quote asks a visitor to sign in first (only in a store that wants it, `onConfigboxCommerceGuestAllowed`; see `ConfigboxBuyingOptions::forConfigurator()`; change the decision with
 the events `onConfigBoxGetOrderBlocker` and `onConfigBoxGetQuoteBlocker`) — and carries the trigger classes the
 component's scripts act on. Everything the buttons *do* is the component's too, and the same for both:
 `configurator.prepareToFinish()` sends answers still inside their typing delay, reports a missing answer

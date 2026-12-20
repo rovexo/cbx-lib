@@ -6,20 +6,21 @@ description: "The cart screen for designers: its parts, the ways out of the cart
 
 The cart lists what the shopper configured and leads them on: to a checkout, a quote, a saved cart or
 back to their purchasing system. On stores without Commerce the classic checkout opens on the same
-page, under the lines. US-3.1 to US-3.5.
+page, under the lines. With Commerce the cart offers up to four ways on: **Checkout**, **Request a quote**,
+**Save cart for later** and, for visitors, **Sign in**; each leads straight to its page or opens over the cart. US-3.1 to US-3.5.
 
 | | |
 |---|---|
-| **View** | `cart` (templates `default`, `positions`, `summary`, `cartbuttons`, `commerce2buttons`, `punchoutbuttons`, `phonebar`, `dialogs`, `emptycart`, `notfound`) |
+| **View** | `cart` (templates `default`, `positions`, `summary`, `cartbuttons`, `commerce2buttons`, `cartlinks`, `punchoutbuttons`, `phonebar`, `dialogs`, `emptycart`, `notfound`) |
 | **Reached from** | The finish button "Add to cart" in the configurator, "Buy" on the product list or product page, the mini cart |
-| **Leads to** | The classic checkout (same page), the quote request, Save cart, Checkout & quotes, or the purchasing system: see the [cart's exits](#the-ways-out) |
+| **Leads to** | The classic checkout (same page), the Commerce checkout, the quote request, Save cart, or the purchasing system: see the [cart's exits](#the-ways-out) |
 | **Exists when** | Always, except on Magento, where Magento runs the cart |
 | **Look** | Storefront design: `storefront.css` components, layout in `cart.css` |
-| **Templates** | `views/cart/tmpl/default.php` (the page), `positions.php` (lines), `summary.php` (totals; includes `nototal.php` where a product hides its price), `cartbuttons.php` (classic exits; includes `commerce2buttons.php`), `punchoutbuttons.php`, `phonebar.php`, `dialogs.php`, `emptycart.php`, `notfound.php`, `refresh.php` (lines, summary, exits and phone bar after a quantity change), `metadata.php` (GA data); view class `views/cart/view.html.php` |
+| **Templates** | `views/cart/tmpl/default.php` (the page), `positions.php` (lines), `summary.php` (totals; includes `nototal.php` where a product hides its price), `cartbuttons.php` (all ways out; includes `commerce2buttons.php`, the Commerce buttons, and `cartlinks.php`, the quiet links under them), `punchoutbuttons.php`, `phonebar.php`, `dialogs.php`, `emptycart.php`, `notfound.php`, `refresh.php` (lines, summary, exits and phone bar after a quantity change), `metadata.php` (GA data); view class `views/cart/view.html.php` |
 | **Root element** | `div.cb-content.kenedo-view.view-cart` > `.cb-cart-layout`: `.cb-cart-lines` (`.cb-cart-positions` > `.cb-card.cb-cart-line[data-position-id]`), `.cb-cart-summary-card` (`.wrapper-cart-summary`, `.cb-cart-actions`), `.wrapper-checkout-view` (the classic checkout is loaded here), phone bar `.cb-cart-phonebar`. States: `.is-checking-out` on the view, `.is-busy` on buttons |
 | **Styles** | `assets/css/storefront.css` (tokens, `cb-*` components), `assets/css/cart.css`, `assets/css/checkout.css` (for the checkout in the same page); `chatadvisor.css` when the advisor is on |
 | **Scripts** | Once: `configbox/cart::initCartPage` (`assets/javascript/cart.js`, also binds `initLinkTasks`), `configbox/disclosure::initOnce`, `configbox/saveorder::initSaveCartDialog` (the group may save carts), `configbox/ga::initEcCartPage` (GA on); each: `configbox/cart::initCartPageEach`, `configbox/chatadvisor::initPanel` (advisor on) |
-| **Requests** | Page: `option=com_configbox&view=cart` (optional `cart_id`); XHR to `controller=cart`: `setCartPositionQuantity`, `reloadCartSummary` (`part=lines`), `removePosition`, `editPosition`, `copyPosition`, `checkoutCart` (answers `checkoutViewUrl`, `view=checkout&order_id=<id>&output_mode=view_only`, loaded into `.wrapper-checkout-view`); exits `view=rfq` (`/en/cart/request-quote`), `view=saveorder` ([`/en/cart/save`](step-addresses.md)) (the page; with JavaScript the dialog: `controller=saveorder&task=getSaveDialog`, then `saveOrder`), `view=commerce2exit` ([`/en/cart/checkout-or-quote`](step-addresses.md)) |
+| **Requests** | Page: `option=com_configbox&view=cart` (optional `cart_id`); XHR to `controller=cart`: `setCartPositionQuantity`, `reloadCartSummary` (`part=lines`), `removePosition`, `editPosition`, `copyPosition`, `checkoutCart` (answers `checkoutViewUrl`, `view=checkout&order_id=<id>&output_mode=view_only`, loaded into `.wrapper-checkout-view`); exits `view=rfq` (`/en/cart/request-quote`), `view=saveorder` ([`/en/cart/save`](step-addresses.md)) (the page; with JavaScript the dialog: `controller=saveorder&task=getSaveDialog`, then `saveOrder`), with Commerce `view=commerce2checkout` ([`/en/checkout`](step-addresses.md)) and `view=commerce2exit&for=quote` ([`/en/cart/quote`](step-addresses.md)) |
 | **Data** | `$this->cart` (`ConfigboxCartData` from `ConfigboxModelCart::getCartDetails()`) with its lines; with Commerce on, `$this->commerceFigures` and the tax rows. See [Data](#data) |
 | **Texts** | `CART_*` (e.g. `CART_REQUEST_QUOTE`, `CART_SAVE_FOR_LATER`), `QUANTITY_*`, `PUNCHOUT_*`, `DIALOG_*`; some keys are the English text (`KText::_('Checkout')`). Override in `language_overrides/<tag>/overrides.ini` |
 
@@ -44,7 +45,7 @@ The wording of this screen, text by text: [Default texts](texts/cart.md).
 
 Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
-![The cart on a wide screen: a line card with picture, title, price, answer chips, "All selections and prices", the quantity stepper and Change, Copy, Remove; on the right the summary card with net price, tax, payable amount and the one Commerce button "Checkout / request a quote"; the product advisor's round button in the bottom-right corner.](img/cart-1440.jpeg)
+![The cart on a wide screen: a line card with picture, title, price, answer chips, "All selections and prices", the quantity stepper and Change, Copy, Remove; on the right the summary card with net price, tax, payable amount and the way on (a picture from before the cart had Checkout, Request a quote, Save cart and Sign in of its own); the product advisor's round button in the bottom-right corner.](img/cart-1440.jpeg)
 
 *The cart · wide screen, 1440 px*
 
@@ -86,9 +87,10 @@ the cart reloads the page except leaving it.
 | **Checkout** (classic) | Opens the [classic checkout](classic-checkout.md) under the lines, without leaving the page | The button is busy; a skeleton holds the checkout's place | The page scrolls to the checkout and its first heading takes the focus. The tab title becomes "Checkout" and a history entry is added, so Back closes it. The exits, the advisor and the line actions fade out of use. | The phone bar hides |
 | **Request a quote** (classic) | Loads the quote request page | Normal link | [The classic quote request](classic-quotes-and-account.md#the-classic-quote-request) | Same |
 | **Save cart for later** | Opens the dialog "Save your cart" over the cart ([Save cart in a dialog](#save-cart-in-a-dialog)); the link is dimmed while it loads | The dialog's states, below | Stays on the cart; without JavaScript, or with a modifier key, the save page (`saveorder`) in [Sign-in, classic account and classic quotes](classic-quotes-and-account.md#the-classic-quote-request) | The dialog fills the screen |
-| **Checkout / request a quote** (Commerce) | Loads Checkout & quotes for this cart (a guest, a sales partner's or an agent's person: the page asks who it is for) | Normal link | [Checkout & quotes](checkout-and-quotes.md#checkout--quotes); a guest signs in first | Same |
-| **Checkout** and **Request a quote** (Commerce, nothing to choose) | A signed-in buyer who is no sales partner or agent: **Checkout** opens the Commerce checkout at once, **Request a quote** the quote request alone (Checkout & quotes with `for=quote`) - each only where the buyer may (one button for order-only or quote-only groups; no Checkout with prices on request) | Normal links | The checkout, the quote request | Same |
-| **New checkout (preview)** | As the Commerce button | As above | As above | Same |
+| **Checkout** (Commerce) | Opens the Commerce checkout. Somebody who orders for customers (a sales partner's person, store staff) says first who it is for | Normal link | [The Commerce checkout](checkout-and-quotes.md#the-commerce-checkout), or ["Who is this for?"](checkout-and-quotes.md#checkout--quotes) | Same |
+| **Request a quote** (Commerce) | Opens the quote request, for people who act for customers with "Who is this for?" | Normal link | [The quote request](checkout-and-quotes.md#checkout--quotes) | Same |
+| **Sign in** (visitors) | Opens the store's sign-in over the cart | The link is busy until the dialog stands | The same cart, loaded again as the account; a notice says so where the total changed. Without JavaScript the sign-in page, and back | Same |
+| **New checkout (preview)**, **New quote request (preview)** | As the two Commerce buttons | As above | As above | Same |
 | **Transfer cart to purchasing system** | Sends the cart back to the buyer's system | A bare "being transferred" page | The purchasing system; refusals stay in the shop with their reason | No phone bar |
 | **Add another product** / **Continue Shopping** | Loads the product list set in the settings | Normal link | [Product list](product-list.md) | Same |
 | **Product advisor** (floating button) | Opens the chat window beside the cart | Not shown until its script has loaded | [The product advisor](configurator.md#the-product-advisor) | Same |
@@ -109,7 +111,10 @@ the dialog "That did not work" with **OK**; the focus returns where it was.
 | To | [Configurator](configurator.md) | **Change**, **Copy** |
 | To | [Classic checkout](classic-checkout.md) (same page) | `cart-exits-classic`, `cart-exits-eval` |
 | To | [The classic quote request](classic-quotes-and-account.md#the-classic-quote-request), the save page | `cart-exits-classic`, `cart-exits-eval`, by customer group |
-| To | [Checkout & quotes](checkout-and-quotes.md#checkout--quotes) | `cart-exits-commerce`, `cart-exits-eval`, `cart-exits-on-request` |
+| To | [The Commerce checkout](checkout-and-quotes.md#the-commerce-checkout) | **Checkout** in `cart-exits-commerce`, `cart-exits-eval`; a sales partner's person says who it is for first |
+| To | [The quote request](checkout-and-quotes.md#checkout--quotes) | **Request a quote** in `cart-exits-commerce`, `cart-exits-eval`, `cart-exits-on-request` |
+| To | [Saved carts](customer-area.md#saved-carts) | From the dialog, once a cart is saved |
+| From | [Saved carts](customer-area.md#saved-carts) | **Open in cart** |
 | To | The purchasing system | `cart-exits-punchout` |
 | To | [Product list](product-list.md) | **Add another product**, **Continue Shopping** |
 
@@ -136,16 +141,28 @@ the dialog "That did not work" with **OK**; the focus returns where it was.
 | Variant | When | Buttons in the summary |
 |---|---|---|
 | `cart-exits-classic` | Commerce off | **Checkout**, **Request a quote** and **Save cart for later**, each only where the customer group allows it (**Enable checkout**, **Enable Quotation Request**, **Enable Save Order**). No Checkout where the cart's prices are hidden (see `cart-no-total`, `cart-no-prices`). The first one shown is the main button. |
-| `cart-exits-eval` | Commerce in evaluation, classic buttons kept | The classic buttons as above, plus **New checkout (preview)**. |
-| `cart-exits-commerce` | Commerce live, or in evaluation without classic buttons | One button to [Checkout & quotes](checkout-and-quotes.md), named after what the customer may do there (a guest: what the default customer group may): **Checkout / request a quote**, **Checkout** or **Request a quote**. A signed-in buyer with nothing to choose there (no sales partner or agent) gets **Checkout** (primary, straight to the checkout) and **Request a quote** (secondary) instead: `$this->commerce2Direct`, `urlCommerce2Checkout`, `urlCommerce2Quote`; `.cart-buttons-commerce2-direct[data-exit-url]`. |
+| `cart-exits-eval` | Commerce in evaluation, classic buttons kept | The classic buttons as above, plus **New checkout (preview)** and **New quote request (preview)**. |
+| `cart-exits-commerce` | Commerce live, or in evaluation without classic buttons | **Checkout** (the main button) and **Request a quote**, each only where the customer may; **Request a quote** is the main button where there is no Checkout. Under them as quiet links **Save cart for later** (**Enable Save Order**) and, for a visitor, "Already have an account? **Sign in**". A visitor gets what the default customer group may do. The phone bar has the main button only. |
 | `cart-exits-none` | The same, or Commerce off and the cart's prices are hidden, and the customer may neither order nor request a quote | No button and no phone bar; a notice instead: "Your account can't order or request quotes online. Please contact us." (or the store's own reason). A guest reads "You can't order or request quotes online without signing in. …" with the button **Sign in** (`.cb-cart-sign-in`). |
 | `cart-no-total` | A product in the cart hides its price, the customer sees prices otherwise | In place of the figures, and in the phone bar over its button: "There is no total, because not every price is shown here. You receive it with your quote." (the last sentence only where a quote can be requested). Nobody checks such a cart out: the exit is **Request a quote**, with Commerce on the Commerce one. |
 | `cart-no-prices` | The customer group sees no prices | No figures. Where a quote can be requested: "Prices on request – you receive them with your quote." and **Request a quote**, no Checkout. Else no heading "Summary"; the box is read as "Cart actions" |
-| `cart-exits-on-request` | Prices on request | Classic Checkout and Request a quote are not offered. The Commerce button reads **Request a quote**. Where the classic buttons are still shown (evaluation), Save cart stays if the group allows it. |
+| `cart-exits-on-request` | Prices on request | No Checkout, classic or Commerce; **Request a quote** is the main button. Save cart stays if the group allows it. |
 | `cart-exits-punchout` | A purchasing-system visit | Only **Transfer cart to purchasing system** |
 
 With Commerce off, a group that has all three permissions off gets a cart with **no way forward**:
-design for an empty action area. Flow: [Leaving the cart](flows.md#leaving-the-cart).
+design for an empty action area.
+
+**Who signs in.** A visitor orders and requests quotes without an account; they get one on the way. Where a store wants the
+sign-in first (`onConfigboxCommerceGuestAllowed`), the buttons stay and open the sign-in over the cart
+(`data-cb-sign-in-first`); then the shopper goes on to what they pressed. Signing in from the cart keeps the cart in front
+of them, also where the account has an earlier one. Prices, taxes and ways out follow the account, and where the total
+changed the cart says so (`.cb-cart-prices-changed`).
+
+**To change the ways out** listen to `onConfigboxGetCartWaysOut(&$ways, $cart)`: take one away, rename it, reorder them or
+add your own ([Events and observers](../com_configbox_events_and_observers.md#cart--checkout--order)). Who may order or ask for a quote is
+decided before it, by `ConfigboxBuyingOptions`.
+
+Flow: [Leaving the cart](flows.md#leaving-the-cart).
 
 ## The PunchOut cart
 
@@ -237,14 +254,16 @@ the end of the page in a `.cb-content` of its own, so it works on a host's page 
 
 | State | Shown when | What it shows |
 |---|---|---|
-| `save-dialog-form` | A guest, or somebody signed in whose account misses a field the Save Order form asks for | The lead (what saving does), for a guest "Already have an account? **Sign in**", the customer form of Save Order (fields and required ones as **Customer Fields** › Save Order say, in the storefront's field style), **Cancel** and **Save cart** |
-| `save-dialog-errors` | Save cart with a field missing or refused | The message under each field, the first one has the focus; nothing typed is lost. The server's refusals (an e-mail that has an account already) stand at their field too; what is about no field stands above the buttons |
+| `save-dialog-form` | A guest, or somebody signed in whose account misses a field the Save Order form asks for | The lead (what saving does), for a guest "Already have an account? **Sign in**", the customer form of Save Order (fields and required ones as **Customer Fields** › Save Order say, in the storefront's field style). Where it asks for no address it is headed "Your details" and starts with the e-mail address, **Cancel** and **Save cart** |
+| `save-dialog-errors` | Save cart with a field missing or refused | The message under each field, the first one has the focus; nothing typed is lost. The server's refusals stand at their field too; what is about no field stands above the buttons. An e-mail address that has an account opens the sign-in in the same dialog, with a sentence that says so (`.cb-save-cart-account-exists`) |
 | `save-dialog-sign-in` | **Sign in** in the dialog | The store's sign-in card in place of the form, with the e-mail typed into the form; **Back to the form**. Once signed in, the dialog loads again for the person: their address in the form, and what was typed or chosen (selects, the newsletter choice, "Same as billing") in the fields their account leaves empty or at the form's default - or, with everything there, it saves at once |
 | `save-dialog-saving` | Signed in, and the account has everything the form asks for | No form: "Saving your cart..." while it saves |
-| `save-dialog-saved` | Saved | "Your cart is saved" and where it is found again (the account's list of orders); **Back to the cart** and **Go to your account**. A guest got an account and is signed in on the page now, as after a sign-in |
+| `save-dialog-saved` | Saved | "Your cart is saved" and where it is found again ([Saved carts](customer-area.md#saved-carts) in the customer or partner area; with Commerce off the account's list of orders); **Back to the cart** and the way to the list. A visitor got an account and is signed in; the cart loads again when the dialog closes, since prices and ways out follow the account |
 
 Saving is the page's: `saveorder/saveOrder` stores the address, sets up and signs in the account of a guest (the
-account mail goes out as before) and writes the saved cart (an order record with status 8). Escape and Cancel close
+e-mail with the link to choose a password goes out, as after a visitor's order) and **copies** the cart: the saved cart is an
+order record with status 8 on a cart of its own, so it stays as saved whatever happens to the live one. Opening it
+makes another copy (`ConfigboxSavedCarts`). Escape and Cancel close
 the dialog, a click beside it does not (what was typed stays); the focus starts in the first field (on "Your cart is
 saved" once saved), stays inside, and goes back to the link. On a phone the dialog fills the screen and its content
 scrolls between the title and the buttons.
@@ -256,9 +275,9 @@ scrolls between the title and the buttons.
 | A part of the dialog | Override one of `views/saveorder/tmpl/`: `dialog.php` (the shell: title, panels), `dialog_form.php` (the form panel), `intro.php` (the lead - also on the page), `dialog_sign_in_prompt.php`, `dialog_saving.php`, `dialog_saved.php`, `dialog_buttons.php`. Data on `$this`: `cartId`, `isSignedIn`, `saveAtOnce`, `customerFormHtml` (the customer form, rendered without its own sign-in line), `urlAccount`, `urlCart` |
 | The form's fields | **Customer Fields** (show / require for Save Order); a store's own customer fields through `model_property_customization/customers.php` show in the form like the stock ones |
 | Looks | `custom.css` with the classes `.cb-save-cart-dialog`, `.cb-save-cart-panel` (`[data-save-cart-panel="form|sign-in|saving|saved"]`), `.cb-save-cart-lead`, `.cb-save-cart-sign-in`, `.cb-save-cart-saving`, `.cb-save-cart-saved`, `.cb-save-cart-actions`, and the storefront tokens |
-| Texts | `SAVE_CART_*` in `overrides.ini` (title, leads, buttons, the saved message) |
+| Texts | `SAVE_CART_*` in `overrides.ini` (title, leads, buttons, the saved message), `SAVED_CART_*` for the list |
 | A button of your own | Any element with `data-cb-save-cart` and `data-cart-id` opens the dialog (a link keeps its address for a browser without JavaScript) |
-| React to a saved cart | The native event `cbCartSaved` bubbles to `document`; `detail`: `cartId`, `accountUrl`. Server side: `onConfigBoxAfterSaveCart` (`$orderId, $cartId, $customerId`) once the saved cart is written, and `onCustomerRegistration` when a guest got an account ([Events and observers](../com_configbox_events_and_observers.md)) |
+| React to a saved cart | The native event `cbCartSaved` bubbles to `document`; `detail`: `cartId`, `accountUrl`. Server side: `onConfigBoxAfterSaveCart` (`$orderId, $cartId, $customerId`; `$cartId` is the live cart, the record's `cart_id` the saved copy) once the saved cart is written, and `onCustomerRegistration` when a guest got an account ([Events and observers](../com_configbox_events_and_observers.md)) |
 | What saving does | Override the controller `saveorder` ([Overriding controllers and models](../com_configbox_overriding_controllers_and_models.md)): `getSaveDialog()`, `saveOrder()`, the guards in `getRefusal()`; the view's `prepareDialog()` and `hasCompleteCustomerData()` are protected or public, not private |
 
 What cannot be changed from the customization folder: the dialog's steps themselves (form, sign-in, saving, saved) and
@@ -278,7 +297,7 @@ Where a coding agent looks:
 - What the screen is for: [US-3.1 to US-3.5](../../functional/com_configbox_user_stories.md#epic-3--cart); what decides its variants: [the ways out of the cart](../../functional/com_configbox_storefront_screens.md#3-the-ways-out-of-the-cart).
 
 - Hooks the script needs, keep them in an override: `.cb-cart-line[data-position-id]`, `.cb-cart-quantity` with `.trigger-step-down` / `.trigger-step-up` inside `.cb-cart-stepper`, `[data-cart-swap]` (parts replaced after a quantity change), `.trigger-checkout-cart`, `.trigger-undo-remove`, `.wrapper-checkout-view`. Remove, Change and Copy are matched by the task in their form action or link (`task=removeCartPosition`, `editCartPosition`, `copyCartPosition`), not by class.
-- Exit buttons carry stable hook classes: `.button-checkout`, `.button-get-quotation`, `.button-save-order`, `.button-commerce2-exit`, `.button-commerce2-checkout-direct`, `.button-commerce2-quote-direct`, `.button-punchout-return`, `.button-continue-shopping`. Save cart also needs `data-cb-save-cart` and `data-cart-id` to open its dialog.
+- Exit buttons carry stable hook classes: `.button-checkout`, `.button-get-quotation`, `.button-save-order`, `.button-commerce2-checkout-direct`, `.button-commerce2-quote-direct` (in evaluation beside the classic buttons `.button-commerce2-checkout-preview`, `.button-commerce2-quote-preview`), `.cb-cart-sign-in-link[data-cb-cart-sign-in]`, `.button-punchout-return`, `.button-continue-shopping`. Save cart also needs `data-cb-save-cart` and `data-cart-id` to open its dialog.
 - The phone bar is `.cb-pricebar.cb-cart-phonebar` with `data-cb-obstruction` (counts as a pinned bar for scrolling).
 
 ### Changing one part
@@ -290,7 +309,8 @@ they go on calling yours through `$this->renderView('<part>')`.
 |---|---|
 | `phonebar` | `$this->primaryExit`: `label` (the summary's full label), `barLabel` (the short one for the bar), `href`, `hook` (the class of the summary's button, for `data-exit`); `$this->totalPayable`; `$this->displayPricing`. Keep `.cb-cart-phonebar`, `.cb-cart-phonebar-exit[data-exit]` and `data-cb-obstruction`. Not rendered when there is no exit |
 | `positions` | `$this->cart->positions`, and `$this->shownPrices[<position id>]` for the prices a line may show (`regular`, `recurring`, `questions`, `questionsRecurring`). Keep `.cb-cart-quantity-error` after the stepper (empty, `aria-live`, named in the field's `aria-describedby`): the refusal is written there |
-| `summary`, `cartbuttons`, `commerce2buttons`, `dialogs` | as in the templates table at the top of this page; the figures come from `$this->cart`, shown only with `$this->displayPricing` / `$this->displayRecurringPricing` |
+| `commerce2buttons`, `cartlinks` | `$this->waysOut`: one entry per way, `kind` `button` or `link`, with `label`, `barLabel`, `href`, `cssClass`, `icon`, `attributes` and for a link `lead`. Keep the attributes: they open the dialogs |
+| `summary`, `cartbuttons`, `dialogs` | as in the templates table at the top of this page; the figures come from `$this->cart`, shown only with `$this->displayPricing` / `$this->displayRecurringPricing` |
 
 Styling: the actions of a line are `.cb-cart-line-actions` (no underline at rest, underlined under the pointer
 and with the focus), the message is `.cb-cart-quantity-error`. Texts: `CART_PHONEBAR_CHECKOUT` is the bar's short
@@ -332,6 +352,7 @@ The override paths per platform are in [Overriding views and templates](../com_c
 | **Selections shown before 'Show all'** | Settings › Quote and order pages | Chips per line |
 | **Disable Shipping** | Settings › Shipping | The delivery line |
 | **Default Product Image** | Settings | The picture of a line whose product has none |
+| **Customer Fields**, Save Order column | Customer Fields | What a visitor is asked to save a cart |
 | Discount tiers ("For net order totals starting at", "Discount Percentage", "Title") | Customer group | The discount row |
 | **Enable the configurator advisor**, **Corner of the product advisor** | Settings › AI Configurator Assistant | The floating [advisor button](configurator.md#the-product-advisor); not shown while the checkout is open |
 

@@ -78,12 +78,49 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		$ctx = $this->guard();
 		if ($ctx === false) { return; }
 
+		// The address of the former choice page, or a way that is not open to this person: on to where they can go on
+		$cart = KenedoModel::getModel('ConfigboxModelCart')->getCartDetails($ctx->cartId);
+		if (!empty($cart->positions)) {
+			$target = ConfigboxStepAddresses::getExitTarget($ctx->cartId, ConfigboxStepAddresses::getRequestedWay(),
+				ConfigboxBuyingOptions::forCart($cart), ConfigboxCommerce2Party::isAgent($ctx->authorPartyId));
+			if ($target !== '') {
+				$this->setRedirect(KLink::getRoute($target, false));
+				$this->redirect();
+				return;
+			}
+		}
+
 		$this->getDefaultView()->display();
 	}
 
 	/**
-	 * The address of this page (ConfigboxStepAddresses): .../cart/checkout-or-quote, the cart's id in it only for
-	 * another cart than the visitor's current one.
+	 * The way out of the cart a request is about: the address says it, else the task.
+	 *
+	 * @return string ConfigboxStepAddresses::WAY_CHECKOUT, WAY_QUOTE or ''
+	 */
+	protected function getWay() {
+
+		$way = ConfigboxStepAddresses::getRequestedWay();
+
+		if ($way !== '') {
+			return $way;
+		}
+
+		switch (strtolower(KRequest::getKeyword('task', ''))) {
+			case 'selfquote':
+				return ConfigboxStepAddresses::WAY_QUOTE;
+			case 'checkoutorder':
+				return ConfigboxStepAddresses::WAY_CHECKOUT;
+			case 'agentquote':
+				return (KRequest::getString('target_type') === 'order') ? ConfigboxStepAddresses::WAY_CHECKOUT : ConfigboxStepAddresses::WAY_QUOTE;
+		}
+
+		return '';
+	}
+
+	/**
+	 * The address of this page (ConfigboxStepAddresses): .../cart/quote or .../cart/checkout, the cart's id in it only
+	 * for another cart than the visitor's current one.
 	 *
 	 * @param string[] $queryParameters
 	 * @return string[]
@@ -111,11 +148,12 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			return false;
 		}
 
-		// 2. Must be a logged-in CMS user (agents and buyers both authenticate through the host CMS). Anybody
-		//    else signs in and comes back to this screen with their cart.
-		if (KenedoPlatform::p()->isLoggedIn() == false) {
+		// 2. A visitor asks for a quote without signing in (ConfigboxGuestAccount: sending the request makes their
+		//    account). Where the store wants the sign-in first they sign in and come back with their cart.
+		$isGuest = (KenedoPlatform::p()->isLoggedIn() == false);
+		if ($isGuest && ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_QUOTE) == false) {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_SIGN_IN_TO_CHECK_OUT', 'Please sign in to check out or request a quote.'), 'notice');
-			$this->setRedirect(ConfigboxCommerce2Partner::getLoginUrl(ConfigboxStepAddresses::getExitLink(KRequest::getInt('cart_id'))));
+			$this->setRedirect(ConfigboxCommerce2Partner::getLoginUrl(ConfigboxStepAddresses::getExitLink(KRequest::getInt('cart_id'), $this->getWay())));
 			$this->redirect();
 			return false;
 		}
@@ -123,7 +161,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		// 3. Resolve (or lazily create) the party for the current user — the document author.
 		//    Refused for a regional sales manager: their account works for the store and buys nothing here.
 		try {
-			$authorPartyId = ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+			$authorPartyId = $isGuest ? 0 : ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 		}
 		catch (KenedoValidationException $e) {
 			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
@@ -142,9 +180,17 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			return false;
 		}
 
+		// A saved cart is opened first, then ordered or quoted
+		if (ConfigboxSavedCarts::isKeptCopy($cartId)) {
+			$this->setRedirect(KLink::getRoute(ConfigboxSavedCarts::getListLink(), false));
+			$this->redirect();
+			return false;
+		}
+
 		$ctx = new stdClass();
 		$ctx->cartId = (int) $cartId;
 		$ctx->authorPartyId = (int) $authorPartyId;
+		$ctx->isGuest = $isGuest;
 		return $ctx;
 	}
 
@@ -227,6 +273,13 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		$ctx = $this->guard();
 		if ($ctx === false) { return; }
 
+		// A visitor has no addresses to order with: the checkout asks for them
+		if ($ctx->isGuest) {
+			$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getCheckoutLink($ctx->cartId), false));
+			$this->redirect();
+			return;
+		}
+
 		if ($this->refuseOrderWhereHostOwnsCheckout($ctx->cartId)) { return; }
 
 		if ($this->refuseDirectOrder($ctx->cartId, $ctx->authorPartyId)) { return; }
@@ -244,7 +297,54 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 
 		if ($this->refuseQuoteRequest($ctx->cartId)) { return; }
 
+		if ($ctx->isGuest && $this->makeGuestAccount($ctx) === false) { return; }
+
 		$this->freezeAndGo($ctx->cartId, 'quote', $ctx->authorPartyId, $ctx->authorPartyId);
+	}
+
+	/**
+	 * The account of a visitor who asks for a quote, made when nothing else stands against the request; this browser is
+	 * signed in to it. Sets the context's party.
+	 *
+	 * @param object $ctx guard()'s
+	 * @return bool false after sending the visitor back with the reason
+	 */
+	protected function makeGuestAccount($ctx) {
+
+		// Emptied in another tab meanwhile, or a quote already
+		$cart = KenedoModel::getModel('ConfigboxModelCart')->getCartDetails($ctx->cartId);
+		if (empty($cart->positions)) {
+			$this->redirectToExit($ctx->cartId);
+			return false;
+		}
+		$became = Commerce2FreezeService::getCartClosure($ctx->cartId);
+		if ($became) {
+			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+			$this->redirect();
+			return false;
+		}
+
+		try {
+			$details = ConfigboxGuestAccount::getPosted();
+			$issues = ConfigboxGuestAccount::getIssues($details);
+			if ($issues) {
+				throw new KenedoValidationException(implode(' ', array_column($issues, 'message')));
+			}
+			$ctx->authorPartyId = ConfigboxGuestAccount::create($details, ConfigboxGuestAccount::PURPOSE_QUOTE);
+			return true;
+		}
+		catch (KenedoValidationException $e) {
+			$message = $e->getMessage();
+		}
+		catch (Exception $e) {
+			KLog::log('The account of a visitor asking for a quote failed: '.$e->getMessage(), 'error');
+			$message = KText::_('COMMERCE2_GUEST_ACCOUNT_FAILED', 'Your details could not be saved just now. Please try again in a moment.');
+		}
+
+		ConfigboxGuestAccount::keepEntries();
+		KenedoPlatform::p()->sendSystemMessage($message);
+		$this->redirectToExit($ctx->cartId);
+		return false;
 	}
 
 	/**
@@ -440,9 +540,8 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		// Placed without a payment step: on account, an invoice follows
 		ConfigboxBuyingOptions::recordOnAccount((int) $docId, true);
 
-		// The new order's own page - for a sales partner the one inside the partner area
-		KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_CREATED'), 'notice');
-		$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $docId), false));
+		// The new order's own page - for a sales partner the one inside the partner area. It says thank you itself (placed=1)
+		$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $docId, '', array('placed' => 1)), false));
 		$this->redirect();
 	}
 
@@ -464,7 +563,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 	}
 
 	protected function redirectToExit($cartId) {
-		$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId), false));
+		$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId, $this->getWay()), false));
 		$this->redirect();
 	}
 

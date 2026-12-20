@@ -25,7 +25,7 @@ $searchLabel = $this->dialogAsksCustomer
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 
 			<div class="modal-header">
-				<h2 class="modal-title" id="commerce2-quote-dialog-title"><?php echo KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_TITLE', 'Add this configuration to a quote');?></h2>
+				<h2 class="modal-title" id="commerce2-quote-dialog-title"><?php echo ($this->dialogGuestDetailsHtml !== '') ? KText::_('COMMERCE2_STORE_EXIT_SELF_QUOTE') : KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_TITLE', 'Add this configuration to a quote');?></h2>
 				<button type="button" class="cb-icon-btn" data-bs-dismiss="modal" aria-label="<?php echo hsc(KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_CANCEL', 'Cancel'));?>"><?php echo ConfigboxStorefrontIconHelper::get('close');?></button>
 			</div>
 
@@ -75,6 +75,10 @@ $searchLabel = $this->dialogAsksCustomer
 						<input type="radio" name="quote_id" id="commerce2-quote-dialog-quote-new" value="0">
 						<span class="cb-option-text"><strong><?php echo KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_NEW', 'A new quote');?></strong></span>
 					</label>
+				<?php } elseif ($this->dialogGuestDetailsHtml !== '') { ?>
+					<input type="hidden" name="quote_id" value="0">
+					<?php // A visitor: their details, the way to the sign-in above them (configbox/guestdetails) ?>
+					<?php echo $this->dialogGuestDetailsHtml;?>
 				<?php } else { ?>
 					<input type="hidden" name="quote_id" value="0">
 					<?php // Also where there are quotes that can no longer change (ready to accept, accepted): none of them takes a line ?>
@@ -101,7 +105,7 @@ $searchLabel = $this->dialogAsksCustomer
 			<div class="modal-footer">
 				<button type="button" class="cb-btn cb-btn-outline" data-bs-dismiss="modal"><?php echo KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_CANCEL', 'Cancel');?></button>
 				<button type="submit" class="cb-btn cb-btn-primary button-commerce2-quote-dialog-submit">
-					<span class="cb-btn-label-idle"><?php echo KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_SUBMIT', 'Add to the quote');?></span>
+					<span class="cb-btn-label-idle"><?php echo ($this->dialogGuestDetailsHtml !== '') ? KText::_('COMMERCE2_STORE_EXIT_SELF_QUOTE') : KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_SUBMIT', 'Add to the quote');?></span>
 					<span class="cb-btn-label-busy" data-label="<?php echo hsc(KText::_('XHRFORM_SAVING', 'Saving...'));?>"></span>
 				</button>
 			</div>

@@ -260,7 +260,7 @@ answers, finishing and the advisor wait until the dialog is answered.
 | **View selections** | Scrolls smoothly to the overview "Your configuration" | None | The overview's heading takes the focus | Only below 768px, and only where the layout shows the overview on phones |
 | **Product advisor** (floating button) | Opens the chat window: see the advisor's table below | Not shown until its script has loaded | The chat window beside the page | A 48px round button above the price bar |
 | **Add to cart** | Sends waiting answers, then checks the whole product (XHR `getMissingSelectionsProduct`), then adds it (`addConfigurationToCart`) | The button reads "Adding to cart…" (`.is-busy`, `aria-busy`) and stays busy while the cart loads | The [cart](cart.md). When editing a cart line, the line is updated instead of a new one added. Answers missing: the configurator switches to the page of the first missing question (the address does not change), shows the messages and brings the question into view; the button is given back. A refusal: the dialog "That did not work" with "We cannot add the configuration to the cart." and **OK**. | In the bar; with button navigation, the bar's **Next** takes its place before the last page |
-| **Add to a quote** | A guest first gets the [sign-in](classic-quotes-and-account.md#sign-in) dialog. Then as Add to cart, the missing-answers check; then the quote dialog is fetched (`commerce2partner` › `getQuoteDialog`) | "Adding to the quote…" until a dialog is open, also while the sign-in dialog is | The quote dialog. Closing the sign-in dialog without signing in gives the button back. A refusal shows in a browser alert, for example "Your account cannot request quotes online. Please contact us." | Moves under the questions where the page has no button Next |
+| **Add to a quote** | As Add to cart, the missing-answers check; then the quote dialog is fetched (`commerce2partner` › `getQuoteDialog`) | "Adding to the quote…" until a dialog is open, also while the sign-in dialog is | The quote dialog. Closing the sign-in dialog without signing in gives the button back. A refusal shows in a browser alert, for example "Your account cannot request quotes online. Please contact us." | Moves under the questions where the page has no button Next |
 | A page row in the overview | Opens or closes that page's answers in place (`aria-expanded`) | None | The focus stays on the row. After a page switch the rows open as **Expand Configurator Pages** says. The rows do not switch pages. | Narrow: names above values |
 | A detail pane's tab | Shows that pane in place (Bootstrap tabs; arrow keys move between tabs) | The tab is marked selected | The focus stays on the tab | Same |
 
@@ -338,7 +338,7 @@ focus on **OK** and gives it back where it was; the quote dialog does not give t
 | Variant | Visitor | Buttons |
 |---|---|---|
 | `finish-cart` | Anybody who may order and not request quotes; everybody while Commerce is off; a purchasing-system visit | **Add to cart** |
-| `finish-cart-and-quote-guest` | A guest, where the default customer group may do both | **Add to cart** and **Add to a quote** (which asks the visitor to sign in first) |
+| `finish-cart-and-quote-guest` | A guest, where the default customer group may do both | **Add to cart** and **Add to a quote** (its dialog asks for the visitor's details, or they sign in there) |
 | `finish-partner-orders` | Signed in and may do both: a customer, somebody of a company, a partner person whose company may place orders | **Add to cart** and **Add to a quote** |
 | `finish-partner-quote-only` | Anybody who may only request quotes: checkout is off for the group, prices come on request, the partner company may not place orders, or the product hides its prices | **Add to a quote** only |
 | `finish-none` | Anybody who may do neither | No button, one sentence: "Your account can't order or request quotes online. Please contact us." A guest reads "You can't order or request quotes online without signing in. …" with **Sign in** beside it |
@@ -367,6 +367,13 @@ module follows the same answer (`ConfigboxBuyingOptions::forProduct()`, through 
 - **Add to a quote** for somebody who may ask for a quote, the same dialog as on the other platforms:
   secondary under Magento's Add to Cart and as wide for somebody who may also order, primary in its place
   for somebody who may not.
+- A visitor asks for a quote without signing in: the dialog takes their details, the account is made on the way
+  (`ConfigboxGuestAccount`), and the dialog says that the request was sent. They are not signed in by it. A guest who
+  orders a CBX product in Magento's checkout gets an account the same way (`Model\SilentAccount`), with the order and
+  its addresses; other orders and addresses that have an account already are left alone. One mail goes out, CBX's,
+  with a link to choose a password; Magento's welcome mail is kept back for these accounts. A store says no for an
+  order with an observer of the Magento event `rovexo_cbx_guest_order_account_before` (`order`, `transport`): it sets
+  `create` to `false` in the `transport` object. For quote requests it is `onConfigboxCommerceGuestAllowed`.
 - The `finish-none` sentence where neither applies. (Magento's header has the sign-in, so no **Sign in**
   stands beside it.)
 - A cart that holds a CBX product its customer may not order is not checked out: the cart page has the

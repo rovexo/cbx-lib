@@ -145,8 +145,12 @@
 .cb-content .commerce2-newaddress-fields {
 	display: flex;
 	flex-direction: column;
-	gap: var(--cb-gap-lg);
 	padding-top: var(--cb-gap-lg);
+}
+
+/* Only for a state with counties (configbox/commerce2checkout) */
+.cb-content .commerce2-county-row[hidden] {
+	display: none;
 }
 
 /* A country without states: the state's place stays (nothing moves when it appears) */

@@ -752,7 +752,7 @@ class ConfigboxEntityApiHelper {
 
 		foreach ($properties as $name => $property) {
 
-			$known[$name] = true;
+			$known += array_fill_keys($property->getApiFieldNames(), true);
 
 			if ($property->getType() === 'translatable') {
 				$translatable[$name] = true;

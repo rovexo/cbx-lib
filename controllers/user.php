@@ -594,12 +594,14 @@ class ConfigboxControllerUser extends KenedoController {
 	/**
 	 * The sign-in form for the sign-in modal (assets/javascript/loginModal.js): the same markup as the
 	 * sign-in page (views/user/tmpl/loginform.php). Answers {html, loggedIn}; somebody signed in
-	 * already gets loggedIn true and the "signed in as" panel instead of the form.
+	 * already gets loggedIn true and the "signed in as" panel instead of the form. in_place=1: the card for under an
+	 * e-mail field (configbox/guestdetails).
 	 */
 	function getLoginForm() {
 
 		$view = KenedoView::getView('ConfigboxViewUser');
-		$view->prepareLoginForm(KRequest::getString('return_success', ''), true);
+		$inPlace = (KRequest::getInt('in_place', 0) === 1);
+		$view->prepareLoginForm(KRequest::getString('return_success', ''), !$inPlace, $inPlace);
 
 		ConfigboxApiResponse::ok(array(
 			'html' => $view->getViewOutput('loginform'),
@@ -862,6 +864,9 @@ class ConfigboxControllerUser extends KenedoController {
 		
 		// Do the final setup of the response
 		if ($success == true) {
+
+			// The code came by e-mail: the address is theirs
+			ConfigboxGuestAccount::confirm(ConfigboxAccountSecurity::getPlatformUserId($userId));
 
 			// Log the user in if requested
 			if (KRequest::getInt('login')) {				

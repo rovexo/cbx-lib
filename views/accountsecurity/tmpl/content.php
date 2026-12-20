@@ -221,6 +221,10 @@ $lastUsed = function($factor) {
 		<div class="c2p-card-head">
 			<h2><?php echo KText::_('ACCOUNT_SECURITY_PASSWORD_TITLE', 'Password');?></h2>
 		</div>
+		<?php // An account made with an order or a quote request has no password yet: no current one to ask for ?>
+		<?php if (ConfigboxGuestAccount::needsPassword()) { ?>
+			<?php echo ConfigboxViewCommerce2Passwordnotice::getNoticeHtml();?>
+		<?php } else { ?>
 		<form class="cb-account-security-password-form" method="post" action="<?php echo hsc($this->urlChangePassword);?>" novalidate>
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 			<div class="cb-account-security-fields">
@@ -241,6 +245,7 @@ $lastUsed = function($factor) {
 				</button>
 			</div>
 		</form>
+		<?php } ?>
 	</section>
 
 	<p class="c2p-muted cb-account-security-lost"><?php echo KText::_('ACCOUNT_SECURITY_LOST_ACCESS', 'Lost your phone and your backup codes? Please contact us - we can reset the second step of your account, and you set it up again.');?></p>

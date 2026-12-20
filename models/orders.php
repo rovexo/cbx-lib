@@ -189,6 +189,9 @@ class ConfigboxModelOrders extends KenedoModel {
 
 			$db->commitTransaction();
 
+			// A saved cart's lines stand in a cart of their own, which nobody reaches without this record
+			ConfigboxSavedCarts::deleteCopyOf((int) $orderId);
+
 		}
 		
 		return true;

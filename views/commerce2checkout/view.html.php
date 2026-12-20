@@ -37,6 +37,12 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	 * the page says where they go ($contactEmail, $orderMailsForCustomer) instead of asking for one. False for an account
 	 * without an e-mail address: then the field asks for it and placing the order keeps it on the person (commerce2checkout::takeContactEmail()). */
 	public $contactEmailKnown = false;
+	/** @var bool nobody is signed in: the page asks for the visitor's details (ConfigboxGuestAccount) */
+	public $isGuest = false;
+	/** @var string a visitor's "Your details" (views/commerce2guestdetails), '' for somebody signed in */
+	public $guestDetailsHtml = '';
+	/** @var string[] what a visitor typed before the page sent them back, field => value */
+	public $keptEntries = array();
 	/** @var string a sales partner ordering for its customer (a customer's quote): the customer's name - the order's e-mails go to the
 	 * partner, not to them (the person who places an order hears of it, Commerce2OrderMail). '' otherwise */
 	public $orderMailsForCustomer = '';
@@ -58,6 +64,10 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	public $countryList = array();
 	/** @var array[] the states a new address can name, per country (ConfigboxCountryHelper::getSubdivisionLists()) */
 	public $subdivisions = array();
+	/** @var array[] the counties a new address can name, per state (ConfigboxAddressPlace::getCountyLists()); empty: no county field */
+	public $counties = array();
+	/** @var bool whether a new address in a state with counties must name one (Customer fields) */
+	public $countyRequired = false;
 	/** @var int the address id preselected for shipping/billing (first saved address, or 0) */
 	public $defaultAddressId = 0;
 	/** @var int the saved delivery address chosen when the page opens: the one of the payment just left, else $defaultAddressId */
@@ -159,6 +169,10 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-checkout.css';
+		// A visitor can open the sign-in on the page
+		if (KenedoPlatform::p()->isLoggedIn() == false) {
+			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/login.css';
+		}
 		return $urls;
 	}
 
@@ -380,15 +394,16 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 
 	function prepareTemplateVars() {
 
-		// Re-assert the gate: this view is never shown when the subsystem is off or the user is not logged in.
+		// Re-assert the gate: this view is never shown when the subsystem is off, nor to a visitor where the store wants the sign-in first or for a quote.
 		if (ConfigboxCommerce2Settings::isEnabled() == false) {
 			throw new Exception('The Commerce 2 subsystem is not active.');
 		}
-		if (KenedoPlatform::p()->isLoggedIn() == false) {
+		$this->isGuest = (KenedoPlatform::p()->isLoggedIn() == false);
+		if ($this->isGuest && (KRequest::getInt('quote_id') || ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_ORDER) == false)) {
 			throw new Exception(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'));
 		}
 
-		$this->partyId = (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
+		$this->partyId = $this->isGuest ? 0 : (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 
 		// A quote's checkout (the controller's guardQuote() let it through): the quote's lines and prices
 		$this->quoteId = KRequest::getInt('quote_id');
@@ -425,12 +440,25 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 			$this->countryList = array();
 		}
 		$this->subdivisions = ConfigboxCountryHelper::getSubdivisionLists();
+		$this->counties = ConfigboxAddressPlace::getCountyLists();
+		$this->countyRequired = (ConfigboxAddressPlace::getCountyMode() === 'required');
 
 		// The order's e-mails go to the person who places it, at their own address (party, else their store account).
 		// Where that is known it is shown, not asked for - it cannot be changed here. An account without one types it
 		// (prefilled from the address chosen first, where that has one), and the order keeps it on the person.
 		$this->contactEmail = ConfigboxCommerce2Party::getContactEmail($this->partyId);
 		$this->contactEmailKnown = ($this->contactEmail !== '');
+
+		// A visitor gives their e-mail address with their details
+		if ($this->isGuest) {
+			$this->keptEntries = ConfigboxGuestAccount::takeEntries();
+			$details = KenedoView::getView('ConfigboxViewCommerce2Guestdetails');
+			$details->purpose = ConfigboxGuestAccount::PURPOSE_ORDER;
+			$details->returnLink = ConfigboxStepAddresses::getCheckoutLink($this->cartId);
+			$details->entries = $this->keptEntries;
+			$details->prepareTemplateVars();
+			$this->guestDetailsHtml = $details->getViewOutput();
+		}
 
 		// Preselect the default delivery address (the one the cart's tax was shown for -
 		// Commerce2FreezeService::defaultAddressIds()), else the first saved one, for shipping/billing; its

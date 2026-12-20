@@ -94,7 +94,12 @@ rate and tax from the treatment, both ways: VAT-free → none; taxed under the E
 line's tax class for the delivery country (`getTaxRateForPlace()` without a VAT ID; Northern Ireland:
 the class's default rate), applied to the line's net - also when the session that priced the cart paid
 none. Where that rate is the one the cart used, the cart's amount is kept (same cents).
-The place goes down to the state (from an account without a saved address: county and city, too), and a rate
+The place goes down to the city: `ConfigboxAddressPlace::find()` (`helpers/addressplace.php`) takes the county and city
+chosen from the store's lists (kept in the address's `custom_fields`, copied onto the document's address snapshot as
+`state_id`, `county_id`, `county_name`, `city_id`) as long as they fit the state; else it looks the typed city up among
+the published cities of the state. A name that is there twice decides nothing: the state's rate applies. A store decides
+otherwise in `onConfigboxFindAddressPlace`. A changed state or city takes the old county off the address
+(`ConfigboxModelAddress::store()`). Until 4.0.2 only accounts without a saved address reached county and city. A rate
 of 0 counts. Delivery and payment fees beside the lines are taxed for the same place (`feeFor()`).
 `figuresForTreatment()` gives the totals and the tax per rate for a set of positions;
 `treatmentForAddresses($cart, $billingId, $shippingId, $partyId)` the decision for chosen addresses.

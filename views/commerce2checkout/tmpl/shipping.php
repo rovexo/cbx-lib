@@ -15,7 +15,9 @@ $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_SHIPPING');
 	<?php $this->renderView('sectionhead'); ?>
 	<div class="commerce2-section-body">
 
-		<?php if ($this->contactEmailKnown) { ?>
+		<?php if ($this->isGuest) { ?>
+			<?php // The e-mail address is among the visitor's details ?>
+		<?php } elseif ($this->contactEmailKnown) { ?>
 			<div class="commerce2-field commerce2-order-mails" data-order-mails-to="<?php echo hsc($this->contactEmail);?>">
 				<p class="cb-label commerce2-order-mails-label"><?php echo KText::_('COMMERCE2_CHECKOUT_ORDER_MAILS', 'Order e-mails');?></p>
 				<p class="commerce2-order-mails-to"><?php echo $this->getOrderMailsSentence();?></p>

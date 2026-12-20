@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Sales partner area
 
 # Default texts: Sales partner area
 
-411 of the texts CBX ships, for the screen [Sales partner area](../partner-area.md).
+430 of the texts CBX ships, for the screen [Sales partner area](../partner-area.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -50,10 +50,18 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_CUSTOMER_BY_YOU` | `You` | `Dumneavoastră` (Romanian) |
 | `COMMERCE2_DISCLOSURE_OPTIONAL` | `May keep the customer to itself` | `Saa pitää asiakkaan tiedot itsellään` (Finnish) |
 | `COMMERCE2_DISCLOSURE_REQUIRED` | `Must name the customer` | `Meg kell neveznie az ügyfelet` (Hungarian) |
+| `COMMERCE2_FIELD_EMAIL_INVALID` | `Enter a valid e-mail address, like name@example.com.` | `Введите действительный адрес электронной почты, например name@example.com.` (Russian) |
+| `COMMERCE2_FIELD_EMAIL_MISSING` | `Enter your e-mail address.` | `Introduzca su dirección de correo electrónico.` (Spanish) |
 | `COMMERCE2_FIELD_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
 | `COMMERCE2_FILTER_ACTIVE_COUNT` | `%s in use` | `%s kullanımda` (Turkish) |
 | `COMMERCE2_FILTER_TOGGLE` | `Filter` | `Filtrovat` (Czech) |
 | `COMMERCE2_GLOBAL_SETTING` | `Global setting (%s)` | `Impostazione globale (%s)` (Italian) |
+| `COMMERCE2_GUEST_ACCOUNT_EXISTS` | `There is already a customer account with this address. Please sign in to continue.` | `Zu dieser Adresse gibt es bereits ein Kundenkonto. Bitte melden Sie sich an, um fortzufahren.` (German) |
+| `COMMERCE2_GUEST_ACCOUNT_FAILED` | `Your details could not be saved just now. Please try again in a moment.` | `Ihre Angaben konnten gerade nicht gespeichert werden. Bitte versuchen Sie es in einem Moment noch einmal.` (German) |
+| `COMMERCE2_GUEST_NO_SIGN_IN` | `Your customer account was created, but we could not sign you in. Please choose "Forgot your password" on the sign-in page.` | `A sua conta de cliente foi criada, mas não foi possível iniciar a sua sessão. Escolha «Esqueceu-se da palavra-passe?» na página de início de sessão.` (Portuguese) |
+| `COMMERCE2_GUEST_NOT_CONFIRMED` | `This person has not confirmed their e-mail address yet. Ask them to choose a password with the link from our e-mail, or with "Forgot your password" on the sign-in page, then try again.` | `Esta persona aún no ha confirmado su dirección de correo electrónico. Pídale que elija una contraseña con el enlace de nuestro correo o con «¿Ha olvidado su contraseña?» en la página de inicio de sesión y vuelva a intentarlo.` (Spanish) |
+| `COMMERCE2_GUEST_QUOTE_SENT` | `Thank you, we have received your request. Your quote and the access to your customer account are on their way to you by e-mail.` | `Vielen Dank, wir haben Ihre Anfrage erhalten. Ihr Angebot und der Zugang zu Ihrem Kundenkonto sind per E-Mail zu Ihnen unterwegs.` (German) |
+| `COMMERCE2_GUEST_TOO_MANY` | `Too many attempts. Please try again later, or sign in.` | `Zu viele Versuche. Bitte versuchen Sie es später noch einmal oder melden Sie sich an.` (German) |
 | `COMMERCE2_HANDED_OVER_TO_NAME` | `%s, handed over to %s` | `%s, odovzdané používateľovi %s` (Slovak) |
 | `COMMERCE2_HANDED_OVER_TO_YOU` | `%s, handed over to you` | `%s, transferat către dumneavoastră` (Romanian) |
 | `COMMERCE2_LABEL_FIRST_NAME` | `First name` | `Nome próprio` (Portuguese) |
@@ -226,10 +234,11 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_QUOTE_STATE_OPEN` | `Open` | `Em aberto` (Portuguese (Brazil)) |
 | `COMMERCE2_QUOTE_STATE_ORDERED` | `Ordered` | `Pedido realizado` (Spanish) |
 | `COMMERCE2_QUOTE_STATE_READY` | `Ready to accept` | `Valmis hyväksyttäväksi` (Finnish) |
+| `COMMERCE2_STORE_EXIT_SELF_QUOTE` | `Request a quote` | `Demander une soumission` (French (Canada)) |
 | `COMMERCE2_STORE_HOST_ORDER_NUMBER` | `Number in the shop` | `Numéro dans la boutique` (French (Canada)) |
 | `COMMERCE2_STORE_HOST_TOTAL` | `%s with shipping and tax` | `%s, livraison et taxes comprises` (French) |
 | `COMMERCE2_STORE_NOT_LOGGED_IN` | `Please log in to continue.` | `Vă rugăm să vă autentificați pentru a continua.` (Romanian) |
-| `COMMERCE2_STORE_NOTE_OPTIONAL` | `Note (optional)` | `Примечание (необязательно)` (Russian) |
+| `COMMERCE2_STORE_NOTE` | `Note` | `Bemærkning` (Danish) |
 | `COMMERCE2_STORE_ORDER_NOT_YOURS` | `That order could not be found.` | `Não foi possível encontrar essa encomenda.` (Portuguese) |
 | `COMMERCE2_STORE_QUOTE_NOT_YOURS` | `That quote is not available to you.` | `Dieses Angebot steht Ihnen nicht zur Verfügung.` (German) |
 | `COMMERCE2_STORE_QUOTE_NUMBER` | `Quote` | `Presupuesto` (Spanish) |
@@ -237,7 +246,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_STORE_QUOTE_VALID_UNTIL` | `Valid until` | `Geçerlilik tarihi` (Turkish) |
 | `COMMERCE2_STORE_QUOTE_VIEW` | `View` | `Megtekintés` (Hungarian) |
 | `COMMERCE2_STORE_TOTAL_NET` | `Net total` | `Toplam (KDV hariç)` (Turkish) |
-| `COMMERCE2_STORE_YOUR_REFERENCE_OPTIONAL` | `Your reference (optional)` | `Referința dumneavoastră (opțional)` (Romanian) |
+| `COMMERCE2_STORE_YOUR_REFERENCE` | `Your reference` | `Referința dumneavoastră` (Romanian) |
 | `COMPANY_CHANGE_HINT_DIALOG` | `Something changed? Edit the company details - we check your request and update them.` | `Quelque chose a changé ? Modifiez les données de l'entreprise - nous vérifions votre demande et les mettons à jour.` (French) |
 | `COMPANY_CHANGE_NONE_OPEN` | `There is no change request waiting.` | `Nu există nicio solicitare de modificare în așteptare.` (Romanian) |
 | `COMPANY_CHANGE_NOT_POSSIBLE` | `A change cannot be requested for this company.` | `Aucune modification ne peut être demandée pour cette entreprise.` (French (Canada)) |
@@ -254,6 +263,8 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CURRENCY_PREFERRED_DEFAULT` | `Store default (%s)` | `Predeterminada de la tienda (%s)` (Spanish) |
 | `CURRENCY_PREFERRED_LABEL` | `Preferred currency` | `Előnyben részesített pénznem` (Hungarian) |
 | `CURRENCY_PREFERRED_SAVED` | `The currency was saved.` | `Die Währung wurde gespeichert.` (German) |
+| `CUSTOMER_FIELD_FIRST_NAME_MISSING` | `Enter the first name.` | `Geben Sie den Vornamen ein.` (German) |
+| `CUSTOMER_FIELD_LAST_NAME_MISSING` | `Enter the last name.` | `Geben Sie den Nachnamen ein.` (German) |
 | `CUSTOMER_SELECT_MORE` | `There are more customers. Type a name to find them.` | `Es gibt weitere Kunden. Tippen Sie einen Namen ein, um sie zu finden.` (German) |
 | `CUSTOMER_SELECT_NO_MATCH` | `No customer found` | `No se ha encontrado ningún cliente` (Spanish) |
 | `CUSTOMER_SELECT_SEARCH` | `Name, company or email` | `Nombre, empresa o correo electrónico` (Spanish) |
@@ -393,8 +404,16 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PARTNER_TEAM_VISIBILITY_OWN` | `Only their own quotes and orders` | `Seulement leurs propres soumissions et commandes` (French (Canada)) |
 | `PARTNER_TEAM_WITHDRAW` | `Withdraw` | `Trekk tilbake` (Norwegian) |
 | `PARTNER_TEAM_WITHDRAW_CONFIRM` | `Withdraw the invitation to %s? Its link stops working.` | `Şu kişiye gönderilen davet geri çekilsin mi: %s? Bağlantısı çalışmayı durdurur.` (Turkish) |
+| `QUOTE_COPY_PRODUCT_GONE` | `This product is no longer offered.` | `Dieses Produkt wird nicht mehr angeboten.` (German) |
 | `QUOTE_DIALOG_SEARCH_OWN` | `Number or reference` | `Numer lub numer referencyjny` (Polish) |
 | `QUOTE_NOT_AVAILABLE_USE_CART` | `You cannot request quotes online with your account. Please put your configuration in the cart instead.` | `Mit Ihrem Konto können Sie online keine Angebote anfordern. Bitte legen Sie Ihre Konfiguration stattdessen in den Warenkorb.` (German) |
+| `SAVED_CART_LEFT_OUT` | `Not in the cart:` | `Niet in de winkelwagen:` (Dutch) |
+| `SAVED_CART_LINE_CHANGED` | `This configuration is no longer possible. Please configure the product again.` | `Diese Konfiguration ist nicht mehr möglich. Bitte konfigurieren Sie das Produkt neu.` (German) |
+| `SAVED_CART_NOT_FOUND` | `This saved cart is not there any more.` | `Diesen gespeicherten Warenkorb gibt es nicht mehr.` (German) |
+| `SAVED_CART_NOTHING_LEFT` | `Nothing of this saved cart can be ordered any more.` | `Aus diesem gespeicherten Warenkorb kann nichts mehr bestellt werden.` (German) |
+| `SAVED_CART_OPENED` | `Your saved cart is open. Prices are those of today.` | `Ihr gespeicherter Warenkorb ist geöffnet. Es gelten die heutigen Preise.` (German) |
+| `SAVED_CART_REMOVED` | `The saved cart was removed.` | `Der gespeicherte Warenkorb wurde entfernt.` (German) |
+| `SAVED_CARTS_TAB` | `Saved carts` | `Gespeicherte Warenkörbe` (German) |
 | `SIGNED_IN_BAR_LOG_OUT` | `Log out` | `Terminar sessão` (Portuguese) |
 | `SIGNED_IN_BAR_LOGGING_OUT` | `Logging out...` | `Kirjaudutaan ulos…` (Finnish) |
 | `TIMEZONE_FIELD_LABEL` | `Time zone` | `Fuseau horaire` (French (Canada)) |

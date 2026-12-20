@@ -150,6 +150,21 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			return true;
 		}
 
+		// Saved carts: open one, or remove it (ConfigboxSavedCarts)
+		if ($tab === 'savedcarts' && ($act === 'open' || $act === 'delete')) {
+
+			if ($this->isPost() == false) {
+				$this->redirectToArea('savedcarts');
+				return true;
+			}
+
+			if ($this->checkToken()) {
+				($act === 'open') ? $this->openSavedCart() : $this->removeSavedCart();
+			}
+
+			return true;
+		}
+
 		// The company tab's colleagues: what a supervisor does (ConfigboxCommerce2PartnerTeam).
 		if ($tab === 'company' && in_array($act, self::COLLEAGUE_ACTS, true)) {
 			if ($this->isPost()) {
@@ -320,7 +335,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 
 		$segments[] = ConfigboxCommerce2Partner::getPathWord($tab, $langTag);
 
-		$idNames = array('quotes' => 'quote_id', 'orders' => 'order_id', 'customers' => 'customer_party_id');
+		$idNames = array('quotes' => 'quote_id', 'orders' => 'order_id', 'customers' => 'customer_party_id', 'savedcarts' => 'saved_id');
 
 		if (isset($idNames[$tab]) && !empty($queryParameters[$idNames[$tab]]) && (int) $queryParameters[$idNames[$tab]] > 0) {
 			$segments[] = (string) (int) $queryParameters[$idNames[$tab]];
@@ -351,7 +366,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 		}
 
 		$matching = array('tab');
-		$idNames = array('quotes' => 'quote_id', 'orders' => 'order_id', 'customers' => 'customer_party_id');
+		$idNames = array('quotes' => 'quote_id', 'orders' => 'order_id', 'customers' => 'customer_party_id', 'savedcarts' => 'saved_id');
 
 		// The address carries the language's word (or the English one) - the tab is its logical name.
 		$tab = ConfigboxCommerce2Partner::getPathKey($segments[0]);
@@ -515,6 +530,43 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 		$this->redirectToArea($tab);
 	}
 
+	/**
+	 * Puts a saved cart into the cart. Where the cart holds something, it is replaced only after the question on the
+	 * page (configbox/savedcarts asks in a dialog; without JavaScript the tab asks at the saved cart, confirm=<id>).
+	 */
+	protected function openSavedCart() {
+
+		$orderId = KRequest::getInt('saved_id');
+
+		if (ConfigboxSavedCarts::countCurrentLines() && KRequest::getInt('replace') !== 1) {
+			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getAreaLink('savedcarts', array('confirm' => $orderId)), false));
+			$this->redirect();
+			return;
+		}
+
+		try {
+			$report = ConfigboxSavedCarts::open($orderId);
+		}
+		catch (KenedoValidationException $e) {
+			$this->refuse($e->getMessage(), 'savedcarts');
+			return;
+		}
+
+		KenedoPlatform::p()->sendSystemMessage(ConfigboxSavedCarts::getOpenedMessage($report), 'notice');
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+		$this->redirect();
+	}
+
+	protected function removeSavedCart() {
+
+		if (ConfigboxSavedCarts::remove(KRequest::getInt('saved_id'))) {
+			$this->done(KText::_('SAVED_CART_REMOVED', 'The saved cart was removed.'), 'savedcarts');
+			return;
+		}
+
+		$this->refuse(KText::_('SAVED_CART_NOT_FOUND', 'This saved cart is not there any more.'), 'savedcarts');
+	}
+
 	/** What the company tab's colleague forms send (act=...), all POST and for a supervisor. */
 	const COLLEAGUE_ACTS = array('colleague-invite', 'colleague-role', 'colleague-suspend', 'colleague-reactivate', 'colleague-remove', 'invitation-withdraw');
 
@@ -612,13 +664,16 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 
 	/**
 	 * The person and the cart position a configurator request is about - or null, after answering with a refusal.
-	 * For everybody signed in whose customer group may ask for quotes, and only for a position of their own cart.
+	 * For everybody whose customer group may ask for quotes, and only for a position of their own cart.
 	 *
-	 * @return int[]|null partyId, positionId, cartId
+	 * @return array|null partyId (0 for a visitor), isGuest, positionId, cartId
 	 */
 	protected function getQuoteDialogContext() {
 
-		if (ConfigboxCommerce2Settings::isEnabled() == false || KenedoPlatform::p()->isLoggedIn() == false) {
+		// A visitor asks with their details (ConfigboxGuestAccount), unless the store wants the sign-in first
+		$isGuest = (KenedoPlatform::p()->isLoggedIn() == false);
+
+		if (ConfigboxCommerce2Settings::isEnabled() == false || ($isGuest && ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_QUOTE) == false)) {
 			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setFeedback(KText::_('COMMERCE2_STORE_NOT_LOGGED_IN'))
 				->setCustomData('needsLogin', ConfigboxCommerce2Settings::isEnabled())->toJson();
 			return null;
@@ -640,7 +695,8 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 		}
 
 		return array(
-			'partyId'    => (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty(),
+			'partyId'    => $isGuest ? 0 : (int) ConfigboxCommerce2Party::resolveOrCreateCurrentParty(),
+			'isGuest'    => $isGuest,
 			'positionId' => (int) $positionId,
 			'cartId'     => (int) $position->cart_id,
 		);
@@ -659,7 +715,12 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 		}
 
 		$view = $this->getDefaultView();
-		$view->prepareQuoteDialog($context['partyId'], Commerce2QuoteService::resolveLinePricingMode($context['partyId'], $context['cartId'], $context['positionId']));
+		if ($context['isGuest']) {
+			$view->prepareGuestQuoteDialog(KRequest::getString('return_url', ''));
+		}
+		else {
+			$view->prepareQuoteDialog($context['partyId'], Commerce2QuoteService::resolveLinePricingMode($context['partyId'], $context['cartId'], $context['positionId']));
+		}
 
 		echo ConfigboxJsonResponse::makeOne()->setSuccess(true)->setCustomData('html', $view->getViewOutput('quotedialog'))->toJson();
 	}
@@ -721,6 +782,18 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			}
 
 			$quoteId = KRequest::getInt('quote_id');
+
+			// A visitor: their account is made now, when nothing else stands against the quote
+			if ($context['isGuest']) {
+				$quoteId = 0;
+				$details = ConfigboxGuestAccount::getPosted();
+				$issues = ConfigboxGuestAccount::getIssues($details);
+				if ($issues) {
+					echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setFeedback(implode(' ', array_column($issues, 'message')))->setCustomData('guestIssues', $issues)->toJson();
+					return;
+				}
+				$partyId = ConfigboxGuestAccount::create($details, ConfigboxGuestAccount::PURPOSE_QUOTE);
+			}
 
 			// Who a new quote is for - decided before anything is written.
 			$customerPartyId = 0;
@@ -786,6 +859,14 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			$db = KenedoPlatform::getDb();
 			$db->setQuery("SELECT `quote_number` FROM `#__cbx_quote` WHERE `id` = ".(int) $quoteId);
 			$number = (string) $db->loadResult();
+
+			// A host that does not sign the visitor in: their quote's page is behind the sign-in, so the dialog says it
+			if ($context['isGuest'] && ConfigboxGuestAccount::signsIn() == false) {
+				ConfigboxGuestAccount::leaveAccount();
+				echo ConfigboxJsonResponse::makeOne()->setSuccess(true)->setCustomData('quoteId', (int) $quoteId)
+					->setCustomData('sentMessage', KText::_('COMMERCE2_GUEST_QUOTE_SENT', 'Thank you, we have received your request. Your quote and the access to your customer account are on their way to you by e-mail.'))->toJson();
+				return;
+			}
 
 			// Shown once on the quote's page (a message sent from a background request would not survive to it).
 			KSession::set('commerce2_quote_notice_'.(int) $quoteId, sprintf($message, $number));

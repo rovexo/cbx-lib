@@ -590,15 +590,21 @@ body.single-cb_internal .entry-header {
 }
 
 .cb-phone.cb-phone:focus-within {
-	border-color: var(--cb-text, currentColor);
-	outline: var(--cb-focus-ring, 3px solid currentColor);
-	outline-offset: 2px;
+	border-color: var(--cb-field-focus-border, var(--cb-text, currentColor));
+	outline: 2px solid transparent;
+	outline-offset: 0;
+	box-shadow: var(--cb-field-focus, 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent));
 }
 
 .cb-phone.cb-phone:has([aria-invalid="true"], .is-invalid),
 .is-invalid > .cb-phone {
 	border-color: var(--cb-danger, var(--bs-danger, #dc3545));
 	box-shadow: inset 0 0 0 1px var(--cb-danger, transparent);
+}
+
+.cb-phone.cb-phone:has([aria-invalid="true"], .is-invalid):focus-within,
+.is-invalid > .cb-phone.cb-phone:focus-within {
+	box-shadow: var(--cb-field-focus-invalid, 0 0 0 3px color-mix(in srgb, var(--bs-danger, #dc3545) 16%, transparent));
 }
 
 .cb-phone.cb-phone input.cb-phone-number {

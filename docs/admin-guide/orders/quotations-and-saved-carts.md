@@ -17,8 +17,13 @@ non-buying exits from the cart — **Request Quote** and **Save Cart** — and b
 Besides **Checkout**, the cart's summary offers **Request a quote** and **Save cart for later**
 (the buttons behind **Request Quote** and **Save Cart**):
 
-- **Save cart for later** — the customer gives a name and email, and the cart is stored. It reappears in
-  their account under **Order History** with status **Saved**, ready to reopen and finish later.
+- **Save cart for later** — saving takes an account. Somebody without one gives their e-mail address and name (the
+  fields and which of them are required: **Customer Fields**, column for Save Order), and CBX makes the account,
+  signs them in and e-mails them a link to choose a password. An address that has an account signs in right there.
+  What is saved is a copy: it stays as it was when the cart changes. With Commerce on it is under **Saved carts** in the
+  customer area or the partner area, with **Open in cart** and **Remove**; with Commerce off under **Order History** with
+  status **Saved**. Opened, it gets today's prices and rules, and the customer is told which products can't be
+  ordered any more.
 - **Request a quote** — opens the **Get a quotation** address form; after **Get Quote** the customer
   reaches a "Thank you, your quotation is ready to download" page with a **Download** button. The
   request arrives in **Orders** with status **Quotation requested**, and becomes **Quotation
@@ -43,10 +48,12 @@ out, and its quotation is never sent automatically. With Commerce off:
 The classic quotation has no field for another price. To quote one of your own, switch Commerce on: its quotes
 are priced by hand (below), and with Commerce on the cart of such a customer leads there by itself.
 
-With Commerce switched to **live** (Settings, Commerce switch) the cart leads to Commerce only: its
-**Checkout / request a quote** button - the classic **Checkout**, **Request a quote** and **Save cart for
-later** are not offered next to it. With the switch on **eval** the cart offers the Commerce button and,
-unless you chose **Offer only the Commerce 2 button** on the same screen, the classic ones first.
+With Commerce switched to **live** (Settings, Commerce switch) the cart leads to Commerce only: its own
+**Checkout** and **Request a quote** stand in place of the classic ones, each only where the customer group
+allows it, with **Save cart for later** and, for visitors, **Sign in** below. Nobody needs an account to order or to ask
+for a quote; CBX makes one on the way. With the switch on **eval** the cart shows the classic buttons first and Commerce's
+as **New checkout (preview)** and **New quote request (preview)**, unless you chose **Offer only the Commerce 2
+button** on the same screen.
 
 ## Finding them in the back office
 
@@ -241,5 +248,5 @@ customer quote**.
   **notification** email, same as for orders — see [set up the order emails](set-up-order-emails.md).
 - The everyday order routine — reading positions, driving status, invoices, manufacturing slips —
   is in [process an order](process-an-order.md); this article is only the non-purchase side.
-- Abandoned guest saved carts and quotations are cleaned up automatically after the lifetime set
+- Abandoned quotations of visitors without an account are cleaned up automatically after the lifetime set
   in **Settings → Maintenance**; give real prospects an account so their records persist.

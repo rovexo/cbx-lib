@@ -7,8 +7,8 @@
  *  - Sign in: sends the form to the loginUser task over XHR (server.submitForm), with a busy button.
  *    Field problems come back as validationIssues and go next to their field (configbox/formissues).
  *    On success the page goes where the answer says (`data.redirect`, checked by the server); in the
- *    modal the card dispatches the native event `cb-login-success` (detail: the answer's data) and
- *    the modal takes it from there.
+ *    modal, and under the e-mail field of a checkout (configbox/guestdetails), the card dispatches the native
+ *    event `cb-login-success` (detail: the answer's data) and what is around it takes it from there.
  *  - The eye shows and hides the password.
  *  - "Forgot your password?": ConfigBox's code-by-e-mail flow (user/sendPasswordChangeVerificationCode,
  *    user/changePasswordWithCode), which signs the customer in at the end.
@@ -24,6 +24,9 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 
 	/** @returns {HTMLElement|null} the card's wrapper */
 	const getCard = (element) => element.closest('.cb-login');
+
+	/** @returns {boolean} Whether something around the card decides what comes after the sign-in (the modal, configbox/guestdetails) */
+	const isHosted = (card) => card !== null && card.matches('.cb-login--modal, .cb-login--inplace');
 
 	/**
 	 * Busy state of a submit button: disabled, spinner, "Signing in...".
@@ -101,13 +104,10 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 			}
 			document.documentElement.dataset.cbLoginFormsBound = '1';
 
-			cbj(document).on('submit', '.cb-login-form', module.onSubmitLogin);
+			Object.entries(module.getSubmitHandlers()).forEach(([selector, handler]) => cbj(document).on('submit', selector, handler));
 			cbj(document).on('click', '.cb-login-reveal', module.onReveal);
 			cbj(document).on('click', '.cb-login-forgot', module.onForgot);
 			cbj(document).on('click', '.cb-login-back', module.onBack);
-			cbj(document).on('submit', '.cb-login-recover-request', module.onRecoverRequest);
-				cbj(document).on('submit', '.cb-login-recover-change', module.onRecoverChange);
-			cbj(document).on('submit', '.cb-login-second-form', module.onSecondSubmit);
 			cbj(document).on('click', '.cb-login-second-switch', module.onSecondSwitch);
 			cbj(document).on('click', '.cb-login-second-passkey', module.onSecondPasskey);
 			cbj(document).on('click', '.cb-login-second-elsewhere', module.onSecondElsewhere);
@@ -117,8 +117,35 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 			module.watchForms();
 		},
 
+		/** @returns {Object<string, function>} What the card's forms do, by selector */
+		getSubmitHandlers: function() {
+			return {
+				'.cb-login-form': module.onSubmitLogin,
+				'.cb-login-recover-request': module.onRecoverRequest,
+				'.cb-login-recover-change': module.onRecoverChange,
+				'.cb-login-second-form': module.onSecondSubmit,
+			};
+		},
+
+		/**
+		 * A card in place sits in a form of the page. Browsers end a submit at the outer form, the document never
+		 * hears of it and the form would be sent the plain way, so such a card hears its own.
+		 */
+		watchCardsInPlace: function() {
+			document.querySelectorAll('.cb-login--inplace:not([data-submit-bound])').forEach((card) => {
+				card.dataset.submitBound = '1';
+				Object.entries(module.getSubmitHandlers()).forEach(([selector, handler]) => {
+					cbj(card).on('submit', selector, function(event) {
+						event.stopPropagation();
+						handler.call(this, event);
+					});
+				});
+			});
+		},
+
 		/** Lets formissues check the forms on the page before they are sent (required, e-mail). */
 		watchForms: function() {
+			module.watchCardsInPlace();
 			document.querySelectorAll('.cb-login-form[data-form-issues]').forEach((form) => formIssues.watch(form));
 		},
 
@@ -168,13 +195,17 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 
 		/**
 		 * Signed in: the page goes where the answer says; in the modal the card tells the modal - unless
-		 * the store wants the account security set up first, then the page goes there either way.
+		 * the store wants the account security set up first, then the page goes there either way. Within a checkout or
+		 * a quote request only a store that requires it sends people away: a recommendation waits for the next sign-in.
 		 * @param {HTMLElement} card
 		 * @param {Object} data The answer's data
 		 */
 		finishSignIn: function(card, data) {
 
-			if (card && card.classList.contains('cb-login--modal') && !data.securityPrompt) {
+			const isInPlace = card !== null && card.matches('.cb-login--inplace');
+			const staysHere = !data.securityPrompt || (isInPlace && data.securityPrompt !== 'required');
+
+			if (isHosted(card) && staysHere) {
 				// The modal decides what comes next; the button stays busy until it has.
 				card.dispatchEvent(new CustomEvent('cb-login-success', {bubbles: true, detail: data}));
 				return;
@@ -555,7 +586,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 			const loginForm = card.querySelector('.cb-login-form');
 			const target = loginForm?.querySelector('input[name=return_success]')?.value || window.location.href;
 
-			if (card.classList.contains('cb-login--modal')) {
+			if (isHosted(card)) {
 				card.dispatchEvent(new CustomEvent('cb-login-success', {bubbles: true, detail: {loggedIn: true, redirect: target}}));
 				return;
 			}

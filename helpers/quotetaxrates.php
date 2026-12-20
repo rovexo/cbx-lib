@@ -10,7 +10,9 @@ defined('CB_VALID_ENTRY') or die();
  *
  * The models that hold rates (tax classes, countries, states, counties, cities) store and delete through follow(),
  * which compares the rates before and after. Only a line that carried exactly the old rate of its place gets the new
- * one: a line without tax (export, intra-Community supply) and a line taxed some other way stay as they are.
+ * one: a line without tax (export, intra-Community supply) and a line taxed some other way stay as they are. A line
+ * with the rate of its state or country counts too, where its county or city has another: quotes were taxed so until
+ * 4.0.2. The next change of a rate that concerns its place gives it the right one.
  *
  * An approval given for the quote stays: what was approved is the net amount (ConfigboxCommerce2Mandate::getExcess()).
  */
@@ -174,6 +176,7 @@ class ConfigboxQuoteTaxRates {
 			if ($quote && empty($quote->converted_order_id) && Commerce2QuoteService::isExpired($quote) == false) {
 
 				$place = static::placeOf($quote);
+				$around = array('city' => 0, 'county' => 0) + $place;
 
 				foreach (Commerce2FreezeService::linesOf('quote', $quoteId) as $line) {
 
@@ -181,7 +184,16 @@ class ConfigboxQuoteTaxRates {
 					$old = static::rateFor($before, $taxClassId, $place);
 					$new = static::rateFor($after, $taxClassId, $place);
 
-					if ($old === null || $new === null || abs($old - $new) < 0.0001 || (string) $line->tax_status === 'exempt' || abs((float) $line->tax_rate - $old) >= 0.0001) {
+					if ($old === null || $new === null || (string) $line->tax_status === 'exempt') {
+						continue;
+					}
+
+					$oldAround = static::rateFor($before, $taxClassId, $around);
+					$newAround = static::rateFor($after, $taxClassId, $around);
+					$isSame = function($a, $b) { return abs((float) $a - (float) $b) < 0.0001; };
+
+					if (($isSame($old, $new) && $isSame($oldAround, $newAround)) || $isSame($line->tax_rate, $new)
+						|| ($isSame($line->tax_rate, $old) == false && $isSame($line->tax_rate, $oldAround) == false)) {
 						continue;
 					}
 
@@ -226,11 +238,12 @@ class ConfigboxQuoteTaxRates {
 			$treatment = Commerce2FreezeService::documentTreatment(new stdClass(), $quote);
 			$place['country'] = (int) $treatment->deliveryCountryId;
 			$place['state'] = (int) $treatment->deliveryStateId;
+			$place['county'] = (int) $treatment->deliveryCountyId;
+			$place['city'] = (int) $treatment->deliveryCityId;
 
 			// Northern Ireland has no country of its own here: the class's default rate (Commerce2FreezeService::placeRateFor())
 			if (!empty($treatment->euRules) && (string) $treatment->deliveryCountryCode === 'XI') {
-				$place['country'] = 0;
-				$place['state'] = 0;
+				$place = array('city' => 0, 'county' => 0, 'state' => 0, 'country' => 0);
 			}
 
 			return $place;

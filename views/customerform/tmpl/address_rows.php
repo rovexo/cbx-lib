@@ -9,7 +9,18 @@ defined('CB_VALID_ENTRY') or die();
 $section = $this->addressSection;
 $data = $this->customerData;
 $selectClasses = $this->isStorefront ? 'cb-field' : 'form-select';
+// A name and an e-mail only: the e-mail first, so that a known customer gets to the sign-in before they typed the rest
+$emailFirst = ($this->asksForAddress() === false);
 ?>
+<?php if ($emailFirst) { ?>
+	<div class="customer-form-row">
+		<?php
+		echo $this->getTextFieldHtml($section.'_email', KText::_('Email'), 'email');
+		echo $this->getPhoneFieldHtml($section);
+		?>
+	</div>
+<?php } ?>
+
 <div class="customer-form-row">
 	<?php echo $this->getTextFieldHtml($section.'_company_name', KText::_('Company'));?>
 </div>
@@ -70,9 +81,11 @@ $selectClasses = $this->isStorefront ? 'cb-field' : 'form-select';
 	</div>
 <?php } ?>
 
-<div class="customer-form-row">
-	<?php
-	echo $this->getTextFieldHtml($section.'_email', KText::_('Email'), 'email');
-	echo $this->getPhoneFieldHtml($section);
-	?>
-</div>
+<?php if (!$emailFirst) { ?>
+	<div class="customer-form-row">
+		<?php
+		echo $this->getTextFieldHtml($section.'_email', KText::_('Email'), 'email');
+		echo $this->getPhoneFieldHtml($section);
+		?>
+	</div>
+<?php } ?>

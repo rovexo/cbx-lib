@@ -35,7 +35,7 @@ switch has three positions:
 |---|---|
 | **Off** (the default) | The classic cart and checkout only. None of the Commerce screens exist; their addresses show the *not available* page. |
 | **Evaluation** | Everything Commerce adds, next to the classic cart buttons. The store can untick the classic buttons on the switch screen to try the new way out of the cart on its own. |
-| **Live** | The cart's classic buttons (Checkout, Request a quote, Save cart) give way to the one Commerce exit. |
+| **Live** | The cart's classic buttons (Checkout, Request a quote, Save cart) give way to Commerce's own **Checkout** and **Request a quote**, with **Save cart for later** and **Sign in** under them. |
 
 Commerce never replaces the classic configurator, product list or product page. It adds screens
 (the areas, the quote and order pages, the Commerce checkout), and it changes the cart's exits and
@@ -119,7 +119,7 @@ a design must not invent its own.
 | Variant | Visitor | Buttons |
 |---|---|---|
 | `finish-cart` | Anybody who may order and not request quotes; everybody while Commerce is off; a purchasing-system visit | **Add to cart** |
-| `finish-cart-and-quote-guest` | A guest, where the default customer group may do both | **Add to cart** and **Add to a quote** (which asks the visitor to sign in first) |
+| `finish-cart-and-quote-guest` | A guest, where the default customer group may do both | **Add to cart** and **Add to a quote** (which asks for the visitor's details in its dialog and makes an account) |
 | `finish-partner-orders` | Signed in and may do both: a customer, somebody of a company, a partner person whose company may place orders | **Add to cart** and **Add to a quote** |
 | `finish-partner-quote-only` | Anybody who may only request quotes: checkout is off for the group, prices come on request, the partner company may not place orders, or the product hides its prices | **Add to a quote** only |
 | `finish-none` | Anybody who may do neither | No button, one sentence: "Your account can't order or request quotes online. Please contact us." A guest reads "You can't order or request quotes online without signing in. …" with **Sign in** beside it |
@@ -143,9 +143,9 @@ name its customers) nobody named.
 | Variant | When | Buttons in the cart's summary |
 |---|---|---|
 | `cart-exits-classic` | Commerce off | **Checkout**, **Request a quote** and **Save cart for later**, each only where the customer group allows it (**Enable checkout**, **Enable Quotation Request**, **Enable Save Order**). The first one shown is the main button. |
-| `cart-exits-eval` | Commerce in evaluation, classic buttons kept | The classic buttons as above, plus **New checkout (preview)**. |
-| `cart-exits-commerce` | Commerce live, or in evaluation without classic buttons | One button, **Checkout / request a quote**, to the Checkout & quotes page. |
-| `cart-exits-on-request` | Prices on request | Classic Checkout and Request a quote are not offered. The Commerce button reads **Request a quote**. Where the classic buttons are still shown (evaluation), Save cart stays if the group allows it. |
+| `cart-exits-eval` | Commerce in evaluation, classic buttons kept | The classic buttons as above, plus **New checkout (preview)** and **New quote request (preview)**. |
+| `cart-exits-commerce` | Commerce live, or in evaluation without classic buttons | **Checkout** (straight to the checkout) and **Request a quote** (to the quote request), each only where the customer may; **Save cart for later** where the group allows it; **Sign in** for visitors. Somebody who acts for customers says who it is for first. |
+| `cart-exits-on-request` | Prices on request | Classic Checkout and Request a quote are not offered. Commerce offers **Request a quote** only. Save cart stays if the group allows it. |
 | `cart-exits-punchout` | A purchasing-system visit | Only **Transfer cart to purchasing system**, with a note on where the visitor came from. No checkout, no Commerce exit, no "Add another product". |
 
 With Commerce off, a group that has all three permissions off gets a cart with no way forward:
