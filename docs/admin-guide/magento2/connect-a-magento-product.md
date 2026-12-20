@@ -14,7 +14,7 @@ customer configures right on the product page and adds the result to the normal 
 ## Before you start
 
 - Build the CBX product first — pages, questions, answers, rules, prices — in
-  **CBX → Administration → Products** (see
+  **CBX → Products** (see
   [Products & configurator](../products/README.md)). You can refine it later; the link doesn't
   need rebuilding after changes.
 - Have the Magento catalog product ready (or create it now) — a simple product is the usual

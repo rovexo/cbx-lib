@@ -28,12 +28,12 @@ you the menu you'll use for everything else in this guide.
    [Run CBX on a Joomla site](platform/cbx-on-joomla.md) for everything Joomla-specific. On
    WordPress: **CBX** in the left admin menu — see
    [Run CBX on a WordPress site](platform/cbx-on-wordpress.md) for everything
-   WordPress-specific. On Magento 2: **CBX → Administration** in the admin sidebar — see
+   WordPress-specific. On Magento 2: **CBX → Dashboard** in the admin sidebar — see
    [CBX on Magento 2](platform/cbx-on-magento2.md) for everything Magento-specific. The CBX
    screens themselves are identical on every host.
 4. You land on the **Dashboard**, with the CBX menu on the left. On Joomla the menu is part of
-   Joomla's own sidebar, under **Components › CBX**; on WordPress and Magento 2 it is a column
-   beside the screen:
+   Joomla's own sidebar, under **Components › CBX**; on Magento 2 it opens from the **CBX** entry of
+   Magento's sidebar; on WordPress it is a column beside the screen:
 
    ![The CBX dashboard, with the CBX menu on the left](./img/dashboard.jpeg)
 

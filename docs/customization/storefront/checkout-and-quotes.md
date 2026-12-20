@@ -470,6 +470,14 @@ order exists (`offline` or `on_account` at once, `paid` when its payment made it
 $paymentId, $wasProvisional)` when the customer cancels at the provider
 ([Events and observers](../com_configbox_events_and_observers.md)).
 
+**One payment for one cart.** A customer may have the payment page of the same cart or quote open in two windows. Once
+one of them is paid, the other leads to the order that exists and takes no money. The open payment is ended at the
+provider where it can be: a provider of your own does that in `withdrawPayment($ctx)` and returns true only when no money
+can come in for it any more (Stripe's session expires; the base class returns false). The same is asked of it when the
+customer cancels. Where both payments went through
+all the same, both orders stay, and the store reads in its e-mail and on the order's page that one needs a refund;
+`onConfigboxCommercePaidTwice($orderId, $otherOrderId)` tells your own code.
+
 `onConfigboxCommerceQuoteRequested($quoteId, $revision)` says that somebody asked for a quote, once it is complete; the
 other quote events (prices saved and released, returned, declined, accepted) are on the same page. The general
 `onAfterStoreRecord` fires earlier, before a quote's totals and address copies are written.

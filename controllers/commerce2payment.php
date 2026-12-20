@@ -72,6 +72,14 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			return;
 		}
 
+		// Ordered in another window meanwhile: that order, not a second payment
+		$replacement = ($order && ConfigboxCommerce2Provisional::isProvisional($order)) ? ConfigboxCommerce2Provisional::getReplacement($order) : null;
+		if ($replacement) {
+			$this->setRedirect(KLink::getRoute($replacement->getDocumentLink(), false));
+			$this->redirect();
+			return;
+		}
+
 		$this->getDefaultView()->display();
 	}
 
@@ -134,7 +142,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 
 	/**
 	 * The customer cancelled at the provider: its cancel link (ConfigboxCommerce2Provisional::cancelLink()). With
-	 * the order's nonce the open attempt is cancelled in the ledger (Commerce2PaymentService::cancelOpenAttempt())
+	 * the order's nonce the open attempt is cancelled, at the provider too (Commerce2PaymentService::cancelForCustomer()),
 	 * and onConfigboxCommercePaymentCancelled fires. An order that waited for this payment never was one: the
 	 * customer is back in the checkout, the cart and the addresses as they were, with "You cancelled the payment.
 	 * No money was taken." An order that exists (an assistant's, Pay now) shows itself with the same words. A
@@ -165,7 +173,13 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 
 		$confirmed = ConfigboxCommerce2Provisional::nonceMatches($order, KRequest::getString('nonce', ''));
 		if ($confirmed) {
-			$paymentId = Commerce2PaymentService::cancelOpenAttempt((int) $order->id, 'return');
+			$paymentId = Commerce2PaymentService::cancelForCustomer($order);
+			// Paid in the moment of the cancel: the order's page
+			if ($paymentId === null) {
+				$this->setRedirect($this->confirmationUrl($order->id));
+				$this->redirect();
+				return;
+			}
 			if ($paymentId) {
 				KenedoObserver::triggerEvent('onConfigboxCommercePaymentCancelled', array((int) $order->id, $paymentId, $provisional));
 			}
@@ -280,10 +294,25 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			'nonce'     => KRequest::getString('nonce', ''),
 		);
 
+		// One payment at a time for a cart or a quote. Ordered in another window meanwhile: that order, and no charge.
+		// An intent_id may be paid in the browser already - that money gets its order (and the store a notice), unless
+		// the provider took the payment back: then none can have come in.
+		$provisional = ConfigboxCommerce2Provisional::isProvisional($order);
+		if ($provisional) {
+			ConfigboxCommerce2Provisional::lock($order);
+			$replacement = ($client['intent_id'] === '' || Commerce2PaymentService::isWithdrawn($order)) ? ConfigboxCommerce2Provisional::getReplacement($order) : null;
+			if ($replacement) {
+				ConfigboxCommerce2Provisional::unlock($order);
+				$this->sendJson(array('status' => 'paid', 'redirect' => KLink::getRoute($replacement->getDocumentLink(), false)));
+				return;
+			}
+		}
+
 		try {
 			$outcome = $provider->confirmPayment($ctx, $client);
 		}
 		catch (Exception $e) {
+			if ($provisional) { ConfigboxCommerce2Provisional::unlock($order); }
 			KLog::log('Commerce 2 payment confirm threw for order '.$order->id.': '.$e->getMessage(), 'error');
 			$this->sendJson(array('status' => 'failed', 'error' => 'confirm_failed'));
 			return;
@@ -291,6 +320,10 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 
 		if ($outcome && $outcome->status) {
 			Commerce2PaymentService::applyOutcome((int) $order->id, $outcome, $order->payment_provider_key, $ctx->paymentId);
+		}
+
+		if ($provisional) {
+			ConfigboxCommerce2Provisional::unlock($order);
 		}
 
 		$this->sendJson(array(
@@ -337,6 +370,13 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			catch (Exception $e) {
 				KLog::log('Commerce 2 payment status threw for order '.$order->id.': '.$e->getMessage(), 'error');
 			}
+		}
+
+		// Still waiting, and ordered in another window meanwhile: the waiting page leaves for that order
+		$replacement = ($status !== 'paid' && ConfigboxCommerce2Provisional::isProvisional($order)) ? ConfigboxCommerce2Provisional::getReplacement($order) : null;
+		if ($replacement) {
+			$this->sendJson(array('status' => 'paid', 'redirect' => KLink::getRoute($replacement->getDocumentLink(), false)));
+			return;
 		}
 
 		$this->sendJson(array('status' => $status, 'redirect' => $this->confirmationUrl($order->id)));

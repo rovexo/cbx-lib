@@ -8,8 +8,8 @@
 > technical counterpart.
 
 **TL;DR** — On Magento 2, CBX is the **configurator engine only**; Magento is the shop.
-You build products, questions, rules and calculations in CBX (**Configbox >
-Administration** in the Magento backend) and attach a CBX product to a Magento catalog
+You build products, questions, rules and calculations in CBX (the **CBX**
+entry in the Magento backend) and attach a CBX product to a Magento catalog
 product via a **custom option of type "CBX Configuration"**. Cart, checkout, orders,
 customers, emails, tax and currency are all Magento's — CBX's own commerce screens are
 hidden on this platform. Updates ride on `composer` + `bin/magento setup:upgrade`.
@@ -59,7 +59,42 @@ bin/magento module:enable Rovexo_Cbx
 bin/magento setup:upgrade
 ```
 
-To update later: `composer update rovexo/cbx-magento rovexo/cbx-lib`, then `bin/magento setup:upgrade`.
+Make a backup of the database first. In production mode, deploy the shop afterwards as after every new module. Name the
+languages of your store views and admins:
+
+```bash
+bin/magento setup:di:compile
+bin/magento setup:static-content:deploy en_US
+bin/magento cache:flush
+```
+
+Run `bin/magento configbox:search-index` once, so that Magento's search finds products by their questions and answers.
+
+**Update:** make a backup, then:
+
+```bash
+composer update rovexo/cbx-magento rovexo/cbx-lib
+bin/magento setup:upgrade
+bin/magento configbox:search-index
+```
+
+In production mode, deploy the shop as above.
+
+**Remove:** make a backup and take the CBX Configuration option off your products, so that nobody orders them without a
+configuration. Then:
+
+```bash
+bin/magento module:disable Rovexo_Cbx
+composer remove rovexo/cbx-magento
+bin/magento setup:upgrade
+```
+
+In production mode, deploy the shop as above. Please use these commands instead of `bin/magento module:uninstall`, which
+stopped with an error in our test on Magento 2.4.9. CBX's tables stay in the database (`configbox_`, `cbcheckout_` and
+`cbx_`), so your products are there again if you install CBX later.
+
+If `setup:upgrade` asks for the ionCube Loader, it is missing on the command line or too old for your PHP version. Install
+it and run `bin/magento setup:upgrade` again; nothing has to be removed first.
 
 > **ConfigBox 3 packages are gone.** `rovexo/configbox-magento2` and `rovexo/configbox-php` are no longer
 > on Packagist and get no further releases. A store on ConfigBox 3 moves to CBX 4 by requiring
@@ -86,9 +121,10 @@ flowchart TD
   ionCube-encoded, so the server needs the **ionCube Loader** for its PHP version: loader 13 covers PHP
   8.1 – 8.2, loader 14 PHP 8.1 – 8.3, loader 15 PHP 8.1 – 8.4, loader 15.5 also PHP 8.5. Without it the CBX admin says so, and a
   storefront page that needs the engine stops with the loader's message.
-- **License:** CBX licenses are **domain-bound**. If the license is missing or expired,
-  a notice dialog appears in the Magento backend with a link to enter a new key (license
-  management lives in the CBX dashboard). A licence covers one live
+- **License:** CBX licenses are **domain-bound**. On a new shop, **CBX > Dashboard** opens a short guide that asks for
+  the key first; later it is changed on the dashboard under **Licence and add-ons**. A key for ConfigBox 2 or 3 is not
+  accepted. If the license is missing or expired, a notice dialog appears in the Magento backend with a link to enter a
+  new key. A licence covers one live
   address and three test addresses, added in the client area of the CBX website; local development
   addresses need no registration.
 - **CLI:** the full `configbox:*` command suite is registered on `bin/magento` — cache
@@ -132,7 +168,7 @@ flowchart TD
 
 A CBX product is attached to a Magento catalog product through a **custom option**:
 
-1. Build the product in CBX first (Configbox > Administration > Products) — pages,
+1. Build the product in CBX first (CBX > Products) — pages,
    questions, answers, rules, calculations, as in the
    [configurator-building reference](../../functional/com_configbox_configurator_building.md).
 2. Edit (or create) the Magento product: **Catalog > Products > … > Customizable Options >
@@ -285,7 +321,7 @@ invoice only - see "On Magento 2" in
   calling ConfigBox's cart, with `in_cart=1` (`getHostCartSubmitFields()`) so Magento shows the
   cart afterwards whatever `checkout/cart/redirect_to_cart` says; see the chat advisor doc §4.
 - **Content Security Policy:** the module ships a CSP whitelist for the external hosts
-  CBX may use (`*.shapediver.com` for 3D visualization, `*.fontawesome.com`,
+  CBX may use (`*.fontawesome.com`,
   `*.configbox.at`, `data:` images). If you run a **custom** CSP setup in restrict mode and
   see blocked resources on configurator pages, check these hosts first.
 - **Caching:** CBX caches product/configurator structure server-side (APCu when available,
@@ -497,7 +533,7 @@ message manager: error, warning and notice keep their type; everything else is a
 ## 8. Gotchas
 
 - **Don't search Stores > Configuration for CBX settings** — there are none; use
-  Configbox > Administration > Settings.
+  CBX > Settings.
 - **Don't expect CBX's order e-mails on Magento.** Orders are mailed by Magento, and a cancelled order by nobody -
   see [Order e-mails on Magento](#order-e-mails-on-magento).
 - **Run `bin/magento setup:upgrade` after every CBX composer update** — skipping it

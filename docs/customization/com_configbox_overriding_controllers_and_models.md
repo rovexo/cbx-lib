@@ -106,6 +106,12 @@ The file name is the lowercased part after `Controller` (§2): `ConfigboxControl
 `controllers/myexport.php`. A new controller usually needs a route or menu entry to reach it — see
 `../platform/joomla/com_configbox_sef_urls.md`.
 
+**Page caches.** ConfigBox tells the host that its pages belong to the visitor and may not be kept
+(`KenedoPlatform::p()->markResponsePrivate()`, called for every page before its controller runs, your own included). If your
+controller answers the same for everybody, it can set its own header afterwards:
+`KenedoPlatform::p()->setResponseHeader('Cache-Control', 'public, max-age=900')`. If you print something of the visitor
+outside a ConfigBox page, in a module or a block of your own, call `markResponsePrivate()` there before any output.
+
 ### 3.2 Changing an existing core controller's behavior
 
 You cannot do this from the `controllers/` folder. Copy the core file to

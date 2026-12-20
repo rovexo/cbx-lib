@@ -46,14 +46,16 @@ class Commerce2ConvertService {
 			throw new Exception('Commerce2ConvertService: quote "'.$quoteId.'" not found.');
 		}
 
-		// Idempotency / double-conversion guard (the UNIQUE keys back this up at the DB level).
-		if ($quote->status === 'converted' || !empty($quote->converted_order_id)) {
-			throw new Exception('Commerce2ConvertService: quote "'.$quoteId.'" is already converted (order '.$quote->converted_order_id.').');
-		}
-
 		$db->startTransaction();
 
 		try {
+
+			// One order per quote: a second request waits for the first one here and is told its order (the UNIQUE
+			// keys back this up at the DB level).
+			$db->setPreparedQuery("SELECT `converted_order_id` FROM `#__cbx_quote` WHERE `id` = :id FOR UPDATE", array('id' => $quoteId));
+			if ((int) $db->loadResult() || $quote->status === 'converted') {
+				throw new ConfigboxCommerceAlreadyOrdered('quote', $quoteId, (string) $quote->quote_number);
+			}
 
 			// --- 1. The order (verbatim copy of the quote's frozen header) ------------------------------
 			$order = self::orderFromQuote($quote, $provisional);

@@ -287,6 +287,26 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 		// header() IS the platform's own mechanism here, not a bypass of it.
 		if (!headers_sent()) {
 			header((string) $name.': '.(string) $value);
+
+			// A document for everybody (an agent's discovery file): without the dates markResponsePrivate() sent before
+			if (strcasecmp((string) $name, 'Cache-Control') === 0 && stripos((string) $value, 'public') !== false) {
+				header_remove('Expires');
+				header_remove('Pragma');
+			}
+		}
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function markResponsePrivate() {
+		// The constant page cache plugins look for before they keep a page
+		if (!defined('DONOTCACHEPAGE')) {
+			define('DONOTCACHEPAGE', true);
+		}
+		if (!headers_sent()) {
+			nocache_headers();
+			header('Cache-Control: no-cache, no-store, must-revalidate, max-age=0, private');
 		}
 	}
 

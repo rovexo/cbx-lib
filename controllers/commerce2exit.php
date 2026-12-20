@@ -360,6 +360,12 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 					'buyerNote'         => KRequest::getString('buyer_note', ''),
 				));
 			}
+			catch (ConfigboxCommerceAlreadyOrdered $e) {
+				// Asked for twice (two windows, a repeated click): the document that is there
+				$this->setRedirect(KLink::getRoute($e->getDocumentLink(), false));
+				$this->redirect();
+				return;
+			}
 			catch (KenedoValidationException $e) {
 				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
 				$this->redirectToExit($cartId);
@@ -405,6 +411,12 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		try {
 			// Within the buyer's limits the order; above them a quote that waits for an approval.
 			$docId = ConfigboxCommerce2DirectOrder::place($spec);
+		}
+		catch (ConfigboxCommerceAlreadyOrdered $e) {
+			// Asked for twice (two windows, a repeated click): the document that is there
+			$this->setRedirect(KLink::getRoute($e->getDocumentLink(), false));
+			$this->redirect();
+			return;
 		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
 			// Not a refusal: the order waits as a quote, and the approvers know.

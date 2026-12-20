@@ -45,6 +45,7 @@ class Commerce2FreezeService {
 	 *                                  placeholder number, the cart left open (ConfigboxCommerce2Provisional),
 	 * }
 	 * @return int the new document id
+	 * @throws ConfigboxCommerceAlreadyOrdered when the cart became a quote or an order already
 	 * @throws Exception on bad input or a storage failure (the transaction is rolled back)
 	 */
 	public static function freeze($spec) {
@@ -67,10 +68,19 @@ class Commerce2FreezeService {
 		// The whole cart, or - spec->positionIds - only some of its positions.
 		$positions = self::pickPositions($cart, isset($spec->positionIds) ? $spec->positionIds : null);
 
+		// A whole cart becomes one document; a single position taken out of it leaves the cart open, and so does an
+		// order that waits for its payment (it is refused all the same once the cart became something).
+		$wholeCart = !isset($spec->positionIds) || $spec->positionIds === null;
+		$closesCart = $wholeCart && empty($spec->provisional);
+
 		$db = KenedoPlatform::getDb();
 		$db->startTransaction();
 
 		try {
+
+			if ($wholeCart) {
+				self::claimCart((int) $spec->cartId, $closesCart);
+			}
 
 			// --- 1. The document ------------------------------------------------------------------------
 			$docModel = KenedoModel::getModel($isQuote ? 'ConfigboxModelQuote' : 'ConfigboxModelSalesOrder');
@@ -136,12 +146,15 @@ class Commerce2FreezeService {
 			// What a sales partner earns on it - the percentages are frozen onto the lines here.
 			Commerce2CommissionService::applyToDocument($isQuote ? 'quote' : 'order', $docId);
 
+			// The claimed cart says what it became
+			if ($closesCart) {
+				self::nameCartDocument((int) $spec->cartId, $isQuote ? 'quote' : 'order', (int) $docId);
+			}
+
 			$db->commitTransaction();
 
-			// A whole cart that became a document says so from here on (a single position taken
-			// out of a cart leaves the cart open, and so does an order that waits for its payment).
-			if ((!isset($spec->positionIds) || $spec->positionIds === null) && empty($spec->provisional)) {
-				self::markCartClosed((int) $spec->cartId, $isQuote ? 'quote' : 'order', (int) $docId);
+			if ($closesCart) {
+				self::$cartsClosedNow[] = (int) $spec->cartId;
 			}
 
 			// An order (not one that waits for its online payment): its e-mails (ConfigboxCommerce2OrderMail)
@@ -167,6 +180,47 @@ class Commerce2FreezeService {
 	 */
 	public static function closeCart($cartId, $docType, $docId) {
 		self::markCartClosed((int) $cartId, (string) $docType, (int) $docId);
+	}
+
+	/**
+	 * Claims a cart for the document it becomes, inside the caller's transaction: of several requests for the same cart
+	 * (two windows, a repeated click) one makes the document. The others wait here until it is committed and are
+	 * told which document it is.
+	 *
+	 * @param int  $cartId
+	 * @param bool $close Whether the cart closes now; false only makes sure it is open (an order that waits for its payment)
+	 * @throws ConfigboxCommerceAlreadyOrdered
+	 */
+	public static function claimCart($cartId, $close = true) {
+
+		$db = KenedoPlatform::getDb();
+
+		// Locks the cart's row until the transaction ends, and reads what was committed last
+		$db->setPreparedQuery("SELECT `cbx_closed_at`, `cbx_closed_doc_type`, `cbx_closed_doc_id` FROM `#__configbox_carts` WHERE `id` = :id FOR UPDATE", array('id' => (int) $cartId));
+		$cart = $db->loadObject();
+
+		if ($cart && $cart->cbx_closed_at !== null) {
+			$became = self::getCartClosure($cartId);
+			throw new ConfigboxCommerceAlreadyOrdered((string) $cart->cbx_closed_doc_type, (int) $cart->cbx_closed_doc_id, $became ? $became['number'] : '#'.(int) $cart->cbx_closed_doc_id);
+		}
+
+		if ($close) {
+			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_closed_at` = :at WHERE `id` = :id", array('at' => gmdate('Y-m-d H:i:s'), 'id' => (int) $cartId));
+			$db->query();
+		}
+	}
+
+	/**
+	 * @param int    $cartId  A cart claimed in this transaction (claimCart())
+	 * @param string $docType quote | order
+	 * @param int    $docId
+	 */
+	public static function nameCartDocument($cartId, $docType, $docId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_closed_doc_type` = :type, `cbx_closed_doc_id` = :doc WHERE `id` = :id",
+			array('type' => (string) $docType, 'doc' => (int) $docId, 'id' => (int) $cartId));
+		$db->query();
 	}
 
 	/**
@@ -545,9 +599,7 @@ class Commerce2FreezeService {
 
 		$vatId = !empty($billing['tax_id']) ? (string) $billing['tax_id'] : (!empty($shipping['tax_id']) ? (string) $shipping['tax_id'] : '');
 		if ($vatId === '' && !empty($doc->customer_party_id)) {
-			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `tax_id` FROM `#__cbx_party` WHERE `id` = :id", array('id' => (int) $doc->customer_party_id));
-			$vatId = (string) $db->loadResult();
+			$vatId = ConfigboxTaxTreatment::getCustomerVatId((int) $doc->customer_party_id);
 		}
 
 		$buyer = new stdClass();
@@ -963,9 +1015,9 @@ class Commerce2FreezeService {
 	}
 
 	/**
-	 * The figures of figuresForTreatment() in a currency, as the freeze makes them: every line times the
-	 * currency's rate, rounded to the cent as the storefront shows them, and the discount converted and
-	 * split over the converted lines (the checkout summary in the currency the buyer sees).
+	 * The figures of figuresForTreatment() in a currency, to the cent what the document will say: every line's
+	 * net times the currency's rate and its tax from that net, as ConfigboxDocumentCurrency::scaleLines() does it
+	 * (a converted tax, rounded before, comes out a cent off), and the discount converted and split over them.
 	 *
 	 * @param object $figures figuresForTreatment()'s answer (base currency)
 	 * @param float  $rate
@@ -978,7 +1030,9 @@ class Commerce2FreezeService {
 		$rate = (float) $rate;
 		$lines = array();
 		foreach ($figures->lines as $key => $line) {
-			$lines[$key] = (object) array('net' => round($line->net * $rate, 2), 'tax' => round($line->tax * $rate, 2), 'rate' => $line->rate, 'gross' => round($line->net * $rate, 2) + round($line->tax * $rate, 2));
+			$net = round($line->net * $rate, 4);
+			$tax = ((float) $line->tax != 0.0) ? round($net * $line->rate / 100, 4) : 0.0;
+			$lines[$key] = (object) array('net' => $net, 'tax' => $tax, 'rate' => $line->rate, 'gross' => $net + $tax);
 		}
 		return self::figuresFromLines($lines, round($figures->discount * $rate, 2));
 	}
@@ -1263,7 +1317,7 @@ class Commerce2FreezeService {
 		$config->ordering = (int) $ordering;
 		$config->question_id = isset($selection->questionId) ? (int) $selection->questionId : null;
 		// The stored selection is the answer id for answer-taking questions, a value for free-entry ones.
-		$config->answer_id = (isset($selection->selection) && is_numeric($selection->selection)) ? (int) $selection->selection : null;
+		$config->answer_id = self::getAnswerIdOf($config->question_id, isset($selection->selection) ? $selection->selection : null);
 		$config->question_snapshot = self::questionSnapshot($selection);
 		$config->value = isset($selection->selection) ? (string) $selection->selection : null;
 		$config->output_value = isset($selection->outputValue) ? (string) $selection->outputValue : null;
@@ -1274,6 +1328,24 @@ class Commerce2FreezeService {
 		$config->updated_at = self::now();
 
 		return $config;
+	}
+
+	/**
+	 * The answer a stored selection stands for: only an answer of that very question. A number the customer typed may
+	 * be the id of some other question's answer.
+	 *
+	 * @param int|null $questionId
+	 * @param mixed    $selection
+	 * @return int|null null for a value the customer entered
+	 */
+	protected static function getAnswerIdOf($questionId, $selection) {
+
+		if (!$questionId || !is_scalar($selection) || !ctype_digit((string) $selection)) {
+			return null;
+		}
+
+		$answerId = (int) $selection;
+		return ($answerId > 0 && (int) ConfigboxAssignmentsHelper::getQuestionIdForAnswer($answerId) === (int) $questionId) ? $answerId : null;
 	}
 
 	/** Build a single combined frozen tax-rate row for a line (Phase 1). */
@@ -1485,4 +1557,47 @@ class Commerce2FreezeService {
 		}
 	}
 
+}
+
+/**
+ * The cart or the quote became a document already: somebody was faster, or it was asked for twice. Carries the document to
+ * show instead - the order, where a quote became one.
+ */
+class ConfigboxCommerceAlreadyOrdered extends KenedoValidationException {
+
+	/** @var string quote | order */
+	public $documentType;
+
+	/** @var int */
+	public $documentId;
+
+	/**
+	 * @param string $type   quote | order
+	 * @param int    $id
+	 * @param string $number
+	 * @param string $message What the person reads, '' for a plain sentence that names the document
+	 */
+	public function __construct($type, $id, $number, $message = '') {
+
+		if ($type === 'quote') {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT o.`id`, o.`order_number` FROM `#__cbx_quote` AS q JOIN `#__cbx_order` AS o ON o.`id` = q.`converted_order_id` WHERE q.`id` = :id", array('id' => (int) $id));
+			$order = $db->loadObject();
+			if ($order) {
+				list($type, $id, $number) = array('order', $order->id, $order->order_number);
+			}
+		}
+
+		$this->documentType = $type;
+		$this->documentId = (int) $id;
+
+		parent::__construct($message !== '' ? $message : 'This became '.$type.' '.$number.' already. It cannot be ordered or quoted a second time.');
+	}
+
+	/**
+	 * @return string The document's page, for the person who is signed in
+	 */
+	public function getDocumentLink() {
+		return ConfigboxCommerce2Partner::getDocumentLink($this->documentType, $this->documentId);
+	}
 }

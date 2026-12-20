@@ -5,13 +5,16 @@ defined('CB_VALID_ENTRY') or die();
  * its date and transaction number, the method's note on how it is paid, and every payment attempt. A line more needs no
  * override: the event onConfigboxGetDocumentFacts adds it ($document 'salesorder', $box 'payment').
  *
- * Uses $this->orderRow, paymentFacts, paymentNote, paymentAttempts.
+ * Uses $this->orderRow, paymentFacts, paymentNote, paymentAttempts, paidTwiceText.
  *
  * @var $this ConfigboxViewSalesOrder
  */
 ?>
 <section class="cb-doc-box mb-3 cb-order-payment">
 	<h3 class="cb-doc-heading"><?php echo KText::_('ORDER_PAYMENT_TITLE', 'Payment');?></h3>
+	<?php if ($this->paidTwiceText !== '') { ?>
+		<div class="alert alert-warning cb-order-paid-twice" role="note"><?php echo hsc($this->paidTwiceText);?></div>
+	<?php } ?>
 	<div class="cb-order-payment-body">
 		<div>
 			<?php echo ConfigboxCommerceHelper::getDocumentFactsHtml('salesorder', 'payment', $this->paymentFacts, $this->orderRow);?>

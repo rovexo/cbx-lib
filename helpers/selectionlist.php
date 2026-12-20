@@ -148,7 +148,8 @@ class ConfigboxSelectionList {
 	 *
 	 * @param array $configsByLine line id => config rows, in their frozen order
 	 * @return array[] line id => items, each array('questionId' => int|null, 'answerId' => int|null,
-	 *                 'pageId' => int (0: none), 'question' => text, 'answer' => text, 'priceNet' => float)
+	 *                 'pageId' => int (0: none), 'question' => text, 'answer' => text, 'priceNet' => float,
+	 *                 'downloadUrl' => the address of the customer's file, null for none)
 	 */
 	public static function resolveLineConfigs($configsByLine) {
 
@@ -162,9 +163,9 @@ class ConfigboxSelectionList {
 		}
 
 		$pageOfQuestion = self::getPageIds($questionIds);
-		$existingAnswers = self::getExistingAnswerIds($answerIds);
+		$questionOfAnswer = self::getQuestionIdsOfAnswers($answerIds);
 		$questionTitles = self::getTitles(self::STRING_TYPE_QUESTION, array_keys($pageOfQuestion));
-		$answerTitles = self::getTitles(self::STRING_TYPE_ANSWER, $existingAnswers);
+		$answerTitles = self::getTitles(self::STRING_TYPE_ANSWER, array_keys($questionOfAnswer));
 
 		$out = array();
 
@@ -176,9 +177,15 @@ class ConfigboxSelectionList {
 				}
 				$questionId = $config->question_id ? (int) $config->question_id : null;
 				$answerId = $config->answer_id ? (int) $config->answer_id : null;
+				// A number the customer typed, stored as if it were an answer (until 4.0.1): another question's answer
+				if ($answerId && isset($questionOfAnswer[$answerId]) && $questionOfAnswer[$answerId] !== $questionId) {
+					$answerId = null;
+				}
 				$snapshot = json_decode((string) $config->question_snapshot, true);
 				$frozenQuestion = (is_array($snapshot) && isset($snapshot['question_title'])) ? (string) $snapshot['question_title'] : '';
 				$frozenAnswer = ($config->output_value !== null && $config->output_value !== '') ? (string) $config->output_value : (string) $config->value;
+
+				$questionType = (is_array($snapshot) && isset($snapshot['question_type'])) ? (string) $snapshot['question_type'] : '';
 
 				$items[] = array(
 					'questionId' => $questionId,
@@ -187,6 +194,7 @@ class ConfigboxSelectionList {
 					'question'   => ($questionId && !empty($questionTitles[$questionId])) ? $questionTitles[$questionId] : $frozenQuestion,
 					'answer'     => ($answerId && !empty($answerTitles[$answerId])) ? $answerTitles[$answerId] : $frozenAnswer,
 					'priceNet'   => (float) $config->price_net,
+					'downloadUrl' => ConfigboxQuestion::getDownloadUrlOf($questionType, $config->value),
 				);
 			}
 			$out[$lineId] = $items;
@@ -311,16 +319,16 @@ class ConfigboxSelectionList {
 
 	/**
 	 * @param int[] $answerIds
-	 * @return int[] The ones that still exist
+	 * @return int[] answer id => the question it belongs to, of the ones that still exist
 	 */
-	protected static function getExistingAnswerIds($answerIds) {
+	protected static function getQuestionIdsOfAnswers($answerIds) {
 		$answerIds = array_values(array_unique(array_filter(array_map('intval', (array) $answerIds))));
 		if (!$answerIds) {
 			return array();
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_answers` WHERE `id` IN (:ids)", array('ids' => $answerIds));
-		return array_map('intval', (array) $db->loadResultList());
+		$db->setPreparedQuery("SELECT `id`, `question_id` FROM `#__configbox_answers` WHERE `id` IN (:ids)", array('ids' => $answerIds));
+		return array_map('intval', (array) $db->loadResultList('id', 'question_id'));
 	}
 
 	/**
@@ -350,7 +358,8 @@ class ConfigboxSelectionList {
 	 */
 	protected static function getTitles($type, $keys) {
 
-		$tag = (string) KenedoPlatform::p()->getLanguageTag();
+		// The language being written in: a document's or a mail's is its customer's, not the page's
+		$tag = (string) KText::getLanguageTag();
 		$keys = array_values(array_unique(array_filter(array_map('intval', (array) $keys))));
 		if (!isset(self::$titles[$tag][$type])) {
 			self::$titles[$tag][$type] = array();

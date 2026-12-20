@@ -30,6 +30,14 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	/** A file younger than this is never swept - see sweepOrphanedFiles(). One day. */
 	const SWEEP_MIN_AGE_SECONDS = 86400;
 
+	/** Kept records whose answers can name an uploaded file: table => column. They keep the file. */
+	const DOCUMENT_SOURCES = array(
+		'#__cbcheckout_order_configurations' => 'value',
+		'#__cbx_quote_line_config'           => 'value',
+		'#__cbx_order_line_config'           => 'value',
+		'#__configbox_bom_reference_configs' => 'selections',
+	);
+
 	/**
 	 * The shape of a name the server gives a stored file: position id, question id, a random part
 	 * (32 hex characters since December 2026, a number up to 1000 before) and the extension of the
@@ -386,7 +394,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	 * Three places hold a position's selections, and all three are asked: this session's other
 	 * positions (a configuration being worked on keeps its selections in the session until it goes
 	 * into the cart, and a copied line sits in the same session as its source), the configuration
-	 * rows of finished positions, and the frozen order configurations.
+	 * rows of finished positions, and the frozen quotes and orders (DOCUMENT_SOURCES).
 	 *
 	 * @param string $path
 	 * @param int $cartPositionId
@@ -431,9 +439,17 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 			return true;
 		}
 
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbcheckout_order_configurations` WHERE `value` LIKE ?", array($needle));
+		foreach (self::DOCUMENT_SOURCES as $table => $column) {
 
-		return ((int) $db->loadResult() > 0);
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `".$table."` WHERE `".$column."` LIKE ?", array($needle));
+
+			if ((int) $db->loadResult() > 0) {
+				return true;
+			}
+
+		}
+
+		return false;
 
 	}
 
@@ -688,6 +704,13 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	}
 
 	/**
+	 * @inheritDoc
+	 */
+	public static function getDownloadUrl($value) {
+		return self::getFileUrl($value);
+	}
+
+	/**
 	 * Whether this request carries a real uploaded file.
 	 *
 	 * @return bool
@@ -799,13 +822,9 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 
 		$db = KenedoPlatform::getDb();
 
-		// Every place a selection lives: positions in carts, frozen orders, configurations being
-		// worked on. The LIKE keeps the blobs the regexes have to read to the ones that can name a file.
-		$sources = array(
-			'#__configbox_cart_position_configurations' => 'selection',
-			'#__cbcheckout_order_configurations'        => 'value',
-			'#__configbox_session'                      => 'data',
-		);
+		// Every place a selection lives: positions in carts, frozen quotes and orders, configurations
+		// being worked on. The LIKE keeps the blobs the regexes have to read to the ones that can name a file.
+		$sources = array('#__configbox_cart_position_configurations' => 'selection') + self::DOCUMENT_SOURCES + array('#__configbox_session' => 'data');
 
 		$patterns = array(
 			// "file_uploads" then the slash - plain, or JSON-escaped once or twice - then the name

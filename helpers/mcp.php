@@ -736,6 +736,24 @@ class ConfigboxMcpHelper {
 	}
 
 	/**
+	 * Makes the transfer directory where it is missing: a new store has none until something is exported.
+	 *
+	 * @return void
+	 * @throws Exception If it can't be made
+	 */
+	protected static function ensureTransferDirectory() {
+
+		$dir = self::getTransferDirectory();
+
+		if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+			throw new Exception('Could not create the export directory '.$dir.'. Its parent is '
+				.(is_dir(dirname($dir)) ? (is_writable(dirname($dir)) ? 'writable, so something else refused' : 'NOT writable by this process') : 'missing')
+				.'.'.(self::hasLocalFilesystemTrust() ? ' Pass "out" with a path this process may write to instead.' : ''));
+		}
+
+	}
+
+	/**
 	 * Turns a caller's path argument into one this server is willing to use.
 	 *
 	 * Trusted (stdio): returned unchanged - an absolute path is the whole point of the argument there.
@@ -2530,17 +2548,12 @@ class ConfigboxMcpHelper {
 		}
 
 		if ($out === '') {
+			$out = self::getTransferDirectory().'/export-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(4)).'.zip';
+		}
 
-			$dir = KenedoPlatform::p()->getDirDataStore().'/product_transfer';
-
-			if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
-				throw new Exception('Could not create the export directory '.$dir.'. Its parent is '
-					.(is_dir(dirname($dir)) ? (is_writable(dirname($dir)) ? 'writable, so something else refused' : 'NOT writable by this process') : 'missing')
-					.'. Pass "out" with a path this process may write to instead.');
-			}
-
-			$out = $dir.'/export-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(4)).'.zip';
-
+		// Named or not: the assistant's safety copies name their file, and may be the first export of a store
+		if (dirname($out) === self::getTransferDirectory()) {
+			self::ensureTransferDirectory();
 		}
 
 		try {

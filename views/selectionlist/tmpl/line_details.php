@@ -18,7 +18,13 @@ $columns = $this->showPrices ? 3 : 2;
 			<?php foreach ($group['items'] as $item) { ?>
 				<tr class="cb-line-selection"<?php echo $item['questionId'] ? ' data-question-id="'.(int) $item['questionId'].'"' : '';?>>
 					<th scope="row" class="cb-line-selection-question"><?php echo hsc($item['question']);?></th>
-					<td class="cb-line-selection-answer"><?php echo hsc($item['answer']);?></td>
+					<td class="cb-line-selection-answer">
+						<?php if (!empty($item['downloadUrl'])) { ?>
+							<a class="cb-line-selection-file" href="<?php echo hsc($item['downloadUrl']);?>" download="<?php echo hsc($item['answer']);?>"><?php echo hsc($item['answer']);?></a>
+						<?php } else { ?>
+							<?php echo hsc($item['answer']);?>
+						<?php } ?>
+					</td>
 					<?php if ($this->showPrices) { ?>
 						<td class="cb-summary-price cb-line-selection-price"><?php echo $this->getPriceHtml($item['priceNet']);?></td>
 					<?php } ?>

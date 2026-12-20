@@ -216,6 +216,16 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
     /**
      * @inheritDoc
      */
+    public function markResponsePrivate() {
+        $app = $this->getJApplication();
+        if (method_exists($app, 'allowCache')) {
+            $app->allowCache(false);
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function endRequest($code = 0) {
         // Joomla's own terminator. It is exit($code) under the hood (Joomla\Application\
         // AbstractApplication::close()), but it is the documented seam core itself uses, and going

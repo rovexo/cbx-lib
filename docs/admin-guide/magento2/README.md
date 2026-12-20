@@ -24,7 +24,7 @@ that isn't there.
 
 | Job | Done in | Where |
 |---|---|---|
-| Building the configurator — products, pages, questions, answers, rules, prices, visual preview | **CBX** | **CBX → Administration** in the Magento admin |
+| Building the configurator — products, pages, questions, answers, rules, prices, visual preview | **CBX** | **CBX** in the Magento admin |
 | Product catalog, listings, product pages | **Magento** | **Catalog → Products** |
 | Cart & checkout | **Magento** | the standard Magento storefront |
 | Orders, invoices, shipments, credit memos | **Magento** | **Sales → Orders** |
@@ -37,8 +37,8 @@ that isn't there.
 
 ## Your CBX menu is shorter — that's normal
 
-You reach CBX through the **CBX** entry in the Magento admin sidebar — its single
-item, **Administration**, opens the complete CBX admin:
+You reach CBX through the **CBX** entry in the Magento admin sidebar. It opens the whole CBX menu,
+with your products in the first column:
 
 ![The CBX entry in the Magento admin menu](img/magento-menu-configbox.jpeg)
 
@@ -89,7 +89,7 @@ Magento's, computed from the configured price.
 ## Good to know
 
 - **CBX settings are not under Stores → Configuration.** They live in
-  **CBX → Administration → Settings** — Magento's system configuration has no CBX
+  **CBX → Settings** — Magento's system configuration has no CBX
   section on purpose.
 - **Look for orders in Magento**, under **Sales → Orders**. CBX has an **Orders** screen of its own only
   while Commerce is switched on.

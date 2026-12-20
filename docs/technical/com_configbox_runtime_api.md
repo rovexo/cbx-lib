@@ -306,6 +306,10 @@ The cart's `totals.items` is the sum of the lines. There is deliberately **no gr
 and payment are only priced once chosen in checkout, and a "total" that silently excludes shipping is
 worse than none.
 
+**The amounts are in the customer's currency** - the one they chose in the switcher (or with `currency_id`), else their
+account's, else the store's default - and `currency` names it. They are converted as on the cart page. PHP code that needs
+the base currency asks for it: `ConfigboxConfiguratorApiHelper::projectCart($cart, true)`, as PunchOut does.
+
 **One cart line's money is `lineTotal`** — quantity × unit, after the customer group's discount. It is
 not called `total`, because a top-level `total` in this API is a **count** (the entity API's matching
 records before paging, and the same key in every list envelope); and it is not called `price`, because

@@ -127,7 +127,8 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 		// Ownership-scoped fetch; null when the party is neither author nor customer → not authorized.
 		$this->order = $orderModel->getOrderForParty($orderId, $this->partyId);
 		if (!$this->order) {
-			throw new Exception(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'));
+			// The same answer for a document that does not exist and one of somebody else
+			throw new KenedoNotFoundException(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'), 404);
 		}
 
 		$this->lines = $orderModel->getOrderLines($orderId);

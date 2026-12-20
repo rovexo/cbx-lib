@@ -247,6 +247,8 @@ class ConfigboxCommerce2Provisional {
 			Commerce2QuoteService::finishPaidQuote((int) $orderId, $state['quoteId']);
 		}
 
+		self::lock($order);
+
 		if ($state['cartId']) {
 			$db->setPreparedQuery("SELECT `cbx_closed_at` FROM `#__configbox_carts` WHERE `id` = :id", array('id' => $state['cartId']));
 			$closedAt = $db->loadResult();
@@ -258,6 +260,18 @@ class ConfigboxCommerce2Provisional {
 			}
 		}
 
+		self::unlock($order);
+
+		// The same cart or quote open for payment somewhere else (a second window) is not paid there any more
+		$twin = self::getOrderPaidTwice($order);
+		if ($twin) {
+			KLog::log('Commerce order '.(int) $orderId.' was paid, but what it holds is order '.$twin->order_number.' already.', 'error');
+			KenedoObserver::triggerEvent('onConfigboxCommercePaidTwice', array((int) $orderId, (int) $twin->id));
+		}
+		elseif ($state['quoteId'] || self::isCartClosedAs($state['cartId'], (int) $orderId)) {
+			self::withdrawOthers((int) $orderId, $state['cartId'], (int) $order->customer_party_id, $state['quoteId']);
+		}
+
 		ConfigboxCommerceTouch::order((int) $orderId);
 
 		KLog::log('Commerce order '.(int) $orderId.' placed as '.$order->order_number.' - its online payment succeeded.', 'payment');
@@ -266,6 +280,154 @@ class ConfigboxCommerce2Provisional {
 
 		// Its e-mails: one that says the order and its payment came in (ConfigboxCommerce2OrderMail)
 		ConfigboxCommerce2OrderMail::orderCreated((int) $orderId, 'paid');
+	}
+
+	/**
+	 * The document the cart or quote of an order became without this order: a customer with the checkout open twice
+	 * orders once, and the payment page of the other window leads there instead of taking money again.
+	 *
+	 * @param object $order A cbx_order row that came from the checkout
+	 * @return ConfigboxCommerceAlreadyOrdered|null null while it can still become this order, or did
+	 */
+	public static function getReplacement($order) {
+
+		$state = self::getState($order);
+		$document = null;
+
+		if ($state['quoteId']) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT o.`id`, o.`order_number` FROM `#__cbx_quote` AS q JOIN `#__cbx_order` AS o ON o.`id` = q.`converted_order_id` WHERE q.`id` = :quote", array('quote' => $state['quoteId']));
+			$other = $db->loadObject();
+			$document = $other ? new ConfigboxCommerceAlreadyOrdered('order', (int) $other->id, (string) $other->order_number) : null;
+		}
+		elseif ($state['cartId']) {
+			$became = Commerce2FreezeService::getCartClosure($state['cartId']);
+			$document = $became ? new ConfigboxCommerceAlreadyOrdered($became['type'], $became['id'], $became['number']) : null;
+		}
+
+		if (!$document || ($document->documentType === 'order' && $document->documentId === (int) $order->id)) {
+			return null;
+		}
+
+		return $document;
+	}
+
+	/**
+	 * The other order for the same thing, for an order that was paid although its cart or quote had become that order:
+	 * both payments were under way at once. The money keeps its order, and the store is told so that it can ask the
+	 * customer and refund one (the order's page in the back office, the store's e-mail).
+	 *
+	 * @param object $order A cbx_order row
+	 * @return object|null id, order_number; null where there is none
+	 */
+	public static function getOrderPaidTwice($order) {
+
+		$state = self::getState($order);
+		$other = self::getReplacement($order);
+
+		if (!$other || $other->documentType !== 'order') {
+			return null;
+		}
+		// A cart edited while paying holds something else now: two orders, both meant
+		if (!$state['quoteId'] && self::cartFingerprint($state['cartId']) !== $state['fingerprint']) {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `id`, `order_number` FROM `#__cbx_order` WHERE `id` = :id AND (SELECT me.`paid` FROM `#__cbx_order` AS me WHERE me.`id` = :me) = '1'",
+			array('id' => $other->documentId, 'me' => (int) $order->id));
+
+		return $db->loadObject() ?: null;
+	}
+
+	/**
+	 * What the store reads about such an order (getOrderPaidTwice()).
+	 *
+	 * @param object $order A cbx_order row
+	 * @return string '' where there is nothing to say
+	 */
+	public static function getPaidTwiceText($order) {
+		$other = self::getOrderPaidTwice($order);
+		if (!$other) {
+			return '';
+		}
+		return sprintf(KText::_('ORDER_PAID_TWICE_NOTE', 'The customer has probably ordered and paid twice by mistake, in two windows: order %s holds the same products. Please ask the customer and refund one of the two.'), $other->order_number);
+	}
+
+	/**
+	 * @param int $cartId
+	 * @param int $orderId
+	 * @return bool Whether the cart became this order
+	 */
+	protected static function isCartClosedAs($cartId, $orderId) {
+		$became = $cartId ? Commerce2FreezeService::getCartClosure($cartId) : null;
+		return $became && $became['type'] === 'order' && $became['id'] === (int) $orderId;
+	}
+
+	/**
+	 * Ends the other open payments of a cart or a quote once it is ordered, at the provider where it can do that
+	 * (Commerce2PaymentService::withdraw()). One it cannot end stays open: the housekeeping keeps asking about it.
+	 *
+	 * @param int $orderId The order it became
+	 * @param int $cartId
+	 * @param int $partyId
+	 * @param int $quoteId The quote, 0 for a cart
+	 */
+	public static function withdrawOthers($orderId, $cartId, $partyId, $quoteId = 0) {
+
+		$others = $quoteId ? self::getOpenForQuote($quoteId) : self::getOpenForCart($cartId, $partyId);
+
+		foreach ($others as $other) {
+			if ((int) $other->id === (int) $orderId) {
+				continue;
+			}
+			try {
+				Commerce2PaymentService::withdraw($other);
+			}
+			catch (Exception $e) {
+				KLog::log('Commerce: the open payment of provisional order '.(int) $other->id.' could not be ended: '.$e->getMessage(), 'error');
+			}
+		}
+	}
+
+	/**
+	 * One payment at a time for a cart or a quote: whoever holds the lock charges, the next one sees what became of it.
+	 * A database without named locks goes on without.
+	 *
+	 * @param object $order A cbx_order row that came from the checkout
+	 */
+	public static function lock($order) {
+		self::callLock("SELECT GET_LOCK(?, 15)", $order);
+	}
+
+	/**
+	 * @param object $order
+	 */
+	public static function unlock($order) {
+		self::callLock("SELECT RELEASE_LOCK(?)", $order);
+	}
+
+	/**
+	 * @param string $sql
+	 * @param object $order
+	 */
+	protected static function callLock($sql, $order) {
+
+		$state = self::getState($order);
+		if (!$state['quoteId'] && !$state['cartId']) {
+			return;
+		}
+
+		try {
+			$db = KenedoPlatform::getDb();
+			// Named locks are the server's, not the database's: the site's own name is in it
+			$name = 'cbx-pay-'.($state['quoteId'] ? 'q'.$state['quoteId'] : 'c'.$state['cartId']).'-'.substr(md5(KenedoPlatform::p()->getUrlBase()), 0, 12);
+			$db->setPreparedQuery($sql, array($name));
+			$db->loadResult();
+		}
+		catch (Throwable $e) {
+			KLog::log('Commerce: no lock for the payment of order '.(int) $order->id.': '.$e->getMessage(), 'warning');
+		}
 	}
 
 	/**

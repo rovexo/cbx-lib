@@ -52,7 +52,7 @@ For Magento 2 there is no file. The same page shows the commands instead.
 4. Open **Components → CBX**.
 
 If Joomla says the file is too large, ask your hosting company to raise PHP's upload limit
-(`upload_max_filesize` and `post_max_size`) above the size of the file.
+(`upload_max_filesize` and `post_max_size`) above the size of the file, which is about 90 MB.
 
 ## Install on WordPress
 
@@ -60,6 +60,9 @@ If Joomla says the file is too large, ask your hosting company to raise PHP's up
 2. Choose the file you downloaded (`configbox-wordpress-….zip`) and click **Install Now**.
 3. Click **Activate Plugin**.
 4. Open **CBX** in the left menu.
+
+If WordPress says the file is too large, ask your hosting company to raise PHP's upload limit
+(`upload_max_filesize` and `post_max_size`) above the size of the file, which is about 100 MB.
 
 If something your server needs is missing, WordPress shows what it is and the plugin stays switched off.
 Correct it, then activate the plugin again.
@@ -74,9 +77,9 @@ bin/magento module:enable Rovexo_Cbx
 bin/magento setup:upgrade
 ```
 
-Then deploy the store the way you do after any new module, and open **CBX → Administration** in the Magento
-admin. The details are in the
+In production mode, deploy the store afterwards. The commands for that, for updates and for removing CBX are in the
 [Magento 2 platform guide](../../platform/magento2/com_configbox_magento2_platform_guide.md#2-installing-and-updating).
+Then open **CBX → Dashboard** in the Magento admin.
 
 ## Enter your licence key
 

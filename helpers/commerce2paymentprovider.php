@@ -153,6 +153,16 @@ abstract class Commerce2PaymentProviderBase implements Commerce2PaymentProvider 
 	 */
 	public function getPaymentNote($settings) { return ''; }
 
+	/**
+	 * Takes back a payment that was started and not paid, because the customer cancelled it or ordered the same cart in
+	 * another window: the provider must not take money for it any more. Asked for with method_exists(), so a store's provider
+	 * without the base class needs none.
+	 *
+	 * @param Commerce2PaymentContext $ctx
+	 * @return bool true only when no money can come in for it any more
+	 */
+	public function withdrawPayment(Commerce2PaymentContext $ctx) { return false; }
+
 	/** Default: no async webhook / sync return to normalize. Override for redirect / webhook providers. */
 	public function handleCallback(Commerce2PaymentCallback $req) {
 		return Commerce2PaymentOutcome::pending(null, 'no callback for this provider');

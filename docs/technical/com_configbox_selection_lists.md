@@ -70,7 +70,8 @@ a page form a last group without a title. `linePricesShown($line, $pricesShown)`
 page's own gate, the product's two switches, no special price on the line). `renderLineDetails()` renders
 view `selectionlist`, template `line`: the summary (`line_summary`), a `button.cb-disclosure` (handled by
 `configbox/disclosure`, which the view lists among its init calls) and the panel (`line_details`, a
-`.cb-summary-table`). Customization: [Quote and order pages](../customization/storefront/quote-and-order.md#a-lines-selections).
+`.cb-summary-table`). An answer with a file (`downloadUrl`, from the question type's `getDownloadUrl()`) is a
+link there; the summary line stays plain text. Customization: [Quote and order pages](../customization/storefront/quote-and-order.md#a-lines-selections).
 Tests: `tests/specs/frontend/line-selections.spec.ts`.
 
 ## Using it in a new view

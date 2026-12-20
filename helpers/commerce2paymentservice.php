@@ -286,10 +286,12 @@ class Commerce2PaymentService {
 	 * as it is - a cancel never undoes money.
 	 *
 	 * @param int    $orderId
-	 * @param string $actor return (the customer's browser) - what the ledger row records as the cause
+	 * @param string $actor return (the customer's browser) | replaced (ordered in another window) - what the ledger
+	 *                      row records as the cause
+	 * @param bool   $withdrawn The provider took the payment back: no money can come in for it any more
 	 * @return int The ledger row cancelled now, 0 for none
 	 */
-	public static function cancelOpenAttempt($orderId, $actor = 'return') {
+	public static function cancelOpenAttempt($orderId, $actor = 'return', $withdrawn = false) {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT * FROM `#__cbx_payment` WHERE `order_id` = :order AND `status` IN ('initiated', 'pending') ORDER BY `id` DESC LIMIT 1", array('order' => (int) $orderId));
@@ -300,13 +302,91 @@ class Commerce2PaymentService {
 		}
 
 		$previous = json_decode((string) $payment->raw_response, true);
-		$outcome = Commerce2PaymentOutcome::cancelled('Customer cancelled at the provider');
-		$outcome->raw = array_merge(is_array($previous) ? $previous : array(), array('cancelled' => array('actor' => (string) $actor, 'at' => self::now())));
+		$outcome = Commerce2PaymentOutcome::cancelled(($actor === 'replaced') ? 'Ordered in another window' : 'Customer cancelled at the provider');
+		$outcome->raw = array_merge(is_array($previous) ? $previous : array(), array('cancelled' => array('actor' => (string) $actor, 'withdrawn' => (bool) $withdrawn, 'at' => self::now())));
 		self::updateLedger((int) $payment->id, $outcome, 'cancelled');
 
-		KLog::log('Commerce payment '.(int) $payment->id.' of order '.(int) $orderId.' cancelled by the customer at "'.$payment->provider_key.'".', 'payment');
+		KLog::log('Commerce payment '.(int) $payment->id.' of order '.(int) $orderId.' cancelled ('.$actor.') at "'.$payment->provider_key.'".', 'payment');
 
 		return (int) $payment->id;
+	}
+
+	/**
+	 * Ends an order's open payment - what it was for is ordered already, or the customer cancelled: at the provider
+	 * first, then in the ledger. The ledger says cancelled only when the provider took it back, so that a payment that
+	 * may still come in is still asked about.
+	 *
+	 * @param object $order A cbx_order row
+	 * @param string $actor replaced | return (the customer's cancel)
+	 * @return int The ledger row that ended, 0 when it did not
+	 */
+	public static function withdraw($order, $actor = 'replaced') {
+
+		$provider = Commerce2PaymentProviderRegistry::getProvider((string) $order->payment_provider_key);
+		$ctx = $provider ? self::contextForOrder($order) : null;
+
+		// A store's own provider need not have the base class
+		if (!$ctx || !method_exists($provider, 'withdrawPayment') || !$provider->withdrawPayment($ctx)) {
+			return 0;
+		}
+
+		return self::cancelOpenAttempt((int) $order->id, $actor, true);
+	}
+
+	/**
+	 * The customer cancelled the payment (the caller checked the nonce). It ends at the provider too where that is
+	 * possible, so that its page, still open somewhere, takes no money later. Where it can't end because it was paid a
+	 * moment ago, the order is paid.
+	 *
+	 * @param object $order A cbx_order row
+	 * @return int|null The ledger row cancelled now, 0 for none; null when the payment went through after all
+	 */
+	public static function cancelForCustomer($order) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_payment` WHERE `order_id` = :order AND `status` IN ('initiated', 'pending')", array('order' => (int) $order->id));
+		if ((int) $db->loadResult() === 0) {
+			return 0;
+		}
+
+		try {
+			$paymentId = self::withdraw($order, 'return');
+			if ($paymentId) {
+				return $paymentId;
+			}
+
+			$provider = Commerce2PaymentProviderRegistry::getProvider((string) $order->payment_provider_key);
+			$ctx = $provider ? self::contextForOrder($order) : null;
+			$outcome = $ctx ? $provider->getPaymentStatus($ctx) : null;
+			if ($outcome && $outcome->status === 'paid' && self::applyOutcome((int) $order->id, $outcome, (string) $order->payment_provider_key, $ctx->paymentId ?: null)) {
+				return null;
+			}
+		}
+		catch (Throwable $e) {
+			KLog::log('Commerce: the cancelled payment of order '.(int) $order->id.' could not be ended at "'.$order->payment_provider_key.'": '.$e->getMessage(), 'error');
+		}
+
+		return self::cancelOpenAttempt((int) $order->id, 'return');
+	}
+
+	/**
+	 * Whether an order's latest payment was taken back at the provider (withdraw()): no money can come in for it any more.
+	 *
+	 * @param object $order A cbx_order row
+	 * @return bool
+	 */
+	public static function isWithdrawn($order) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `status`, `raw_response` FROM `#__cbx_payment` WHERE `order_id` = :order ORDER BY `id` DESC LIMIT 1", array('order' => (int) $order->id));
+		$payment = $db->loadObject();
+
+		if (!$payment || $payment->status !== 'cancelled') {
+			return false;
+		}
+
+		$raw = json_decode((string) $payment->raw_response, true);
+		return !empty($raw['cancelled']['withdrawn']);
 	}
 
 	// ================================================================================================

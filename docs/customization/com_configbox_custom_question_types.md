@@ -446,6 +446,11 @@ The stock `ConfigboxQuestionUpload` (`classes/question_types/`) is the complete 
 all four, including the reference guard and the sweeper for files the hooks cannot reach. A type
 whose selection is a plain value needs none of these.
 
+To offer such a file on the quote and order pages (customer and back office), override the static
+`getDownloadUrl($value)`: it gets the stored selection and returns an address, or `null`. The answer
+becomes a link in "Your Selections". Build the address yourself; never take it from the selection, which
+a client may have sent.
+
 ### 2.6 Rules and formulas — the type declares its fields
 
 This is the part developers most often expect to be hard, and it is three methods. A **field** is

@@ -21,6 +21,10 @@ $facts = array(
 		<p class="cbx-order-mail-next" style="margin:0 0 12px 0;"><?php echo nl2br(hsc($this->nextText));?></p>
 	<?php } ?>
 
+	<?php if ($this->paidTwiceText !== '') { ?>
+		<p class="cbx-order-mail-paid-twice" style="margin:0 0 16px 0;font-weight:600;"><?php echo hsc($this->paidTwiceText);?></p>
+	<?php } ?>
+
 	<table role="presentation" class="cbx-order-mail-facts" style="border-collapse:collapse;margin:0 0 20px 0;">
 		<?php foreach ($facts as $label => $value) {
 			if (trim((string) $value) === '') { continue; } ?>

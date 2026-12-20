@@ -114,6 +114,13 @@ class KenedoPlatformStandalone implements InterfaceKenedoPlatform {
 	/**
 	 * @inheritDoc
 	 */
+	public function markResponsePrivate() {
+		$this->setResponseHeader('Cache-Control', 'private, no-store');
+	}
+
+	/**
+	 * @inheritDoc
+	 */
 	public function endRequest($code = 0) {
 		exit($code);
 	}

@@ -933,7 +933,7 @@ class ConfigboxPunchoutHelper {
 	 */
 	public static function buildItems($cartDetails) {
 
-		$cart = ConfigboxConfiguratorApiHelper::projectCart($cartDetails);
+		$cart = ConfigboxConfiguratorApiHelper::projectCart($cartDetails, true);
 		$items = array();
 
 		foreach ($cart['positions'] as $position) {
@@ -970,7 +970,7 @@ class ConfigboxPunchoutHelper {
 				'quantity'           => $quantity,
 				'unit'               => ($product && !empty($product->order_unit)) ? strtoupper((string) $product->order_unit) : 'C62',
 				'unitPriceNet'       => number_format(round((float) $position['lineTotal']['net'] / $quantity, 2), 2, '.', ''),
-				// The cart's totals are in base currency, whatever currency the buyer is looking at.
+				// In the base currency, whatever currency the buyer is looking at (projectCart() above).
 				'currency'           => (string) ConfigboxCurrencyHelper::getBaseCurrency()->code,
 				'partId'             => ($code !== null) ? $code : (($sku !== '') ? $sku : 'CBX-'.(int) $position['productId']),
 				'auxId'              => (string) (int) $position['cartPositionId'],

@@ -265,6 +265,12 @@ class KenedoPropertyMultiselect extends KenedoProperty {
             if (!empty($existingXrefRecords[$fieldValue])) {
                 $newXrefRecord = $existingXrefRecords[$fieldValue];
                 $newXrefRecord->$fkOwn = intval($newId);
+
+                // A table with a key of its own (a product's lists): the copy gets a new row, or the insert would take
+                // over the source's
+                if ($fkOwn !== 'id' && $fkOther !== 'id') {
+                    unset($newXrefRecord->id);
+                }
             }
             // Otherwise create a new one (add the ordering field in case the xref table uses ordering)
             else {

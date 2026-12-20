@@ -97,6 +97,9 @@ class ConfigboxViewSalesOrder extends KenedoView {
 	/** @var object[] The payment attempts of the order (cbx_payment rows), oldest first */
 	public $paymentAttempts = array();
 
+	/** @var string That the same cart was ordered and paid twice, '' else (ConfigboxCommerce2Provisional::getPaidTwiceText()) */
+	public $paidTwiceText = '';
+
 	/** @var string The payment method's sentence on how the order is paid (Commerce2PaymentService::getPaymentNote) */
 	public $paymentNote = '';
 
@@ -467,6 +470,7 @@ class ConfigboxViewSalesOrder extends KenedoView {
 		}
 
 		$this->paymentFacts = $facts;
+		$this->paidTwiceText = ConfigboxCommerce2Provisional::getPaidTwiceText($row);
 
 		if ((int) $row->paid !== 1) {
 			$this->paymentNote = Commerce2PaymentService::getPaymentNote($row);

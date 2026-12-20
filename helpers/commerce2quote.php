@@ -426,55 +426,69 @@ class Commerce2QuoteService {
 		$now = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
 		$revision = max(1, (int) $quote->revision);
 
-		// What it was, before it changes.
-		$db->setPreparedQuery("INSERT INTO `#__cbx_quote_revision` (`quote_id`, `revision`, `lines_snapshot`, `total_net`, `currency`, `status`, `store_message`, `declined_at`, `declined_by_user_id`, `requested_at`, `created_at`)
-			VALUES (:quote, :revision, :lines, :total, :currency, :status, :message, :declinedAt, :declinedBy, :requestedAt, :now)", array(
-			'quote'       => (int) $quote->id,
-			'revision'    => $revision,
-			'lines'       => json_encode(self::projectLines('#__cbx_quote_line', 'quote_id', '#__cbx_quote_line_config', (int) $quote->id, true), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-			'total'       => $quote->total_net,
-			'currency'    => $quote->currency,
-			'status'      => $quote->status,
-			'message'     => $quote->store_message,
-			'declinedAt'  => $quote->declined_at,
-			'declinedBy'  => $quote->declined_by_user_id,
-			'requestedAt' => $quote->requested_at ? $quote->requested_at : $quote->created_at,
-			'now'         => $now,
-		));
-		$db->query();
+		$db->startTransaction();
 
-		$db->setQuery("DELETE FROM `#__cbx_quote_tax_rate` WHERE `quote_id` = ".(int) $quote->id);
-		$db->query();
-		$db->setQuery("DELETE FROM `#__cbx_quote_line` WHERE `quote_id` = ".(int) $quote->id);
-		$db->query();
+		try {
 
-		// The amended quote is priced afresh, like a copy: the lines come from the cart at today's prices
-		// (the approver's and the partner's line prices went with the old lines), and the store's quote
-		// discount and the old cart's discount go too - appendToQuote() adds the new cart's discount to
-		// what is there, so it must start from nothing. updateObject() skips NULLs: by hand.
-		$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `cart_discount` = 0, `total_discount` = 0, `discount_pct` = NULL,
-			`released_at` = NULL, `released_by_user_id` = NULL WHERE `id` = :id", array('id' => (int) $quote->id));
-		$db->query();
+			// Sent once: a second request for the same cart waits here and gets this quote
+			Commerce2FreezeService::claimCart((int) $spec->cartId);
 
-		Commerce2FreezeService::appendToQuote((int) $quote->id, (int) $spec->cartId, $positionIds);
+			// What it was, before it changes.
+			$db->setPreparedQuery("INSERT INTO `#__cbx_quote_revision` (`quote_id`, `revision`, `lines_snapshot`, `total_net`, `currency`, `status`, `store_message`, `declined_at`, `declined_by_user_id`, `requested_at`, `created_at`)
+				VALUES (:quote, :revision, :lines, :total, :currency, :status, :message, :declinedAt, :declinedBy, :requestedAt, :now)", array(
+				'quote'       => (int) $quote->id,
+				'revision'    => $revision,
+				'lines'       => json_encode(self::projectLines('#__cbx_quote_line', 'quote_id', '#__cbx_quote_line_config', (int) $quote->id, true), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+				'total'       => $quote->total_net,
+				'currency'    => $quote->currency,
+				'status'      => $quote->status,
+				'message'     => $quote->store_message,
+				'declinedAt'  => $quote->declined_at,
+				'declinedBy'  => $quote->declined_by_user_id,
+				'requestedAt' => $quote->requested_at ? $quote->requested_at : $quote->created_at,
+				'now'         => $now,
+			));
+			$db->query();
 
-		$params = array('now' => $now, 'revision' => $revision + 1, 'id' => (int) $quote->id);
-		$note = '';
-		if (isset($spec->buyerNote) && trim((string) $spec->buyerNote) !== '') {
-			$note = ', `buyer_note` = :note';
-			$params['note'] = trim((string) $spec->buyerNote);
+			$db->setQuery("DELETE FROM `#__cbx_quote_tax_rate` WHERE `quote_id` = ".(int) $quote->id);
+			$db->query();
+			$db->setQuery("DELETE FROM `#__cbx_quote_line` WHERE `quote_id` = ".(int) $quote->id);
+			$db->query();
+
+			// The amended quote is priced afresh, like a copy: the lines come from the cart at today's prices
+			// (the approver's and the partner's line prices went with the old lines), and the store's quote
+			// discount and the old cart's discount go too - appendToQuote() adds the new cart's discount to
+			// what is there, so it must start from nothing. updateObject() skips NULLs: by hand.
+			$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `cart_discount` = 0, `total_discount` = 0, `discount_pct` = NULL,
+				`released_at` = NULL, `released_by_user_id` = NULL WHERE `id` = :id", array('id' => (int) $quote->id));
+			$db->query();
+
+			Commerce2FreezeService::appendToQuote((int) $quote->id, (int) $spec->cartId, $positionIds);
+
+			$params = array('now' => $now, 'revision' => $revision + 1, 'id' => (int) $quote->id);
+			$note = '';
+			if (isset($spec->buyerNote) && trim((string) $spec->buyerNote) !== '') {
+				$note = ', `buyer_note` = :note';
+				$params['note'] = trim((string) $spec->buyerNote);
+			}
+
+			// updateObject() skips NULLs - the store's answer is cleared by hand.
+			$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `status` = 'requested', `revision` = :revision, `requested_at` = :now, `valid_until` = NULL,
+				`store_message` = NULL, `declined_at` = NULL, `declined_by_user_id` = NULL".$note." WHERE `id` = :id", $params);
+			$db->query();
+			ConfigboxCommerceTouch::quote((int) $quote->id);
+
+			// The cart became this quote.
+			Commerce2FreezeService::nameCartDocument((int) $spec->cartId, 'quote', (int) $quote->id);
+			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_amends_quote_id` = NULL WHERE `id` = :cart", array('cart' => (int) $spec->cartId));
+			$db->query();
+
+			$db->commitTransaction();
 		}
-
-		// updateObject() skips NULLs - the store's answer is cleared by hand.
-		$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `status` = 'requested', `revision` = :revision, `requested_at` = :now, `valid_until` = NULL,
-			`store_message` = NULL, `declined_at` = NULL, `declined_by_user_id` = NULL".$note." WHERE `id` = :id", $params);
-		$db->query();
-		ConfigboxCommerceTouch::quote((int) $quote->id);
-
-		// The cart became this quote.
-		$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_closed_at` = :at, `cbx_closed_doc_type` = 'quote', `cbx_closed_doc_id` = :quote, `cbx_amends_quote_id` = NULL WHERE `id` = :cart",
-			array('at' => gmdate('Y-m-d H:i:s'), 'quote' => (int) $quote->id, 'cart' => (int) $spec->cartId));
-		$db->query();
+		catch (Exception $e) {
+			$db->rollbackTransaction();
+			throw $e;
+		}
 
 		KLog::log('Quote '.$quote->quote_number.' amended by party '.(int) $authorPartyId.' - revision '.($revision + 1).', '.count($positionIds).' line(s).', 'debug');
 
@@ -1705,6 +1719,11 @@ class Commerce2QuoteService {
 		$db = KenedoPlatform::getDb();
 
 		$blocker = self::getAcceptBlocker($quote, $storeApproved);
+
+		// Accepted in another window a moment ago: whoever asks again is told which order it became
+		if ($blocker !== '' && !empty($quote->converted_order_id)) {
+			throw new ConfigboxCommerceAlreadyOrdered('quote', $quoteId, (string) $quote->quote_number, $blocker);
+		}
 
 		if ($blocker !== '') {
 

@@ -142,6 +142,8 @@ made with, even after you change them here.
   VAT-free, with the intra-Community note; one to your own country with a VAT ID should carry VAT.
 - The customer's VAT ID lives on their [customer record](../orders/manage-customers.md); whether
   the field is shown/required per flow is the **Customer Fields** matrix.
+- For a **company account** the VAT ID of the company counts for every order its people place. A VAT ID
+  on the billing or delivery address comes first, then the person's own, then the company's.
 - Rates changed here apply to **new** carts immediately; placed orders keep their snapshotted
   tax.
 - A missing shop country (fresh installs) is flagged on the **Dashboard** — fix that before

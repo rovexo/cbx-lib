@@ -392,6 +392,14 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 	/**
 	 * @inheritDoc
 	 */
+	public function markResponsePrivate() {
+		// Magento decides per page whether its full page cache may keep it, from the page's layout and before the
+		// component runs: that is the module's business, not this method's
+	}
+
+	/**
+	 * @inheritDoc
+	 */
 	public function endRequest($code = 0) {
 		$this->sendDocumentMimeType();
 		exit($code);

@@ -50,7 +50,8 @@ class ConfigboxViewSelectionlist extends KenedoView {
 	/**
 	 * @var array[] Template line: the line's selections by the product's pages, each array('pageId' => int,
 	 *              'title' => text or '' (selections of questions without a page since), 'items' => array of
-	 *              array('questionId', 'answerId', 'pageId', 'question' => text, 'answer' => text, 'priceNet' => float))
+	 *              array('questionId', 'answerId', 'pageId', 'question' => text, 'answer' => text, 'priceNet' => float,
+	 *              'downloadUrl' => the address of the customer's file, null for none))
 	 * @see ConfigboxSelectionList::groupByPage()
 	 */
 	public $groups = array();

@@ -2981,13 +2981,13 @@ class ConfigboxConfiguratorApiHelper {
 		return rtrim(KenedoPlatform::p()->getUrlBase(), '/').'/'.ltrim($route, '/');
 	}
 
-	public static function projectCart($cartDetails) {
+	public static function projectCart($cartDetails, $inBaseCurrency = false) {
 
 		$positions = array();
 
 		if (!empty($cartDetails->positions)) {
 			foreach ($cartDetails->positions as $position) {
-				$positions[] = self::projectCartPosition($position);
+				$positions[] = self::projectCartPosition($position, $inBaseCurrency);
 			}
 		}
 
@@ -3011,12 +3011,13 @@ class ConfigboxConfiguratorApiHelper {
 			// customer has picked them in checkout, and a "total" that silently excludes shipping is
 			// worse than no total at all. The checkout surface owns that number.
 			$out['totals'] = array(
-				'items' => self::money(
+				'items' => self::cartMoney(
 					isset($cartDetails->baseTotalNet) ? $cartDetails->baseTotalNet : null,
-					isset($cartDetails->baseTotalGross) ? $cartDetails->baseTotalGross : null
+					isset($cartDetails->baseTotalGross) ? $cartDetails->baseTotalGross : null,
+					$inBaseCurrency
 				),
 				// The tax in `items` per rate - wherever a tax amount is shown, its rate goes with it.
-				'taxes' => self::cartTaxesByRate(!empty($cartDetails->positions) ? $cartDetails->positions : array()),
+				'taxes' => self::cartTaxesByRate(!empty($cartDetails->positions) ? $cartDetails->positions : array(), $inBaseCurrency),
 			);
 
 			// With Commerce on, the cart becomes a quote or an order taxed by ITS address, not by the session
@@ -3024,18 +3025,17 @@ class ConfigboxConfiguratorApiHelper {
 			// customer chose - none yet, so their default one - and `taxBasis` says which address that is.
 			$preview = self::commerceCartPreview($cartDetails, !empty($cartDetails->positions) ? array_values($cartDetails->positions) : array());
 			if ($preview) {
-				$figures = $preview->figures;
-				$out['totals']['items'] = self::money($figures->net, $figures->gross);
-				$out['totals']['discount'] = ($figures->discount != 0.0) ? self::money($figures->discount, $figures->discountGross) : null;
+				// In the customer's currency as the cart page has them: converted line by line, then added up
+				$factor = self::cartFactor($inBaseCurrency);
+				$figures = ($factor === 1.0) ? $preview->figures : Commerce2FreezeService::figuresIn($preview->figures, $factor);
+				$out['totals']['items'] = self::moneyIn($figures->net, $figures->gross, $inBaseCurrency);
+				$out['totals']['discount'] = ($figures->discount != 0.0) ? self::moneyIn($figures->discount, $figures->discountGross, $inBaseCurrency) : null;
 				$out['totals']['taxes'] = array();
-				$currency = self::getCurrencyInfo();
 				foreach ($figures->taxesByRate as $row) {
 					$out['totals']['taxes'][] = array(
 						'rate'      => self::decimal($row['rate']),
 						'amount'    => self::decimal($row['amount']),
-						'currency'  => $currency['code'],
-						'formatted' => ConfigboxCurrencyHelper::getFormatted($row['amount']),
-					);
+					) + self::currencyOf($row['amount'], $inBaseCurrency);
 				}
 				$out['totals']['taxBasis'] = Commerce2FreezeService::previewBasis($preview);
 
@@ -3046,7 +3046,7 @@ class ConfigboxConfiguratorApiHelper {
 					}
 					$rate = ((float) $line->tax != 0.0) ? (float) $line->rate : 0.0;
 					$net = (float) $out['positions'][$index]['lineTotal']['net'];
-					$out['positions'][$index]['lineTotal'] = self::money($net, $net + round($net * $rate / 100, 2));
+					$out['positions'][$index]['lineTotal'] = self::moneyIn($net, $net + round($net * $rate / 100, 2), $inBaseCurrency);
 					$out['positions'][$index]['taxRate'] = self::decimal($rate);
 				}
 			}
@@ -3055,6 +3055,65 @@ class ConfigboxConfiguratorApiHelper {
 
 		return $out;
 
+	}
+
+	/**
+	 * A cart keeps its amounts in the base currency; an answer to a customer is in the currency they chose.
+	 *
+	 * @param bool $inBaseCurrency The caller wants the base currency (a purchasing system's cart: its order is checked
+	 *                             against these prices)
+	 * @return float
+	 */
+	protected static function cartFactor($inBaseCurrency) {
+		return $inBaseCurrency ? 1.0 : (float) ConfigboxCurrencyHelper::getCurrency()->multiplicator;
+	}
+
+	/**
+	 * money() for an amount of the cart, which is in the base currency: converted like the cart page does it
+	 * (ConfigboxCurrencyHelper::appendCurrencyPrices()).
+	 *
+	 * @param float|null $baseNet
+	 * @param float|null $baseGross
+	 * @param bool       $inBaseCurrency
+	 * @return array
+	 */
+	protected static function cartMoney($baseNet, $baseGross, $inBaseCurrency) {
+
+		$factor = self::cartFactor($inBaseCurrency);
+		if ($factor !== 1.0) {
+			$baseNet = is_numeric($baseNet) ? round($baseNet * $factor, 2) : $baseNet;
+			$baseGross = is_numeric($baseGross) ? round($baseGross * $factor, 2) : $baseGross;
+		}
+		return self::moneyIn($baseNet, $baseGross, $inBaseCurrency);
+	}
+
+	/**
+	 * money() that names the base currency where the amounts are in it.
+	 */
+	protected static function moneyIn($net, $gross, $inBaseCurrency) {
+
+		$money = self::money($net, $gross);
+		if ($inBaseCurrency && $money['formatted'] !== null) {
+			$shown = (ConfigboxPrices::showNetPrices() && $money['net'] !== null) || $money['gross'] === null ? $net : $gross;
+			$money = array_merge($money, self::currencyOf($shown, true));
+		}
+		return $money;
+	}
+
+	/**
+	 * @param float $amount
+	 * @param bool  $inBaseCurrency
+	 * @return string[] currency (its code), formatted
+	 */
+	protected static function currencyOf($amount, $inBaseCurrency) {
+
+		if ($inBaseCurrency) {
+			$code = (string) ConfigboxCurrencyHelper::getBaseCurrency()->code;
+			return array('currency' => $code, 'formatted' => ConfigboxCurrencyHelper::getFormattedIn($amount, $code));
+		}
+
+		$currency = self::getCurrencyInfo();
+		return array('currency' => $currency['code'], 'formatted' => ConfigboxCurrencyHelper::getFormatted($amount));
 	}
 
 	/**
@@ -3095,7 +3154,7 @@ class ConfigboxConfiguratorApiHelper {
 	 * @param object $position  from ConfigboxModelCartposition::getPositionDetails()
 	 * @return array
 	 */
-	public static function projectCartPosition($position) {
+	public static function projectCartPosition($position, $inBaseCurrency = false) {
 
 		$position = ConfigboxPrices::withHostProductPrice($position);
 
@@ -3146,7 +3205,7 @@ class ConfigboxConfiguratorApiHelper {
 			// the value is quantity x unit after the customer group's discount, so a reader who saw
 			// `{quantity: 3, price: {...}}` would reasonably take it for the unit price. Naming it for
 			// what it is settles both.
-			$out['lineTotal'] = self::money($net, $gross);
+			$out['lineTotal'] = self::cartMoney($net, $gross, $inBaseCurrency);
 
 			// The rate of the tax in lineTotal.tax, as a percentage decimal string ("19.00").
 			$out['taxRate'] = isset($position->productData->taxRate) ? self::decimal($position->productData->taxRate) : null;
@@ -3165,7 +3224,7 @@ class ConfigboxConfiguratorApiHelper {
 	 * @return array[] list of {rate: string, amount: string, currency: string, formatted: string}, by rate
 	 *                 ascending; rate is a percentage as a decimal string ("19.00")
 	 */
-	protected static function cartTaxesByRate($positions) {
+	protected static function cartTaxesByRate($positions, $inBaseCurrency = false) {
 
 		$byRate = array();
 
@@ -3192,16 +3251,15 @@ class ConfigboxConfiguratorApiHelper {
 
 		ksort($byRate, SORT_NUMERIC);
 
-		$currency = self::getCurrencyInfo();
+		$factor = self::cartFactor($inBaseCurrency);
 		$out = array();
 
 		foreach ($byRate as $rate => $amount) {
+			$amount = ($factor === 1.0) ? $amount : round($amount * $factor, 2);
 			$out[] = array(
 				'rate'      => (string) $rate,
 				'amount'    => self::decimal($amount),
-				'currency'  => $currency['code'],
-				'formatted' => ConfigboxCurrencyHelper::getFormatted($amount),
-			);
+			) + self::currencyOf($amount, $inBaseCurrency);
 		}
 
 		return $out;

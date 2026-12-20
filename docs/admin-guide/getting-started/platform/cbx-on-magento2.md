@@ -19,9 +19,9 @@ stays short on purpose.
 
    ![The Magento 2 admin sign-in screen](../../magento2/img/magento-admin-login.jpeg)
 
-2. In the left sidebar, choose **CBX → Administration**.
+2. In the left sidebar, choose **CBX → Dashboard**.
 
-   ![The Magento admin sidebar with CBX selected and its Administration flyout open](../../magento2/img/magento-menu-configbox.jpeg)
+   ![The Magento admin sidebar with the CBX menu open](../../magento2/img/magento-menu-configbox.jpeg)
 
 From there the CBX screens are the same as on every other host.
 

@@ -122,6 +122,9 @@ class Commerce2ProviderBraintree extends Commerce2PaymentProviderBase implements
 		);
 	}
 
+	/** The card is charged by confirmPayment() alone, which is not called once the cart is ordered. */
+	public function withdrawPayment(Commerce2PaymentContext $ctx) { return true; }
+
 	// ================================================================================================
 	// Gateway seams — wire these to the Braintree SDK in a deployment. Structurally verified; a live charge
 	// needs real credentials, so without them these return false (start/confirm degrade to a friendly error).

@@ -203,13 +203,7 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			return parent::getPaymentStatus($ctx);
 		}
 
-		$raw = json_decode((string) $row->raw_response, true);
-		$raw = is_array($raw) ? $raw : array();
-		$payload = isset($raw['clientPayload']) && is_array($raw['clientPayload']) ? $raw['clientPayload'] : array();
-		// The session or intent itself, or a webhook event that carries it
-		$rawId = (string) ($raw['data']['object']['id'] ?? ($raw['id'] ?? ''));
-		$sessionId = (string) ($payload['sessionId'] ?? (strpos($rawId, 'cs_') === 0 ? $rawId : ''));
-		$intentId = (string) ($payload['intentId'] ?? (strpos($rawId, 'pi_') === 0 ? $rawId : ''));
+		list($sessionId, $intentId) = self::getStartedIds($row);
 
 		if ($sessionId !== '') {
 			$session = self::apiGet('/checkout/sessions/'.rawurlencode(preg_replace('/[^a-zA-Z0-9_]/', '', $sessionId)), $secret);
@@ -241,6 +235,52 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		}
 
 		return parent::getPaymentStatus($ctx);
+	}
+
+	/**
+	 * @param object $row A ledger row (raw_response)
+	 * @return string[] The Checkout Session and the PaymentIntent the attempt started, '' where it has none
+	 */
+	protected static function getStartedIds($row) {
+
+		$raw = json_decode((string) $row->raw_response, true);
+		$raw = is_array($raw) ? $raw : array();
+		$payload = isset($raw['clientPayload']) && is_array($raw['clientPayload']) ? $raw['clientPayload'] : array();
+		// The session or intent itself, or a webhook event that carries it
+		$rawId = (string) ($raw['data']['object']['id'] ?? ($raw['id'] ?? ''));
+
+		return array(
+			(string) ($payload['sessionId'] ?? (strpos($rawId, 'cs_') === 0 ? $rawId : '')),
+			(string) ($payload['intentId'] ?? (strpos($rawId, 'pi_') === 0 ? $rawId : '')),
+		);
+	}
+
+	/**
+	 * Expires the Checkout Session or cancels the PaymentIntent. Stripe refuses both once the money is in: then the
+	 * attempt stays open here and its payment is recorded as any other.
+	 */
+	public function withdrawPayment(Commerce2PaymentContext $ctx) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `raw_response` FROM `#__cbx_payment` WHERE `id` = :id", array('id' => (int) $ctx->paymentId));
+		$row = $db->loadObject();
+		$secret = trim((string) $ctx->settings->get('secret_key', ''));
+		if (!$row || $secret === '') {
+			return false;
+		}
+
+		list($sessionId, $intentId) = self::getStartedIds($row);
+
+		if ($sessionId !== '') {
+			$session = self::apiPost('/checkout/sessions/'.rawurlencode(preg_replace('/[^a-zA-Z0-9_]/', '', $sessionId)).'/expire', array(), $secret);
+			return $session !== false && ($session['status'] ?? '') === 'expired';
+		}
+		if ($intentId !== '') {
+			$intent = self::apiPost('/payment_intents/'.rawurlencode(preg_replace('/[^a-zA-Z0-9_]/', '', $intentId)).'/cancel', array(), $secret);
+			return $intent !== false && ($intent['status'] ?? '') === 'canceled';
+		}
+
+		return false;
 	}
 
 	/**

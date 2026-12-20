@@ -153,6 +153,11 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 
 			$orderId = Commerce2QuoteService::accept($quoteId, $partyId);
 		}
+		catch (ConfigboxCommerceAlreadyOrdered $e) {
+			// Asked for twice (two windows, a repeated click): it is accepted
+			$this->done($quoteId, KText::_('COMMERCE2_STORE_QUOTE_ACCEPTED'));
+			return;
+		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
 			// Not a refusal: the order is parked and the approvers know.
 			$this->done($quoteId, $e->getMessage());

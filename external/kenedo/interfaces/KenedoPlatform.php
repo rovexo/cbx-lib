@@ -82,6 +82,16 @@ interface InterfaceKenedoPlatform {
 	public function setResponseHeader($name, $value);
 
 	/**
+	 * Says that this answer holds something of the person who asked for it, so nothing may keep it and hand it to
+	 * somebody else: no page cache of the host, no cache in front of the server. The component's entry file says so for
+	 * every ConfigBox page before its controller runs. A controller whose answer is the same for everybody sets its own
+	 * Cache-Control afterwards.
+	 *
+	 * @return void
+	 */
+	public function markResponsePrivate();
+
+	/**
 	 * Logs the current user out
 	 * @return bool Success or failure
 	 */

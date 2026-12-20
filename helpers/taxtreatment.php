@@ -376,13 +376,37 @@ class ConfigboxTaxTreatment {
 			}
 		}
 
-		// No VAT ID on the addresses: the customer's own (the company's, for a company account)
+		// No VAT ID on the addresses: the customer's own, else that of the company they buy for
 		if ($vatId === '' && $row && $row->customer_party_id) {
-			$db->setPreparedQuery("SELECT `tax_id` FROM `#__cbx_party` WHERE `id` = :id", array('id' => (int) $row->customer_party_id));
-			$vatId = (string) $db->loadResult();
+			$vatId = self::getCustomerVatId((int) $row->customer_party_id);
 		}
 
 		return self::build($kind, $vatId, $store, $deliveryCode, $storeCode);
+	}
+
+	/**
+	 * The VAT ID a customer buys with, for a document whose addresses name none: their own, else the one of
+	 * the company account they belong to. A company's order is placed by a person, and the VAT ID is kept on
+	 * the company's record.
+	 *
+	 * @param int $partyId #__cbx_party id of the document's customer
+	 * @return string '' when there is none
+	 */
+	public static function getCustomerVatId($partyId) {
+
+		$membership = ConfigboxCommerce2Mandate::getMembership($partyId);
+		$partyIds = array((int) $partyId, $membership ? (int) $membership->to_party_id : 0);
+
+		$db = KenedoPlatform::getDb();
+		foreach (array_filter($partyIds) as $id) {
+			$db->setPreparedQuery("SELECT `tax_id` FROM `#__cbx_party` WHERE `id` = :id", array('id' => $id));
+			$vatId = trim((string) $db->loadResult());
+			if ($vatId !== '') {
+				return $vatId;
+			}
+		}
+
+		return '';
 	}
 
 	/**

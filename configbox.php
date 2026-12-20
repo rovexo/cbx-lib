@@ -51,6 +51,9 @@ try {
 
 		$controller = KenedoController::getController($className);
 
+		// ConfigBox pages show a cart, a configuration, prices of a customer group: they are the visitor's own
+		KenedoPlatform::p()->markResponsePrivate();
+
 		// Start a new output buffer
 		ob_start();
 

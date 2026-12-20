@@ -95,6 +95,9 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 	/** @var string The method's sentence on how it is paid, for an open order */
 	public $paymentNote = '';
 
+	/** @var string That the same cart was ordered and paid twice (the store's mail), '' else */
+	public $paidTwiceText = '';
+
 	/** @var string Who ordered (the store's mail): name, company */
 	public $customerLabel = '';
 
@@ -326,6 +329,11 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 				? KText::_('ORDER_MAIL_CONTEXT_AGENT', 'We have accepted the order your AI agent placed.')
 				: (($this->approvedBy !== '') ? sprintf(KText::_('ORDER_MAIL_CONTEXT_APPROVED', '%s approved it.'), $this->approvedBy) : '');
 			$this->contextNote = (string) $this->context['note'];
+		}
+
+		// The store's mail alone says it, and says it whatever text the store wrote
+		if (ConfigboxCommerce2OrderMail::isStoreKind($this->kind)) {
+			$this->paidTwiceText = ConfigboxCommerce2Provisional::getPaidTwiceText($this->order);
 		}
 
 		// The store's own words, with its placeholders

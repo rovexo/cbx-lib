@@ -104,6 +104,9 @@ class Commerce2ProviderSandbox extends Commerce2PaymentProviderBase implements C
 		return Commerce2PaymentOutcome::paid($txn, $ctx->amount, $ctx->currency, array('sandbox' => true, 'credential' => $credential));
 	}
 
+	/** Only /confirm or the poll settles it, and neither is asked once the cart is ordered. */
+	public function withdrawPayment(Commerce2PaymentContext $ctx) { return true; }
+
 	/**
 	 * ASYNC poll: settle a short moment after start (simulating an out-of-band webhook), so the "processing…"
 	 * UI resolves on a later poll. Uses a per-order sysvar stamp instead of wall-clock helpers.

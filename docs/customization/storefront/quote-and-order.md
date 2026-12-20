@@ -397,13 +397,14 @@ Extension points:
 |---|---|---|
 | The whole block (summary, button, panel) | `templates/selectionlist/line.php` | `items`, `groups`, `configurationCode`, `showPrices`, `doc`, `listClass`, `targetId` (the panel's id) |
 | The summary line alone | `templates/selectionlist/line_summary.php` | `items` (each `label`, `valueHtml`), `listClass`; `ConfigboxSelectionList::split()` for the store's number |
-| The open list alone | `templates/selectionlist/line_details.php` | `groups` (each `pageId`, `title`, `items` with `questionId`, `answerId`, `pageId`, `question`, `answer`, `priceNet`), `configurationCode`, `showPrices`; `getPriceHtml($priceNet)` gives the formatted price or `''`, `showsGroupTitles()` whether to print page titles |
+| The open list alone | `templates/selectionlist/line_details.php` | `groups` (each `pageId`, `title`, `items` with `questionId`, `answerId`, `pageId`, `question`, `answer`, `priceNet`, `downloadUrl` - the customer's file, `null` for none), `configurationCode`, `showPrices`; `getPriceHtml($priceNet)` gives the formatted price or `''`, `showsGroupTitles()` whether to print page titles |
 | What a line shows | override the view class `ConfigboxViewCommerce2quote` / `ConfigboxViewCommerce2order` (`getLineSelectionsHtml($line)`), or `ConfigboxSelectionList` (`resolveLineConfigs()`, `groupByPage()`, `linePricesShown()` - all `public static`, the title lookups `protected`) | |
 
 Stable hooks: `.cb-line-selections` (the block), `.cb-line-selections-toggle` (a `button.cb-disclosure` with
 `aria-expanded` and `aria-controls`), `.cb-line-selections-panel` (closed by `[hidden]`), the table
 `.cb-line-selections-table` with `tbody.cb-line-selections-group[data-page-id]`, `tr.cb-line-selections-page`,
-`tr.cb-line-selection[data-question-id]` > `.cb-line-selection-question`, `.cb-line-selection-answer`,
+`tr.cb-line-selection[data-question-id]` > `.cb-line-selection-question`, `.cb-line-selection-answer`
+(a file in it: `a.cb-line-selection-file`),
 `.cb-line-selection-price`, and `tr.cb-line-selections-code`; the summary `ul.commerce2-line-config` >
 `li.cb-selection`, `li.cb-selection-more`. Opening and closing dispatches `cbx:disclosure` (bubbling,
 `detail.open`) on the button - listen on the document. The look uses the storefront tokens (`--cb-ground`,

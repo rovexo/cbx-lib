@@ -65,14 +65,27 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 
 		// A payment of this cart (or quote) that was made while nobody was looking (the tab closed after paying, no
 		// webhook yet): asked for now, and the customer goes to the order it became
-		$paidOrderId = $ctx->quoteId ? $this->settleOpenQuotePayments($ctx->quoteId) : $this->settleOpenPayments($ctx->cartId, $ctx->partyId);
-		if ($paidOrderId) {
-			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $paidOrderId, '', array('placed' => 1)), false));
-			$this->redirect();
-			return;
-		}
+		if ($this->redirectToPaidOrder($ctx)) { return; }
 
 		$this->getDefaultView()->display();
+	}
+
+	/**
+	 * To the order a payment of this cart or quote made meanwhile, if one did.
+	 *
+	 * @param object $ctx guard()'s
+	 * @return bool Whether it redirected
+	 */
+	protected function redirectToPaidOrder($ctx) {
+
+		$paidOrderId = $ctx->quoteId ? $this->settleOpenQuotePayments($ctx->quoteId) : $this->settleOpenPayments($ctx->cartId, $ctx->partyId);
+		if (!$paidOrderId) {
+			return false;
+		}
+
+		$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $paidOrderId, '', array('placed' => 1)), false));
+		$this->redirect();
+		return true;
 	}
 
 	/**
@@ -188,6 +201,15 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			return false;
 		}
 
+		// A cart that became a quote or an order is done: that document's page
+		$became = Commerce2FreezeService::getCartClosure($cartId);
+		if ($became) {
+			$document = new ConfigboxCommerceAlreadyOrdered($became['type'], $became['id'], $became['number']);
+			$this->setRedirect(KLink::getRoute($document->getDocumentLink(), false));
+			$this->redirect();
+			return false;
+		}
+
 		// 5. Only somebody who may order this cart straight away checks out - the summary's figures too.
 		if ($this->refuseDirectOrder($cartId, $partyId)) {
 			return false;
@@ -261,6 +283,9 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 
 		$ctx = $this->guard();
 		if ($ctx === false) { return; }
+
+		// Paid in another window, and nobody has told us yet: that order, not a second one
+		if ($this->redirectToPaidOrder($ctx)) { return; }
 
 		if ($ctx->quoteId) {
 			$this->placeQuoteOrder($ctx);
@@ -361,6 +386,12 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 
 			$orderId = $paysOnline ? $this->freezeForPayment($spec) : ConfigboxCommerce2DirectOrder::place($spec);
 		}
+		catch (ConfigboxCommerceAlreadyOrdered $e) {
+			// Asked for twice (two windows, a repeated click): the document that is there
+			$this->setRedirect(KLink::getRoute($e->getDocumentLink(), false));
+			$this->redirect();
+			return;
+		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
 			// Not a refusal: the order waits as a quote, and the approvers know. Payment follows the approval.
 			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'notice');
@@ -388,6 +419,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		ConfigboxBuyingOptions::recordOnAccount((int) $orderId, $onAccount);
 
 		if (!$paysOnline) {
+			ConfigboxCommerce2Provisional::withdrawOthers((int) $orderId, $ctx->cartId, $ctx->partyId);
 			KenedoObserver::triggerEvent('onConfigboxCommerceOrderPlaced', array((int) $orderId, $onAccount ? 'on_account' : 'offline'));
 		}
 
@@ -530,6 +562,12 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 				? Commerce2QuoteService::acceptForPayment($ctx->quoteId, $ctx->partyId, false, $orderTreatment)
 				: Commerce2QuoteService::accept($ctx->quoteId, $ctx->partyId, null, false, false, $orderTreatment);
 		}
+		catch (ConfigboxCommerceAlreadyOrdered $e) {
+			// Asked for twice (two windows, a repeated click): the document that is there
+			$this->setRedirect(KLink::getRoute($e->getDocumentLink(), false));
+			$this->redirect();
+			return;
+		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
 			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'notice');
 			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('quote', $ctx->quoteId), false));
@@ -568,6 +606,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 
 		// Made already (on account, a method that does not pay online, or an approver's own acceptance)
 		if (!ConfigboxCommerce2Provisional::isProvisional($order)) {
+			ConfigboxCommerce2Provisional::withdrawOthers($orderId, 0, $ctx->partyId, $ctx->quoteId);
 			KenedoObserver::triggerEvent('onConfigboxCommerceOrderPlaced', array($orderId, $onAccount ? 'on_account' : 'offline'));
 			if ($onAccount || !$providerRow) {
 				$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId, '', array('placed' => 1)), false));

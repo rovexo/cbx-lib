@@ -402,6 +402,7 @@ KenedoAutoload::registerClass('ConfigboxBuyingOptions',		$appDir.'/helpers/buyin
 KenedoAutoload::registerClass('Commerce2QuoteService',		$appDir.'/helpers/commerce2quote.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2Mandate',	$appDir.'/helpers/commerce2mandate.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2ApprovalRequired',	$appDir.'/helpers/commerce2mandate.php');
+KenedoAutoload::registerClass('ConfigboxCommerceAlreadyOrdered',	$appDir.'/helpers/commerce2freeze.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2DirectOrder',	$appDir.'/helpers/commerce2directorder.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2Provisional',	$appDir.'/helpers/commerce2provisional.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2PartnerTeam',	$appDir.'/helpers/commerce2partnerteam.php');

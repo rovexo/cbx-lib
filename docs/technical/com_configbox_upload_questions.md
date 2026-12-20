@@ -117,11 +117,16 @@ already; one that needs a link for a stored line uses the store's cart or order 
   name of the target position; the copy's record names it. A record whose file cannot be resolved is
   copied in its public form - nothing of an old path travels.
 - **Removal** (`onSelectionDiscarded()`, clear, replace): `removeStoredFile()` deletes only a resolved
-  file, and only when no other cart position, session configuration or frozen order names it
-  (`fileIsReferencedElsewhere()`, matched on the stored name).
+  file, and only when no other cart position, session configuration or kept record names it
+  (`fileIsReferencedElsewhere()`, matched on the stored name). Kept records are the quotes and orders
+  (Commerce and classic) and the reference configurations of the bill of materials: `DOCUMENT_SOURCES`
+  lists the tables, and removal and sweep both read that list. A new table that keeps answers goes in there.
 - **Sweep** (`sweepOrphanedFiles()`, maintenance cleanup and `configbox:uploads:sweep`): a file is
   referenced when its name appears as a record's `file` value or after `file_uploads/` in an old
-  record, plain or JSON-escaped, in any of those three places.
+  record, plain or JSON-escaped, in any of those places.
+- **Quotes and orders** show the file as a link in "Your Selections", to the customer and in the back
+  office, as long as it exists (`getDownloadUrl()`, see
+  [selection lists](com_configbox_selection_lists.md#a-lines-selections-on-the-commerce-2-quote-and-order-pages)).
 
 ## 7. Tests
 
@@ -129,6 +134,7 @@ already; one that needs a link for a stored line uses the store's cart or order 
 |---|---|
 | `api/upload-file-path-security.spec.ts` | No answer carries a server path or the data folder; made-up records (absolute path, traversal, absolute or foreign stored name, unknown name) are refused and touch nothing on copy, clear or removal; one sent through a write path that does not validate never reaches an order; an old record (path + url in the row) goes out in the public form in every answer, the cart page and the configurator page; sending back the client's own record keeps the file and a copy still gets its own |
 | `api/upload-file-lifecycle.spec.ts` | The file follows its position through copy, clear and removal, and survives while another line names it |
+| `frontend/line-selections.spec.ts` LSEL-06 | A quote and an order keep the file when the cart line goes and in the sweep, and offer it to the customer and the back office |
 | `api/upload-rule-condition.spec.ts` | A rule on "file uploaded" follows the upload |
 
 ## 8. Other platforms

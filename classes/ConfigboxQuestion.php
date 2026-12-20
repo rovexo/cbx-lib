@@ -485,6 +485,36 @@ class ConfigboxQuestion extends ConfigboxRecordQuestion {
 	}
 
 	/**
+	 * The address of a file that belongs to a selection, for the link on the store's own pages (quotes and
+	 * orders, customer and back office). NULL: there is none. The upload type answers its stored file; a
+	 * type of your own overrides this to offer what its customers hand over.
+	 *
+	 * Static and fed with the stored value, so it works for a frozen quote or order line whose question is
+	 * gone. Build the address yourself - never take it from the value, which a client may have sent.
+	 *
+	 * @param string|null $value The stored (or frozen) selection
+	 * @return string|null
+	 */
+	public static function getDownloadUrl($value) {
+		return null;
+	}
+
+	/**
+	 * getDownloadUrl() for a caller that holds only the type name.
+	 *
+	 * @param string $questionType A question_type value
+	 * @param string|null $value
+	 * @return string|null
+	 */
+	public static function getDownloadUrlOf($questionType, $value) {
+		if ($value === null || $value === '') {
+			return null;
+		}
+		$className = self::getTypeClassName($questionType);
+		return ($className !== null) ? $className::getDownloadUrl($value) : null;
+	}
+
+	/**
 	 * The selection as a person reads it in overviews: the picked answer's title, a localized and
 	 * formatted date, the name of an uploaded file, the text entered.
 	 *

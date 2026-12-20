@@ -454,6 +454,10 @@
  * padding. It is always there, unseen while idle, so the label never moves when it turns busy. */
 .cb-content .cb-btn-block {
 	width: 100%;
+	/* A full-width button cannot grow: a long label ("Zahlungspflichtig bestellen · 3.879,40 €" on a phone) wraps */
+	padding-block: var(--cb-gap-xs);
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 /* (A full-width button with one label only keeps the spinner in its left padding.) */

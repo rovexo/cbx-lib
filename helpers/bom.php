@@ -1606,10 +1606,11 @@ class ConfigboxBomHelper {
 
 				$written += self::freezeSelections('#__cbx_order_line_bom', array('order_id' => (int) $orderId, 'line_id' => $lineId), (int) $line->product_id, function () use ($lineId) {
 					$db = KenedoPlatform::getDb();
-					$db->setPreparedQuery("SELECT `question_id`, `answer_id`, `value` FROM `#__cbx_order_line_config` WHERE `line_id` = :line ORDER BY `ordering`", array('line' => $lineId));
+					$db->setPreparedQuery("SELECT `question_id`, `value` FROM `#__cbx_order_line_config` WHERE `line_id` = :line ORDER BY `ordering`", array('line' => $lineId));
 					$selections = array();
 					foreach ($db->loadObjectList() ?: array() as $config) {
-						$selections[(int) $config->question_id] = ((int) $config->answer_id > 0) ? (int) $config->answer_id : (string) $config->value;
+						// The selection as the configurator stored it: an answer's id, or the value the customer entered
+						$selections[(int) $config->question_id] = (string) $config->value;
 					}
 					return $selections;
 				}, max(1, (int) $line->quantity), $marker);
