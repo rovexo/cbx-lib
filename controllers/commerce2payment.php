@@ -400,7 +400,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 	/** Emit a JSON body (for the AJAX confirm/status endpoints), then stop. */
 	protected function sendJson($data, $status = 200) {
 		if (!headers_sent()) {
-			http_response_code($status);
+			KenedoPlatform::p()->setResponseStatus($status);
 			header('Content-Type: application/json; charset=utf-8');
 		}
 		echo json_encode($data);

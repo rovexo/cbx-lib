@@ -297,8 +297,8 @@ rejected.
 
 **One exception to "identical everywhere": what a NEW record starts with.** A few fields start a
 freshly created record at a different value on a host where they do not apply — a product's
-`page_nav_show_buttons` declares `2` ("use the global setting") but starts at `0` on Magento, which
-owns page navigation itself. Only the *starting* value differs; the column, its DB-level default and
+`page_nav_block_on_missing_selections` declares `2` ("use the global setting") but starts at `0` on Magento, where
+the product form does not offer it. Only the *starting* value differs; the column, its DB-level default and
 every existing row are identical everywhere. Such a field carries `x-configbox-platform-defaults`
 beside its `default`. **It only matters if you omit the field** — send a value and that value is
 what you get, on every host.
@@ -314,7 +314,7 @@ both.
   "description": "Base price — … Platform-dependent: this field only applies on joomla, wordpress, standalone. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
   "x-configbox-platforms": ["joomla", "wordpress", "standalone"]
 },
-"page_nav_show_buttons": {
+"page_nav_block_on_missing_selections": {
   "default": "2",
   "x-configbox-platforms": ["joomla", "wordpress", "standalone"],
   "x-configbox-platform-defaults": {"magento2": 0}

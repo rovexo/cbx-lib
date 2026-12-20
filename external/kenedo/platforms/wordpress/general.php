@@ -66,9 +66,13 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 
 	public function initialize() {
 
-		global $wp_rewrite;
-		$wp_rewrite->set_permalink_structure('/%postname%/');
-		$wp_rewrite->flush_rules();
+		// ConfigBox's addresses need permalinks, which structure is the administrator's choice (Settings > Permalinks).
+		// Only "Plain" has none: it becomes "Post name".
+		if ($this->isUrlRewritingOn() == false) {
+			global $wp_rewrite;
+			$wp_rewrite->set_permalink_structure('/%postname%/');
+			$wp_rewrite->flush_rules();
+		}
 
 		/*
 		 * Mind that the getRoute method also manipulates URLs a little

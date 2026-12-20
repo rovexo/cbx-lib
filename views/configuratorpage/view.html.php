@@ -437,7 +437,7 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 
 		// In case the page requested isn't there, just do the page's 410 page (and put in the right HTTP response code)
 		if (empty($this->page) || empty($this->product)) {
-			http_response_code(410);
+			KenedoPlatform::p()->setResponseStatus(410);
 			$this->renderView('pagenotfound');
 			return;
 		}

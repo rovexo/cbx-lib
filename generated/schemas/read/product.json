@@ -609,7 +609,7 @@
         },
         "page_nav_show_buttons": {
             "default": "2",
-            "description": "Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions.",
             "enum": [
                 0,
                 1,
@@ -618,14 +618,6 @@
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
             "x-configbox-logical-type": "enum",
-            "x-configbox-platform-defaults": {
-                "magento2": 0
-            },
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
             "x-configbox-property-type": "dropdown"
         },
         "page_nav_show_tabs": {

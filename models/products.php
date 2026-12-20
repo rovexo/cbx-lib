@@ -728,8 +728,6 @@ class ConfigboxModelProducts extends KenedoModel {
 		);
 
 		$propDefs['page_nav_show_buttons'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'platformDefaults' => array('magento2' => 0),
 			'name' => 'page_nav_show_buttons',
 			'label' => KText::_('Show page navigation with next and previous buttons'),
 			'tooltip' => KText::_('Choose yes to show next and previous buttons below the page questions.'),

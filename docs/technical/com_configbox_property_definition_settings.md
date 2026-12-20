@@ -410,8 +410,8 @@ schemas both carry `x-configbox-platforms` plus a sentence of prose, and the PHP
 The companion to `platforms`: it names hosts where a **new record starts with something other than
 the declared `default`**. It exists because the old per-platform if-blocks did two things at once —
 `['invisible'] = true` **and** `['default'] = 0` — and only the first has a presentational meaning.
-`product.page_nav_show_buttons`, for instance, declares `'default' => 2` ("use the global setting")
-but must start **off** on Magento, which owns page navigation itself.
+`product.page_nav_block_on_missing_selections`, for instance, declares `'default' => 2` ("use the global setting")
+but must start **off** on Magento, where the product form does not offer it.
 
 **It changes the value a fresh record is born with, and nothing else.** The column, its DB-level
 default and every existing row are identical on every platform, because the schema is one set of

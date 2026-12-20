@@ -1102,7 +1102,7 @@ class ConfigboxStorefrontCatalogHelper {
 			// Not getConfiguratorPageUrl(): that is for the page being rendered and has the session's form key in it
 			return empty($product->isConfigurable)
 				? self::getProductListUrl(0, false)
-				: self::absoluteUrl(KLink::getShareableRoute('index.php?option=com_configbox&view=configuratorpage&prod_id='.(int) $product->id));
+				: self::absoluteUrl(KLink::getShareableRoute('index.php?option=com_configbox&view=configuratorpage&prod_id='.(int) $product->id.'&page_id='.(int) $product->firstPageId));
 		}
 
 		return self::absoluteUrl(KLink::getShareableRoute('index.php?option=com_configbox&view=product&prod_id='.(int) $product->id));

@@ -254,6 +254,14 @@ class KSession {
 
 			self::$sessionId = uniqid(md5(microtime()),true);
 
+			// The answer is out and there is no cookie: nobody can come back to this session - a background job
+			// the host runs after answering (wp-cron.php). It lives for this request only, without a row.
+			if (headers_sent() && php_sapi_name() !== 'cli') {
+				self::$data = array();
+				self::$loadedData = NULL;
+				return;
+			}
+
 			$expiry = time() + (1 * 365 * 24 * 60 * 60);
 
 			// Set the session id cookie

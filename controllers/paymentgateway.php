@@ -160,7 +160,7 @@ class ConfigboxControllerPaymentgateway extends KenedoController {
 		}
 		catch (Exception $e) {
 			KLog::logException($e);
-			http_response_code(404);
+			KenedoPlatform::p()->setResponseStatus(404);
 			echo 'Unknown payment.';
 			return;
 		}
@@ -203,7 +203,7 @@ class ConfigboxControllerPaymentgateway extends KenedoController {
 		}
 		catch (Exception $e) {
 			KLog::logException($e);
-			http_response_code(404);
+			KenedoPlatform::p()->setResponseStatus(404);
 			echo 'Unknown payment.';
 		}
 

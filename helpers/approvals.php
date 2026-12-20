@@ -1180,7 +1180,8 @@ class ConfigboxApprovals {
 				array("SELECT 'change' AS `kind`, `id`, '' AS `request_type`, `status`, `decided_at`, `decided_by_user_id` AS `decider` FROM `#__cbx_company_change_request` WHERE `decided_at` IS NOT NULL AND `status` IN ('applied', 'declined')".$who('`decided_by_user_id`'), '#__cbx_company_change_request', 'decided_at'),
 				array("SELECT 'agent' AS `kind`, `id`, '' AS `request_type`, `status`, `decided_at`, `decided_by_user_id` AS `decider` FROM `#__cbx_agent_request` WHERE `decided_at` IS NOT NULL".$who('`decided_by_user_id`'), '#__cbx_agent_request', 'decided_at'),
 				array("SELECT 'agent_order' AS `kind`, `id`, '' AS `request_type`, `store_approval_status` AS `status`, `store_approval_decided_at` AS `decided_at`, `store_approval_decided_by_user_id` AS `decider` FROM `#__cbx_quote` WHERE `store_approval_decided_at` IS NOT NULL".$who('`store_approval_decided_by_user_id`'), '#__cbx_quote', 'store_approval_decided_at'),
-				array("SELECT 'release' AS `kind`, `id`, '' AS `request_type`, 'approved' AS `status`, `released_at` AS `decided_at`, `released_by_user_id` AS `decider` FROM `#__cbx_quote` WHERE `released_at` IS NOT NULL".$who('`released_by_user_id`'), '#__cbx_quote', 'released_at'),
+				array("SELECT 'decline' AS `kind`, `id`, '' AS `request_type`, `status`, `declined_at` AS `decided_at`, `declined_by_user_id` AS `decider` FROM `#__cbx_quote` WHERE `declined_at` IS NOT NULL AND `status` = '".Commerce2QuoteService::DECLINE_FINAL."'".$who('`declined_by_user_id`'), '#__cbx_quote', 'declined_at'),
+				array("SELECT 'release' AS `kind`, `id`, '' AS `request_type`, 'approved' AS `status`, `released_at` AS `decided_at`, `released_by_user_id` AS `decider` FROM `#__cbx_quote` WHERE `released_at` IS NOT NULL AND `status` <> '".Commerce2QuoteService::DECLINE_FINAL."'".$who('`released_by_user_id`'), '#__cbx_quote', 'released_at'),
 			);
 
 			foreach ($queries as $query) {
@@ -1232,7 +1233,7 @@ class ConfigboxApprovals {
 	 */
 	protected static function historyEntry($row, array $types) {
 
-		$map = array('change' => self::TYPE_COMPANY_CHANGE, 'agent' => self::TYPE_AGENT_USE, 'agent_order' => self::TYPE_AGENT_ORDER, 'release' => self::TYPE_PRICE_RELEASE, 'company_order' => self::TYPE_COMPANY_ORDER);
+		$map = array('change' => self::TYPE_COMPANY_CHANGE, 'agent' => self::TYPE_AGENT_USE, 'agent_order' => self::TYPE_AGENT_ORDER, 'release' => self::TYPE_PRICE_RELEASE, 'decline' => self::TYPE_PRICE_RELEASE, 'company_order' => self::TYPE_COMPANY_ORDER);
 		$type = ($row->kind === 'request') ? ((string) $row->request_type === self::TYPE_DIRECT_CUSTOMER ? self::TYPE_DIRECT_CUSTOMER : self::TYPE_SALES_PARTNER) : $map[$row->kind];
 
 		$record = self::getRow($type, (int) $row->id);

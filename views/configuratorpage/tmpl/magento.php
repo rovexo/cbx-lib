@@ -39,6 +39,11 @@ defined('CB_VALID_ENTRY') or die();
 		</div>
 	<?php } ?>
 
+	<?php // Back and Next only: the cart and quote buttons are in Magento's product page ?>
+	<?php if ($this->showButtonNavigation) { ?>
+		<?php echo $this->getViewOutput('navigation');?>
+	<?php } ?>
+
 	<div id="configurator-data" data-json="<?php echo hsc($this->configuratorDataJson);?>"></div>
 
 	<?php if ($this->structuredData) { ?>

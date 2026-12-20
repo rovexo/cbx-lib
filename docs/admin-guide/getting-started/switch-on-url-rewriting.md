@@ -43,7 +43,8 @@ Once it is fixed, the warning is gone the next time you open the dashboard.
 ## WordPress
 
 1. Open **Settings > Permalinks**.
-2. Choose any structure except **Plain** - **Post name** is the usual choice. Save.
+2. Choose any structure except **Plain** - **Post name** is the usual choice. Save. CBX keeps your
+   choice. If you choose **Plain**, it changes to **Post name**, because product addresses need it.
 3. On **nginx** the site also needs WordPress's `try_files $uri $uri/ /index.php?$args;` rule. On
    Apache, WordPress writes its `.htaccess` itself when you save.
 

@@ -79,7 +79,8 @@ template and ignores the layout.
    tabs. Wider screens show the tabs where they are on, and no step indicator with buttons only. With
    more than one page and no tabs, the heading is the product name, a dash and the page name.
 2. **The page's description**, then **the questions** (see below).
-3. **Page navigation** (`cb-page-nav`): **Back** and **Next: %s** with the next page's name.
+3. **Page navigation** (`cb-page-nav`): **Back** and **Next: %s** with the next page's name. On Magento too
+   (`navigation.php`, loaded by `magento.php`), there without a cart or quote button.
 4. **The picture**: layered answer images over a base image, or the product's
    picture.
 5. **The overview** "Your configuration" (`cb-card`): pages, questions, answers, prices, totals, tax,

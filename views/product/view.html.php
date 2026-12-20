@@ -409,7 +409,7 @@ class ConfigboxViewProduct extends KenedoView {
 		}
 
 		if (empty($this->product)) {
-			http_response_code(410);
+			KenedoPlatform::p()->setResponseStatus(410);
 			parent::renderView('notfound');
 			return;
 		}

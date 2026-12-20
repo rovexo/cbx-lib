@@ -132,8 +132,8 @@ Settings section **Checkout**); the resolution above decides what is *charged*.
 
 Wherever a tax amount is shown — the cart, checkout, the quote and order pages of the customer and
 partner areas, and the quote and order views here in the admin — its rate stands next to it ("VAT
-19%"), one line per rate when a document carries several. A quote or an order shows the rates it was
-made with, even after you change them here.
+19%"), one line per rate when a document carries several. An order shows the rates it was made with,
+even after you change them here. A quote that is not ordered yet follows a changed rate.
 
 ## Good to know
 
@@ -144,7 +144,10 @@ made with, even after you change them here.
   the field is shown/required per flow is the **Customer Fields** matrix.
 - For a **company account** the VAT ID of the company counts for every order its people place. A VAT ID
   on the billing or delivery address comes first, then the person's own, then the company's.
-- Rates changed here apply to **new** carts immediately; placed orders keep their snapshotted
-  tax.
+- A changed rate applies at once to **carts** and to **quotes that are not ordered yet**: their net prices
+  stay, the tax and the total change. Placed orders, and declined or expired quotes, keep their tax. A quote
+  PDF you sent before still shows the old total, so tell the customer or send it again. A quote
+  follows the rates of its tax class, country and state. One taxed by a county or city rate keeps its tax, and so
+  does one without an address whose customer was taxed by a state rate.
 - A missing shop country (fresh installs) is flagged on the **Dashboard** — fix that before
   anything else tax-related.

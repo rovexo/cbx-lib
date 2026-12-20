@@ -1902,7 +1902,8 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	};
 
 	/**
-	 * Scrolls the page to one question and pulses it, so the visitor sees what is meant.
+	 * Pulses one question, so the visitor sees what is meant, and scrolls the page to it unless it is
+	 * in full view already.
 	 *
 	 * The callback that gets us here fires at `view-init-done`, but a freshly injected page keeps
 	 * settling afterwards - images and panels load and push the layout around, and a one-shot
@@ -2026,7 +2027,11 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			return Math.abs(rect.top - intendedTop) < 40 || (rect.top >= headerHeight && rect.bottom <= visibleBottom);
 		};
 
-		scrollTo();
+		// A question the visitor sees in full already stays where it is: the highlight points at it, and a
+		// page that moves under somebody's eyes for nothing only costs them their place.
+		if (!isWhereIntended()) {
+			scrollTo();
+		}
 
 		// Two re-checks during the highlight pulse, for the page settling under the scroll: images
 		// and panels finish loading and push the question off the band it was placed in. Both go

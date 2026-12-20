@@ -366,6 +366,7 @@ KenedoAutoload::registerClass('ConfigboxAgentCheck',		$appDir.'/helpers/agentche
 KenedoAutoload::registerClass('ConfigboxConfiguratorApiHelper',	$appDir.'/helpers/configuratorapi.php');
 KenedoAutoload::registerClass('ConfigboxCommerceEnums',		$appDir.'/helpers/commerceenums.php');
 KenedoAutoload::registerClass('ConfigboxTaxTreatment',		$appDir.'/helpers/taxtreatment.php');
+KenedoAutoload::registerClass('ConfigboxQuoteTaxRates',		$appDir.'/helpers/quotetaxrates.php');
 KenedoAutoload::registerClass('ConfigboxCommerceHelper',		$appDir.'/helpers/commercehelper.php');
 KenedoAutoload::registerClass('ConfigboxCommerceTouch',		$appDir.'/helpers/commercetouch.php');
 KenedoAutoload::registerClass('ConfigboxDiscountSplit',		$appDir.'/helpers/discountsplit.php');

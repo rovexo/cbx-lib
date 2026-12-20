@@ -41,6 +41,8 @@ defined('CB_VALID_ENTRY') or die();
  * @property ?string $joinedby_state_id_to_states_country_name             derived; selected by the `state_id` property, uncast, NULL when its join finds nothing
  * @property ?string $name                                                 derived; selected by the `state_id` property, uncast, NULL when its join finds nothing
  * @property ?string $tax_code_tcr_1                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
+ * @property ?string $tax_code_tcr_2                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
  * @property ?string $tax_rate_tcr_1                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
+ * @property ?string $tax_rate_tcr_2                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
  */
 class ConfigboxRecordCounty extends stdClass {}

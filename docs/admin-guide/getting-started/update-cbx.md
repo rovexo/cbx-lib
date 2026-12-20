@@ -51,7 +51,11 @@ composer update rovexo/cbx-magento rovexo/cbx-lib
 bin/magento setup:upgrade
 ```
 
-Then deploy the store as after any module update.
+Then deploy the store as after any module update. Last, write the products' texts into Magento's search again:
+
+```bash
+bin/magento configbox:search-index
+```
 
 ## Check that it worked
 

@@ -839,6 +839,57 @@ class Commerce2FreezeService {
 			return false;
 		}
 
+		$docId = (int) $docId;
+		$targets = array();
+		foreach (self::linesOf($docType, $docId) as $line) {
+			list($rate, $status) = self::frozenLineTarget($line, $treatment);
+			$targets[(int) $line->id] = array('rate' => $rate, 'status' => $status, 'reason' => (string) $treatment->kind);
+		}
+
+		self::writeLineTaxes($docType, $docId, $targets, self::documentJurisdiction($treatment, new stdClass()));
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("UPDATE `".self::retaxTables($docType)['doc']."` SET `tax_treatment` = :kind WHERE `id` = :id", array('kind' => (string) $treatment->kind, 'id' => $docId));
+		$db->query();
+
+		return true;
+	}
+
+	/**
+	 * Other tax rates for some of a document's frozen lines - the store changed a rate (ConfigboxQuoteTaxRates). The
+	 * net prices, the VAT treatment and the other lines stay. As with retaxDocument(), the caller brings the totals up
+	 * to date (ConfigboxLinePrices::afterPricesChanged()).
+	 *
+	 * @param string  $docType      quote | order
+	 * @param int     $docId
+	 * @param float[] $rates        the new rate by line id
+	 * @param string  $jurisdiction The delivery country's id for the tax rows, where the document has none yet
+	 */
+	public static function changeLineRates($docType, $docId, array $rates, $jurisdiction = '') {
+
+		$t = self::retaxTables($docType);
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `jurisdiction` FROM `".$t['tax']."` WHERE `".$t['fk']."` = :docId AND `line_id` IS NOT NULL ORDER BY `id` LIMIT 1", array('docId' => (int) $docId));
+		$recorded = (string) $db->loadResult();
+
+		$targets = array();
+		foreach ($rates as $lineId => $rate) {
+			$targets[(int) $lineId] = array('rate' => (float) $rate, 'status' => null, 'reason' => null);
+		}
+
+		self::writeLineTaxes($docType, (int) $docId, $targets, ($recorded !== '') ? $recorded : (string) $jurisdiction);
+	}
+
+	/**
+	 * Writes the tax of frozen lines, and the document's tax rows anew from all its lines.
+	 *
+	 * @param string  $docType      quote | order
+	 * @param int     $docId
+	 * @param array[] $targets      by line id: rate, status and reason (null keeps the line's). Other lines stay.
+	 * @param string  $jurisdiction what the tax rows say
+	 */
+	protected static function writeLineTaxes($docType, $docId, array $targets, $jurisdiction) {
+
 		$t = self::retaxTables($docType);
 		$docId = (int) $docId;
 		$db = KenedoPlatform::getDb();
@@ -850,10 +901,20 @@ class Commerce2FreezeService {
 
 		foreach ($lines as $line) {
 
-			list($rate, $status) = self::frozenLineTarget($line, $treatment);
+			if (!isset($targets[(int) $line->id])) {
+				continue;
+			}
 
-			$sets = array('`tax_status` = :status', '`taxability_reason` = :reason');
-			$params = array('id' => (int) $line->id, 'status' => $status, 'reason' => (string) $treatment->kind);
+			$target = $targets[(int) $line->id];
+			$rate = (float) $target['rate'];
+			$sets = array();
+			$params = array('id' => (int) $line->id);
+
+			if ($target['status'] !== null) {
+				$sets = array('`tax_status` = :status', '`taxability_reason` = :reason');
+				$params['status'] = $target['status'];
+				$params['reason'] = $target['reason'];
+			}
 
 			// The same rate (and taxed as before): the amounts stay, to the cent (lineTax() does the same).
 			if (self::frozenLineKeepsTax($line, $rate) == false) {
@@ -881,8 +942,10 @@ class Commerce2FreezeService {
 				}
 			}
 
-			$db->setPreparedQuery("UPDATE `".$t['line']."` SET ".implode(', ', $sets)." WHERE `id` = :id", $params);
-			$db->query();
+			if ($sets) {
+				$db->setPreparedQuery("UPDATE `".$t['line']."` SET ".implode(', ', $sets)." WHERE `id` = :id", $params);
+				$db->query();
+			}
 		}
 
 		// The tax rows anew: one per taxed line, for the new place of delivery. The discount's rows (no
@@ -890,18 +953,12 @@ class Commerce2FreezeService {
 		$db->setPreparedQuery("DELETE FROM `".$t['tax']."` WHERE `".$t['fk']."` = :docId", array('docId' => $docId));
 		$db->query();
 
-		$jurisdiction = self::documentJurisdiction($treatment, new stdClass());
 		foreach ($lines as $line) {
 			if ((float) $line->tax_amount != 0.0) {
 				$row = self::buildTaxRateRow($line, $docId, (int) $line->id, $t['fk'], $jurisdiction);
 				$db->insertObject($t['tax'], $row, 'id');
 			}
 		}
-
-		$db->setPreparedQuery("UPDATE `".$t['doc']."` SET `tax_treatment` = :kind WHERE `id` = :id", array('kind' => (string) $treatment->kind, 'id' => $docId));
-		$db->query();
-
-		return true;
 	}
 
 	/**
@@ -963,7 +1020,7 @@ class Commerce2FreezeService {
 		return ((float) $line->tax_amount != 0.0 || $rate == 0.0) && abs($rate - (float) $line->tax_rate) < 0.0001;
 	}
 
-	protected static function linesOf($docType, $docId) {
+	public static function linesOf($docType, $docId) {
 		$t = self::retaxTables($docType);
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT * FROM `".$t['line']."` WHERE `".$t['fk']."` = :docId ORDER BY `ordering`, `id`", array('docId' => (int) $docId));
@@ -986,7 +1043,7 @@ class Commerce2FreezeService {
 	 * @param object $line A quote or order line
 	 * @return int 0 when neither says
 	 */
-	protected static function taxClassOfLine($line) {
+	public static function taxClassOfLine($line) {
 		if (isset($line->tax_category) && $line->tax_category !== null && $line->tax_category !== '') {
 			return (int) $line->tax_category;
 		}

@@ -80,7 +80,8 @@ Controls the configurator page behavior and back-office display aids.
 - **Configurator for signed-in customers only** (`configurator_requires_login`) — a guest gets a
   sign-in note instead of the configurator.
 - **Show page tabs** (`page_nav_show_tabs`) — show the per-page tab navigation in the configurator.
-- **Show prev/next buttons** (`page_nav_show_buttons`) — show step navigation buttons.
+- **Show prev/next buttons** (`page_nav_show_buttons`) — show **Back** and **Next** under the questions,
+  on every platform. A product can decide for itself (**Display in configurator**).
 - **Block continuing if selections are missing** — prevent moving to the next page / adding to cart
   while required answers are missing. Affects whether required-field gating is enforced during
   navigation.

@@ -99,8 +99,10 @@ body .cb-content .cb-cart-chips > .cb-cart-chip.cb-cart-chip {
 	padding-bottom: var(--cb-gap-2xs);
 }
 
-/* The cart page: ConfigBox prints the page's H1 itself, so a block theme's post title above it would say
- * "Cart" twice. Only on ConfigBox's own cart page - a page that embeds the cart by shortcode keeps its title. */
+/* ConfigBox's own pages (product list, product, configurator, cart, account) print their H1 themselves, so the theme's
+ * post title above it would say the same twice. A template without an H1 keeps the theme's, and so does a page that
+ * embeds a view by shortcode. .entry-title is the classic themes' class. */
+body:is(.single-cb_product_list, .single-cb_product, .single-cb_page, .single-cb_internal):has(.kenedo-view h1) h1:is(.wp-block-post-title, .entry-title),
 body.single-cb_internal:has(.view-cart .cb-cart-title) .wp-block-post-title {
 	display: none;
 }

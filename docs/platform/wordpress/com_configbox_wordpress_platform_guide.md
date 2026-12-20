@@ -59,6 +59,15 @@ WordPress has no component/frontname router, so the adapter builds one out of st
   for view-only/raw output.
 - The CPT slug (`/cb_product/…`) is stripped from permalinks (`cb_remove_slug`), and
   `cb_parse_request` widens the main query's post-type search so the slugless URLs resolve.
+- The permalink structure is the administrator's choice. Only "Plain" becomes "Post name", because slugless addresses
+  need permalinks. Where WordPress reads a single word as something else than a post's name (a page with "Day and name",
+  a category with `/%category%/%postname%/`), `configbox_resolve_address_word()` (filter `request`) finds the ConfigBox
+  post; a page or category of the website with that word keeps it. A fixed part of the structure (`/blog/%postname%/`)
+  is not put in front of ConfigBox's addresses.
+- Block themes show ConfigBox's posts with their template for pages instead of the one for journal articles
+  (`configbox_page_template_hierarchy()`), so no author, comments or further articles appear. A template of the store's
+  own (`single-cb_product_list`, `single-cb_product`, `single-cb_page`, `single-cb_internal`) comes first, and the filter
+  `configbox_use_page_template` (`bool $use, string $postType`) switches it off.
 - On CBX requests the adapter suppresses WP's 404 handling (`pre_handle_404`), clears the
   404 query-var that `parse_request` sets for unresolvable paths, and vetoes canonical
   redirects — the request must reach CBX untouched.

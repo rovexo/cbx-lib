@@ -141,7 +141,31 @@
             "x-configbox-property-type": "taxclassrates",
             "x-configbox-storage": "derived"
         },
+        "tax_code_tcr_2": {
+            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "tax_class_rates",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "taxclassrates",
+            "x-configbox-storage": "derived"
+        },
         "tax_rate_tcr_1": {
+            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "tax_class_rates",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "taxclassrates",
+            "x-configbox-storage": "derived"
+        },
+        "tax_rate_tcr_2": {
             "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
             "readOnly": true,
             "type": [
@@ -603,7 +627,9 @@
         "ordering",
         "published",
         "tax_code_tcr_1",
+        "tax_code_tcr_2",
         "tax_rate_tcr_1",
+        "tax_rate_tcr_2",
         "timezone"
     ],
     "title": "state",

@@ -44,6 +44,8 @@ defined('CB_VALID_ENTRY') or die();
  * @property int     $ordering                                                                            Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand. [int unsigned NOT NULL]
  * @property string  $published                                                                           Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront. [varchar(1) NOT NULL; logical: boolean]
  * @property ?string $tax_code_tcr_1                                                                      derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
+ * @property ?string $tax_code_tcr_2                                                                      derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
  * @property ?string $tax_rate_tcr_1                                                                      derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
+ * @property ?string $tax_rate_tcr_2                                                                      derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
  */
 class ConfigboxRecordCity extends stdClass {}

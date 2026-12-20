@@ -528,7 +528,9 @@ interface ConfigboxRecordCity {
 	/** Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront. [varchar(1) NOT NULL; logical: boolean] */
 	published: string;
 	tax_code_tcr_1: string | null;
+	tax_code_tcr_2: string | null;
 	tax_rate_tcr_1: string | null;
+	tax_rate_tcr_2: string | null;
 }
 
 /** One #__cbx_company record, as ConfigboxModelCompany::getRecord() returns it. */
@@ -694,7 +696,9 @@ interface ConfigboxRecordCountry {
 	/** Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront. [varchar(1) NOT NULL; logical: boolean] */
 	published: string;
 	tax_code_tcr_1: string | null;
+	tax_code_tcr_2: string | null;
 	tax_rate_tcr_1: string | null;
+	tax_rate_tcr_2: string | null;
 	/** Time zone — IANA time zone name for customers whose address is in this country (unless their state has one, or they chose their own). Empty: the country's only zone, if it has exactly one. [varchar(64) NULL; logical: enum] */
 	timezone: string | null;
 	/** VAT free — Whether sales to this country are exempt from VAT. [varchar(1) NOT NULL; logical: boolean] */
@@ -729,7 +733,9 @@ interface ConfigboxRecordCounty {
 	joinedby_state_id_to_states_country_name: string | null;
 	name: string | null;
 	tax_code_tcr_1: string | null;
+	tax_code_tcr_2: string | null;
 	tax_rate_tcr_1: string | null;
+	tax_rate_tcr_2: string | null;
 }
 
 /** One #__configbox_currencies record, as ConfigboxModelCurrencies::getRecord() returns it. */
@@ -1722,7 +1728,7 @@ interface ConfigboxRecordProduct {
 	page_nav_block_on_missing_selections: string;
 	/** Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress; default differs on magento2: 0; applies when page_nav_show_buttons in [1, 2]] */
 	page_nav_cart_button_last_page_only: string;
-	/** Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress; default differs on magento2: 0] */
+	/** Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions. [varchar(50) NOT NULL; logical: enum] */
 	page_nav_show_buttons: string;
 	/** Show page navigation using tabs — Choose yes to show page tabs above the page questions. [varchar(50) NOT NULL; logical: enum] */
 	page_nav_show_tabs: string;
@@ -3080,7 +3086,9 @@ interface ConfigboxRecordState {
 	/** Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront. [varchar(1) NOT NULL; logical: boolean] */
 	published: string;
 	tax_code_tcr_1: string | null;
+	tax_code_tcr_2: string | null;
 	tax_rate_tcr_1: string | null;
+	tax_rate_tcr_2: string | null;
 	/** Time zone — IANA time zone name for customers whose address is in this state, unless they chose their own. Empty: the country's zone. Filled in for the states of countries with several zones (US, CA, AU, BR, MX, RU) when installed. [varchar(64) NULL; logical: enum] */
 	timezone: string | null;
 }

@@ -276,7 +276,7 @@ class ConfigboxViewProductlist extends KenedoView {
 
 		$this->prepareTemplateVars();
 		if (empty($this->productList)) {
-			http_response_code(410);
+			KenedoPlatform::p()->setResponseStatus(410);
 			parent::renderView('notfound');
 			return;
 		}
@@ -301,8 +301,9 @@ class ConfigboxViewProductlist extends KenedoView {
 		// Get listing data
 		$this->productList = $this->getDefaultModel()->getProductList($this->listId);
 
-		// Stop if the listing isn't there
+		// Stop if the listing isn't there - one that is switched off is not there for a visitor either
 		if (empty($this->productList) || empty($this->productList->published)) {
+			$this->productList = null;
 			return;
 		}
 

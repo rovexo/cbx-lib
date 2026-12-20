@@ -689,6 +689,9 @@ The scroll itself (`chatadvisor.scrollToQuestion()`) follows the configurator's 
 convention — the question's top lands below whatever pinned chrome covers the top of the viewport,
 with padding — with these rules, all learned in production:
 
+- **A question that is in full view already does not move the page.** It is only highlighted. "Full
+  view" means wholly between the pinned chrome at the top and at the bottom; a question that is cut
+  off at either end is scrolled.
 - **The obstruction is MEASURED per call** (`configurator.getTopObstructionHeight()`), and it is
   not "the header". Templates ship sticky headers without ever setting the
   `window.stickyHeaderHeight` global (an offset of 0 scrolled targets squarely behind a 220px

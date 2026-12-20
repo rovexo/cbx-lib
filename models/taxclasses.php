@@ -145,4 +145,23 @@ class ConfigboxModelTaxClasses extends KenedoModel {
 
 	}
 
+	/**
+	 * Open quotes follow a tax rate that changes here (ConfigboxQuoteTaxRates).
+	 * @inheritDoc
+	 */
+	function store($data) {
+		return ConfigboxQuoteTaxRates::follow(function() use ($data) {
+			return parent::store($data);
+		});
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	function delete($ids) {
+		return ConfigboxQuoteTaxRates::follow(function() use ($ids) {
+			return parent::delete($ids);
+		});
+	}
+
 }
